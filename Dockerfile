@@ -67,8 +67,11 @@ FROM alpine:3.22
 
 WORKDIR /app
 
-# 运行时组件：证书与时区；健康检查使用 Alpine 自带的 BusyBox wget
-RUN apk --no-cache add ca-certificates tzdata postgresql-client mariadb-client tini su-exec
+# 基础镜像可能滞后于 Alpine 安全更新，安装运行时组件时同步更新 BusyBox 和 OpenSSL。
+RUN apk --no-cache add --upgrade \
+    'busybox>=1.37.0-r21' 'busybox-binsh>=1.37.0-r21' 'ssl_client>=1.37.0-r21' \
+    'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' \
+    ca-certificates tzdata postgresql-client mariadb-client tini su-exec
 
 # 应用以非 root 用户运行；容器以 root 启动，由 entrypoint 修正挂载目录属主后降权
 ARG APP_UID=1001
