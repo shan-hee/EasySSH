@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -19,14 +20,30 @@ func (p launchProbe) Ready(context.Context) error              { return p.readyE
 func (p launchProbe) Serving(ctx context.Context) error        { return p.commit(ctx) }
 func (p launchProbe) Shutdown(context.Context) <-chan struct{} { return p.shutdown }
 
-func testListener(t *testing.T) net.Listener {
+type countedListener struct {
+	net.Listener
+	closes atomic.Int32
+}
+
+func (l *countedListener) Close() error {
+	l.closes.Add(1)
+	return l.Listener.Close()
+}
+
+func testListener(t *testing.T) *countedListener {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = l.Close() })
-	return l
+	tracked := &countedListener{Listener: l}
+	t.Cleanup(func() {
+		if n := tracked.closes.Load(); n != 1 {
+			_ = l.Close()
+			t.Errorf("listener closed %d times; want exactly once", n)
+		}
+	})
+	return tracked
 }
 
 func TestActivationGatesRequestsAndWorkers(t *testing.T) {
@@ -114,6 +131,9 @@ func TestActivationFailureNeverStartsWorkers(t *testing.T) {
 			err := Serve(ctx, l, http.NotFoundHandler(), probe, func() { t.Error("started on failed activation") })
 			if !errors.Is(err, failed) {
 				t.Fatalf("got %v", err)
+			}
+			if l.closes.Load() == 0 {
+				t.Fatal("listener still open")
 			}
 			if _, err := l.Accept(); !errors.Is(err, net.ErrClosed) {
 				t.Fatalf("listener not closed: %v", err)

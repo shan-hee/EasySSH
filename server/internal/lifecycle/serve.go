@@ -26,8 +26,8 @@ type Activation interface {
 // On every post-bind failure, drain (or force-close) HTTP before returning to
 // the caller, which can then safely stop background services and close the DB.
 func Serve(ctx context.Context, listener net.Listener, handler http.Handler, launcher Activation, start func()) (err error) {
-	defer listener.Close()
 	if err := launcher.Ready(ctx); err != nil {
+		_ = listener.Close()
 		return fmt.Errorf("report instance readiness: %w", err)
 	}
 
@@ -49,6 +49,7 @@ func Serve(ctx context.Context, listener net.Listener, handler http.Handler, lau
 	var serveErr error
 	go func() {
 		defer close(served)
+		// http.Server.Serve owns and closes the listener on every return path.
 		serveErr = srv.Serve(accepting)
 	}()
 	defer func() {

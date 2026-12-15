@@ -19,7 +19,13 @@ func (app *application) serve(ctx context.Context, router http.Handler) error {
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", addr, err)
 	}
-	defer listener.Close()
+	// Until Serve takes ownership, preparation failures must release the port.
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			_ = listener.Close()
+		}
+	}()
 
 	if err := app.files.transfers.RecoverInterrupted(ctx); err != nil {
 		return fmt.Errorf("recover interrupted transfers: %w", err)
@@ -36,6 +42,7 @@ func (app *application) serve(ctx context.Context, router http.Handler) error {
 		}
 		log.Printf("Warning: Failed to start task scheduler: %v", err)
 	}
+	handedOff = true
 	return lifecycle.Serve(ctx, listener, router, app.launcher, func() {
 		close(app.tasks.startGate)
 		grants.Go(func() {
