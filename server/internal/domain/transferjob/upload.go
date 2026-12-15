@@ -117,16 +117,13 @@ func (s *service) UploadJobContent(ctx context.Context, id uuid.UUID, reader io.
 		return nil, err
 	}
 	defer release()
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	s.stagingMu.Lock()
-	if s.staging[id] != nil {
-		s.stagingMu.Unlock()
+
+	ctx, finish, acquired := s.executions.begin(ctx, id)
+	if !acquired {
 		return nil, ErrArtifactInUse
 	}
-	s.staging[id] = cancel
-	s.stagingMu.Unlock()
-	defer func() { s.stagingMu.Lock(); delete(s.staging, id); s.stagingMu.Unlock() }()
+	defer finish()
+
 	job, err := s.GetJob(ctx, id)
 	if err != nil {
 		return nil, err
