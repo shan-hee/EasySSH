@@ -5,8 +5,11 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -134,11 +137,8 @@ func TestDesktopRemoteReplacementRejectsSymlinkAndChangingSource(t *testing.T) {
 	if _, err = copyDesktopSFTPExact(io.Discard, source, expected); err == nil {
 		t.Fatal("changed source accepted")
 	}
-	link := filepath.Join(dir, "link")
-	if err = os.Symlink(target, link); err != nil {
-		t.Skipf("symlinks unavailable: %v", err)
-	}
-	if _, err = writeDesktopSFTPAtomic(context.Background(), client, desktopSFTPTestPath(link), 0600, func(*sftp.File) error {
+	client, remoteLink := desktopLinkedSFTPFixture(t, client, target, dir)
+	if _, err = writeDesktopSFTPAtomic(context.Background(), client, remoteLink, 0600, func(*sftp.File) error {
 		t.Fatal("symlink target opened for writing")
 		return nil
 	}); err == nil {
@@ -187,4 +187,37 @@ func TestDesktopCancellationCannotRewriteAmbiguousCommitOrSuccess(t *testing.T) 
 	if err := desktopSFTPOperationError(ctx, io.ErrClosedPipe); !errors.Is(err, errDesktopSFTPTaskCancelled) {
 		t.Fatal("interrupted I/O reported as ordinary failure")
 	}
+}
+
+// Exercise native links where available. Windows without symlink privileges
+// still runs the protocol checks against a real in-memory SFTP link.
+func desktopLinkedSFTPFixture(t *testing.T, client *sftp.Client, target, root string) (*sftp.Client, string) {
+	t.Helper()
+	link := filepath.Join(root, "link")
+	remote := desktopSFTPTestPath(link)
+	if err := os.Symlink(target, link); err != nil {
+		if runtime.GOOS != "windows" || !errors.Is(err, syscall.Errno(1314)) {
+			t.Fatal(err)
+		}
+		client = sftptest.MemoryClient(t)
+		file, err := client.Create("/source")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = file.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err = client.Mkdir("/selection"); err != nil {
+			t.Fatal(err)
+		}
+		remote = path.Join("/selection", "link")
+		if err = client.Symlink("/source", remote); err != nil {
+			t.Fatal(err)
+		}
+	}
+	info, err := client.Lstat(remote)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("missing symlink fixture: %v", err)
+	}
+	return client, remote
 }

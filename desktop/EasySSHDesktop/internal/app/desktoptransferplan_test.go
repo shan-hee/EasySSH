@@ -7,9 +7,8 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
-	"runtime"
-	"syscall"
 	"testing"
 
 	"github.com/easyssh/shared/protocol"
@@ -149,10 +148,10 @@ func TestDesktopTransferLimitsAndSourceKinds(t *testing.T) {
 		}
 	}
 	t.Run("reject_symlink", func(t *testing.T) {
-		if err := os.Symlink(file, filepath.Join(root, "link")); err != nil {
-			if runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(1314)) { // ERROR_PRIVILEGE_NOT_HELD
-				t.Skipf("Windows symlink privilege unavailable: %v", err)
-			}
+
+		client, link := desktopLinkedSFTPFixture(t, client, file, root)
+		selection, err := normalizeDesktopTransferSelection([]string{path.Dir(link)}, nil, false)
+		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err := planDesktopTransfer(context.Background(), client, selection, protocol.TransferLimits{MaxEntries: 100, MaxDepth: 8}); err == nil {
