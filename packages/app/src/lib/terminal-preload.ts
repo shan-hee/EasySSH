@@ -31,7 +31,7 @@ export function loadTerminalWebgl() {
 }
 
 export async function preloadTerminalConnection() {
-  // 页签模块包含连接动画；xterm 在 Hook 内动态加载，需要单独并行预加载。
+  // 连接动画独立于页签内容；xterm 在 Hook 内动态加载，需要单独并行预加载。
   // 这里只加载模块，不创建终端实例、申请连接票据或建立 WebSocket。
   await Promise.all([
     loadTabTerminalContent(),

@@ -4,7 +4,7 @@ import { resolveTerminalInactiveMinutes } from "./terminal-settings"
 import { SessionWorkspaceToolbarContext } from "@/components/tabs/session-workspace-toolbar"
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { ConnectionParticles } from "./connection-particles"
+import { TerminalConnectionOverlay } from "./connection-particles"
 import {
   SessionTabBar,
   type CrossSessionFileDragData,
@@ -1143,34 +1143,36 @@ export function TerminalComponent({
     const sessionIsLoading = isVisible && shouldShowConnectionLoader(session)
 
     return (
-      <Suspense key={`terminal-content-${session.id}`} fallback={chrome !== "toolbar" ? (
-        <ConnectionParticles
-          phase="connecting"
-          stage="preparing"
-          background={terminalTheme.background}
-          serverName={session.username && session.host ? `${session.username}@${session.host}` : session.serverName}
-        />
-      ) : null}>
-        <TabTerminalContent
-          session={session}
-          isActive={isVisible}
-          keyboardActive={isVisible && activeSession === session.id && chrome !== "toolbar"}
-          settings={settings}
-          chrome={chrome}
-          surface={surface}
-          effectiveIsLoading={sessionIsLoading}
-          onCommand={handleCommand}
-          onConnectionPhaseChange={onConnectionPhaseChange}
-          onAuthCancelled={onAuthCancelled}
-          aiAssistantAdapters={aiAssistantAdapters}
-          onInternalBackHandlerChange={handleInternalBackHandlerChange}
-          onInternalBackAvailabilityChange={handleInternalBackAvailabilityChange}
-          onSftpPathChange={handleSftpPathChange}
-          initialSftpPath={sftpPathBySessionId[session.id] ?? DEFAULT_TERMINAL_SFTP_PATH}
-          sftpRefreshRequestVersion={sftpRefreshRequests[session.id] ?? 0}
-          externalTransfers={crossSessionTransfers}
-        />
-      </Suspense>
+      <>
+        <Suspense fallback={null}>
+          <TabTerminalContent
+            session={session}
+            isActive={isVisible}
+            keyboardActive={isVisible && activeSession === session.id && chrome !== "toolbar"}
+            settings={settings}
+            chrome={chrome}
+            surface={surface}
+            effectiveIsLoading={sessionIsLoading}
+            onCommand={handleCommand}
+            onConnectionPhaseChange={onConnectionPhaseChange}
+            onAuthCancelled={onAuthCancelled}
+            aiAssistantAdapters={aiAssistantAdapters}
+            onInternalBackHandlerChange={handleInternalBackHandlerChange}
+            onInternalBackAvailabilityChange={handleInternalBackAvailabilityChange}
+            onSftpPathChange={handleSftpPathChange}
+            initialSftpPath={sftpPathBySessionId[session.id] ?? DEFAULT_TERMINAL_SFTP_PATH}
+            sftpRefreshRequestVersion={sftpRefreshRequests[session.id] ?? 0}
+            externalTransfers={crossSessionTransfers}
+          />
+        </Suspense>
+        {chrome !== "toolbar" && session.type === "terminal" && (
+          <TerminalConnectionOverlay
+            session={session}
+            loading={sessionIsLoading}
+            background={terminalTheme.background}
+          />
+        )}
+      </>
     )
   }, [
     activeSession,

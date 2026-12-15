@@ -24,11 +24,12 @@ import { AnimatedStateText } from "@/components/motion/animated-state-text"
 import { contrastRatio } from "@/lib/color-utils"
 import { cn } from "@/lib/utils"
 import { ConnectionStatus } from "./connection-status"
+import type { TerminalConnectionPhase, TerminalSession } from "./types"
 
-export type ConnectionParticlesPhase = "connecting" | "success" | "failed"
+type ConnectionParticlesPhase = "connecting" | "success" | "failed"
 
 /** 连接阶段，决定循环展示的图标组和状态文字。 */
-export type ConnectionParticlesStage =
+type ConnectionParticlesStage =
   | "preparing"
   | "transport"
   | "session"
@@ -361,7 +362,7 @@ function createParticleIcon(container: HTMLElement, options: ParticleIconOptions
   let hasIcon = false
   let iconGroup: ShapeSample[] = []
   let iconIndex = 0
-  let groupQueue: { stage: ConnectionParticlesStage, icons: ShapeSample[] }[] = []
+  let pendingGroup: { stage: ConnectionParticlesStage, icons: ShapeSample[] } | null = null
   let nextIconAt = ICON_HOLD
   let clock = 0
   let lastFrame = 0
@@ -474,11 +475,10 @@ function createParticleIcon(container: HTMLElement, options: ParticleIconOptions
     lastFrame = now
     clock += dt
 
-    // 终态跳过中间阶段，用当前粒子位置连续变形成结果图标。
-    if (phase === "connecting" ? clock >= nextIconAt : groupQueue.length > 0) {
-      const next = groupQueue.shift()
-      if (next) {
-        showGroup(next.stage, next.icons)
+    if (phase === "connecting" && clock >= nextIconAt) {
+      if (pendingGroup) {
+        showGroup(pendingGroup.stage, pendingGroup.icons)
+        pendingGroup = null
       } else if (iconGroup.length > 1) {
         iconIndex = (iconIndex + 1) % iconGroup.length
         applyIcon(iconGroup[iconIndex])
@@ -529,16 +529,14 @@ function createParticleIcon(container: HTMLElement, options: ParticleIconOptions
     },
     setState(nextPhase, stage, icons) {
       if (icons.length === 0 || phase !== "connecting") return
-      if (nextPhase !== "connecting") {
-        // 状态和结果图标一起提交，清除中间阶段；退场计时由实际变形进度决定。
+      if (!hasIcon || nextPhase !== "connecting") {
+        // 收到结果立即从当前粒子位置变形，跳过所有未显示的连接阶段。
         phase = nextPhase
-        groupQueue = []
-      }
-      if (!hasIcon) {
+        pendingGroup = null
         showGroup(stage, icons)
         return
       }
-      groupQueue.push({ stage, icons })
+      pendingGroup = { stage, icons }
     },
     destroy() {
       finished = true
@@ -554,7 +552,63 @@ function createParticleIcon(container: HTMLElement, options: ParticleIconOptions
   }
 }
 
-export function ConnectionParticles({
+const CONNECTION_PARTICLES_STAGES: Record<TerminalConnectionPhase, ConnectionParticlesStage> = {
+  idle: "preparing",
+  ticket: "preparing",
+  ws_connecting: "transport",
+  ssh_connecting: "session",
+  authenticating: "auth",
+  reconnecting: "reconnecting",
+  ready: "connected",
+  failed: "failed",
+  closed: "failed",
+}
+
+// 连接动画下方展示的目标：用户名@地址，非默认端口时附带端口。
+const formatConnectionTarget = (session: TerminalSession) => {
+  if (!session.host) {
+    return session.serverName || session.serverId
+  }
+
+  const hasCustomPort = !!session.port && session.port !== 22
+  const host = hasCustomPort && session.host.includes(":") ? `[${session.host}]` : session.host
+  return `${session.username ? `${session.username}@` : ""}${host}${hasCustomPort ? `:${session.port}` : ""}`
+}
+
+// 与终端内容的 Suspense 同级，首次加载或工具栏挂起时保持同一套粒子和画布。
+export function TerminalConnectionOverlay({ session, loading, background }: {
+  session: TerminalSession
+  loading: boolean
+  background: string
+}) {
+  const stage = CONNECTION_PARTICLES_STAGES[session.connectionPhase]
+  const [run, setRun] = useState(0)
+  const [phase, setPhase] = useState<ConnectionParticlesPhase | null>(loading ? "connecting" : null)
+
+  // 只有经历过连接中的页签才播放退场。重连时重置已进入终态的粒子实例。
+  if (loading && phase !== "connecting") {
+    setRun(run + 1)
+    setPhase("connecting")
+  } else if (!loading && phase === "connecting") {
+    setPhase(stage === "connected" ? "success" : stage === "failed" ? "failed" : null)
+  }
+
+  if (!phase) return null
+  return (
+    <div className="pointer-events-none absolute inset-0 z-[60]">
+      <ConnectionParticles
+        key={run}
+        phase={phase}
+        stage={stage}
+        background={background}
+        serverName={formatConnectionTarget(session)}
+        onFinished={() => setPhase(null)}
+      />
+    </div>
+  )
+}
+
+function ConnectionParticles({
   phase,
   stage,
   serverName,
