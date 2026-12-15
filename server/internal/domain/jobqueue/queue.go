@@ -407,7 +407,7 @@ func (q *queue) recoverExpiredLeases() {
 }
 
 func (q *queue) cleanupTerminalJobs() {
-	deleted, err := q.repo.CleanupTerminalBefore(q.ctx, time.Now().Add(-q.opts.Retention))
+	deleted, err := q.repo.CleanupTerminalBefore(q.ctx, time.Now().UTC().Add(-q.opts.Retention))
 	if err != nil && !errors.Is(err, context.Canceled) {
 		log.Printf("[JobQueue] cleanup terminal jobs failed: %v", err)
 	} else if deleted > 0 {

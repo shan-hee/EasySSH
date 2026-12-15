@@ -82,6 +82,11 @@ func TestTaskResultSurvivesTaskRetentionInActivity(t *testing.T) {
 		}
 	}
 	checkResult()
+	// A UTC+8 host must not expire a UTC result four hours ahead of schedule.
+	localCutoff := finished.Add(-4 * time.Hour).In(time.FixedZone("UTC+8", 8*60*60))
+	if early, err := repo.CleanupTerminalBefore(ctx, localCutoff); err != nil || early.DeletedCount != 0 {
+		t.Fatalf("premature cleanup: %+v %v", early, err)
+	}
 	cleaned, err := repo.CleanupTerminalBefore(ctx, time.Now().UTC().Add(-24*time.Hour))
 	if err != nil || cleaned.DeletedCount != 1 {
 		t.Fatalf("cleanup: %+v %v", cleaned, err)

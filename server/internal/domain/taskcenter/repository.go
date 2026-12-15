@@ -417,10 +417,16 @@ func (r *repository) ListEvents(ctx context.Context, runID uuid.UUID, input prot
 func (r *repository) CleanupTerminalBefore(ctx context.Context, before time.Time) (*CleanupResult, error) {
 	result := &CleanupResult{}
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		finished, completed := "finished_at < ?", "completed_at < ?"
+		if tx.Dialector.Name() == "sqlite" {
+			// Historical rows can mix UTC and local offsets. Compare instants.
+			finished = "julianday(finished_at) < julianday(?)"
+			completed = "julianday(completed_at) < julianday(?)"
+		}
 		var runs []cleanupRunRef
 		if err := tx.Model(&TaskRun{}).
 			Select("id", "actor_kind", "actor_id", "actor_session_id", "actor_grant_id").
-			Where("finished_at IS NOT NULL AND finished_at < ? AND status IN ?", before, terminalTaskStatuses()).
+			Where(finished, before).Where("status IN ?", terminalTaskStatuses()).
 			Scan(&runs).Error; err != nil {
 			return err
 		}
@@ -428,7 +434,7 @@ func (r *repository) CleanupTerminalBefore(ctx context.Context, before time.Time
 			return err
 		}
 		// Include completed batches left behind by earlier retention passes.
-		return tx.Exec(`DELETE FROM batch_tasks WHERE completed_at < ?
+		return tx.Exec(`DELETE FROM batch_tasks WHERE `+completed+`
 			AND status IN ('completed','failed','cancelled','unknown')
 			AND NOT EXISTS (SELECT 1 FROM task_runs WHERE source_type='batch_task' AND source_id=batch_tasks.id)
 			AND NOT EXISTS (SELECT 1 FROM job_queue WHERE id=batch_tasks.id AND kind='batch.execute'

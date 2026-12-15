@@ -54,7 +54,8 @@ func (s *Service) Run(ctx context.Context) (Result, error) {
 	if err != nil {
 		return result, err
 	}
-	now := time.Now()
+	// Persisted timestamps use UTC, even when the host runs in a local zone.
+	now := time.Now().UTC()
 	if before, ok := policy.Cutoff(now, current.TaskDays); ok {
 		if result.Tasks, err = s.Tasks(ctx, before); err != nil {
 			return result, err
