@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"path"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/easyssh/server/internal/domain/systemconfig"
 	"github.com/easyssh/shared/protocol"
 	"github.com/easyssh/shared/sftputil"
+	"github.com/easyssh/shared/transferplan"
 	"github.com/google/uuid"
 	"github.com/pkg/sftp"
 )
@@ -81,81 +81,28 @@ type relayPlan struct {
 	bytes       int64
 }
 
-// Keep the existing relay's single enumeration, bounded by the same transfer
-// entry/depth settings as downloads. Symlinks and special files are not followed.
+// Preserve the server's two-phase execution order: create directories before
+// publishing any file. Enumeration, safety checks and budgets are shared.
 func planRelay(ctx context.Context, source relaySource, sourcePath string, cfg *systemconfig.SystemConfig) (relayPlan, error) {
-	var plan relayPlan
-	visited := 0
-	var visit func(string, string, int) error
-	visit = func(from, relative string, depth int) error {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		visited++
-		if visited > cfg.TransferMaxEntries || depth > cfg.TransferMaxDepth {
-			return fmt.Errorf("relay entry or nesting limit exceeded")
-		}
-		info, err := source.Lstat(from)
-		if err != nil {
-			return err
-		}
-		if info.IsDir() {
-			plan.directories = append(plan.directories, relative)
-			entries, err := source.ReadDir(from)
-			if err != nil {
-				return err
-			}
-			seen := make(map[string]bool)
-			for _, entry := range entries {
-				if entry == nil {
-					return fmt.Errorf("invalid remote directory entry")
-				}
-				name := entry.Name()
-				if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\\x00") || seen[name] {
-					return fmt.Errorf("invalid remote directory entry")
-				}
-				seen[name] = true
-				if err := visit(path.Join(from, name), path.Join(relative, name), depth+1); err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-		if !info.Mode().IsRegular() || info.Size() < 0 || plan.bytes > math.MaxInt64-info.Size() {
-			return fmt.Errorf("relay requires regular files with valid sizes: %s", from)
-		}
-		plan.files = append(plan.files, relayFile{source: from, relative: relative, info: info})
-		plan.bytes += info.Size()
-		return nil
+	plan, err := transferplan.Build(ctx, source, transferplan.Selection{Paths: []string{sourcePath}}, transferplan.Limits{
+		MaxEntries: cfg.TransferMaxEntries, MaxDepth: cfg.TransferMaxDepth,
+	})
+	if err != nil {
+		return relayPlan{}, err
 	}
-	err := visit(sourcePath, "", 0)
-	return plan, err
+	result := relayPlan{bytes: plan.Bytes}
+	for _, entry := range plan.Entries {
+		if entry.Info.IsDir() {
+			result.directories = append(result.directories, entry.Relative)
+			continue
+		}
+		result.files = append(result.files, relayFile{source: entry.Remote, relative: entry.Relative, info: entry.Info})
+	}
+	return result, nil
 }
 
 func relayDestination(ctx context.Context, target relaySource, directory, name string, limit int) (string, error) {
-	for suffix := 1; suffix <= limit; suffix++ {
-		if err := ctx.Err(); err != nil {
-			return "", err
-		}
-		candidate := name
-		if suffix > 1 {
-			ext := path.Ext(name)
-			if ext == name {
-				ext = ""
-			}
-			candidate = fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(name, ext), suffix, ext)
-		}
-		if len(candidate) > 255 || len(path.Join(directory, candidate)) > 4096 {
-			return "", fmt.Errorf("relay destination name is too long")
-		}
-		candidate = path.Join(directory, candidate)
-		if _, err := target.Lstat(candidate); os.IsNotExist(err) {
-			return candidate, nil
-		} else if err != nil {
-			return "", err
-		}
-	}
-	return "", fmt.Errorf("relay destination conflict limit exceeded")
+	return transferplan.AvailablePath(ctx, target, directory, name, limit)
 }
 
 func (s *service) executeRelay(ctx context.Context, job *TransferJob) error {

@@ -47,7 +47,7 @@ func TestDesktopDownloadSelectionSingleWalkSuffixAndExclusions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.bytes != 11 || plan.files != 2 || plan.excluded != 2 {
+	if plan.Bytes != 11 || plan.Files != 2 || plan.Excluded != 2 {
 		t.Fatalf("plan=%+v", plan)
 	}
 	for _, count := range tree.reads {
@@ -110,7 +110,7 @@ func TestDesktopDownloadSingleFileRawAndDirectoryZIP(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if plan.archive != (remote == root) {
+		if plan.Archive != (remote == root) {
 			t.Fatal("wrong format", remote)
 		}
 		var output bytes.Buffer

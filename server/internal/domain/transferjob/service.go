@@ -1247,7 +1247,9 @@ func dirSize(root string) (int64, error) {
 		if entry.IsDir() {
 			return nil
 		}
-		info, err := entry.Info()
+		// On Windows the metadata cached by ReadDir can predate writes to open files.
+		// Read the current size without following symlinks before releasing quota.
+		info, err := os.Lstat(item)
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
 				return nil

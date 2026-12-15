@@ -13,6 +13,7 @@ import (
 
 	"github.com/easyssh/server/internal/domain/sftp"
 	"github.com/easyssh/server/internal/domain/systemconfig"
+	"github.com/easyssh/shared/transferplan"
 )
 
 type downloadFixture struct {
@@ -87,7 +88,7 @@ func TestDownloadArchiveDistinctNamesAndExcludedSubtree(t *testing.T) {
 	if err := writeDownload(context.Background(), f, plan, &output, func(n int64) { copied = n }); err != nil {
 		t.Fatal(err)
 	}
-	if copied != 11 || plan.bytes != 11 || int64(output.Len()) > plan.storageBytes {
+	if copied != 11 || plan.Bytes != 11 || int64(output.Len()) > plan.StorageBytes {
 		t.Fatalf("invalid source/storage accounting: copied=%d plan=%+v archive=%d", copied, plan, output.Len())
 	}
 	archive, err := zip.NewReader(bytes.NewReader(output.Bytes()), int64(output.Len()))
@@ -123,14 +124,14 @@ func TestDownloadDirectoryUsesArchiveAndSingleFileStaysRaw(t *testing.T) {
 			t.Fatal(err)
 		}
 		plan, err := planDownload(context.Background(), f, selection, downloadConfig())
-		if err != nil || plan.archive != (remote == "/folder") {
+		if err != nil || plan.Archive != (remote == "/folder") {
 			t.Fatalf("path=%s plan=%+v err=%v", remote, plan, err)
 		}
 		var output bytes.Buffer
 		if err := writeDownload(context.Background(), f, plan, &output, func(int64) {}); err != nil {
 			t.Fatal(err)
 		}
-		if !plan.archive && output.String() != "payload" {
+		if !plan.Archive && output.String() != "payload" {
 			t.Fatal("single file was wrapped in an archive")
 		}
 	}
@@ -194,7 +195,7 @@ func TestDownloadSelectionDefaultsAndExplicitEmptyExclusions(t *testing.T) {
 	}
 	f := &downloadFixture{files: map[string]string{"/log/error.log": "log"}}
 	plan, err := planDownload(context.Background(), f, selection, cfg)
-	if err != nil || plan.archive || plan.bytes != 3 {
+	if err != nil || plan.Archive || plan.Bytes != 3 {
 		t.Fatalf("explicit single file was excluded: plan=%+v err=%v", plan, err)
 	}
 	selection, err = normalizeDownloadSelection(&CreateDownloadRequest{SourcePaths: []string{"/log/error.log"}, ExcludePatterns: []string{}}, cfg)
@@ -206,7 +207,7 @@ func TestDownloadSelectionDefaultsAndExplicitEmptyExclusions(t *testing.T) {
 func TestDownloadNamesRemainDistinctWhenSuffixAlreadyExists(t *testing.T) {
 	used := map[string]bool{}
 	for index, name := range []string{"app", "app (2)", "app", "app"} {
-		got := uniqueDownloadName(name, used)
+		got := transferplan.UniqueName(name, used)
 		want := []string{"app", "app (2)", "app (3)", "app (4)"}[index]
 		if got != want {
 			t.Fatalf("got %q want %q", got, want)

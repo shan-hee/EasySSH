@@ -4,14 +4,13 @@ import (
 	"context"
 	"errors"
 	"io"
-	"net"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/easyssh/shared/sftptest"
 	"github.com/pkg/sftp"
 )
 
@@ -68,41 +67,9 @@ func TestDesktopLocalDownloadDoesNotOverwriteConcurrentChange(t *testing.T) {
 	}
 }
 
-// SFTP paths use slashes even when the test server runs on Windows.
-// pkg/sftp maps /C:/... back to the native C:\... filesystem path.
-func desktopSFTPTestPath(local string) string {
-	remote := filepath.ToSlash(local)
-	if !path.IsAbs(remote) {
-		remote = "/" + remote
-	}
-	return remote
-}
-
-func desktopSFTPTestLocalPath(remote string) string {
-	if filepath.VolumeName(strings.TrimPrefix(remote, "/")) != "" {
-		remote = strings.TrimPrefix(remote, "/")
-	}
-	return filepath.FromSlash(remote)
-}
-
-func desktopAtomicSFTPFixture(t *testing.T) *sftp.Client {
-	t.Helper()
-	serverConn, clientConn := net.Pipe()
-	server, err := sftp.NewServer(serverConn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	done := make(chan struct{})
-	go func() { defer close(done); _ = server.Serve() }()
-	client, err := sftp.NewClientPipe(clientConn, clientConn)
-	if err != nil {
-		_ = server.Close()
-		_ = clientConn.Close()
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = client.Close(); _ = server.Close(); _ = serverConn.Close(); <-done })
-	return client
-}
+func desktopSFTPTestPath(local string) string            { return sftptest.Remote(local) }
+func desktopSFTPTestLocalPath(remote string) string      { return sftptest.Local(remote) }
+func desktopAtomicSFTPFixture(t *testing.T) *sftp.Client { t.Helper(); return sftptest.LocalClient(t) }
 
 func TestDesktopRemoteReplacementKeepsOldFileUntilSuccessfulCommit(t *testing.T) {
 	client := desktopAtomicSFTPFixture(t)

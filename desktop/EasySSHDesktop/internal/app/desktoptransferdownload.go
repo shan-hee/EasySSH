@@ -43,14 +43,14 @@ func (s *DesktopSFTPService) downloadSelection(serverID, localPath, taskID strin
 	defer func() {
 		err = desktopSFTPOperationError(ctx, err)
 		format := "raw"
-		if plan.archive {
+		if plan.Archive {
 			format = "zip"
 		}
-		s.recordSFTPTaskDetail(taskID, map[string]any{"source_paths": selection.Paths, "dest_path": localPath, "archive_format": format, "file_count": plan.files, "excluded_count": plan.excluded, "bytes_total": plan.bytes})
+		s.recordSFTPTaskDetail(taskID, map[string]any{"source_paths": selection.Paths, "dest_path": localPath, "archive_format": format, "file_count": plan.Files, "excluded_count": plan.Excluded, "bytes_total": plan.Bytes})
 		if err != nil {
 			err = errors.Join(err, s.failTask(taskID, err))
 		} else {
-			err = s.completeTaskOutcome(taskID, "succeeded", "Download completed", plan.files, 0)
+			err = s.completeTaskOutcome(taskID, "succeeded", "Download completed", plan.Files, 0)
 		}
 	}()
 	if err = s.startTask(taskID, "downloading", 0); err != nil {
@@ -65,13 +65,13 @@ func (s *DesktopSFTPService) downloadSelection(serverID, localPath, taskID strin
 	if err != nil {
 		return err
 	}
-	if err = s.prepareTransferDestination(taskID, localPath, plan.bytes, plan.files); err != nil {
+	if err = s.prepareTransferDestination(taskID, localPath, plan.Bytes, plan.Files); err != nil {
 		return err
 	}
-	if err = s.updateTaskProgress(taskID, 0, plan.bytes, "stream"); err != nil {
+	if err = s.updateTaskProgress(taskID, 0, plan.Bytes, "stream"); err != nil {
 		return err
 	}
 	return writeDesktopLocalAtomic(ctx, localPath, func(file *os.File) error {
-		return writeDesktopTransferArchive(ctx, client, plan, file, func(processed int64) error { return s.updateTaskProgress(taskID, processed, plan.bytes, "stream") })
+		return writeDesktopTransferArchive(ctx, client, plan, file, func(processed int64) error { return s.updateTaskProgress(taskID, processed, plan.Bytes, "stream") })
 	})
 }

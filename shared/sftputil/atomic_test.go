@@ -6,12 +6,13 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/easyssh/shared/sftptest"
 	"github.com/pkg/sftp"
 )
 
 func writeAtomicText(t *testing.T, client *sftp.Client, target string, options AtomicWrite, during func()) error {
 	t.Helper()
-	_, err := WriteAtomic(context.Background(), client, target, options, func(file *sftp.File) error {
+	_, err := WriteAtomic(context.Background(), client, sftptest.Remote(target), options, func(file *sftp.File) error {
 		if _, err := file.Write([]byte("new")); err != nil {
 			return err
 		}
@@ -41,7 +42,7 @@ func TestWriteAtomicReplacesAndKeepsMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0640 {
+	if info.Mode().Perm() != sftptest.NativeMode(0640, false) {
 		t.Fatalf("mode=%v", info.Mode())
 	}
 	assertNoUploadLeftovers(t, directory)
@@ -79,7 +80,7 @@ func TestWriteAtomicWithoutReplaceKeepsExistingTarget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0644 {
+	if info.Mode().Perm() != sftptest.NativeMode(0644, false) {
 		t.Fatalf("mode=%v", info.Mode())
 	}
 	if err := writeAtomicText(t, client, created, AtomicWrite{Mode: 0644}, nil); err == nil {

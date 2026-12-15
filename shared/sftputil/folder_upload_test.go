@@ -4,32 +4,16 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/easyssh/shared/sftptest"
 	"github.com/pkg/sftp"
 )
 
-func folderTestClient(t *testing.T) *sftp.Client {
-	t.Helper()
-	clientConn, serverConn := net.Pipe()
-	server, err := sftp.NewServer(serverConn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	done := make(chan struct{})
-	go func() { defer close(done); _ = server.Serve() }()
-	t.Cleanup(func() { _ = clientConn.Close(); _ = serverConn.Close(); <-done })
-	client, err := sftp.NewClientPipe(clientConn, clientConn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = client.Close() })
-	return client
-}
+func folderTestClient(t *testing.T) *sftp.Client { t.Helper(); return sftptest.LocalClient(t) }
 
 var folderTestLimits = FolderLimits{MaxEntries: 100, MaxDepth: 10}
 
@@ -85,7 +69,7 @@ func TestWriteFolderCreatesCompleteFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	var last FolderProgress
-	err := WriteFolder(context.Background(), client, manifest, content, FolderWrite{Target: target, Progress: func(progress FolderProgress) error {
+	err := WriteFolder(context.Background(), client, manifest, content, FolderWrite{Target: sftptest.Remote(target), Progress: func(progress FolderProgress) error {
 		if progress.Files != 0 {
 			t.Fatalf("new folder reported visible files before commit: %+v", progress)
 		}
@@ -100,10 +84,10 @@ func TestWriteFolderCreatesCompleteFolder(t *testing.T) {
 		t.Fatalf("data=%q err=%v", data, err)
 	}
 	info, err := os.Stat(filepath.Join(target, "index.html"))
-	if err != nil || info.Mode().Perm() != folderFileMode {
+	if err != nil || info.Mode().Perm() != sftptest.NativeMode(folderFileMode, false) {
 		t.Fatalf("file mode=%v err=%v", info.Mode(), err)
 	}
-	if info, err := os.Stat(filepath.Join(target, "empty")); err != nil || !info.IsDir() || info.Mode().Perm() != folderDirectoryMode {
+	if info, err := os.Stat(filepath.Join(target, "empty")); err != nil || !info.IsDir() || info.Mode().Perm() != sftptest.NativeMode(folderDirectoryMode, true) {
 		t.Fatalf("empty directory=%v err=%v", info, err)
 	}
 	assertNoUploadLeftovers(t, parent)
@@ -114,7 +98,7 @@ func TestWriteFolderFailureLeavesNoPartialFolder(t *testing.T) {
 	parent := t.TempDir()
 	target := filepath.Join(parent, "site")
 	manifest := FolderManifest{Files: []FolderManifestFile{{Path: "a", Size: 1}, {Path: "b", Size: 4}}}
-	err := WriteFolder(context.Background(), client, manifest, strings.NewReader("ab"), FolderWrite{Target: target})
+	err := WriteFolder(context.Background(), client, manifest, strings.NewReader("ab"), FolderWrite{Target: sftptest.Remote(target)})
 	if err == nil || !strings.Contains(err.Error(), "ended before b") {
 		t.Fatalf("err=%v", err)
 	}
@@ -131,7 +115,7 @@ func TestWriteFolderRefusesExistingWithoutMerge(t *testing.T) {
 		t.Fatal(err)
 	}
 	manifest := FolderManifest{Files: []FolderManifestFile{{Path: "a", Size: 1}}}
-	if err := WriteFolder(context.Background(), client, manifest, strings.NewReader("a"), FolderWrite{Target: target}); !errors.Is(err, ErrFolderExists) {
+	if err := WriteFolder(context.Background(), client, manifest, strings.NewReader("a"), FolderWrite{Target: sftptest.Remote(target)}); !errors.Is(err, ErrFolderExists) {
 		t.Fatalf("err=%v", err)
 	}
 }
@@ -150,7 +134,7 @@ func TestWriteFolderMergeReplacesFilesAndKeepsModes(t *testing.T) {
 	}
 	manifest := FolderManifest{Directories: []string{"bin", "new"}, Files: []FolderManifestFile{{Path: "bin/run", Size: 3}, {Path: "new/a", Size: 1}}}
 	var last FolderProgress
-	err := WriteFolder(context.Background(), client, manifest, strings.NewReader("newa"), FolderWrite{Target: target, Merge: true, Progress: func(progress FolderProgress) error {
+	err := WriteFolder(context.Background(), client, manifest, strings.NewReader("newa"), FolderWrite{Target: sftptest.Remote(target), Merge: true, Progress: func(progress FolderProgress) error {
 		last = progress
 		return nil
 	}})
@@ -158,7 +142,7 @@ func TestWriteFolderMergeReplacesFilesAndKeepsModes(t *testing.T) {
 		t.Fatalf("progress=%+v err=%v", last, err)
 	}
 	info, err := os.Stat(filepath.Join(target, "bin", "run"))
-	if err != nil || info.Mode().Perm() != 0750 {
+	if err != nil || info.Mode().Perm() != sftptest.NativeMode(0750, false) {
 		t.Fatalf("replaced mode=%v err=%v", info.Mode(), err)
 	}
 	if data, _ := os.ReadFile(filepath.Join(target, "bin", "run")); string(data) != "new" {
@@ -182,7 +166,7 @@ func TestWriteFolderMergeRejectsTruncatedFileBeforeCommit(t *testing.T) {
 	}
 	manifest := FolderManifest{Files: []FolderManifestFile{{Path: "complete", Size: 1}, {Path: "existing", Size: 4}}}
 	var last FolderProgress
-	err := WriteFolder(context.Background(), client, manifest, strings.NewReader("ab"), FolderWrite{Target: target, Merge: true, Progress: func(progress FolderProgress) error {
+	err := WriteFolder(context.Background(), client, manifest, strings.NewReader("ab"), FolderWrite{Target: sftptest.Remote(target), Merge: true, Progress: func(progress FolderProgress) error {
 		last = progress
 		return nil
 	}})
@@ -196,7 +180,7 @@ func TestWriteFolderMergeRejectsTruncatedFileBeforeCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0750 {
+	if info.Mode().Perm() != sftptest.NativeMode(0750, false) {
 		t.Fatalf("original mode changed: %v", info.Mode())
 	}
 	if data, err := os.ReadFile(filepath.Join(target, "complete")); err != nil || string(data) != "a" {
@@ -209,21 +193,23 @@ func TestWriteFolderMergeRejectsTruncatedFileBeforeCommit(t *testing.T) {
 }
 
 func TestWriteFolderMergeDoesNotFollowSymlinks(t *testing.T) {
-	client := folderTestClient(t)
-	target := filepath.Join(t.TempDir(), "site")
-	outside := t.TempDir()
-	if err := os.Mkdir(target, 0755); err != nil {
+	client := sftptest.MemoryClient(t)
+	const target = "/site"
+	if err := client.Mkdir(target); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, filepath.Join(target, "link")); err != nil {
+	if err := client.Mkdir("/outside"); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.Symlink("/outside", "/site/link"); err != nil {
 		t.Fatal(err)
 	}
 	manifest := FolderManifest{Directories: []string{"link"}, Files: []FolderManifestFile{{Path: "link/a", Size: 1}}}
 	if err := WriteFolder(context.Background(), client, manifest, strings.NewReader("a"), FolderWrite{Target: target, Merge: true}); err == nil {
 		t.Fatal("merge followed a symlinked directory")
 	}
-	if _, err := os.Lstat(filepath.Join(outside, "a")); !os.IsNotExist(err) {
-		t.Fatalf("wrote outside target: %v", err)
+	if _, err := client.Lstat("/outside/a"); !os.IsNotExist(err) {
+		t.Fatalf("unexpected file outside target: %v", err)
 	}
 }
 

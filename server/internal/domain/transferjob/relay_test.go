@@ -3,7 +3,6 @@ package transferjob
 import (
 	"context"
 	"errors"
-	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,38 +11,30 @@ import (
 	"github.com/easyssh/server/internal/access"
 	"github.com/easyssh/server/internal/domain/operationrecord"
 	"github.com/easyssh/shared/protocol"
+	"github.com/easyssh/shared/sftptest"
 	"github.com/easyssh/shared/sftputil"
 	"github.com/google/uuid"
 	"github.com/pkg/sftp"
 )
 
-func relayTestClient(t *testing.T) *sftp.Client {
-	t.Helper()
-	clientConn, serverConn := net.Pipe()
-	server, err := sftp.NewServer(serverConn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	done := make(chan struct{})
-	go func() { defer close(done); _ = server.Serve() }()
-	t.Cleanup(func() { _ = clientConn.Close(); _ = serverConn.Close(); <-done })
-	client, err := sftp.NewClientPipe(clientConn, clientConn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = client.Close() })
-	return client
-}
+func relayTestClient(t *testing.T) *sftp.Client { t.Helper(); return sftptest.LocalClient(t) }
 
 func TestRelayPlanBoundsTreeAndDoesNotFollowLinks(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "source")
-	if err := os.MkdirAll(filepath.Join(root, "nested"), 0700); err != nil {
+	client := sftptest.MemoryClient(t)
+	const root = "/source"
+	if err := client.MkdirAll("/source/nested"); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "nested", "payload"), []byte("data"), 0600); err != nil {
+	file, err := client.Create("/source/nested/payload")
+	if err != nil {
 		t.Fatal(err)
 	}
-	client := relayTestClient(t)
+	if _, err := file.Write([]byte("data")); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
 	cfg := downloadConfig()
 	plan, err := planRelay(context.Background(), client, root, cfg)
 	if err != nil || len(plan.files) != 1 || len(plan.directories) != 2 || plan.bytes != 4 {
@@ -58,7 +49,7 @@ func TestRelayPlanBoundsTreeAndDoesNotFollowLinks(t *testing.T) {
 		t.Fatal("depth limit bypassed")
 	}
 	cfg.TransferMaxDepth = 10
-	if err := os.Symlink(filepath.Join(root, "nested", "payload"), filepath.Join(root, "link")); err != nil {
+	if err := client.Symlink("/source/nested/payload", "/source/link"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := planRelay(context.Background(), client, root, cfg); err == nil {
@@ -79,15 +70,15 @@ func TestRelaySuffixAndCommitDoNotOverwrite(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	destination, err := relayDestination(ctx, client, root, "report.txt", 10)
-	if err != nil || destination != filepath.Join(root, "report (3).txt") {
+	destination, err := relayDestination(ctx, client, sftptest.Remote(root), "report.txt", 10)
+	if err != nil || destination != sftptest.Remote(filepath.Join(root, "report (3).txt")) {
 		t.Fatalf("destination=%s err=%v", destination, err)
 	}
-	info, err := client.Lstat(source)
+	info, err := client.Lstat(sftptest.Remote(source))
 	if err != nil {
 		t.Fatal(err)
 	}
-	file := relayFile{source: source, info: info}
+	file := relayFile{source: sftptest.Remote(source), info: info}
 	readReq := access.Requirement{Action: protocol.FilesDownload, ServerID: uuid.NewString()}
 	writeReq := access.Requirement{Action: protocol.FilesUpload, ServerID: uuid.NewString()}
 	var copied int
@@ -98,7 +89,7 @@ func TestRelaySuffixAndCommitDoNotOverwrite(t *testing.T) {
 		t.Fatalf("copied=%d", copied)
 	}
 	// A destination created after name selection also must not be replaced.
-	if err := copyRelayFile(ctx, client, client, file, filepath.Join(root, "report.txt"), readReq, writeReq, func(int) {}); err == nil {
+	if err := copyRelayFile(ctx, client, client, file, sftptest.Remote(filepath.Join(root, "report.txt")), readReq, writeReq, func(int) {}); err == nil {
 		t.Fatal("existing destination replaced")
 	}
 	body, err := os.ReadFile(filepath.Join(root, "report.txt"))
@@ -108,7 +99,7 @@ func TestRelaySuffixAndCommitDoNotOverwrite(t *testing.T) {
 	// The destination can also become occupied while the temporary file is
 	// being written. Committing it must leave the concurrent writer's file intact.
 	raced := filepath.Join(root, "raced.txt")
-	err = copyRelayFile(ctx, client, client, file, raced, readReq, writeReq, func(int) {
+	err = copyRelayFile(ctx, client, client, file, sftptest.Remote(raced), readReq, writeReq, func(int) {
 		if err := os.WriteFile(raced, []byte("concurrent"), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -133,16 +124,16 @@ func TestRelaySourceChangeAndCancellationDoNotCommit(t *testing.T) {
 	if err := os.WriteFile(source, []byte("payload"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	info, err := client.Lstat(source)
+	info, err := client.Lstat(sftptest.Remote(source))
 	if err != nil {
 		t.Fatal(err)
 	}
-	file := relayFile{source: source, info: info}
+	file := relayFile{source: sftptest.Remote(source), info: info}
 	destination := filepath.Join(t.TempDir(), "target")
 	readReq := access.Requirement{Action: protocol.FilesDownload, ServerID: uuid.NewString()}
 	writeReq := access.Requirement{Action: protocol.FilesUpload, ServerID: uuid.NewString()}
 	cancelled, cancel := context.WithCancel(ctx)
-	err = copyRelayFile(cancelled, client, client, file, destination, readReq, writeReq, func(int) { cancel() })
+	err = copyRelayFile(cancelled, client, client, file, sftptest.Remote(destination), readReq, writeReq, func(int) { cancel() })
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancel=%v", err)
 	}
@@ -152,7 +143,7 @@ func TestRelaySourceChangeAndCancellationDoNotCommit(t *testing.T) {
 	if err := os.WriteFile(source, []byte("changed size"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := copyRelayFile(ctx, client, client, file, destination, readReq, writeReq, func(int) {}); err == nil {
+	if err := copyRelayFile(ctx, client, client, file, sftptest.Remote(destination), readReq, writeReq, func(int) {}); err == nil {
 		t.Fatal("changed source accepted")
 	}
 }

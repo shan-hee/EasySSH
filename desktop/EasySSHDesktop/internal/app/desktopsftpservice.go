@@ -1367,7 +1367,7 @@ func (s *DesktopSFTPService) DirectTransfer(input DesktopSFTPDirectTransferInput
 	if err != nil {
 		return result, err
 	}
-	totalBytes, totalFiles = plan.bytes, plan.files
+	totalBytes, totalFiles = plan.Bytes, plan.Files
 	err = s.updateTaskProgress(taskID, 0, totalBytes, "stream")
 	if err != nil {
 		return DesktopSFTPDirectTransferResult{}, err
@@ -1740,32 +1740,28 @@ type desktopSFTPCancelCheck func() bool
 
 func copyDesktopSFTPPlan(ctx context.Context, sourceClient, targetClient *sftp.Client, plan desktopTransferPlan, targetPath string, isCancelled desktopSFTPCancelCheck, onProgress desktopSFTPProgressCallback, onCommit func(desktopSFTPTransferStats) error) (desktopSFTPTransferStats, error) {
 	var stats desktopSFTPTransferStats
-	if len(plan.entries) == 0 {
+	if len(plan.Entries) == 0 {
 		return stats, errors.New("empty relay selection")
 	}
-	root := plan.entries[0].name
-	for _, entry := range plan.entries {
+	root := plan.Entries[0].Name
+	for _, entry := range plan.Entries {
 		if err := ctx.Err(); err != nil {
 			return stats, err
 		}
 		if isCancelled != nil && isCancelled() {
 			return stats, errDesktopSFTPTaskCancelled
 		}
-		relative := ""
-		if entry.name != root {
-			if !strings.HasPrefix(entry.name, root+"/") {
-				return stats, errors.New("relay requires a single root")
-			}
-			relative = strings.TrimPrefix(entry.name, root+"/")
+		if entry.Name != root && !strings.HasPrefix(entry.Name, root+"/") {
+			return stats, errors.New("relay requires a single root")
 		}
-		destination := path.Join(targetPath, relative)
-		if entry.info.IsDir() {
+		destination := path.Join(targetPath, entry.Relative)
+		if entry.Info.IsDir() {
 			if err := targetClient.Mkdir(destination); err != nil {
 				return stats, desktopSFTPMutationError(err)
 			}
 			continue
 		}
-		if err := copyDesktopSFTPFile(ctx, sourceClient, targetClient, entry.remote, destination, entry.info, &stats, isCancelled, onProgress, onCommit); err != nil {
+		if err := copyDesktopSFTPFile(ctx, sourceClient, targetClient, entry.Remote, destination, entry.Info, &stats, isCancelled, onProgress, onCommit); err != nil {
 			return stats, err
 		}
 	}
