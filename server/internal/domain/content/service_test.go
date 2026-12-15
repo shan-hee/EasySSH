@@ -92,7 +92,7 @@ func TestContentAuthoritySourceRetentionAndRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SnapshotStorage(func() error { t.Fatal("captured active writer"); return nil }); err == nil {
+	if err := s.WithExclusiveStorage(func() error { t.Fatal("captured active writer"); return nil }); err == nil {
 		t.Fatal("backup accepted active writer")
 	}
 	if _, err := writer.Write([]byte("{\"outcome\":\"removed\"}\n")); err != nil {

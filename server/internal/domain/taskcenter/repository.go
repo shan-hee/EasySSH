@@ -424,7 +424,15 @@ func (r *repository) CleanupTerminalBefore(ctx context.Context, before time.Time
 			Scan(&runs).Error; err != nil {
 			return err
 		}
-		return cleanupTaskRuns(tx, runs, result)
+		if err := cleanupTaskRuns(tx, runs, result); err != nil {
+			return err
+		}
+		// Include completed batches left behind by earlier retention passes.
+		return tx.Exec(`DELETE FROM batch_tasks WHERE completed_at < ?
+			AND status IN ('completed','failed','cancelled','unknown')
+			AND NOT EXISTS (SELECT 1 FROM task_runs WHERE source_type='batch_task' AND source_id=batch_tasks.id)
+			AND NOT EXISTS (SELECT 1 FROM job_queue WHERE id=batch_tasks.id AND kind='batch.execute'
+				AND status NOT IN ('succeeded','failed','cancelled'))`, before).Error
 	})
 	return result, err
 }
@@ -470,6 +478,16 @@ func cleanupTaskRuns(tx *gorm.DB, runs []cleanupRunRef, result *CleanupResult) e
 		}
 		result.DeletedEvents += deletedEvents.RowsAffected
 
+		// Logs can outlive tasks. Move inline results before deleting their source
+		// in this same transaction. External bodies already have two references.
+		if err := tx.Exec(`UPDATE operation_records SET detail_json=COALESCE((
+			SELECT t.result_json FROM task_runs t WHERE t.id=operation_records.source_id
+			AND t.actor_kind=operation_records.actor_kind AND t.actor_id=operation_records.actor_id
+			AND t.actor_session_id=operation_records.actor_session_id AND t.actor_grant_id=operation_records.actor_grant_id
+		),'') WHERE source_table='task_runs' AND source_id IN ? AND type='execution'
+			AND task_content_id IS NULL AND detail_content_id IS NULL AND detail_json=''`, batch).Error; err != nil {
+			return err
+		}
 		deletedRuns := tx.Where("id IN ? AND status IN ?", batch, terminalTaskStatuses()).Delete(&TaskRun{})
 		if deletedRuns.Error != nil {
 			return deletedRuns.Error

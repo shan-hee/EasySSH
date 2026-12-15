@@ -132,7 +132,7 @@ func TestTaskBodyOuterTransactionRollbackAndBackupBoundary(t *testing.T) {
 		if err := taskcenter.NewTransactionRepository(tx, bodies).CreateWithEvent(ctx, &run, &taskcenter.TaskEvent{Level: "info", Message: "queued"}); err != nil {
 			return err
 		}
-		if err := bodies.SnapshotStorage(func() error { return nil }); err == nil {
+		if err := bodies.WithExclusiveStorage(func() error { return nil }); err == nil {
 			t.Fatal("backup entered uncommitted outer transaction")
 		}
 		return aborted

@@ -11,7 +11,6 @@ import (
 	"github.com/easyssh/server/internal/access"
 	"github.com/easyssh/server/internal/domain/operationrecord"
 
-	"github.com/easyssh/shared/retention"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -62,9 +61,9 @@ func (r *repository) Get(ctx context.Context) (*SystemConfig, error) {
 				TransferMaxDepth:           DefaultTransferMaxDepth(),
 				TransferCleanupEnabled:     true,
 				JobQueueMaxConcurrency:     DefaultJobQueueMaxConcurrency(),
-				TaskRetentionDays:          retention.DefaultDays,
-				LogRetentionDays:           retention.DefaultDays,
-				DeletedRetentionDays:       retention.DefaultDeletedDays,
+				TaskRetentionDays:          14,
+				LogRetentionDays:           30,
+				DeletedRetentionDays:       7,
 				AICompactionEnabled:        true,
 				AIContextWindow:            DefaultAIContextWindow,
 				AICompactionThreshold:      DefaultAICompactionThreshold,

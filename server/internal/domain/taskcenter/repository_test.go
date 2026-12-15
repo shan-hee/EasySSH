@@ -6,6 +6,7 @@ import (
 	"github.com/easyssh/server/internal/access"
 	"github.com/easyssh/server/internal/domain/operationrecord"
 	serverdomain "github.com/easyssh/server/internal/domain/server"
+	"github.com/easyssh/server/internal/storage/schema"
 	"github.com/easyssh/server/internal/testutil"
 	"github.com/easyssh/shared/protocol"
 	"github.com/easyssh/shared/taskprotocol"
@@ -37,6 +38,59 @@ func newTaskCenterTestDB(t *testing.T) *gorm.DB {
 		t.Fatal(err)
 	}
 	return db
+}
+
+func TestTaskResultSurvivesTaskRetentionInActivity(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	sqlDB.SetMaxOpenConns(1)
+	ctx, actor := taskTestContext(t)
+	if err := schema.Initialize(ctx, sqlDB, "sqlite"); err != nil {
+		t.Fatal(err)
+	}
+	batch := uuid.NewString()
+	if err := db.Exec(`INSERT INTO batch_tasks (id, actor_kind, actor_id, actor_session_id, actor_grant_id,
+		task_name, task_type, content, server_ids) VALUES (?, ?, ?, ?, ?, 'example', 'command', 'echo ok', '[]')`,
+		batch, actor.Kind, actor.ID, actor.SessionID, actor.GrantID).Error; err != nil {
+		t.Fatal(err)
+	}
+	finished := time.Now().UTC().Add(-48 * time.Hour)
+	const result = `[{"output":"ok"}]`
+	run := &TaskRun{Actor: actor, SourceType: "batch_task", SourceID: batch, TaskType: "command",
+		Status: StatusSucceeded, FinishedAt: &finished, ResultJSON: result}
+	repo := NewRepository(db, nil)
+	if err := repo.CreateWithEvent(ctx, run, &TaskEvent{Message: "done"}); err != nil {
+		t.Fatal(err)
+	}
+	var row operationrecord.OperationRecord
+	if err := db.Where("source_table='task_runs' AND source_id=?", run.ID.String()).First(&row).Error; err != nil || row.DetailJSON != "" {
+		t.Fatalf("expected a task reference without a duplicate result: %v %q", err, row.DetailJSON)
+	}
+	activities := operationrecord.NewRepository(db, nil)
+	checkResult := func() {
+		t.Helper()
+		detail, err := activities.GetByID(ctx, row.ID)
+		if err != nil || detail.DetailJSON != result {
+			t.Fatalf("activity lost task result: %+v %v", detail, err)
+		}
+	}
+	checkResult()
+	cleaned, err := repo.CleanupTerminalBefore(ctx, time.Now().UTC().Add(-24*time.Hour))
+	if err != nil || cleaned.DeletedCount != 1 {
+		t.Fatalf("cleanup: %+v %v", cleaned, err)
+	}
+	var count int64
+	if err := db.Table("batch_tasks").Where("id=?", batch).Count(&count).Error; err != nil || count != 0 {
+		t.Fatalf("expired batch still present: %d %v", count, err)
+	}
+	checkResult()
 }
 
 func TestRepositoryStatisticsAndListSummary(t *testing.T) {

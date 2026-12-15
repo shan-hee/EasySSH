@@ -265,7 +265,13 @@ func (s *gormSessionStore) Delete(ctx context.Context, actor protocol.Actor, ses
 		if err := deleteSessionItems(tx, sessionID); err != nil {
 			return err
 		}
-		result := conversationQuery(tx, actor).Where("id=?", sessionID).Delete(&AISessionRecord{})
+		// The recycle bin owns the restorable copy. Keep only the sync tombstone
+		// and its original updated_at, not a searchable copy of the conversation.
+		result := conversationQuery(tx, actor).Model(&AISessionRecord{}).Where("id=?", sessionID).UpdateColumns(map[string]any{
+			"deleted_at": time.Now().UTC(), "title": "", "list_title": "", "title_folded": "",
+			"search_text": "", "search_folded": "", "preview": "", "message_count": 0, "task_count": 0,
+			"context_summary": "", "context_summary_turns": 0,
+		})
 		if result.Error != nil {
 			return result.Error
 		}

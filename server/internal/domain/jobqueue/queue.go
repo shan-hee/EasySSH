@@ -79,7 +79,7 @@ func New(repo Repository, options Options) Queue {
 		options.LeaseDuration = 60 * time.Second
 	}
 	if options.Retention <= 0 {
-		options.Retention = 30 * 24 * time.Hour
+		options.Retention = 3 * 24 * time.Hour
 	}
 	return &queue{
 		repo: repo, opts: options,

@@ -367,7 +367,15 @@ func main() {
 			}
 			return retention.Policy{TaskDays: current.TaskRetentionDays, LogDays: current.LogRetentionDays, DeletedDays: current.DeletedRetentionDays}, nil
 		},
-		Deleted: recycleBinService.Purge,
+		Deleted: func(ctx context.Context, before time.Time) (int64, error) {
+			n, err := recycleBinService.Purge(ctx, before)
+			if err != nil {
+				return n, err
+			}
+			return n, contentService.WithExclusiveStorage(func() error {
+				return datasync.PruneSessionHistory(database.WithContext(ctx), before)
+			})
+		},
 		Tasks: func(ctx context.Context, before time.Time) (int64, error) {
 			result, err := taskCenterService.CleanupBefore(ctx, before)
 			if err != nil {
@@ -541,7 +549,7 @@ func main() {
 	sshKeyHandler := rest.NewSSHKeyHandler(sshKeyService)
 	avatarHandler := rest.NewAvatarHandler()
 	instanceHistory, err := newInstanceHistory(cfg, database, func(capture func() error) error {
-		return transferJobService.SnapshotStorage(func() error { return contentService.SnapshotStorage(capture) })
+		return transferJobService.SnapshotStorage(func() error { return contentService.WithExclusiveStorage(capture) })
 	})
 	if err != nil {
 		log.Fatalf("Failed to initialize backup history: %v", err)

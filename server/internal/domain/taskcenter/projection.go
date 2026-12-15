@@ -65,13 +65,14 @@ func projectRun(tx *gorm.DB, run *TaskRun) error {
 		ServerID: run.ServerID, ServerName: run.ServerName, Title: run.Title, Resource: run.Resource, Source: source,
 		StartedAt: run.StartedAt, FinishedAt: run.FinishedAt, Progress: run.Progress, TotalCount: run.TotalCount,
 		SuccessCount: run.SuccessCount, FailureCount: run.FailureCount, BytesTotal: run.BytesTotal, BytesProcessed: run.BytesProcessed,
-		ErrorMessage: run.ErrorMessage, DetailJSON: run.ResultJSON, SourceTable: "task_runs", SourceID: run.ID.String(), CreatedAt: run.CreatedAt, UpdatedAt: run.UpdatedAt,
+		ErrorMessage: run.ErrorMessage, SourceTable: "task_runs", SourceID: run.ID.String(), CreatedAt: run.CreatedAt, UpdatedAt: run.UpdatedAt,
 	}
 	if run.ContentID != nil {
 		// Retain the same immutable body for the activity's own lifetime. The
 		// result is never copied back into the activity table or another file.
-		record.DetailJSON = ""
 		record.TaskContentID, record.TaskContentSize, record.TaskContentSHA256 = run.ContentID, run.ContentSize, run.ContentSHA256
+	} else if transfer {
+		record.DetailJSON = run.ResultJSON
 	}
 
 	if transfer {

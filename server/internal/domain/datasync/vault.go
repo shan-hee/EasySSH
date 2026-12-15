@@ -45,6 +45,29 @@ type VaultObject struct {
 
 func (VaultObject) TableName() string { return "sync_vault_objects" }
 
+// PruneSessionHistory runs under the same content lock as VaultExchange and
+// ForkVaultSession. Only a later, conflict-free exchange can retire an upload.
+func PruneSessionHistory(db *gorm.DB, before time.Time) error {
+	if err := db.Exec(`DELETE FROM ai_tool_executions
+		WHERE finished_at < ? AND status IN ('succeeded','failed','cancelled','unknown')
+		AND session_id IN (SELECT id FROM ai_sessions WHERE deleted_at < ?)`, before, before).Error; err != nil {
+		return err
+	}
+	// A payload can only be used by its own owner, kind and resource. Preserve
+	// every reference, including versions still mentioned by the sync engine.
+	position := "INSTR(d.document, sync_vault_objects.id)"
+	if db.Dialector.Name() == "postgres" {
+		position = "STRPOS(d.document, sync_vault_objects.id)"
+	}
+	return db.Exec(`DELETE FROM sync_vault_objects WHERE kind='ai_session' AND created_at < ?
+		AND EXISTS (SELECT 1 FROM sync_vault_documents d
+			WHERE d.owner_id=sync_vault_objects.owner_id AND d.kind=sync_vault_objects.kind
+			AND d.resource_id=sync_vault_objects.resource_id AND d.updated_at>sync_vault_objects.created_at
+			AND d.current_ref<>'' AND d.conflicts='[]' AND d.document<>''
+			AND sync_vault_objects.id NOT IN (d.current_ref, d.applied_ref, d.observed_ref)
+			AND `+position+`=0)`, before).Error
+}
+
 type VaultEntry struct {
 	Kind string `json:"kind"`
 	ID   string `json:"id"`

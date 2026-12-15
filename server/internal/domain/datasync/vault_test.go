@@ -53,6 +53,46 @@ func newSyncTestService(t *testing.T) *Service {
 	return &Service{DB: db, Encryptor: encryptor, Content: bodies}
 }
 
+func TestSessionHistoryRetainsReferencesConflictsAndUploads(t *testing.T) {
+	s := newSyncTestService(t)
+	now := time.Now().UTC()
+	owner, resource := uuid.New(), uuid.NewString()
+	state := VaultDocument{OwnerID: owner, Kind: "ai_session", ResourceID: resource,
+		CurrentRef: "current", AppliedRef: "applied", ObservedRef: "observed",
+		Document: `{"ref":"engine"}`, Conflicts: []syncdata.VaultConflict{}, UpdatedAt: now}
+	if err := s.DB.Create(&state).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"current", "applied", "observed", "engine", "old", "upload", "conflict"} {
+		row := VaultObject{OwnerID: owner, Kind: state.Kind, ID: id, ResourceID: resource, CreatedAt: now.Add(-48 * time.Hour)}
+		switch id {
+		case "upload":
+			row.CreatedAt = now
+		case "conflict":
+			row.ResourceID = uuid.NewString()
+			conflicted := state
+			conflicted.ResourceID = row.ResourceID
+			conflicted.Conflicts = []syncdata.VaultConflict{{Values: []string{id}}}
+			if err := s.DB.Create(&conflicted).Error; err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.DB.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := PruneSessionHistory(s.DB, now.Add(-24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	if err := s.DB.Model(&VaultObject{}).Order("id").Pluck("id", &ids).Error; err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(ids, ",") != "applied,conflict,current,engine,observed,upload" {
+		t.Fatalf("unexpected retained versions: %v", ids)
+	}
+}
+
 func TestSyncEnabledPreservesDocumentAndOtherOwners(t *testing.T) {
 	s := newSyncTestService(t)
 	ctx := context.Background()

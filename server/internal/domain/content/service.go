@@ -212,10 +212,10 @@ func (s *Service) Recover(ctx context.Context) error {
 // Cleanup follows source retention and also removes files left before a
 // metadata insert committed. It shares the backup/write lock, not a new worker.
 func (s *Service) Cleanup(ctx context.Context) error {
-	if !s.storage.TryLock() {
-		return errors.New("content writes are active; cleanup will run on the next retention pass")
-	}
-	defer s.storage.Unlock()
+	return s.WithExclusiveStorage(func() error { return s.cleanup(ctx) })
+}
+
+func (s *Service) cleanup(ctx context.Context) error {
 	var after uuid.UUID
 	for {
 		var rows []Record
@@ -272,10 +272,12 @@ func (s *Service) Cleanup(ctx context.Context) error {
 		return nil
 	})
 }
-func (s *Service) SnapshotStorage(capture func() error) error {
+
+// WithExclusiveStorage excludes writers, restores and session exchanges.
+func (s *Service) WithExclusiveStorage(run func() error) error {
 	if !s.storage.TryLock() {
-		return errors.New("content writes are active; retry backup when they finish")
+		return errors.New("content writes are active; retry when they finish")
 	}
 	defer s.storage.Unlock()
-	return capture()
+	return run()
 }

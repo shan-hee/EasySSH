@@ -134,7 +134,7 @@ func TestRolledBackAIFileCannotRaceBackupAndIsCollected(t *testing.T) {
 			if _, err := s.PutAIItem(tx, sessionID, actor, []byte(`{"content":"new"}`)); err != nil {
 				return err
 			}
-			if err := s.SnapshotStorage(func() error { t.Fatal("backup entered uncommitted storage"); return nil }); err == nil {
+			if err := s.WithExclusiveStorage(func() error { t.Fatal("backup entered uncommitted storage"); return nil }); err == nil {
 				t.Fatal("backup did not exclude uncommitted body")
 			}
 			return failure

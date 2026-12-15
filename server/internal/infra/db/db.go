@@ -36,7 +36,13 @@ func NewDB(cfg *config.DatabaseConfig) (*gorm.DB, error) {
 		if err := ensureSQLiteDir(dsn); err != nil {
 			return nil, err
 		}
-		dialector = sqlite.Open(dsn)
+		// These settings are connection-local, including on replacement pool
+		// connections. Cascades must also run after the first connection expires.
+		separator := "?"
+		if strings.Contains(dsn, "?") {
+			separator = "&"
+		}
+		dialector = sqlite.Open(dsn + separator + "_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
 	case "postgres", "pgsql", "postgresql":
 		dialector = postgres.Open(dsn)
 	case "mysql":
@@ -64,8 +70,8 @@ func NewDB(cfg *config.DatabaseConfig) (*gorm.DB, error) {
 		cfg.Driver, cfg.MaxIdleConns, cfg.MaxOpenConns, cfg.ConnMaxLifetime, cfg.ConnMaxIdleTime)
 
 	if cfg.Driver == "sqlite" {
-		if err := configureSQLite(database); err != nil {
-			return nil, err
+		if err := database.Exec("PRAGMA journal_mode = WAL").Error; err != nil {
+			return nil, fmt.Errorf("failed to configure sqlite: %w", err)
 		}
 	}
 
@@ -128,20 +134,6 @@ func sqlitePathFromDSN(dsn string) string {
 		return ":memory:"
 	}
 	return dbPath
-}
-
-func configureSQLite(database *gorm.DB) error {
-	settings := []string{
-		"PRAGMA foreign_keys = ON",
-		"PRAGMA journal_mode = WAL",
-		"PRAGMA busy_timeout = 5000",
-	}
-	for _, stmt := range settings {
-		if err := database.Exec(stmt).Error; err != nil {
-			return fmt.Errorf("failed to configure sqlite: %w", err)
-		}
-	}
-	return nil
 }
 
 // Close 关闭数据库连接

@@ -184,6 +184,19 @@ func (r *repository) GetByID(ctx context.Context, id uuid.UUID) (*OperationRecor
 	if err := query.Where("id = ?", id).First(&record).Error; err != nil {
 		return nil, err
 	}
+	if record.Type == TypeExecution && record.SourceTable == "task_runs" && record.DetailJSON == "" && record.TaskContentID == nil && record.DetailContentID == nil {
+		// Retention can move the result to the activity between these reads.
+		// Resolve both locations in one snapshot and never cross actor boundaries.
+		if err := r.db.WithContext(ctx).Raw(`SELECT COALESCE(NULLIF(o.detail_json, ''), t.result_json, '')
+			FROM operation_records o LEFT JOIN task_runs t ON t.id=o.source_id
+			AND t.actor_kind=o.actor_kind AND t.actor_id=o.actor_id
+			AND t.actor_session_id=o.actor_session_id AND t.actor_grant_id=o.actor_grant_id
+			WHERE o.id=? AND o.deleted_at IS NULL AND o.actor_kind=? AND o.actor_id=?
+			AND o.actor_session_id=? AND o.actor_grant_id=?`, record.ID, record.Actor.Kind, record.Actor.ID,
+			record.Actor.SessionID, record.Actor.GrantID).Scan(&record.DetailJSON).Error; err != nil {
+			return nil, err
+		}
+	}
 	resources, err := readResourceSnapshots(r.db.WithContext(ctx), []uuid.UUID{record.ID})
 	if err != nil {
 		return nil, err

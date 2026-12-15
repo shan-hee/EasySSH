@@ -48,7 +48,7 @@ Agent 接入初始化直接创建 `chat_connections`、`chat_bindings`、`chat_a
 
 ## 服务端启动自动迁移
 
-服务端默认启用 `EASYSSH_AUTO_MIGRATE=on`。更新程序并重新启动时，在现有文件锁和数据库会话锁内读取 Goose 版本；旧实例必须先停止，HTTP 和后台任务均在迁移及校验通过后才启动。当前服务端 schema 为 11；从 schema 1 升级时先执行 `00002_remove_csrf_trusted_origins.sql`，删除废弃的 `security_config.csrf_trusted_origins` 列和旧来源列表，再执行 `00003_remove_public_url.sql`，删除 `system_config.public_url` 列和原来保存的固定公开地址，然后执行 `00004_add_automation_token_cipher.sql`，为 `automation_tokens` 新增可空的 `token_cipher` 列，最后执行 `00005_reset_sync_documents.sql`，清空 `sync_states.document` 以及 `sync_vault_documents` 的 `document` 和 `conflicts`；schema 2 从第二项开始，依此类推。协议 6 的同步文档与此前的 Automerge 文档互不兼容，清空后丢失的只有同步历史和未解决的冲突；服务器、脚本、凭据及其引用的载荷对象不变，设备授权和数据加入关系也保留。清空文档等同于换了一条同步时间线：各设备升级后无需重新授权或重新加入数据，下一次同步自动重新对齐（见下文“恢复与同步时间线”）。之后的 `00006_add_data_retention.sql` 为 `system_config` 新增 `task_retention_days` 和 `log_retention_days` 两列，默认 90 天；`00007_add_recycle_bin.sql` 新增 `recycle_bin` 表和 `system_config.deleted_retention_days`（默认 30 天），先把此前软删除的脚本转入回收站（从升级时间重新计算保留期），禁用引用这些脚本的计划任务，再移除原表中的软删除记录和 `scripts.deleted_at` 列。`00008_require_operation_record_actors.sql` 将 `operation_records` 的 `actor_kind`、`actor_id`、`actor_session_id`、`actor_grant_id` 中已有的 NULL 回填为空字符串，再设为 NOT NULL；保留各方言现有类型、长度和默认值（SQLite 为 TEXT，PostgreSQL/MySQL 为 varchar(36)，四列均不新增默认值），迁移完成后父、子表业务行全部保留。分享授权、密钥及其他系统配置不变，分享链接改用当前访问地址；已有访问令牌继续可用，其加密副本为空，轮转后才能查看。旧字段迁移的回滚只恢复空字段；同步协议切换必须通过完整的升级前恢复点回退，不能原地回滚。SQLite/PostgreSQL 在事务内迁移；MySQL DDL 隐式提交，中断时按下文恢复流程处理。`00010_add_chat_agent_settings.sql` 新增 `chat_bind_requests` 表（聊天账号的待批准接入申请）和可空的 `chat_connections.system_prompt` 列；`bind_code_hash`、`bind_expires_at` 两列不再使用但保留，回滚只删除新表与新列，已有绑定不变。`00011_add_ai_context_compaction.sql` 为 `ai_sessions` 新增可空的 `context_summary` 和默认 0 的 `context_summary_turns`，为 `system_config` 新增 `ai_compaction_enabled`（默认开启）、`ai_context_window`（默认 128000）、`ai_compaction_threshold`（默认 80）、`ai_compaction_keep_turns`（默认 4）；摘要只替换发给模型的较早轮次，完整历史不变，回滚只丢弃摘要和这些设置。不使用 GORM AutoMigrate，不自动下载新程序，桌面端独立管理自己的版本。
+服务端默认启用 `EASYSSH_AUTO_MIGRATE=on`。更新程序并重新启动时，在现有文件锁和数据库会话锁内读取 Goose 版本；旧实例必须先停止，HTTP 和后台任务均在迁移及校验通过后才启动。当前服务端 schema 为 12；从 schema 1 升级时先执行 `00002_remove_csrf_trusted_origins.sql`，删除废弃的 `security_config.csrf_trusted_origins` 列和旧来源列表，再执行 `00003_remove_public_url.sql`，删除 `system_config.public_url` 列和原来保存的固定公开地址，然后执行 `00004_add_automation_token_cipher.sql`，为 `automation_tokens` 新增可空的 `token_cipher` 列，最后执行 `00005_reset_sync_documents.sql`，清空 `sync_states.document` 以及 `sync_vault_documents` 的 `document` 和 `conflicts`；schema 2 从第二项开始，依此类推。协议 6 的同步文档与此前的 Automerge 文档互不兼容，清空后丢失的只有同步历史和未解决的冲突；服务器、脚本、凭据及其引用的载荷对象不变，设备授权和数据加入关系也保留。清空文档等同于换了一条同步时间线：各设备升级后无需重新授权或重新加入数据，下一次同步自动重新对齐（见下文“恢复与同步时间线”）。之后的 `00006_add_data_retention.sql` 为 `system_config` 新增 `task_retention_days` 和 `log_retention_days` 两列，默认 90 天；`00007_add_recycle_bin.sql` 新增 `recycle_bin` 表和 `system_config.deleted_retention_days`（默认 30 天），先把此前软删除的脚本转入回收站（从升级时间重新计算保留期），禁用引用这些脚本的计划任务，再移除原表中的软删除记录和 `scripts.deleted_at` 列。`00008_require_operation_record_actors.sql` 将 `operation_records` 的 `actor_kind`、`actor_id`、`actor_session_id`、`actor_grant_id` 中已有的 NULL 回填为空字符串，再设为 NOT NULL；保留各方言现有类型、长度和默认值（SQLite 为 TEXT，PostgreSQL/MySQL 为 varchar(36)，四列均不新增默认值），迁移完成后父、子表业务行全部保留。分享授权、密钥及其他系统配置不变，分享链接改用当前访问地址；已有访问令牌继续可用，其加密副本为空，轮转后才能查看。旧字段迁移的回滚只恢复空字段；同步协议切换必须通过完整的升级前恢复点回退，不能原地回滚。SQLite/PostgreSQL 在事务内迁移；MySQL DDL 隐式提交，中断时按下文恢复流程处理。`00010_add_chat_agent_settings.sql` 新增 `chat_bind_requests` 表（聊天账号的待批准接入申请）和可空的 `chat_connections.system_prompt` 列；`bind_code_hash`、`bind_expires_at` 两列不再使用但保留，回滚只删除新表与新列，已有绑定不变。`00011_add_ai_context_compaction.sql` 为 `ai_sessions` 新增可空的 `context_summary` 和默认 0 的 `context_summary_turns`，为 `system_config` 新增 `ai_compaction_enabled`（默认开启）、`ai_context_window`（默认 128000）、`ai_compaction_threshold`（默认 80）、`ai_compaction_keep_turns`（默认 4）；摘要只替换发给模型的较早轮次，完整历史不变，回滚只丢弃摘要和这些设置。`00012_prune_redundant_history.sql` 清理已删除 AI 会话的残留正文和孤立的资源关联，并让同一执行者的任务与操作日志共享内容完全一致的内联结果。回退会重建仍有来源的日志详情，清除的历史数据只能通过升级前恢复点找回。不使用 GORM AutoMigrate，不自动下载新程序，桌面端独立管理自己的版本。
 
 | 数据库状态 | 行为 |
 | --- | --- |
@@ -295,7 +295,7 @@ Windows 使用实际的 `.exe` 路径；macOS 使用应用包内的可执行文�
 
 ## 迁移工具和命名规范
 
-继续使用 `github.com/pressly/goose/v3`、嵌入式 SQL 和现有维护命令，不新增第二套迁移框架，不使用 GORM AutoMigrate。应用版本（例如 `2.0.0`）与数据库编号独立；只有数据库结构或持久化数据需要变化时才增加迁移。
+继续使用 `github.com/pressly/goose/v3`、嵌入式 SQL 和现有维护命令，不新增第二套迁移框架，`00012_prune_redundant_history.sql` 清理已删除 AI 会话的残留正文和孤立的资源关联，并让同一执行者的任务与操作日志共享内容完全一致的内联结果。回退会重建仍有来源的日志详情，清除的历史数据只能通过升级前恢复点找回。不使用 GORM AutoMigrate。应用版本（例如 `2.0.0`）与数据库编号独立；只有数据库结构或持久化数据需要变化时才增加迁移。
 
 | 项目 | 服务端 | 桌面端 |
 | --- | --- | --- |
@@ -344,19 +344,18 @@ EasySSHDesktop maintenance schema-rollback --file /backup/before-rollback.age --
 
 ## 数据保留
 
-已结束的任务记录、日志以及回收站中的已删除数据超过保留期后自动清理。三个类别各有一个保留期：7、14、30、60、90、180、365 天或永久保留，默认 90 天。成功和失败的记录使用同一保留期；排队中、运行中的任务以及仍有活动成员的日志组不清理。记录引用的详情内容在任务和日志都不再引用后一并清理。
+服务端在“系统设置 → 数据保留”中分别设置任务、日志和已删除数据的保留期，可选 7、14、30、60、90、180、365 天或永久。新实例默认分别保留 **14、30、7 天**。升级保留现有实例的选择。`system_config` 中对应的字段为 `task_retention_days`、`log_retention_days` 和 `deleted_retention_days`，0 表示永久保留。
 
-- 服务端：系统设置 → 数据保留，保存在 `system_config` 的 `task_retention_days` / `log_retention_days`（0 表示永久保留）。
-- 桌面端：备份与恢复页面下方，保存在本地 `preferences.json` 的 `retention.taskDays` / `retention.logDays`；远程传输回执随任务记录的保留期清理。
-- 两端各自保存、各自清理，保留期不随设备同步。
+服务端启动时清理一次，此后每 24 小时清理一次。“立即清理”使用相同的规则。
 
-每端只有一个清理任务：启动时执行一次，之后每 24 小时一次；设置页的“立即清理”按当前保留期提前执行同一次清理。任务中心和日志页面不再提供单独的清理入口，`DELETE /tasks/cleanup` 与 `DELETE /logs/cleanup` 已移除。
-
-**升级后的行为变化**：服务端日志此前只能手动清理，现在默认 90 天后自动清理；需要保留更久须在升级后把日志保留期改为更长或永久。失败的任务和日志此前比成功的多保留 90 天，现在不再区分。传输文件的保留仍由“文件传输”设置单独控制。
+- 成功和失败的任务使用同一保留期。任务过期后清理关联事件、通知和不再使用的批量命令。排队中和运行中的任务继续保留。后台队列单独保留已结束的作业 3 天。
+- 日志按整组清理，组内有活动记录时保留整组。任务先过期时，内联结果随日志保留到日志过期。独立正文文件在最后一个引用消失后回收。
+- AI 会话旧快照按已删除数据的保留期回收。仅处理上传后已有同步更新且没有冲突的会话，保留当前、已应用、已观察和同步文档中仍引用的版本。凭据、AI 配置和附件不参与此清理。
+- 传输文件仍由“文件传输”设置单独控制。桌面端在“备份与恢复”中独立设置保留期，远程传输回执随任务记录清理。保留期不随设备同步。
 
 ## 回收站
 
-删除服务器、脚本或 AI 会话时，记录仍会从原表真正删除，同时在回收站（服务端 `recycle_bin`、桌面端 `desktop_recycle_bin`）保存一份副本。副本保留到“已删除数据”的保留期（默认 30 天，与任务记录、日志在同一处设置），过期由每日清理任务清除，也可以在回收站列表中立即永久删除。通过设备同步收到的删除同样进入本端的回收站。
+删除服务器、脚本或 AI 会话时，回收站保存可恢复副本。服务端清空原会话的消息、任务、搜索文本和摘要，保留同步删除标记。副本按“已删除数据”的保留期清理，也可在回收站列表中立即永久删除。通过设备同步收到的删除同样进入本端回收站。
 
 找回按原 ID 写回，原 ID 已被占用时拒绝：
 
