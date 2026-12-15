@@ -28,6 +28,12 @@ func newOperationRecordTestDB(t *testing.T) *gorm.DB {
 	if err := db.Exec("CREATE TABLE servers (id TEXT PRIMARY KEY, deleted_at DATETIME)").Error; err != nil {
 		t.Fatal(err)
 	}
+	if err := db.Exec(`CREATE TABLE task_runs (
+		id TEXT PRIMARY KEY, actor_kind TEXT, actor_id TEXT,
+		actor_session_id TEXT, actor_grant_id TEXT, result_json TEXT
+	)`).Error; err != nil {
+		t.Fatal(err)
+	}
 	return db
 }
 
