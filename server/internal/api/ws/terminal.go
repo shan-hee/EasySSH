@@ -3,30 +3,24 @@ package ws
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"github.com/easyssh/server/internal/access"
-	"github.com/easyssh/shared/protocol"
-	"io"
 	"log"
 	"net/http"
-	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
+	"github.com/easyssh/server/internal/access"
 	"github.com/easyssh/server/internal/api/middleware"
 	"github.com/easyssh/server/internal/domain/completion"
 	"github.com/easyssh/server/internal/domain/operationrecord"
 	"github.com/easyssh/server/internal/domain/server"
 	sshDomain "github.com/easyssh/server/internal/domain/ssh"
 	"github.com/easyssh/server/internal/domain/sshhostkey"
+	"github.com/easyssh/shared/protocol"
 	"github.com/easyssh/shared/secretcrypto"
-	"github.com/easyssh/shared/sshutil"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"golang.org/x/crypto/ssh"
 )
 
 // TerminalHandler WebSocket 终端处理器
@@ -56,449 +50,24 @@ func NewTerminalHandler(serverService server.Service, serverRepo server.Reposito
 }
 
 const (
-	terminalSSHLatencyProbeInterval = 15 * time.Second
 	terminalSSHAuthChallengeTimeout = 2 * time.Minute
 	terminalSSHInitTimeout          = 5 * time.Minute
 	terminalSSHAuthRetryMaxAttempts = 3
 )
 
-type terminalCredentialRetry struct {
-	AuthMethod           server.AuthMethod
-	Secret               string
-	Password             string
-	PrivateKey           string
-	PrivateKeyPassphrase string
-}
-
-type terminalErrorInfo struct {
-	Code    string
-	Message string
-}
-
-func newTerminalKeyboardInteractiveChallenge(conn *websocket.Conn, writeJSON func(interface{}) error) ssh.KeyboardInteractiveChallenge {
-	return func(name, instruction string, questions []string, echos []bool) ([]string, error) {
-		if len(questions) == 0 {
-			return []string{}, nil
-		}
-
-		requestID := uuid.NewString()
-		prompts := make([]protocol.TerminalAuthPromptItem, len(questions))
-		for i, question := range questions {
-			echo := false
-			if i < len(echos) {
-				echo = echos[i]
-			}
-			prompts[i] = protocol.TerminalAuthPromptItem{
-				Text: question,
-				Echo: echo,
-			}
-		}
-
-		payload, _ := json.Marshal(protocol.TerminalAuthPrompt{
-			RequestID:   requestID,
-			Kind:        "keyboard_interactive",
-			Name:        name,
-			Instruction: instruction,
-			Prompts:     prompts,
-		})
-		if err := writeJSON(protocol.TerminalEnvelope{Type: string(protocol.TerminalServerMessageTypeAuthPrompt), Data: payload}); err != nil {
-			return nil, fmt.Errorf("failed to send authentication prompt: %w", err)
-		}
-
-		response, err := readTerminalAuthResponse(conn, writeJSON, requestID)
-		if err != nil {
-			return nil, err
-		}
-		if response.Cancelled {
-			return nil, fmt.Errorf("authentication cancelled by user")
-		}
-
-		answers := make([]string, len(questions))
-		copy(answers, response.Answers)
-		return answers, nil
-	}
-}
-
-func isTerminalSSHAuthError(err error) bool {
-	if err == nil {
-		return false
-	}
-
-	message := strings.ToLower(err.Error())
-	authMarkers := []string{
-		"keyboard_interactive_required",
-		"unable to authenticate",
-		"permission denied",
-		"authentication failed",
-		"no supported methods remain",
-		"attempted methods",
-		"failed to decrypt password",
-		"failed to decrypt private key",
-		"failed to parse private key",
-		"server credential is required",
-	}
-	for _, marker := range authMarkers {
-		if strings.Contains(message, marker) {
-			return true
-		}
-	}
-
-	return false
-}
-
-func isTerminalPrivateKeyPassphraseError(err error) bool {
-	if err == nil {
-		return false
-	}
-
-	message := strings.ToLower(err.Error())
-	return strings.Contains(message, "private_key_passphrase_required") ||
-		strings.Contains(message, "private_key_passphrase_invalid")
-}
-
-func classifyTerminalInitError(err error) terminalErrorInfo {
-	if err == nil {
-		return terminalErrorInfo{}
-	}
-
-	raw := err.Error()
-	message := strings.ToLower(raw)
-	info := terminalErrorInfo{
-		Code:    "initialization_failed",
-		Message: raw,
-	}
-
-	switch {
-	case errors.Is(err, sshutil.ErrForwardingDenied):
-		info.Code = "ssh_forwarding_denied"
-	case strings.Contains(message, "authentication cancelled") ||
-		strings.Contains(message, "private key passphrase cancelled"):
-		info.Code = "auth_cancelled"
-	case strings.Contains(message, "private_key_passphrase_required"):
-		info.Code = "private_key_passphrase_required"
-	case strings.Contains(message, "private_key_passphrase_invalid"):
-		info.Code = "private_key_passphrase_invalid"
-	case strings.Contains(message, "failed to parse private key"):
-		info.Code = "private_key_invalid"
-	case strings.Contains(message, "failed to decrypt private key"):
-		info.Code = "private_key_decrypt_failed"
-	case strings.Contains(message, "failed to decrypt password"):
-		info.Code = "password_decrypt_failed"
-	case strings.Contains(message, "keyboard_interactive_required"):
-		info.Code = "keyboard_interactive_required"
-	case strings.Contains(message, "server credential is required"):
-		info.Code = "credential_required"
-	case strings.Contains(message, "unable to authenticate") ||
-		strings.Contains(message, "permission denied") ||
-		strings.Contains(message, "authentication failed"):
-		info.Code = "auth_failed"
-	case strings.Contains(message, "connection refused"):
-		info.Code = "connection_refused"
-	case strings.Contains(message, "no route to host"):
-		info.Code = "no_route_to_host"
-	case strings.Contains(message, "network is unreachable"):
-		info.Code = "network_unreachable"
-	case strings.Contains(message, "i/o timeout") ||
-		strings.Contains(message, "deadline exceeded"):
-		info.Code = "connection_timeout"
-	case strings.Contains(message, "host key verification failed"):
-		info.Code = "host_key_changed"
-	case strings.Contains(message, "host key trust has been revoked"):
-		info.Code = "host_key_revoked"
-	case strings.Contains(message, "no common algorithm"):
-		info.Code = "ssh_algorithm_mismatch"
-	}
-
-	return info
-}
-
-func writeTerminalPong(writeJSON func(interface{}) error, data json.RawMessage) {
-	var ping protocol.TerminalPing
-	if len(data) > 0 {
-		if err := json.Unmarshal(data, &ping); err != nil {
-			log.Printf("Error parsing ping: %v", err)
-		}
-	}
-
-	now := time.Now().UnixMilli()
-	sendTS := time.Now().UnixMilli()
-	resp := protocol.TerminalPong{
-		ID:           &ping.ID,
-		TS:           &ping.TS,
-		ServerRecvTS: &now,
-		ServerSendTS: &sendTS,
-	}
-	respData, _ := json.Marshal(resp)
-	if err := writeJSON(protocol.TerminalEnvelope{Type: string(protocol.TerminalServerMessageTypePong), Data: json.RawMessage(respData)}); err != nil {
-		log.Printf("Error sending pong during SSH initialization: %v", err)
-	}
-}
-
-func readTerminalAuthResponse(conn *websocket.Conn, writeJSON func(interface{}) error, requestID string) (protocol.TerminalAuthResponse, error) {
-	defer func() {
-		_ = conn.SetReadDeadline(time.Time{})
-	}()
-
-	for {
-		if err := conn.SetReadDeadline(time.Now().Add(terminalSSHAuthChallengeTimeout)); err != nil {
-			return protocol.TerminalAuthResponse{}, fmt.Errorf("failed to set authentication response timeout: %w", err)
-		}
-
-		messageType, message, err := conn.ReadMessage()
-		if err != nil {
-			return protocol.TerminalAuthResponse{}, fmt.Errorf("failed to read authentication response: %w", err)
-		}
-		if messageType != websocket.TextMessage {
-			continue
-		}
-
-		var msg protocol.TerminalEnvelope
-		if err := json.Unmarshal(message, &msg); err != nil {
-			log.Printf("Error parsing authentication response message: %v", err)
-			continue
-		}
-		if msg.Type == string(protocol.TerminalClientMessageTypePing) {
-			writeTerminalPong(writeJSON, msg.Data)
-			continue
-		}
-		if msg.Type != string(protocol.TerminalClientMessageTypeAuthResponse) {
-			continue
-		}
-
-		var response protocol.TerminalAuthResponse
-		if err := json.Unmarshal(msg.Data, &response); err != nil {
-			log.Printf("Error parsing authentication response payload: %v", err)
-			continue
-		}
-		if response.RequestID != requestID {
-			continue
-		}
-
-		return response, nil
-	}
-}
-
-func newTerminalCredentialRetryPrompt(conn *websocket.Conn, writeJSON func(interface{}) error, srv *server.Server, attempt, maxAttempts int) (*terminalCredentialRetry, error) {
-	requestID := uuid.NewString()
-	authMethod := srv.Auth.AuthMethod
-	if !authMethod.IsValid() {
-		authMethod = server.AuthMethodPassword
-	}
-	prompts := make([]protocol.TerminalAuthPromptItem, 0, 2)
-	factors, _ := authMethod.AuthFactors()
-	for _, factor := range factors {
-		switch factor {
-		case server.AuthFactorPassword:
-			prompts = append(prompts, protocol.TerminalAuthPromptItem{Text: "Password", Echo: false})
-		case server.AuthFactorKey:
-			prompts = append(prompts, protocol.TerminalAuthPromptItem{Text: "Private key", Echo: false})
-		}
-	}
-
-	payload, _ := json.Marshal(protocol.TerminalAuthPrompt{
-		RequestID:         requestID,
-		Kind:              "credential_retry",
-		Prompts:           prompts,
-		AuthMethod:        string(authMethod),
-		Attempt:           attempt,
-		MaxAttempts:       maxAttempts,
-		AttemptsRemaining: maxAttempts - attempt,
-	})
-	if err := writeJSON(protocol.TerminalEnvelope{Type: string(protocol.TerminalServerMessageTypeAuthPrompt), Data: payload}); err != nil {
-		return nil, fmt.Errorf("failed to send credential retry prompt: %w", err)
-	}
-
-	response, err := readTerminalAuthResponse(conn, writeJSON, requestID)
-	if err != nil {
-		return nil, err
-	}
-	if response.Cancelled {
-		return nil, fmt.Errorf("authentication cancelled by user")
-	}
-
-	authMethod = server.AuthMethod(response.AuthMethod)
-	if authMethod == "" {
-		authMethod = srv.Auth.AuthMethod
-	}
-	if !authMethod.IsValid() {
-		return nil, fmt.Errorf("unsupported authentication method: %s", authMethod)
-	}
-
-	credential := &terminalCredentialRetry{AuthMethod: authMethod}
-	password := response.Password
-	privateKey := response.PrivateKey
-	answerIndex := 0
-	factors, _ = authMethod.AuthFactors()
-	for _, factor := range factors {
-		if answerIndex >= len(response.Answers) {
-			break
-		}
-		switch factor {
-		case server.AuthFactorPassword:
-			if password == "" {
-				password = response.Answers[answerIndex]
-				answerIndex++
-			}
-		case server.AuthFactorKey:
-			if privateKey == "" {
-				privateKey = response.Answers[answerIndex]
-				answerIndex++
-			}
-		}
-	}
-	if authMethod.RequiresPassword() {
-		if password == "" {
-			return nil, fmt.Errorf("authentication password is required")
-		}
-		credential.Password = password
-	}
-	if authMethod.RequiresPrivateKey() {
-		if strings.TrimSpace(privateKey) == "" {
-			return nil, fmt.Errorf("authentication private key is required")
-		}
-		credential.PrivateKey = privateKey
-	}
-	if !authMethod.RequiresPassword() && !authMethod.RequiresPrivateKey() {
-		if len(response.Answers) > 0 {
-			credential.Secret = response.Answers[0]
-		}
-	} else if authMethod == server.AuthMethodPassword {
-		credential.Secret = credential.Password
-	} else if authMethod == server.AuthMethodKey {
-		credential.Secret = credential.PrivateKey
-	}
-
-	return credential, nil
-}
-
-func newTerminalPrivateKeyPassphrasePrompt(conn *websocket.Conn, writeJSON func(interface{}) error, attempt, maxAttempts int) (string, error) {
-	requestID := uuid.NewString()
-
-	payload, _ := json.Marshal(protocol.TerminalAuthPrompt{
-		RequestID:         requestID,
-		Kind:              "private_key_passphrase",
-		Prompts:           []protocol.TerminalAuthPromptItem{{Text: "Private key passphrase", Echo: false}},
-		AuthMethod:        string(server.AuthMethodKey),
-		Attempt:           attempt,
-		MaxAttempts:       maxAttempts,
-		AttemptsRemaining: maxAttempts - attempt,
-	})
-	if err := writeJSON(protocol.TerminalEnvelope{Type: string(protocol.TerminalServerMessageTypeAuthPrompt), Data: payload}); err != nil {
-		return "", fmt.Errorf("failed to send private key passphrase prompt: %w", err)
-	}
-
-	response, err := readTerminalAuthResponse(conn, writeJSON, requestID)
-	if err != nil {
-		return "", err
-	}
-	if response.Cancelled {
-		return "", fmt.Errorf("private key passphrase cancelled by user")
-	}
-	if len(response.Answers) == 0 || response.Answers[0] == "" {
-		return "", fmt.Errorf("private key passphrase is required")
-	}
-
-	return response.Answers[0], nil
-}
-
-func readTerminalHostKeyResponse(conn *websocket.Conn, writeJSON func(interface{}) error, requestID string) (protocol.TerminalHostKeyResponse, error) {
-	defer func() {
-		_ = conn.SetReadDeadline(time.Time{})
-	}()
-
-	for {
-		if err := conn.SetReadDeadline(time.Now().Add(terminalSSHAuthChallengeTimeout)); err != nil {
-			return protocol.TerminalHostKeyResponse{}, fmt.Errorf("failed to set host key response timeout: %w", err)
-		}
-
-		messageType, message, err := conn.ReadMessage()
-		if err != nil {
-			return protocol.TerminalHostKeyResponse{}, fmt.Errorf("failed to read host key response: %w", err)
-		}
-		if messageType != websocket.TextMessage {
-			continue
-		}
-
-		var msg protocol.TerminalEnvelope
-		if err := json.Unmarshal(message, &msg); err != nil {
-			log.Printf("Error parsing host key response message: %v", err)
-			continue
-		}
-		if msg.Type == string(protocol.TerminalClientMessageTypePing) {
-			writeTerminalPong(writeJSON, msg.Data)
-			continue
-		}
-		if msg.Type != string(protocol.TerminalClientMessageTypeHostKeyResponse) {
-			continue
-		}
-
-		var response protocol.TerminalHostKeyResponse
-		if err := json.Unmarshal(msg.Data, &response); err != nil {
-			log.Printf("Error parsing host key response payload: %v", err)
-			continue
-		}
-		if response.RequestID != requestID {
-			continue
-		}
-
-		return response, nil
-	}
-}
-
-func newTerminalHostKeyPrompt(conn *websocket.Conn, writeJSON func(interface{}) error, details *sshhostkey.HostKeyVerificationError) (bool, error) {
-	requestID := uuid.NewString()
-
-	payload := protocol.TerminalHostKeyPrompt{
-		RequestID:       requestID,
-		Host:            details.Host,
-		Port:            details.Port,
-		ExpectedKey:     details.ExpectedKey,
-		ReceivedKey:     details.ReceivedKey,
-		ExpectedKeyType: details.ExpectedKeyType,
-		ReceivedKeyType: details.ReceivedKeyType,
-		Message:         details.Message,
-	}
-	payloadData, _ := json.Marshal(payload)
-	if err := writeJSON(protocol.TerminalEnvelope{Type: string(protocol.TerminalServerMessageTypeHostKeyPrompt), Data: payloadData}); err != nil {
-		return false, fmt.Errorf("failed to send host key prompt: %w", err)
-	}
-
-	response, err := readTerminalHostKeyResponse(conn, writeJSON, requestID)
-	if err != nil {
-		return false, err
-	}
-	if !response.Accepted {
-		return false, nil
-	}
-	if response.Fingerprint != "" && response.Fingerprint != details.ReceivedKey {
-		return false, fmt.Errorf(
-			"host key response fingerprint mismatch: approved %s, expected %s",
-			response.Fingerprint,
-			details.ReceivedKey,
-		)
-	}
-
-	return true, nil
-}
-
-func (h *TerminalHandler) updateServerOSIfEmpty(ctx context.Context, srv *server.Server, client *sshDomain.Client) {
-	if srv == nil || client == nil || strings.TrimSpace(srv.OS) != "" {
-		return
-	}
-
-	osValue, err := client.DetectOS(ctx)
-	if err != nil {
-		log.Printf("Failed to detect server OS: server_id=%s err=%v", srv.ID, err)
-		return
-	}
-	osValue = strings.TrimSpace(osValue)
-	if osValue == "" {
-		return
-	}
-
-	if err := h.serverRepo.UpdateOSIfEmpty(ctx, srv.ID, osValue); err != nil {
-		log.Printf("Failed to update server OS: server_id=%s err=%v", srv.ID, err)
-	}
+// terminalConnection owns one upgraded connection. Its lifetime is bounded by
+// the access lease. No async worker retains a pooled gin.Context.
+type terminalConnection struct {
+	handler    *TerminalHandler
+	ctx        context.Context
+	scope      access.Scope
+	serverID   string
+	serverUUID uuid.UUID
+	cols, rows int
+	conn       *websocket.Conn
+	writeMu    sync.Mutex
+	closed     bool // protected by writeMu
+	activity   terminalActivity
 }
 
 // HandleSSH 处理 SSH WebSocket 连接
@@ -506,8 +75,7 @@ func (h *TerminalHandler) updateServerOSIfEmpty(ctx context.Context, srv *server
 func (h *TerminalHandler) HandleSSH(c *gin.Context) {
 	// 从上下文获取用户 ID
 	scope, scopeErr := access.FromContext(c.Request.Context())
-	exists := scopeErr == nil
-	if !exists {
+	if scopeErr != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 		return
 	}
@@ -555,74 +123,34 @@ func (h *TerminalHandler) HandleSSH(c *gin.Context) {
 	stopSocketCancel := context.AfterFunc(lease.Context(), func() { _ = wsConn.Close() })
 	defer stopSocketCancel()
 
-	activityMu := &sync.Mutex{}
-	activityFinalized := false
-	activity := terminalOperationRecord{
-		Actor: scope.Actor(), ServerID: serverUUID,
-		SessionID: access.ConnectionFromContext(lease.Context()).Info().ID,
-		ClientIP:  clientIP, ClientPort: clientPort, TerminalType: "xterm-256color",
-		StartedAt: time.Now().UTC(), Status: operationrecord.StatusPending,
+	tc := &terminalConnection{
+		handler: h, ctx: lease.Context(), scope: scope,
+		serverID: serverID, serverUUID: serverUUID,
+		cols: cols, rows: rows, conn: wsConn,
 	}
-	if err := h.upsertTerminalOperationRecord(lease.Context(), activity); err != nil {
+	tc.activity = terminalActivity{
+		record: terminalOperationRecord{
+			Actor: scope.Actor(), ServerID: serverUUID, SessionID: access.ConnectionFromContext(tc.ctx).Info().ID,
+			ClientIP: clientIP, ClientPort: clientPort, TerminalType: "xterm-256color",
+			StartedAt: time.Now().UTC(), Status: operationrecord.StatusPending,
+		},
+		persist: func(record terminalOperationRecord) error {
+			return h.upsertTerminalOperationRecord(lease.Context(), record)
+		},
+	}
+	if err := tc.activity.observe(); err != nil {
 		log.Printf("[Terminal] save connection intent failed: %v", err)
-		h.sendError(wsConn, "connection_record_unavailable", "Unable to save connection record")
+		tc.fail("connection_record_unavailable", "Unable to save connection record", nil)
 		return
 	}
-	defer func() {
-		now := time.Now().UTC()
-		activityMu.Lock()
-		defer activityMu.Unlock()
-		activityFinalized = true
-		activity.FinishedAt = &now
-		if activity.EstablishedAt != nil {
-			activity.Status = operationrecord.StatusSuccess
-		} else if errors.Is(lease.Context().Err(), context.Canceled) {
-			activity.Status = operationrecord.StatusCanceled
-		} else {
-			activity.Status = operationrecord.StatusFailure
-		}
-		if err := h.upsertTerminalOperationRecord(lease.Context(), activity); err != nil {
-			log.Printf("[Terminal] save connection outcome failed: session=%s error=%v", activity.SessionID, err)
-		}
-	}()
+	defer tc.activity.finish(tc.ctx)
+	tc.run()
+}
 
-	// WebSocket写锁保护（防止并发写入）
-	wsMutex := &sync.Mutex{}
-	safeWriteMessage := func(messageType int, data []byte) error {
-		wsMutex.Lock()
-		defer wsMutex.Unlock()
-		return wsConn.WriteMessage(messageType, data)
-	}
-	safeWriteJSON := func(v interface{}) error {
-		wsMutex.Lock()
-		defer wsMutex.Unlock()
-		return wsConn.WriteJSON(v)
-	}
-	sendError := func(errorCode, message string, details interface{}) {
-		activityMu.Lock()
-		activity.ErrorMessage = errorCode + ": " + message
-		activityMu.Unlock()
-		errMsg := protocol.TerminalError{
-			Error:   errorCode,
-			Message: message,
-			Details: details,
-		}
-		errData, _ := json.Marshal(errMsg)
-
-		if err := safeWriteJSON(protocol.TerminalEnvelope{
-			Type: string(protocol.TerminalServerMessageTypeError),
-			Data: errData,
-		}); err != nil {
-			log.Printf("Error sending error message: %v", err)
-		}
-
-		time.Sleep(100 * time.Millisecond)
-		wsConn.Close()
-	}
-
+func (tc *terminalConnection) run() {
 	// 立即发送握手完成消息
 	handshakeData, _ := json.Marshal(protocol.TerminalHandshake{Status: "connecting"})
-	if err := safeWriteJSON(protocol.TerminalEnvelope{
+	if err := tc.writeJSON(protocol.TerminalEnvelope{
 		Type: string(protocol.TerminalServerMessageTypeHandshakeComplete),
 		Data: handshakeData,
 	}); err != nil {
@@ -630,282 +158,15 @@ func (h *TerminalHandler) HandleSSH(c *gin.Context) {
 		return
 	}
 
-	// 创建通道用于异步初始化结果
-	type initResult struct {
-		session   *sshDomain.Session
-		stdin     io.WriteCloser
-		stdout    io.Reader
-		stderr    io.Reader
-		err       error
-		errCode   string
-		errDetail interface{}
-	}
-	initCtx, cancelInit := context.WithTimeout(c.Request.Context(), terminalSSHInitTimeout)
+	initCtx, cancelInit := context.WithTimeout(tc.ctx, terminalSSHInitTimeout)
 	defer cancelInit()
-	resultChan := make(chan initResult)
-
-	// 异步建立SSH连接和初始化
-	go func() {
-		var client *sshDomain.Client
-		var sshSession *ssh.Session
-		var initSucceeded bool
-
-		defer func() {
-			if initSucceeded {
-				return
-			}
-			if sshSession != nil {
-				_ = sshSession.Close()
-			}
-			if client != nil {
-				_ = client.Close()
-			}
-		}()
-
-		sendResult := func(result initResult) bool {
-			select {
-			case resultChan <- result:
-				return true
-			case <-initCtx.Done():
-				return false
-			}
-		}
-
-		// 获取服务器信息
-		srv, err := h.serverService.GetByID(initCtx, access.Current(initCtx), serverUUID)
-		if err != nil {
-			sendResult(initResult{err: fmt.Errorf("server_not_found: %w", err)})
-			return
-		}
-
-		activityMu.Lock()
-		activity.ServerName = srv.Name
-		if activity.ServerName == "" {
-			activity.ServerName = srv.Host
-		}
-		activityMu.Unlock()
-
-		keyboardInteractive := newTerminalKeyboardInteractiveChallenge(wsConn, safeWriteJSON)
-		hostKeyCallback := h.hostKeyService.GetOwnerApprovalPolicy(initCtx, srv.ExecutionScope(),
-			func(details *sshhostkey.HostKeyVerificationError) (bool, error) {
-				return newTerminalHostKeyPrompt(wsConn, safeWriteJSON, details)
-			},
-		)
-		connectWithCredential := func(credential *terminalCredentialRetry) (*sshDomain.Client, error) {
-			opts := []sshDomain.ClientOption{
-				sshDomain.WithKeyboardInteractive(keyboardInteractive),
-			}
-			if credential != nil {
-				opts = append(opts, sshDomain.CredentialOptions(&sshDomain.Credential{
-					AuthMethod:           credential.AuthMethod,
-					Secret:               credential.Secret,
-					Password:             credential.Password,
-					PrivateKey:           credential.PrivateKey,
-					PrivateKeyPassphrase: credential.PrivateKeyPassphrase,
-				})...)
-			} else if h.credentialStore != nil {
-				if cachedCredential, ok := h.credentialStore.Get(initCtx, serverUUID, srv.ConnectionRevision, srv.CredentialDigest()); ok {
-					opts = append(opts, sshDomain.CredentialOptions(cachedCredential)...)
-				}
-			}
-
-			nextClient, createErr := sshDomain.NewClient(initCtx,
-				srv,
-				h.encryptor,
-				hostKeyCallback,
-				opts...,
-			)
-			if createErr != nil {
-				return nil, fmt.Errorf("client_creation_failed: %w", createErr)
-			}
-
-			if connectErr := nextClient.ConnectContext(initCtx, srv.Host, srv.Port); connectErr != nil {
-				_ = nextClient.Close()
-				return nil, fmt.Errorf("connection_failed: %w", connectErr)
-			}
-
-			return nextClient, nil
-		}
-
-		var credential *terminalCredentialRetry
-		client, err = connectWithCredential(nil)
-		if scope.IsOwner() && err != nil && isTerminalPrivateKeyPassphraseError(err) && srv.Auth.AuthMethod.RequiresPrivateKey() {
-			for attempt := 1; attempt <= terminalSSHAuthRetryMaxAttempts; attempt++ {
-				passphrase, promptErr := newTerminalPrivateKeyPassphrasePrompt(
-					wsConn,
-					safeWriteJSON,
-					attempt,
-					terminalSSHAuthRetryMaxAttempts,
-				)
-				if promptErr != nil {
-					sendResult(initResult{err: fmt.Errorf("connection_failed: %w", promptErr)})
-					return
-				}
-
-				credential = &terminalCredentialRetry{
-					AuthMethod:           srv.Auth.AuthMethod,
-					PrivateKeyPassphrase: passphrase,
-				}
-				client, err = connectWithCredential(credential)
-				if err == nil {
-					break
-				}
-				if !isTerminalPrivateKeyPassphraseError(err) {
-					break
-				}
-			}
-		}
-		if scope.IsOwner() && err != nil && isTerminalSSHAuthError(err) {
-			for attempt := 1; attempt <= terminalSSHAuthRetryMaxAttempts; attempt++ {
-				nextCredential, promptErr := newTerminalCredentialRetryPrompt(
-					wsConn,
-					safeWriteJSON,
-					srv,
-					attempt,
-					terminalSSHAuthRetryMaxAttempts,
-				)
-				if promptErr != nil {
-					sendResult(initResult{err: fmt.Errorf("connection_failed: %w", promptErr)})
-					return
-				}
-
-				credential = nextCredential
-				client, err = connectWithCredential(credential)
-				if scope.IsOwner() && err != nil && isTerminalPrivateKeyPassphraseError(err) && credential.AuthMethod.RequiresPrivateKey() {
-					for passphraseAttempt := 1; passphraseAttempt <= terminalSSHAuthRetryMaxAttempts; passphraseAttempt++ {
-						passphrase, passphraseErr := newTerminalPrivateKeyPassphrasePrompt(
-							wsConn,
-							safeWriteJSON,
-							passphraseAttempt,
-							terminalSSHAuthRetryMaxAttempts,
-						)
-						if passphraseErr != nil {
-							sendResult(initResult{err: fmt.Errorf("connection_failed: %w", passphraseErr)})
-							return
-						}
-
-						credential.PrivateKeyPassphrase = passphrase
-						client, err = connectWithCredential(credential)
-						if err == nil {
-							break
-						}
-						if !isTerminalPrivateKeyPassphraseError(err) {
-							break
-						}
-					}
-				}
-				if err == nil {
-					break
-				}
-				if !isTerminalSSHAuthError(err) {
-					break
-				}
-			}
-		}
-		if err != nil {
-			// 异步更新服务器状态为离线
-			go func() {
-				srv.UpdateStatus(server.StatusOffline)
-				if updateErr := h.serverRepo.UpdateStatus(context.Background(), srv.ID, srv.Status, srv.LastConnected); updateErr != nil {
-					log.Printf("Failed to update server status to offline: %v", updateErr)
-				}
-			}()
-			sendResult(initResult{err: err})
-			return
-		}
-		if credential != nil && h.credentialStore != nil {
-			h.credentialStore.Set(initCtx, serverUUID, srv.ConnectionRevision, srv.CredentialDigest(), sshDomain.Credential{
-				AuthMethod:           credential.AuthMethod,
-				Secret:               credential.Secret,
-				Password:             credential.Password,
-				PrivateKey:           credential.PrivateKey,
-				PrivateKeyPassphrase: credential.PrivateKeyPassphrase,
-			})
-		}
-
-		// 异步更新服务器状态为在线
-		go func() {
-			srv.UpdateStatus(server.StatusOnline)
-			if err := h.serverRepo.UpdateStatus(context.Background(), srv.ID, srv.Status, srv.LastConnected); err != nil {
-				log.Printf("Failed to update server status: %v", err)
-			}
-		}()
-
-		// 创建 SSH 会话
-		sshSession, err = client.NewSession(initCtx)
-		if err != nil {
-			sendResult(initResult{err: fmt.Errorf("session_creation_failed: %w", err)})
-			return
-		}
-
-		// 创建会话记录
-		session := sshDomain.NewSession(scope.Actor(), access.ConnectionFromContext(c.Request.Context()).Info().ID, serverID, client, cols, rows, access.ConnectionFromContext(c.Request.Context()).Close)
-		session.SSHSession = sshSession
-
-		// 设置终端模式
-		modes := ssh.TerminalModes{
-			ssh.ECHO:          1,     // 启用回显
-			ssh.TTY_OP_ISPEED: 14400, // 输入速度 = 14.4kbaud
-			ssh.TTY_OP_OSPEED: 14400, // 输出速度 = 14.4kbaud
-		}
-
-		// 请求伪终端
-		if err := sshSession.RequestPty("xterm-256color", rows, cols, modes); err != nil {
-			sendResult(initResult{err: fmt.Errorf("pty_request_failed: %w", err)})
-			return
-		}
-
-		// 获取输入输出管道
-		stdin, err := sshSession.StdinPipe()
-		if err != nil {
-			sendResult(initResult{err: fmt.Errorf("stdin_pipe_failed: %w", err)})
-			return
-		}
-
-		stdout, err := sshSession.StdoutPipe()
-		if err != nil {
-			sendResult(initResult{err: fmt.Errorf("stdout_pipe_failed: %w", err)})
-			return
-		}
-
-		stderr, err := sshSession.StderrPipe()
-		if err != nil {
-			sendResult(initResult{err: fmt.Errorf("stderr_pipe_failed: %w", err)})
-			return
-		}
-
-		// 启动 shell
-		if err := sshSession.Shell(); err != nil {
-			sendResult(initResult{err: fmt.Errorf("shell_start_failed: %w", err)})
-			return
-		}
-		go h.updateServerOSIfEmpty(lease.Context(), srv, client)
-
-		activityMu.Lock()
-		if activityFinalized {
-			activityMu.Unlock()
-			return
-		}
-		establishedAt := time.Now().UTC()
-		activity.EstablishedAt, activity.Status = &establishedAt, operationrecord.StatusRunning
-		recordErr := h.upsertTerminalOperationRecord(lease.Context(), activity)
-		activityMu.Unlock()
-		if recordErr != nil {
-			sendResult(initResult{err: errors.New("Unable to save established connection record"), errCode: "connection_record_unavailable"})
-			return
-		}
-
-		initSucceeded = sendResult(initResult{
-			session: session,
-			stdin:   stdin,
-			stdout:  stdout,
-			stderr:  stderr,
-			err:     nil,
-		})
-	}()
+	// Use an unbuffered hand-off. The initializer retains ownership and closes
+	// its own resources if the lease expires before run takes the session.
+	resultChan := make(chan terminalInitResult)
+	go tc.initialize(initCtx, resultChan)
 
 	// 等待初始化完成或超时
-	var result initResult
+	var result terminalInitResult
 	select {
 	case result = <-resultChan:
 		if result.err != nil {
@@ -919,32 +180,27 @@ func (h *TerminalHandler) HandleSSH(c *gin.Context) {
 			if errorInfo.Message == "" {
 				errorInfo.Message = result.err.Error()
 			}
-			sendError(errorInfo.Code, errorInfo.Message, result.errDetail)
+			tc.fail(errorInfo.Code, errorInfo.Message, result.errDetail)
 			return
 		}
 	case <-initCtx.Done():
 		if initCtx.Err() == context.DeadlineExceeded {
-			sendError("initialization_timeout", "SSH connection timeout", nil)
+			tc.fail("initialization_timeout", "SSH connection timeout", nil)
 		}
 		return
 	}
 	cancelInit()
 
-	// 初始化成功，注册会话
 	session := result.session
-	stdin := result.stdin
-	stdout := result.stdout
-	stderr := result.stderr
-
-	h.sessionManager.Add(session)
-	defer h.sessionManager.Remove(session.ID)
+	tc.handler.sessionManager.Add(session)
+	defer tc.handler.sessionManager.Remove(session.ID)
 	defer session.Close()
-	stopSessionCancel := context.AfterFunc(lease.Context(), func() { _ = session.Close() })
+	stopSessionCancel := context.AfterFunc(tc.ctx, func() { _ = session.Close() })
 	defer stopSessionCancel()
 
 	// 发送连接成功消息
 	connectedData, _ := json.Marshal(protocol.TerminalConnected{SessionID: session.ID})
-	if err := safeWriteJSON(protocol.TerminalEnvelope{
+	if err := tc.writeJSON(protocol.TerminalEnvelope{
 		Type: string(protocol.TerminalServerMessageTypeConnected),
 		Data: connectedData,
 	}); err != nil {
@@ -952,410 +208,5 @@ func (h *TerminalHandler) HandleSSH(c *gin.Context) {
 		return
 	}
 
-	// 创建停止通道和关闭保护
-	done := make(chan struct{})
-	var closeOnce sync.Once
-	closeChannel := func() {
-		closeOnce.Do(func() {
-			close(done)
-		})
-	}
-
-	var sshLatencyMs atomic.Int64
-	var sshLatencyMeasuredAt atomic.Int64
-	var sshLatencyProbeInFlight atomic.Bool
-	sshLatencyMs.Store(-1)
-
-	refreshSSHLatency := func() {
-		if measuredAt := sshLatencyMeasuredAt.Load(); measuredAt > 0 {
-			if time.Since(time.UnixMilli(measuredAt)) < terminalSSHLatencyProbeInterval {
-				return
-			}
-		}
-
-		if !sshLatencyProbeInFlight.CompareAndSwap(false, true) {
-			return
-		}
-
-		go func() {
-			defer sshLatencyProbeInFlight.Store(false)
-
-			latency, err := session.Client.MeasureTransportLatency()
-			if err != nil {
-				log.Printf("Failed to measure SSH transport latency: %v", err)
-				return
-			}
-
-			sshLatencyMs.Store(latency.Milliseconds())
-			sshLatencyMeasuredAt.Store(time.Now().UnixMilli())
-		}()
-	}
-	refreshSSHLatency()
-
-	// Persist confirmed liveness so restart recovery does not invent an end time.
-	go func() {
-		ticker := time.NewTicker(20 * time.Second)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-done:
-				return
-			case <-lease.Context().Done():
-				return
-			case <-ticker.C:
-				activityMu.Lock()
-				if activityFinalized {
-					activityMu.Unlock()
-					return
-				}
-				err := h.upsertTerminalOperationRecord(lease.Context(), activity)
-				activityMu.Unlock()
-				if err != nil {
-					log.Printf("[Terminal] save connection observation failed: session=%s error=%v", session.ID, err)
-					_ = session.Close()
-					closeChannel()
-					return
-				}
-			}
-		}
-	}()
-
-	// 从 SSH 读取并发送到 WebSocket（stdout）- 使用二进制传输
-	go func() {
-		buf := make([]byte, 32768) // 增大缓冲区以提高性能
-		for {
-			n, err := stdout.Read(buf)
-			if err != nil {
-				if err != io.EOF {
-					log.Printf("Error reading from stdout: %v", err)
-				}
-				closeChannel()
-				return
-			}
-
-			if n > 0 {
-				// 直接发送二进制数据，不使用 JSON 包装
-				if err := safeWriteMessage(websocket.BinaryMessage, buf[:n]); err != nil {
-					log.Printf("Error sending output: %v", err)
-					closeChannel()
-					return
-				}
-			}
-		}
-	}()
-
-	// 从 SSH 读取并发送到 WebSocket（stderr）- 也使用二进制传输
-	go func() {
-		buf := make([]byte, 32768)
-		for {
-			n, err := stderr.Read(buf)
-			if err != nil {
-				if err != io.EOF {
-					log.Printf("Error reading from stderr: %v", err)
-				}
-				return
-			}
-
-			if n > 0 {
-				// stderr 也直接发送二进制数据
-				if err := safeWriteMessage(websocket.BinaryMessage, buf[:n]); err != nil {
-					log.Printf("Error sending stderr: %v", err)
-					return
-				}
-			}
-		}
-	}()
-
-	// 从 WebSocket 读取并发送到 SSH
-	var completionInFlight atomic.Bool
-	go func() {
-		for {
-			messageType, message, err := wsConn.ReadMessage()
-			if err != nil {
-				if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
-					log.Printf("WebSocket error: %v", err)
-				}
-				closeChannel()
-				return
-			}
-
-			switch messageType {
-			case websocket.TextMessage:
-				// JSON 格式的控制消息
-				var msg protocol.TerminalEnvelope
-				if err := json.Unmarshal(message, &msg); err != nil {
-					log.Printf("Error parsing message: %v", err)
-					continue
-				}
-
-				switch msg.Type {
-				case string(protocol.TerminalClientMessageTypeInput):
-					var input protocol.TerminalInput
-					if err := json.Unmarshal(msg.Data, &input); err != nil {
-						log.Printf("Error parsing input: %v", err)
-						continue
-					}
-					if _, err := stdin.Write([]byte(input.Data)); err != nil {
-						log.Printf("Error writing to stdin: %v", err)
-						closeChannel()
-						return
-					}
-
-				case string(protocol.TerminalClientMessageTypeResize):
-					var resize protocol.TerminalResize
-					if err := json.Unmarshal(msg.Data, &resize); err != nil {
-						log.Printf("Error parsing resize: %v", err)
-						continue
-					}
-					if err := session.ResizeTerminal(resize.Cols, resize.Rows); err != nil {
-						log.Printf("Error resizing terminal: %v", err)
-					}
-
-				case string(protocol.TerminalClientMessageTypePing):
-					var ping protocol.TerminalPing
-					if len(msg.Data) > 0 {
-						if err := json.Unmarshal(msg.Data, &ping); err != nil {
-							log.Printf("Error parsing ping: %v", err)
-						}
-					}
-
-					now := time.Now().UnixMilli()
-					resp := protocol.TerminalPong{
-						ID:           &ping.ID,
-						TS:           &ping.TS,
-						ServerRecvTS: &now,
-					}
-					if latency := sshLatencyMs.Load(); latency >= 0 {
-						resp.SSHLatencyMs = &latency
-						measuredAt := sshLatencyMeasuredAt.Load()
-						resp.SSHLatencyMeasuredAt = &measuredAt
-					}
-
-					// 使用安全写入。这里不等待 SSH 探测完成，避免污染 WebSocket RTT。
-					sendTS := time.Now().UnixMilli()
-					resp.ServerSendTS = &sendTS
-					respData, _ := json.Marshal(resp)
-					if err := safeWriteJSON(protocol.TerminalEnvelope{Type: string(protocol.TerminalServerMessageTypePong), Data: json.RawMessage(respData)}); err != nil {
-						log.Printf("Error sending pong: %v", err)
-					}
-					refreshSSHLatency()
-
-				case string(protocol.TerminalClientMessageTypeFetchCompletionData):
-					// 处理补全数据请求
-					var fetchReq protocol.TerminalFetchCompletionData
-					if err := json.Unmarshal(msg.Data, &fetchReq); err != nil {
-						log.Printf("Error parsing fetch_completion_data: %v", err)
-						continue
-					}
-
-					// 每条终端仅允许一个在途补全查询，避免反复创建远端 SSH 通道。
-					if !completionInFlight.CompareAndSwap(false, true) {
-						continue
-					}
-					go func() {
-						defer completionInFlight.Store(false)
-						// 获取SSH客户端
-						sshClient := session.Client.GetRawConnection()
-						if sshClient == nil {
-							log.Printf("SSH client not available for completion data")
-							return
-						}
-
-						fetchOpts := completion.FetchOptions{
-							IncludeHistory: true,
-							IncludeScripts: true,
-						}
-
-						if fetchReq.IncludeHistory != nil {
-							fetchOpts.IncludeHistory = *fetchReq.IncludeHistory
-						}
-						if fetchReq.IncludeScripts != nil {
-							fetchOpts.IncludeScripts = *fetchReq.IncludeScripts
-						}
-						// 获取补全数据（传递 serverID 以区分不同服务器）
-						completionData, err := h.completionService.FetchCompletionData(
-							lease.Context(),
-							sshClient,
-							serverUUID,
-							fetchOpts,
-						)
-						if err != nil {
-							log.Printf("Failed to fetch completion data: %v", err)
-							// 使用安全写入发送错误
-							errMsg := protocol.TerminalError{
-								Error:   "completion_fetch_failed",
-								Message: err.Error(),
-							}
-							errData, _ := json.Marshal(errMsg)
-							if writeErr := safeWriteJSON(protocol.TerminalEnvelope{
-								Type: string(protocol.TerminalServerMessageTypeError),
-								Data: errData,
-							}); writeErr != nil {
-								log.Printf("Error sending error message: %v", writeErr)
-							}
-							return
-						}
-
-						// 设置时间戳
-						completionData.Timestamp = time.Now().UnixMilli()
-
-						// 发送补全数据
-						var scripts []protocol.TerminalCompletionScript
-						if completionData.Scripts != nil {
-							scripts = make([]protocol.TerminalCompletionScript, len(completionData.Scripts))
-							for i, script := range completionData.Scripts {
-								scripts[i] = protocol.TerminalCompletionScript{
-									Name:        script.Name,
-									Content:     script.Content,
-									Description: script.Description,
-									Executions:  script.Executions,
-									Tags:        script.Tags,
-								}
-							}
-						}
-						responseData, _ := json.Marshal(protocol.TerminalCompletionData{
-							History:   completionData.History,
-							Scripts:   scripts,
-							Timestamp: completionData.Timestamp,
-						})
-
-						// 使用安全写入
-						if err := safeWriteJSON(protocol.TerminalEnvelope{
-							Type: string(protocol.TerminalServerMessageTypeCompletionData),
-							Data: responseData,
-						}); err != nil {
-							log.Printf("Error sending completion data: %v", err)
-							return
-						}
-
-						log.Printf("Sent completion data: %d history, %d scripts",
-							len(completionData.History), len(completionData.Scripts))
-					}()
-
-				}
-
-			case websocket.BinaryMessage:
-				// 二进制数据直接作为输入发送到 SSH
-				if _, err := stdin.Write(message); err != nil {
-					log.Printf("Error writing binary to stdin: %v", err)
-					closeChannel()
-					return
-				}
-			}
-		}
-	}()
-
-	// 等待会话结束
-	<-done
-
-	// 尝试发送关闭消息（如果连接已关闭则静默忽略）
-	wsConn.SetWriteDeadline(time.Now().Add(time.Second))
-	// The server historically sends explicit null; the desktop gateway omits data.
-	_ = safeWriteJSON(protocol.TerminalEnvelope{Type: string(protocol.TerminalServerMessageTypeClosed), Data: json.RawMessage("null")})
-}
-
-type terminalOperationRecord struct {
-	Actor         protocol.Actor
-	ServerID      uuid.UUID
-	ServerName    string
-	SessionID     string
-	ClientIP      string
-	ClientPort    int
-	TerminalType  string
-	StartedAt     time.Time
-	EstablishedAt *time.Time
-	FinishedAt    *time.Time
-	Status        operationrecord.Status
-	ErrorMessage  string
-}
-
-func (h *TerminalHandler) upsertTerminalOperationRecord(ctx context.Context, input terminalOperationRecord) error {
-	if h.operationRecords == nil || !input.Actor.Valid() || input.ServerID == uuid.Nil || input.SessionID == "" {
-		return errors.New("connection record identity or storage is unavailable")
-	}
-
-	detail, _ := json.Marshal(map[string]interface{}{
-		"client_ip":     input.ClientIP,
-		"client_port":   input.ClientPort,
-		"terminal_type": input.TerminalType,
-	})
-
-	var durationMs int64
-	if input.FinishedAt != nil && input.EstablishedAt != nil {
-		durationMs = max(0, input.FinishedAt.Sub(*input.EstablishedAt).Milliseconds())
-	}
-
-	now := time.Now()
-	record := &operationrecord.OperationRecord{
-		Actor:         input.Actor,
-		Type:          operationrecord.TypeConnection,
-		Action:        "ssh_session",
-		Status:        input.Status,
-		ServerID:      &input.ServerID,
-		ServerName:    input.ServerName,
-		Title:         "SSH session",
-		Resource:      input.SessionID,
-		Source:        "manual",
-		IP:            input.ClientIP,
-		StartedAt:     &input.StartedAt,
-		EstablishedAt: input.EstablishedAt,
-		FinishedAt:    input.FinishedAt,
-		DurationMs:    durationMs,
-		ErrorMessage:  input.ErrorMessage,
-		DetailJSON:    string(detail),
-		SourceTable:   "terminal_sessions",
-		SourceID:      input.SessionID,
-		CreatedAt:     input.StartedAt,
-		UpdatedAt:     now,
-		TotalCount:    1,
-	}
-
-	if input.Actor.GrantID != "" {
-		record.Source = "share"
-	}
-	if input.Status == operationrecord.StatusSuccess {
-		record.SuccessCount = 1
-	}
-	if input.Status == operationrecord.StatusFailure {
-		record.FailureCount = 1
-	}
-	return h.operationRecords.Upsert(ctx, record)
-}
-
-// sendMessage 发送消息
-func (h *TerminalHandler) sendMessage(conn *websocket.Conn, msg protocol.TerminalEnvelope) {
-	if err := conn.WriteJSON(msg); err != nil {
-		log.Printf("Error sending message: %v", err)
-	}
-}
-
-// sendOutput 发送输出
-func (h *TerminalHandler) sendOutput(conn *websocket.Conn, outputType, data string) {
-	output := protocol.TerminalOutput{
-		Type: outputType,
-		Data: data,
-	}
-	outputData, _ := json.Marshal(output)
-
-	h.sendMessage(conn, protocol.TerminalEnvelope{
-		Type: string(protocol.TerminalServerMessageTypeOutput),
-		Data: outputData,
-	})
-}
-
-// sendError 发送错误
-func (h *TerminalHandler) sendError(conn *websocket.Conn, errorCode, message string) {
-	errMsg := protocol.TerminalError{
-		Error:   errorCode,
-		Message: message,
-	}
-	errData, _ := json.Marshal(errMsg)
-
-	h.sendMessage(conn, protocol.TerminalEnvelope{
-		Type: string(protocol.TerminalServerMessageTypeError),
-		Data: errData,
-	})
-
-	time.Sleep(100 * time.Millisecond)
-	conn.Close()
+	tc.stream(result)
 }

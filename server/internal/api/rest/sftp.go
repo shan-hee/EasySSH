@@ -24,6 +24,7 @@ import (
 	"github.com/easyssh/shared/secretcrypto"
 	"github.com/easyssh/shared/sftputil"
 	"github.com/easyssh/shared/sshutil"
+	"github.com/easyssh/shared/terminalwire"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -98,32 +99,13 @@ func isSFTPCredentialRequiredError(err error) bool {
 		return true
 	}
 
-	message := strings.ToLower(err.Error())
-	return strings.Contains(message, "keyboard_interactive_required") ||
-		strings.Contains(message, "server credential is required") ||
-		strings.Contains(message, "unable to authenticate") ||
-		strings.Contains(message, "permission denied") ||
-		strings.Contains(message, "authentication failed") ||
-		strings.Contains(message, "no supported methods remain") ||
-		strings.Contains(message, "failed to decrypt password") ||
-		strings.Contains(message, "failed to decrypt private key") ||
-		strings.Contains(message, "failed to parse private key")
+	return terminalwire.CredentialIssue(err, "keyboard_interactive_required", "failed to decrypt password", "failed to decrypt private key")
 }
-
 func isSFTPPrivateKeyPassphraseError(err error) (string, bool) {
-	if err == nil {
-		return "", false
+	if code := terminalwire.PassphraseCode(err); code != "" {
+		return "sftp_" + code, true
 	}
-
-	message := strings.ToLower(err.Error())
-	switch {
-	case strings.Contains(message, "private_key_passphrase_required"):
-		return "sftp_private_key_passphrase_required", true
-	case strings.Contains(message, "private_key_passphrase_invalid"):
-		return "sftp_private_key_passphrase_invalid", true
-	default:
-		return "", false
-	}
+	return "", false
 }
 
 func classifySFTPHostKeyError(err error) (string, int, bool) {

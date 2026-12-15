@@ -9,7 +9,6 @@ import (
 	"github.com/easyssh/shared/protocol"
 	"log"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -18,6 +17,7 @@ import (
 	sshDomain "github.com/easyssh/server/internal/domain/ssh"
 	"github.com/easyssh/server/internal/domain/sshhostkey"
 	"github.com/easyssh/shared/sshutil"
+	"github.com/easyssh/shared/terminalwire"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
@@ -147,31 +147,16 @@ func classifySFTPAuthWebSocketError(err error) (string, string) {
 	}
 
 	raw := err.Error()
-	message := strings.ToLower(raw)
+
 	var hostKeyErr *sshhostkey.HostKeyVerificationError
 	switch {
 	case errors.As(err, &hostKeyErr):
 		return "sftp_host_key_changed", raw
 	case errors.Is(err, sshhostkey.ErrHostKeyRevoked):
 		return "host_key_revoked", raw
-	case strings.Contains(message, "host key verification failed"):
-		return "sftp_host_key_changed", raw
-	case strings.Contains(message, "host key trust has been revoked"):
-		return "host_key_revoked", raw
-	case strings.Contains(message, "auth_cancelled") ||
-		strings.Contains(message, "authentication cancelled"):
-		return "auth_cancelled", "Authentication cancelled"
-	case strings.Contains(message, "private_key_passphrase_required"):
-		return "sftp_private_key_passphrase_required", raw
-	case strings.Contains(message, "private_key_passphrase_invalid"):
-		return "sftp_private_key_passphrase_invalid", raw
-	case strings.Contains(message, "keyboard_interactive_required"):
-		return "keyboard_interactive_required", raw
-	case isTerminalSSHAuthError(err):
-		return "sftp_credential_required", raw
-	default:
-		return "sftp_auth_failed", raw
+
 	}
+	return terminalwire.SFTPError(err, isTerminalSSHAuthError(err))
 }
 
 func (h *SFTPAuthHandler) hostKeyCallback(ctx context.Context, scope access.Scope, conn *websocket.Conn, writeJSON func(interface{}) error) sshutil.HostKeyPolicy {
