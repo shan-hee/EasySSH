@@ -3,7 +3,12 @@ name: Build EasySSH Docker Image
 # Docker 镜像构建：
 #   - 正式发版由 release.yml (tag 触发) 调用本 workflow
 #   - workflow_dispatch 用于按已有标签紧急重建镜像
+#   - 正式发布成功后，将同一提交的镜像扫描结果同步到默认分支
 on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
   workflow_call:
     inputs:
       version:
@@ -38,7 +43,14 @@ env:
 
 jobs:
   build:
-    name: 🐳 Docker Image
+    name: ${{ github.event_name == 'workflow_run' && '同步镜像安全报告' || '🐳 Docker Image' }}
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.path == '.github/workflows/release.yml' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_sha == github.sha)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
@@ -49,13 +61,14 @@ jobs:
       actions: read
 
     steps:
-      # 始终构建标签对应的代码，保证镜像内容与版本号一致
       - name: 📥 检出代码
         uses: actions/checkout@v5
         with:
-          ref: refs/tags/v${{ inputs.version }}
+          ref: ${{ github.event_name == 'workflow_run' && github.sha || format('refs/tags/v{0}', inputs.version) }}
+          persist-credentials: false
 
       - name: Extract Docker metadata
+        if: &publishImage github.event_name != 'workflow_run'
         id: meta
         uses: docker/metadata-action@v6
         with:
@@ -65,9 +78,11 @@ jobs:
             type=raw,value=latest,enable=${{ inputs.update-latest }}
 
       - name: Setup QEMU
+        if: *publishImage
         uses: docker/setup-qemu-action@v4
 
       - name: Setup Docker Buildx
+        if: *publishImage
         uses: docker/setup-buildx-action@v4
         with:
           driver-opts: |
@@ -75,6 +90,7 @@ jobs:
             network=host
 
       - name: Login to Docker Hub
+        if: *publishImage
         uses: docker/login-action@v4
         with:
           username: shanhee
@@ -82,6 +98,7 @@ jobs:
 
       # 只按摘要推送、不打标签；扫描通过后才挂上正式标签
       - name: 🏗️ 构建并按摘要推送待扫描镜像
+        if: *publishImage
         id: build
         uses: docker/build-push-action@v7
         with:
@@ -97,11 +114,13 @@ jobs:
 
       # 第三方扫描器与推送凭据同处一个 job，必须锁定到 commit 和二进制版本
       - name: 🔧 安装 Trivy
+        if: *publishImage
         uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: ${{ env.TRIVY_VERSION }}
 
       - name: 🔍 Trivy 扫描报告
+        if: *publishImage
         env:
           IMAGE: ${{ env.DOCKER_IMAGE }}@${{ steps.build.outputs.digest }}
         run: |
@@ -109,6 +128,24 @@ jobs:
             trivy image --platform "linux/$arch" --severity CRITICAL,HIGH \
               --format sarif --output "trivy-linux-$arch.sarif" "$IMAGE"
           done
+
+      - name: 保存发布镜像报告
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-images
+          path: trivy-linux-*.sarif
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+      - name: 读取同一提交的发布镜像报告
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v8
+        with:
+          name: trivy-images
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
 
       - name: 📤 上传 amd64 报告
         uses: github/codeql-action/upload-sarif@v4
@@ -123,6 +160,7 @@ jobs:
           category: trivy-linux-arm64
 
       - name: 🚧 Trivy 安全关卡 (可修复的 CRITICAL)
+        if: *publishImage
         env:
           IMAGE: ${{ env.DOCKER_IMAGE }}@${{ steps.build.outputs.digest }}
         run: |
@@ -132,6 +170,7 @@ jobs:
           done
 
       - name: 🚀 为已扫描镜像挂上正式标签
+        if: *publishImage
         env:
           IMAGE: ${{ env.DOCKER_IMAGE }}@${{ steps.build.outputs.digest }}
           IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
