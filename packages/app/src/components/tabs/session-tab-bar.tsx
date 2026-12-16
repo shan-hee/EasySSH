@@ -499,11 +499,11 @@ export function SessionTabBar(props: SessionTabBarProps) {
     : availableProtocols[0] ?? "SFTP"
 
   const connectionActions = (
-    <div role="group" aria-label={tTerminal("connectionActions")} className="ml-1 flex shrink-0 items-center rounded-lg transition-colors hover:bg-surface-hover focus-within:bg-surface-hover">
+    <div role="group" aria-label={tTerminal("connectionActions")} className="ml-1 flex shrink-0 items-center gap-1.5">
       <Button
         variant="ghost"
         size="icon"
-        className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+        className="size-8 rounded-md text-muted-foreground hover:text-foreground"
         onClick={onNewSession}
         aria-label={tTerminal("newSshSession")}
         title={tTerminal("newSshSession")}
@@ -511,11 +511,11 @@ export function SessionTabBar(props: SessionTabBarProps) {
         <Plus className="h-4 w-4" />
       </Button>
       {availableProtocols.length > 0 && (
-        <>
+        <div className="flex items-center rounded-md bg-surface-hover">
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 w-16 rounded-lg px-2 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+            className="h-8 w-16 rounded-r-none px-2 text-xs hover:bg-surface-selected"
             onClick={activeProtocol === "SFTP" ? onNewSftpSession : activeProtocol === "noVNC" ? onNewVncSession : onNewRdpSession}
             aria-label={tTerminal(activeProtocol === "SFTP" ? "sftpPickerActionLabel" : activeProtocol === "noVNC" ? "vncTitle" : "rdpTitle")}
             title={tTerminal(activeProtocol === "SFTP" ? "sftpPickerActionLabel" : activeProtocol === "noVNC" ? "vncTitle" : "rdpTitle")}
@@ -527,14 +527,14 @@ export function SessionTabBar(props: SessionTabBarProps) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-7 rounded-lg text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+                className="h-8 w-7 rounded-l-none text-muted-foreground hover:bg-surface-selected hover:text-foreground"
                 aria-label={tTerminal("selectConnectionProtocol")}
                 title={tTerminal("selectConnectionProtocol")}
               >
                 <ChevronDown className="h-3.5 w-3.5" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="start" alignOffset={-64} sideOffset={5}>
               <DropdownMenuRadioGroup value={activeProtocol} onValueChange={(value) => {
                 const next = availableProtocols.find(protocol => protocol === value)
                 if (next) setConnectionProtocol(next)
@@ -547,7 +547,7 @@ export function SessionTabBar(props: SessionTabBarProps) {
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-        </>
+        </div>
       )}
     </div>
   )

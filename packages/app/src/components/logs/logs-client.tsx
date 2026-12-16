@@ -1,3 +1,6 @@
+import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
+import { actionLabel } from "@/components/logs/action-label"
+import { resourceLabel } from "@/lib/resource-label"
 import { ActivityLinks } from "@/components/activity/activity-links"
 
 import * as React from "react"
@@ -26,7 +29,6 @@ import { DataTable, DEFAULT_TABLE_PAGE_SIZE } from "@/components/ui/data-table"
 import { DataTableToolbar } from "@/components/ui/data-table-toolbar"
 import type { DataTableColumnMeta } from "@/components/ui/column-meta"
 import {
-  InlineStatusBadge,
   LogColumns,
   LogLoadError,
   LogPayload,
@@ -82,60 +84,6 @@ const defaultFilters = createLogFilters()
 // 单机桌面端没有多用户、来源与 IP；服务器、进度与文件统计目前只有桌面端活动记录提供。
 const webOnlyColumns = ["category", "username", "source", "ip"]
 const desktopOnlyColumns = ["server_name", "progress", "files"]
-
-function actionLabel(t: (key: string) => string, action: string) {
-  const labels: Record<string, string> = {
-    login: t("actionLogin"),
-    logout: t("actionLogout"),
-    ssh_connect: t("actionConnect"),
-    ssh_disconnect: t("actionDisconnect"),
-    sftp_upload: t("actionUpload"),
-    sftp_download: t("actionDownload"),
-    sftp_transfer: t("actionTransfer"),
-    sftp_delete: t("actionDelete"),
-    sftp_rename: t("actionRename"),
-    sftp_mkdir: t("actionMkdir"),
-    sftp_chmod: t("actionChmod"),
-    monitoring_query: t("actionMonitoringQuery"),
-    server_create: t("actionServerCreate"),
-    server_update: t("actionServerUpdate"),
-    server_delete: t("actionServerDelete"),
-    server_test: t("actionServerTest"),
-    server_reorder: t("actionServerReorder"),
-    user_create: t("actionUserCreate"),
-    user_update: t("actionUserUpdate"),
-    user_delete: t("actionUserDelete"),
-    scheduled_task_create: t("actionScheduledTaskCreate"),
-    scheduled_task_update: t("actionScheduledTaskUpdate"),
-    scheduled_task_delete: t("actionScheduledTaskDelete"),
-    scheduled_task_toggle: t("actionScheduledTaskToggle"),
-    scheduled_task_trigger: t("actionScheduledTaskTrigger"),
-    profile_update: t("actionProfileUpdate"),
-    security_update: t("actionSecurityUpdate"),
-    role_create: t("actionRoleCreate"),
-    role_update: t("actionRoleUpdate"),
-    role_delete: t("actionRoleDelete"),
-    resource_grant: t("actionResourceGrant"),
-    resource_revoke: t("actionResourceRevoke"),
-    script_create: t("actionScriptCreate"),
-    script_update: t("actionScriptUpdate"),
-    script_delete: t("actionScriptDelete"),
-    script_execute: t("actionScriptExecute"),
-    system_settings_update: t("actionSystemSettingsUpdate"),
-    security_settings_update: t("actionSecuritySettingsUpdate"),
-    notification_settings_update: t("actionNotificationSettingsUpdate"),
-    ai_config_update: t("actionAIConfigUpdate"),
-    audit_logs_cleanup: t("actionAuditLogsCleanup"),
-    connect: t("actionConnect"),
-    disconnect: t("actionDisconnect"),
-    upload: t("actionUpload"),
-    download: t("actionDownload"),
-    delete: t("actionDelete"),
-    create: t("actionCreate"),
-    update: t("actionUpdate"),
-  }
-  return typeof labels[action] === "string" ? labels[action] : action
-}
 
 function statusLabel(t: (key: string) => string, status: AuditLogStatus) {
   if (status === "success") return t("filterStatusSuccessLabel")
@@ -210,8 +158,9 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     page_size: pageSize,
     action: defaultAction,
     ...filtersToParams(appliedFilters),
+    category: desktopMode ? undefined : "audit",
     ...sort,
-  }), [appliedFilters, defaultAction, page, pageSize, sort])
+  }), [appliedFilters, desktopMode, defaultAction, page, pageSize, sort])
   const logsQuery = useQuery({
     ...auditLogsQueryOptions(queryParams, api),
     enabled: ready,
@@ -323,7 +272,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
       cell: ({ row }: { row: Row<AuditLogSummary> }) => {
         const action = row.original.action
         const label = actionLabel(t, action)
-        return <span className="block truncate font-medium" title={label === action ? action : label}>{label === action ? t("actionOther") : label}</span>
+        return <span className="block truncate font-medium" title={label === action ? action : label}>{label === action ? action.replaceAll("_", " ") || t("actionOther") : label}</span>
       },
     },
     {
@@ -333,11 +282,12 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
       minSize: 120,
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnResource")} field="resource" sort={sort} onSort={handleSort} />,
-      cell: ({ row }: { row: Row<AuditLogSummary> }) => (
-        <span className="block w-full truncate" title={row.original.resource || undefined}>
-          {row.original.resource || "-"}
-        </span>
-      ),
+      cell: ({ row }: { row: Row<AuditLogSummary> }) => {
+        const log = row.original
+        const label = resourceLabel(log.resource) || log.server_name || log.resources?.[0]?.name ||
+          serverOptions.find(option => option.value === log.server_id)?.label || log.source || "—"
+        return <span className="block w-full truncate" title={label}>{label}</span>
+      },
     },
     {
       id: "server_name",
@@ -471,19 +421,14 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
       },
     },
   ].filter((column) => !(desktopMode ? webOnlyColumns : desktopOnlyColumns).includes(column.id ?? ""))
-  }, [desktopMode, handleSort, sort, t])
+  }, [desktopMode, handleSort, serverOptions, sort, t])
 
   const filterOptions = React.useMemo(() => {
-    const typeOptions: ServerFilterOption[] = [
+    const typeOptions: ServerFilterOption[] = desktopMode ? [
       { label: t("typeConnection"), value: "connection" },
       { label: t("typeTransfer"), value: "transfer" },
       { label: t("typeExecution"), value: "execution" },
-      ...(desktopMode ? [] : [{ label: t("typeAudit"), value: "audit" }]),
-    ]
-    const categoryOptions: ServerFilterOption[] | undefined = desktopMode ? undefined : [
-      { label: t("categoryActivity"), value: "activity" },
-      { label: t("categoryAudit"), value: "audit" },
-    ]
+    ] : []
     const statusOptions: ServerFilterOption[] = [
       { label: t("statusPending"), value: "pending" },
       { label: t("statusRunning"), value: "running" },
@@ -494,7 +439,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
       { label: t("statusTimeout"), value: "timeout" },
       { label: t("filterStatusWarningLabel"), value: "warning" },
     ]
-    return { typeOptions, categoryOptions, statusOptions }
+    return { typeOptions, statusOptions }
   }, [desktopMode, t])
 
   return (
@@ -519,10 +464,10 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
         totalRows={totalRows}
         onPageChange={handlePageChange}
         onPageSizeChange={handlePageSizeChange}
-        emptyMessage={t("emptyMessage")}
+        emptyMessage={t(desktopMode ? "emptyMessage" : "auditEmpty")}
         density="standard"
         getRowId={row => row.id}
-        initialColumnVisibility={{ category: false, source: false, ip: false, details: false }}
+        initialColumnVisibility={{ category: false, source: false, ip: desktopMode, type: desktopMode, duration: desktopMode, details: false }}
         onRowClick={(log) => {
           setSelectedLogId(log.id)
           setIsDetailDialogOpen(true)
@@ -573,7 +518,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
                 {selectedLog ? <>
                   <InlineStatusBadge label={statusLabel(t, selectedLog.status)} status={selectedLog.status} />
                   <span className="font-mono text-xs [overflow-wrap:anywhere]">ID: {selectedLog.id}</span>
-                </> : <span>{t("emptyMessage")}</span>}
+                </> : <span>{t(desktopMode ? "emptyMessage" : "auditEmpty")}</span>}
               </div>
             </DialogDescription>
           </DialogHeader>
@@ -611,7 +556,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
               />
             </div>
           ) : (
-            <div className="py-10 text-center text-sm text-muted-foreground">{t("emptyMessage")}</div>
+            <div className="py-10 text-center text-sm text-muted-foreground">{t(desktopMode ? "emptyMessage" : "auditEmpty")}</div>
           )}
         </DialogContent>
       </Dialog>

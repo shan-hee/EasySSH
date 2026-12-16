@@ -141,7 +141,7 @@ export function ConnectionForm({
           <ChannelIcon provider={provider} size="md" />
           <div className="min-w-0 flex-1 text-left">
             <DialogTitle className="text-base">{connection ? t("edit") : t("create")}</DialogTitle>
-            <DialogDescription className="mt-0.5 text-xs">{t(`platformTagline.${provider}`)}</DialogDescription>
+            <DialogDescription className="sr-only">{t(`providers.${provider}`)}</DialogDescription>
           </div>
         </div>
       </DialogHeader>

@@ -2,7 +2,9 @@
 
 本轮只改前端。下文“沿用”指代码仍调用原有适配器，并非本轮已联调；未改共享契约、生成客户端、数据库或认证策略。共享页面路径相对于 `packages/app/src/`。
 
-## 唯一独立演示
+## 独立演示
+
+Web 开发服务的 `/_preview/workspace` 使用正式任务与日志组件和本地示例数据。直接访问 `/_preview/workspace?logs` 可查看分组日志。有 132 条运行记录、3 条计划、24 组父子记录。数据源与查询缓存独立，未装载正式路由或网络传输。计划开关仅修改内存，刷新后恢复。此页不含账号菜单、真实计划编辑、日志概览或在线服务。
 
 在已有的 **Web 开发环境**访问 `/_preview/console?scenario=normal`。页面标有“EasySSH / 本地演示”。这是控制台及主机交互样例，不是全站离线模式。正式路由继续使用真实数据和权限，不要在正式页面试做连接、执行或删除。
 
@@ -17,7 +19,7 @@
 
 ## 先明确宿主
 
-- **Web 所有者**：`web/src/web-entry.tsx` 按入口安装浏览器传输；导航依照 runtime 和路由能力。控制台、运行记录及计划、活动/操作日志、系统设置、Agent、MCP、分享管理按授权开放。
+- **Web 所有者**：`web/src/web-entry.tsx` 按入口安装浏览器传输；导航依照 runtime 和路由能力。控制台、运行记录及计划、审计/操作日志、系统设置、Agent、MCP、分享管理按授权开放。
 - **原生桌面本地**：`desktop/EasySSHDesktop/frontend/src/{App.tsx,adapters,shell}` 接现有本地服务。终端、AI、脚本、任务运行、活动日志、密钥、备份/保留及设备同步使用各自适配器。本地任务不是 Web 计划，不提供 Web 控制台、所有者分享管理、Agent/MCP 管理或 Web 的 RDP/VNC 配置入口。用户上下文仅适配单机视图。
 - **Web 访客 / 桌面打开 Web 分享**：`web/src/pages/share-page.tsx` 与桌面 `remote/RemoteApp.tsx` 共用 `components/sharing/access-workspace.tsx`。按授权资源、动作、暂停及到期状态开放终端、文件、预配置远程桌面、脚本、AI 或记录。访客任务禁止重试。桌面使用远程工作区传输和原生文件动作，不复用本机所有者数据，也不重复显示通用上传入口。
 
@@ -41,4 +43,12 @@
 
 ## 接入后清理
 
-在 `overview-page.tsx` 的映射层接入正式字段；若采纳连接选项，在 `server-editor.tsx` 和对应宿主的保存/恢复流程接入。删除 `console-preview.tsx`、`packages/app/package.json` 中对应子路径、`web/src/main.tsx` 的开发入口判断及两种语言 `dashboard.json` 的 `review*` 文案。保留 `web-entry.tsx` 的正式传输安装与路由初始化、共享目录和地球。无需移除模拟服务、改认证开关或清理真实记录。
+在 `overview-page.tsx` 的映射层接入正式字段。若采纳连接选项，在 `server-editor.tsx` 和对应宿主的保存/恢复流程接入。删除 `console-preview.tsx`、`workspace-preview.tsx`、`packages/app/package.json` 中对应子路径、`web/src/main.tsx` 的开发入口判断及两种语言 `dashboard.json` 的 `review*` 文案。保留 `web-entry.tsx` 的正式传输安装与路由初始化、共享目录和地球。无需移除模拟服务、改认证开关或清理真实记录。
+
+## v3 前端展示与待对接数据
+
+- **任务详情**使用与运行 ID 匹配的 `TaskBody.execution_text`（可选）作为可核对的执行原文。当前批量任务未保证返回该字段。请在权限及脱敏规则允许时单独提供，禁止从标题、摘要、参数或事件猜测原文。未提供时不显示执行内容复制按钮。
+- **日志范围**由 Web 查询传入 `category=activity` 或 `category=audit`，分别进入操作和审计列表。桌面活动日志保留宿主数据源。需确认生产事件分类覆盖账户、密钥、令牌及授权变更。审计摘要应返回可读对象、操作者和历史主机名称，原始标识放在详情。
+- **操作记录**仅在同一响应中目标齐全、运行 ID、目标 ID、动作及尝试次数都吻合时折叠目标。沿用 `task_runs` 与 `task_target_runs` 的 `runID:serverID` 关联。异常目标不得隐藏在成功摘要内。页码、总数及导出仍按原记录。跨页聚合需要服务端先分组再分页，返回独立的分组总数和目标明细。
+- **通知**优先提供结构化的服务器名称、目标数量、任务摘要与错误信息。现阶段只识别任务通知中按已知格式附加的 UUID 列表，保留错误与部分失败摘要。单目标无名称时省略标识，不虚构名称。
+- **控制台**接通探测后由宿主向 `DashboardDirectory` 传入 `showReachability`，同时在分页和地区清单提供同口径的探测值。Web 目前不启用该列，演示页提供可达、不可达及未测量样例。

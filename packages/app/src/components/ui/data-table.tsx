@@ -47,12 +47,14 @@ interface DataTableProps<TData, TValue = unknown> {
   pageSize?: number
   pageSizeOptions?: readonly number[]
   totalRows?: number
+  rangeLabel?: string
   onPageChange?: (page: number) => void
   onPageSizeChange?: (pageSize: number) => void
   emptyMessage?: string
   className?: string
   enableRowSelection?: boolean
   toolbar?: (table: ReturnType<typeof useReactTable<TData>>) => React.ReactNode
+  compactPage?: boolean
   density?: TableDensity
   onRowClick?: (row: TData) => void
   getRowClassName?: (row: TData) => string | undefined
@@ -103,12 +105,14 @@ export function DataTable<TData, TValue = unknown>({
   pageSize: pageSizeProp,
   pageSizeOptions = TABLE_PAGE_SIZE_OPTIONS,
   totalRows,
+  rangeLabel,
   onPageChange,
   onPageSizeChange,
   emptyMessage,
   className,
   enableRowSelection = false,
   toolbar,
+  compactPage = false,
   density = "standard",
   onRowClick,
   getRowClassName,
@@ -194,6 +198,7 @@ export function DataTable<TData, TValue = unknown>({
     setInputPage("")
     onPageSizeChange?.(newPageSize)
   }
+  const shortPage = compactPage && !loading && table.getRowModel().rows.length <= 8
   const effectiveEmptyMessage = emptyMessage ?? tCommon("tableEmpty")
   const visibleColumns = table.getVisibleLeafColumns()
   // An un-sized column takes spare space, but keeps its requested minimum
@@ -207,7 +212,7 @@ export function DataTable<TData, TValue = unknown>({
     // 作为纵向 flex 子项占满父容器剩余高度。只有行区域是弹性的：工具栏与分页始终完整显示，
     // 表格主体保留最小可读高度，行区域内滚动。
     <div className={cn("@container/data-table flex min-h-auto flex-1 flex-col gap-4", className)}>
-      <div className="flex min-h-80 flex-1 flex-col overflow-hidden">
+      <div className={cn("flex flex-col overflow-hidden", shortPage ? "min-h-36 shrink" : "min-h-80 flex-1")}>
         {toolbar && toolbar(table)}
 
         {/* 可滚动内容区域（单表 + 吸顶表头，避免对不齐） */}
@@ -217,7 +222,8 @@ export function DataTable<TData, TValue = unknown>({
           // basis-0 是确定的 0px（flex-1 是 0%，在自适应高度下会按整表内容计算），
           // 外层容器据此只把工具栏和分页计入内容高度，行再多也不会把页面撑高。
           className={cn(
-            "relative min-h-36 grow basis-0 bg-table scrollbar-custom [scrollbar-gutter:stable]",
+            "relative min-h-36 bg-table scrollbar-custom [scrollbar-gutter:stable]",
+            shortPage ? "shrink" : "grow basis-0",
             loading ? "overflow-hidden" : "overflow-auto",
           )}
         >
@@ -334,7 +340,7 @@ export function DataTable<TData, TValue = unknown>({
       <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <div>
-            {tCommon("tableRange", {
+            {rangeLabel ?? tCommon("tableRange", {
               from: Math.min((currentPage - 1) * pageSize + 1, totalItems),
               to: Math.min(currentPage * pageSize, totalItems),
               total: totalItems,

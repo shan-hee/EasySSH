@@ -1,3 +1,7 @@
+import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
+import { actionLabel } from "@/components/logs/action-label"
+import { cn } from "@/lib/utils"
+import { resourceLabel } from "@/lib/resource-label"
 import { ActivityLinks } from "@/components/activity/activity-links"
 import { ActivityOverview } from "@/components/activity/activity-overview"
 import * as React from "react"
@@ -37,7 +41,6 @@ import {
 import { serversApi } from "@/lib/api/servers"
 import { useAuthReady } from "@/hooks/use-auth-ready"
 import {
-  InlineStatusBadge,
   LogColumns,
   LogLoadError,
   LogPayload,
@@ -67,7 +70,7 @@ import {
 } from "@/components/logs/log-table-parts"
 import { operationRecordsQueryOptions } from "@/lib/dashboard-query-options"
 import { queryKeys } from "@/lib/query-keys"
-import { operationRecordDetailPreview } from "@/pages/dashboard/operation-record-utils"
+import { groupTargetResults, operationRecordDetailPreview } from "@/pages/dashboard/operation-record-utils"
 import { PageLoading } from "@/components/page-loading"
 
 function createDefaultFilters(type?: OperationRecordType): LogFilterValues {
@@ -75,7 +78,19 @@ function createDefaultFilters(type?: OperationRecordType): LogFilterValues {
 }
 
 function isOperationRecordType(value: string | null): value is OperationRecordType {
-  return value === "connection" || value === "transfer" || value === "execution" || value === "audit"
+  return value === "connection" || value === "transfer" || value === "execution"
+}
+
+function sourceLabel(source: string, t: (key: string) => string) {
+  switch (source?.toLowerCase()) {
+    case "scheduled":
+    case "schedule": return t("scheduledSource")
+    case "manual": return t("manualSource")
+    case "mcp": return "MCP"
+    case "api": return "API"
+    case "ssh": return "SSH"
+    default: return source || "—"
+  }
 }
 
 function typeIcon(type: OperationRecordType) {
@@ -83,65 +98,6 @@ function typeIcon(type: OperationRecordType) {
   if (type === "transfer") return Upload
   if (type === "audit") return FileText
   return Rocket
-}
-
-function actionLabel(t: (key: string) => string, action: string) {
-  const labels: Record<string, string> = {
-    login: t("actionLogin"),
-    logout: t("actionLogout"),
-    ssh_connect: t("actionConnect"),
-    ssh_disconnect: t("actionDisconnect"),
-    ssh_session: t("actionSshSession"),
-    sftp_upload: t("actionUpload"),
-    sftp_download: t("actionDownload"),
-    sftp_transfer: t("actionTransfer"),
-    sftp_delete: t("actionDelete"),
-    sftp_rename: t("actionRename"),
-    sftp_mkdir: t("actionMkdir"),
-    sftp_chmod: t("actionChmod"),
-    upload: t("actionUpload"),
-    download: t("actionDownload"),
-    batch_download: t("actionBatchDownload"),
-    transfer: t("actionTransfer"),
-    monitoring_query: t("actionMonitoringQuery"),
-    task_execute: t("actionTaskExecute"),
-    server_create: t("actionServerCreate"),
-    server_update: t("actionServerUpdate"),
-    server_delete: t("actionServerDelete"),
-    server_test: t("actionServerTest"),
-    server_reorder: t("actionServerReorder"),
-    user_create: t("actionUserCreate"),
-    user_update: t("actionUserUpdate"),
-    user_delete: t("actionUserDelete"),
-    scheduled_task_create: t("actionScheduledTaskCreate"),
-    scheduled_task_update: t("actionScheduledTaskUpdate"),
-    scheduled_task_delete: t("actionScheduledTaskDelete"),
-    scheduled_task_toggle: t("actionScheduledTaskToggle"),
-    scheduled_task_trigger: t("actionScheduledTaskTrigger"),
-    profile_update: t("actionProfileUpdate"),
-    security_update: t("actionSecurityUpdate"),
-    role_create: t("actionRoleCreate"),
-    role_update: t("actionRoleUpdate"),
-    role_delete: t("actionRoleDelete"),
-    resource_grant: t("actionResourceGrant"),
-    resource_revoke: t("actionResourceRevoke"),
-    script_create: t("actionScriptCreate"),
-    script_update: t("actionScriptUpdate"),
-    script_delete: t("actionScriptDelete"),
-    script_execute: t("actionScriptExecute"),
-    system_settings_update: t("actionSystemSettingsUpdate"),
-    security_settings_update: t("actionSecuritySettingsUpdate"),
-    notification_settings_update: t("actionNotificationSettingsUpdate"),
-    ai_config_update: t("actionAIConfigUpdate"),
-    token_create: t("actionTokenCreate"),
-    token_reveal: t("actionTokenReveal"),
-    token_rotate: t("actionTokenRotate"),
-    token_revoke: t("actionTokenRevoke"),
-    create: t("actionCreate"),
-    update: t("actionUpdate"),
-    delete: t("actionDelete"),
-  }
-  return typeof labels[action] === "string" ? labels[action] : action
 }
 
 function filtersToParams(filters: LogFilterValues): Pick<OperationRecordListParams, "type" | "category" | "status" | "server_id" | "source" | "ip" | "keyword" | "start_date" | "end_date"> {
@@ -164,12 +120,16 @@ export default function OperationLogsPage() {
   return (
     <>
       <PageHeader title={t("pageTitle")} />
-      <OperationLogsContent />
+      <OperationLogsContent api={operationRecordsApi} servers={serversApi} overview={server => <ActivityOverview server={server} />} />
     </>
   )
 }
 
-function OperationLogsContent() {
+export function OperationLogsContent({ api, servers, overview }: {
+  api: Pick<typeof operationRecordsApi, "list" | "getById">
+  servers: Pick<typeof serversApi, "list">
+  overview?: (server: { id: string; name: string } | null) => React.ReactNode
+}) {
   const { t } = useTranslation("operationLogs")
   const { locale, timeZone } = useLogClock()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -208,7 +168,7 @@ function OperationLogsContent() {
     unknown: t("statusUnknown"),
   }), [t])
 
-  const { options: serverOptions, error: serverError, retry: retryServers } = useLogServerOptions(serversApi, ready)
+  const { options: serverOptions, error: serverError, retry: retryServers } = useLogServerOptions(servers, ready)
   const filteredServer = React.useMemo(() => {
     const id = appliedFilters.server_id
     if (!id) return null
@@ -219,10 +179,11 @@ function OperationLogsContent() {
     page,
     page_size: pageSize,
     ...filtersToParams(appliedFilters),
+    category: "activity",
     ...sort,
   }), [appliedFilters, page, pageSize, sort])
   const recordsQuery = useQuery({
-    ...operationRecordsQueryOptions(queryParams),
+    ...operationRecordsQueryOptions(queryParams, api),
     enabled: ready,
     placeholderData: undefined,
     refetchInterval: (query) => {
@@ -236,7 +197,7 @@ function OperationLogsContent() {
     queryKey: queryKeys.logs.operationDetail(selectedId ?? "none"),
     queryFn: () => {
       if (!selectedId) throw new Error(t("detailLoadFailed"))
-      return operationRecordsApi.getById(selectedId)
+      return api.getById(selectedId)
     },
     enabled: ready && isDetailDialogOpen && selectedId !== null,
     staleTime: 0,
@@ -249,6 +210,7 @@ function OperationLogsContent() {
     () => recordsQuery.data?.records ?? [],
     [recordsQuery.data?.records],
   )
+  const { rows, targets } = React.useMemo(() => groupTargetResults(records), [records])
   const totalPages = Math.max(1, recordsQuery.data?.total_pages ?? 1)
   const totalRows = recordsQuery.data?.total ?? 0
   const loading = recordsQuery.isPending
@@ -324,7 +286,7 @@ function OperationLogsContent() {
     {
       id: "status",
       accessorKey: "status",
-      size: 130,
+      size: 114,
       minSize: 110,
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnStatus")} field="status" sort={sort} onSort={handleSort} />,
@@ -332,7 +294,9 @@ function OperationLogsContent() {
         const retries = Math.max(0, (row.original.attempt ?? 1) - 1)
         return (
           <LogStatusCell
-            label={statusLabels[row.original.status] ?? statusLabels.unknown}
+            label={row.original.status === "running" && row.original.progress > 0
+              ? statusLabels.running + " " + row.original.progress + "%"
+              : statusLabels[row.original.status] ?? statusLabels.unknown}
             status={row.original.status}
             retries={retries}
             retryLabel={t("retryCount", { count: retries })}
@@ -351,15 +315,18 @@ function OperationLogsContent() {
         const record = row.original
         const TypeIcon = typeIcon(record.type)
         const mappedAction = actionLabel(t, record.action)
-        const label = record.title?.trim() || (mappedAction === record.action ? t("actionOther") : mappedAction)
-        const resource = record.resource?.trim()
+        const name = resourceLabel(record.title)
+        const label = mappedAction !== record.action ? mappedAction : (name !== record.action && name) || record.action.replaceAll("_", " ") || t("actionOther")
+        const subtitle = name && name !== "SSH session" && name !== record.action ? name.replace(/^MCP:\s+/, "") : resourceLabel(record.resource)
+        const resource = record.source_table === "task_target_runs" ? t("hostResult")
+          : subtitle && ![label, record.action, record.server_name].includes(subtitle) ? subtitle : ""
         return (
           <div className="flex w-full min-w-0 items-center gap-2">
             <TypeIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
               <div className="truncate font-medium" title={label}>{label}</div>
-              {resource && ![label, record.server_name?.trim()].includes(resource) && (
-                <div className="mt-0.5 truncate text-xs text-muted-foreground" title={resource}>{resource}</div>
+              {resource && (
+                <div className={cn("mt-0.5 truncate text-xs text-muted-foreground", record.action === "command" && "font-mono")} title={resource}>{resource}</div>
               )}
             </div>
           </div>
@@ -369,15 +336,18 @@ function OperationLogsContent() {
     {
       id: "server_name",
       accessorKey: "server_name",
-      size: 160,
+      size: 146,
       minSize: 130,
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnServer")} field="server_name" sort={sort} onSort={handleSort} />,
-      cell: ({ row }) => (
-        <span className="block w-full truncate" title={row.original.server_name || undefined}>
-          {row.original.server_name || "-"}
-        </span>
-      ),
+      cell: ({ row }) => {
+        const { resources, server_name } = row.original
+        const children = targets.get(row.original.id)
+        const count = resources?.length || children?.length || 0
+        const label = count > 1 ? t("hostCount", { count })
+          : resources?.[0]?.name || server_name || children?.[0]?.server_name || "—"
+        return <span className="block w-full truncate" title={label}>{label}</span>
+      },
     },
     {
       id: "username",
@@ -422,11 +392,11 @@ function OperationLogsContent() {
     {
       id: "source",
       accessorKey: "source",
-      size: 128,
+      size: 104,
       minSize: 80,
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnSource")} field="source" sort={sort} onSort={handleSort} />,
-      cell: ({ row }) => <span className="block truncate text-xs text-muted-foreground" title={row.original.source || undefined}>{row.original.source || "—"}</span>,
+      cell: ({ row }) => <span className="block truncate text-xs text-muted-foreground" title={row.original.source || undefined}>{sourceLabel(row.original.source, t)}</span>,
     },
     {
       id: "ip",
@@ -440,7 +410,7 @@ function OperationLogsContent() {
     {
       id: "progress",
       accessorKey: "progress",
-      size: 150,
+      size: 130,
       minSize: 130,
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnProgress")} field="progress" sort={sort} onSort={handleSort} />,
@@ -477,7 +447,7 @@ function OperationLogsContent() {
       meta: meta({ align: "left" }),
       header: t("columnResult"),
       cell: ({ row }) => {
-        const result = row.original.error_message || row.original.resource || row.original.source || "-"
+        const result = row.original.error_message || resourceLabel(row.original.resource) || sourceLabel(row.original.source, t)
         return (
           <span className="block w-full truncate text-muted-foreground" title={result === "-" ? undefined : result}>
             {result}
@@ -485,29 +455,24 @@ function OperationLogsContent() {
         )
       },
     },
-  ]}, [categoryLabels, handleSort, sort, statusLabels, t, typeLabels])
+  ]}, [categoryLabels, handleSort, sort, statusLabels, t, targets, typeLabels])
 
   const filterOptions = React.useMemo(() => {
     const typeOptions: ServerFilterOption[] = [
       { label: t("typeConnection"), value: "connection" },
       { label: t("typeTransfer"), value: "transfer" },
       { label: t("typeExecution"), value: "execution" },
-      { label: t("typeAudit"), value: "audit" },
-    ]
-    const categoryOptions: ServerFilterOption[] = [
-      { label: t("categoryActivity"), value: "activity" },
-      { label: t("categoryAudit"), value: "audit" },
     ]
     const statusOptions: ServerFilterOption[] = (
       ["pending", "running", "success", "failure", "partial", "canceled", "timeout", "warning"] as const
     ).map((value) => ({ label: statusLabels[value], value }))
-    return { typeOptions, categoryOptions, statusOptions }
+    return { typeOptions, statusOptions }
   }, [statusLabels, t])
 
   return (
     // 内容画布填满可视高度，剩余高度交给表格行区域；固定部分本身放不下时才由外层页面滚动。
     <DashboardPageContent className="min-h-auto gap-3 sm:gap-4">
-      <ActivityOverview server={filteredServer} />
+      {overview?.(filteredServer)}
       {serverError && (
         <LogLoadError message={t("serverOptionsFailed")} retry={() => void retryServers()} pending={false} />
       )}
@@ -517,19 +482,20 @@ function OperationLogsContent() {
       )}
 
       <DataTable
-        data={records}
+        data={rows}
         columns={recordColumns}
         loading={loading && records.length === 0}
         currentPage={page}
         pageCount={totalPages}
         pageSize={pageSize}
         totalRows={totalRows}
+        rangeLabel={targets.size ? t("groupedRange", { rows: rows.length, total: totalRows }) : undefined}
         onPageChange={handlePageChange}
         onPageSizeChange={handlePageSizeChange}
         emptyMessage={t("empty")}
         density="standard"
         getRowId={row => row.id}
-        initialColumnVisibility={{ category: false, source: false, ip: false, result: false }}
+        initialColumnVisibility={{ category: false, username: false, type: false, source: true, ip: false, result: false, files: false, progress: false }}
         onRowClick={(record) => {
           setSelectedId(record.id)
           setIsDetailDialogOpen(true)
@@ -573,7 +539,8 @@ function OperationLogsContent() {
       }}>
         <DialogContent dismissOnEscape className="flex max-h-[90dvh] min-w-0 flex-col sm:max-w-3xl">
           <DialogHeader className="shrink-0">
-            <DialogTitle className="line-clamp-2 [overflow-wrap:anywhere]">{selectedRecord?.title?.trim() || t("detailTitle")}</DialogTitle>
+            <DialogTitle className="line-clamp-2 [overflow-wrap:anywhere]">{selectedRecord ? (selectedRecord.action === "ssh_session" || selectedRecord.action === "command"
+              ? actionLabel(t, selectedRecord.action) : resourceLabel(selectedRecord.title) || actionLabel(t, selectedRecord.action)) : t("detailTitle")}</DialogTitle>
             <DialogDescription asChild>
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                 {selectedRecord ? <>
@@ -589,6 +556,10 @@ function OperationLogsContent() {
           )}
           {selectedRecord ? (
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2 scrollbar-custom [scrollbar-gutter:stable]">
+              {selectedRecord.source_table === "task_target_runs" && Array.from(targets).map(([id, children]) =>
+                children.some(child => child.id === selectedRecord.id)
+                  ? <Button key={id} variant="ghost" size="sm" onClick={() => setSelectedId(id)}>← {t("actionRun")}</Button>
+                  : null)}
               <ActivityLinks sourceTable={selectedRecord.source_table} sourceId={selectedRecord.source_id} resources={selectedRecord.resources} />
               <div className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                 <LogDetailItem label={t("columnTime")} value={<LogTimestamp value={selectedRecord.created_at} inline />} />
@@ -597,7 +568,7 @@ function OperationLogsContent() {
                 <LogDetailItem label={t("columnAction")} value={actionLabel(t, selectedRecord.action)} />
                 {selectedRecord.username && <LogDetailItem label={t("columnUser")} value={selectedRecord.username} />}
                 {selectedRecord.server_name && <LogDetailItem label={t("columnServer")} value={selectedRecord.server_name} />}
-                {selectedRecord.source && <LogDetailItem label={t("columnSource")} value={selectedRecord.source} />}
+                {selectedRecord.source && <LogDetailItem label={t("columnSource")} value={sourceLabel(selectedRecord.source, t)} />}
                 {selectedRecord.ip && <LogDetailItem label={t("columnIp")} value={selectedRecord.ip} />}
                 <LogDetailItem label={t("columnDuration")} value={formatLogDuration(selectedRecord.duration_ms)} />
                 {selectedRecord.started_at && selectedRecord.started_at !== selectedRecord.created_at && <LogDetailItem label={t("detailStartedAt")} value={<LogTimestamp value={selectedRecord.started_at} inline />} />}
@@ -608,8 +579,23 @@ function OperationLogsContent() {
                     : formatLogBytes(selectedRecord.bytes_processed)} />
                 )}
               </div>
+              {selectedRecord.error_message && <p className="text-sm text-negative">{selectedRecord.error_message}</p>}
+              {targets.has(selectedRecord.id) && (
+                <section className="space-y-1">
+                  <h3 className="text-sm font-medium">{t("targetResults")}</h3>
+                  {targets.get(selectedRecord.id)?.map(target => (
+                    <button key={target.id} type="button" onClick={() => setSelectedId(target.id)}
+                      className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-surface-hover">
+                      <span className="min-w-0 flex-1 truncate">{target.server_name || t("hostResult")}</span>
+                      <span className="tabular-nums text-xs text-muted-foreground">{formatLogDuration(target.duration_ms)}</span>
+                      <InlineStatusBadge status={target.status} label={statusLabels[target.status] ?? statusLabels.unknown} />
+                    </button>
+                  ))}
+                </section>
+              )}
               <LogPayload
                 key={selectedId ?? "none"}
+                rawValue={selectedRecord.detail_json || undefined}
                 title={t(`detailPreview${selectedRecord.type.charAt(0).toUpperCase()}${selectedRecord.type.slice(1)}`)}
                 value={detailPreviewValue}
                 loading={detailQuery.isPending}

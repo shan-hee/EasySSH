@@ -1,9 +1,11 @@
-import { useId, useMemo, useRef, useState, type ReactNode } from "react"
-import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, Search, Terminal, X } from "lucide-react"
+import { toast } from "sonner"
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
+import { useId, useMemo, useState, type ReactNode } from "react"
+import { ArrowRight, Check, Copy, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, Terminal, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { getServerIdentity } from "@/lib/server-utils"
 import { cn } from "@/lib/utils"
 import type { DashboardOverview, OverviewRegionServer } from "@/lib/api/dashboard"
@@ -57,6 +59,7 @@ export function matchesDirectorySearch(server: DirectoryServer, query: string) {
 
 interface DirectoryProps {
   overview?: DashboardOverview
+  showReachability?: boolean
   inventory: DirectoryServer[]
   total: number
   filter: ReturnType<typeof useDirectoryFilter>
@@ -71,41 +74,39 @@ interface DirectoryProps {
   hostActions?: (id: string) => ReactNode
 }
 
-function DirectoryRow({ server, onConnect, hostActions }: { server: DirectoryServer } & Pick<DirectoryProps, "onConnect" | "hostActions">) {
+function DirectoryRow({ server, onConnect, hostActions, showReachability }: { server: DirectoryServer } & Pick<DirectoryProps, "onConnect" | "hostActions" | "showReachability">) {
   const { t, i18n } = useTranslation("dashboard")
   const [expanded, setExpanded] = useState(false)
+  const { isCopied, copyToClipboard } = useCopyToClipboard({ copiedDuration: 1500 })
   const detailId = useId()
   const { label: title, address: target, hasDistinctName } = getServerIdentity(server)
   const last = server.lastConnected ? new Date(server.lastConnected) : null
   const lastSeen = last && Number.isFinite(last.getTime()) ? last.toLocaleString(i18n.language) : undefined
   const details = [[t("group"), server.group?.trim()], [t("region"), server.region?.trim()], [t("lastConnected"), lastSeen]]
-  const hasMetadata = hasDistinctName || details.some(([, value]) => Boolean(value))
-  const canExpand = hasMetadata || target.length > 26 || Boolean(hostActions)
   const status = server.connected === true ? "statusConnected" : server.connected === false ? "statusDisconnected" : "unknown"
   const reachability = server.reachability ?? "unmeasured"
   return (
     <li className="console-host-row min-w-0" data-open={expanded || undefined}>
       <div className="console-host">
-        {canExpand ? (
-          <button className="flex min-w-0 items-center gap-2 rounded-md py-2.5 text-left"
-            onClick={() => setExpanded(value => !value)} aria-expanded={expanded}
-            aria-controls={expanded && (hasMetadata || hostActions) ? detailId : undefined} type="button">
-            <ChevronDown aria-hidden="true" className={cn("size-3.5 shrink-0 text-muted-foreground", !expanded && "-rotate-90")} />
-            <span className="min-w-0">
-              <span className={cn("block font-medium", expanded && !hasDistinctName ? "select-text [overflow-wrap:anywhere]" : "truncate", !hasDistinctName && "font-mono text-[13px]")} title={title}>{title}</span>
-              {hasDistinctName && !expanded && <span className="mt-0.5 block truncate font-mono text-xs text-muted-foreground" title={target}>{target}</span>}
-            </span>
-          </button>
-        ) : <span className="min-w-0 truncate py-2.5 pl-[1.375rem] font-mono text-[13px] font-medium" title={title}>{title}</span>}
+        <button className="flex min-w-0 items-center gap-2 rounded-md py-2.5 text-left"
+          onClick={() => setExpanded(value => !value)} aria-expanded={expanded}
+          aria-controls={expanded ? detailId : undefined} type="button">
+          <ChevronDown aria-hidden="true" className={cn("size-3.5 shrink-0 text-muted-foreground", !expanded && "-rotate-90")} />
+          <span className="min-w-0">
+            <span className={cn("block font-medium", expanded && !hasDistinctName ? "select-text [overflow-wrap:anywhere]" : "truncate", !hasDistinctName && "font-mono text-[13px]")} title={title}>{title}</span>
+            {hasDistinctName && <span className={cn("mt-0.5 block font-mono text-xs text-muted-foreground", expanded ? "select-text [overflow-wrap:anywhere]" : "truncate")} title={target}>{target}</span>}
+          </span>
+        </button>
         <div className="console-signals">
-          <span className={cn("console-signal", reachability === "unreachable" ? "text-negative" : reachability === "reachable" ? "text-positive" : "text-muted-foreground")} title={t(reachability)}>
+          {showReachability && <span className={cn("console-signal", reachability === "unreachable" ? "text-negative" : reachability === "reachable" ? "text-positive" : "text-muted-foreground")} title={t(reachability)}>
             <span className="sr-only">{t("reachability")}: {t(reachability)}</span>
             <span aria-hidden="true" className="console-inline-label">{t("reachability")} · </span>
             {reachability === "unmeasured" ? <span aria-hidden="true">—</span> : <span aria-hidden="true">{t(reachability)}</span>}
-          </span>
+          </span>}
           <span className={cn("console-signal", server.connected ? "text-positive" : "text-muted-foreground")} title={t(status)}>
             <span className="sr-only">SSH: {t(status)}</span>
             <span aria-hidden="true" className="console-inline-label">SSH · </span>
+            {server.connected && <span aria-hidden="true" className="mr-1.5 inline-block size-1.5 rounded-full bg-current align-middle" />}
             <span aria-hidden="true">{status === "unknown" ? "—" : t(status)}</span>
           </span>
         </div>
@@ -115,20 +116,20 @@ function DirectoryRow({ server, onConnect, hostActions }: { server: DirectorySer
           </Button>
         )}
       </div>
-      {expanded && (hasMetadata || hostActions) && (
+      {expanded && (
         <div id={detailId} className="console-host-detail">
-          {hasMetadata && <dl className="grid gap-3 text-xs sm:grid-cols-2">
-            {hasDistinctName && <div className="min-w-0 sm:col-span-2">
-              <dt className="text-muted-foreground">{t("address")}</dt>
-              <dd className="mt-0.5 select-text font-mono tabular-nums [overflow-wrap:anywhere]">{target}</dd>
-            </div>}
+          <dl className="flex min-w-0 flex-1 flex-wrap gap-x-5 gap-y-2 text-xs">
             {details.map(([label, value]) => value ? (
               <div key={label} className="min-w-0">
                 <dt className="text-muted-foreground">{label}</dt>
                 <dd className="mt-0.5 select-text tabular-nums [overflow-wrap:anywhere]">{value}</dd>
               </div>
             ) : null)}
-          </dl>}
+          </dl>
+          <Button size="sm" variant="ghost" className="text-xs text-muted-foreground"
+            onClick={() => void copyToClipboard(target).catch(() => toast.error(t("addressCopyFailed")))}>
+            {isCopied ? <Check /> : <Copy />}{t("copyAddress")}
+          </Button>
           {hostActions?.(server.id)}
         </div>
       )}
@@ -138,16 +139,20 @@ function DirectoryRow({ server, onConnect, hostActions }: { server: DirectorySer
 
 export function DashboardDirectory({
   overview, inventory, total, sessions, filter, actions, loading, refreshing, failed,
-  onRefresh, onResume, onConnect, hostActions,
+  onRefresh, onResume, onConnect, hostActions, showReachability = false,
 }: DirectoryProps) {
   const { t, i18n } = useTranslation("dashboard")
   const { t: common } = useTranslation("common")
   const { query, page, country, search, selectRegion, setPage } = filter
-  const searchRef = useRef<HTMLInputElement>(null)
   const number = (value?: number) => value == null ? "—" : value.toLocaleString(i18n.language)
+  const names = useMemo(() => new Intl.DisplayNames(i18n.language, { type: "region", fallback: "none" }), [i18n.language])
   const regions = useMemo(() => (overview?.distribution ?? [])
     .filter(item => item.country_code.trim() && item.country_code.trim().toUpperCase() !== "LAN" && item.count > 0)
-    .sort((a, b) => b.count - a.count || a.country_code.localeCompare(b.country_code)), [overview])
+    .map(item => {
+      const code = item.country_code.trim().toUpperCase()
+      return /^[A-Z]{2}$/.test(code) ? { ...item, region: names.of(code) ?? item.region } : item
+    })
+    .sort((a, b) => b.count - a.count || a.country_code.localeCompare(b.country_code)), [names, overview])
   const region = regions.find(item => item.country_code === country)
   const regionalHosts = useMemo(() => !country ? undefined : (region?.servers ?? [])
     .map(server => ({ ...server, region: region?.region }))
@@ -222,29 +227,23 @@ export function DashboardDirectory({
                   <span className="max-w-40 truncate">{region?.region || country}</span><X />
                 </Button>
               )}
-              <div className="relative ml-auto flex min-w-0 flex-1 basis-44 items-center sm:max-w-80">
-                <Search className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground" />
-                <Input
-                  ref={searchRef}
-                  className="h-9 pr-9 pl-8"
-                  aria-label={t("findHost")}
-                  value={query}
-                  onChange={event => search(event.target.value)}
-                  placeholder={t("findHost")}
-                  onKeyDown={event => {
-                    if (event.key === "Escape" && !event.nativeEvent.isComposing) {
-                      if (query) search("")
-                      else selectRegion(null)
-                    }
-                  }}
-                />
-                {query && <Button size="icon-sm" variant="ghost" className="absolute right-0.5" aria-label={common("clearSearch")} title={common("clearSearch")} onClick={() => { search(""); searchRef.current?.focus({ preventScroll: true }) }}><X /></Button>}
-              </div>
+              <SearchInput className="ml-auto h-9 flex-1 basis-44 sm:max-w-80"
+                aria-label={t("findHost")} placeholder={t("findHost")} value={query}
+                onChange={event => search(event.target.value)}
+                clearAction={{ label: common("clearSearch"), onClear: () => search("") }}
+                onKeyDown={event => {
+                  if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+                    event.preventDefault()
+                    if (query) search("")
+                    else selectRegion(null)
+                  }
+                }}
+              />
             </div>
-            <div className="console-inventory" data-connect={onConnect ? "true" : undefined}>
+            <div className="console-inventory" data-probe={showReachability || undefined} data-connect={onConnect ? "true" : undefined}>
               <div className="console-host console-heading" aria-hidden="true">
                 <span className="console-host-heading">{t("host")}</span>
-                <div className="console-signals"><span>{t("reachability")}</span><span>SSH</span></div>
+                <div className="console-signals">{showReachability && <span>{t("reachability")}</span>}<span>SSH</span></div>
               </div>
               <ul aria-busy={pending} className="min-w-0">
                 {pending ? (
@@ -268,10 +267,11 @@ export function DashboardDirectory({
                     key={host.id}
                     server={{
                       ...host,
-                      region: host.region || snapshot.get(host.id)?.region,
+                      region: snapshot.get(host.id)?.region || host.region,
                       connected: local.has(host.id) ? true : (host.connected ?? snapshot.get(host.id)?.connected),
                     }}
                     onConnect={onConnect}
+                    showReachability={showReachability}
                     hostActions={hostActions}
                   />
                 ))}

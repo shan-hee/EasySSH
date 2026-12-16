@@ -33,6 +33,13 @@
   margin-block-start: clamp(1.75rem, 2.9vw, 2.25rem);
 }
 
+@media (min-width: 64rem) {
+  .console-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) clamp(16rem, 25vw, 21rem);
+    column-gap: clamp(1.5rem, 2.8vw, 2.75rem);
+  }
+}
+
 .console-section-toolbar {
   display: flex;
   min-height: 2.25rem;
@@ -61,9 +68,11 @@
 .console-host-row > .console-host:is(:hover, :focus-within) { background: var(--surface-hover); }
 .console-host-row[data-open="true"] > .console-host { background: var(--surface-selected); }
 .console-host-detail {
-  display: grid;
-  gap: .75rem;
-  padding: .75rem .5rem 1rem 1.625rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  padding: .625rem .25rem .75rem 1.625rem;
 }
 
 .console-host {
@@ -76,6 +85,8 @@
 }
 
 @container (min-width: 29.01rem) {
+  .console-inventory:not([data-probe]) .console-host { grid-template-columns: minmax(0, 1fr) clamp(7rem, 24%, 12rem) 6rem; }
+  .console-inventory:not([data-probe]) .console-signals { grid-template-columns: 1fr; }
   .console-inventory:not([data-connect]) .console-host { grid-template-columns: minmax(0, 1fr) minmax(10rem, 37%); }
 }
 
@@ -113,6 +124,8 @@
   align-items: center;
   gap: .375rem;
 }
+
+.console-regions { margin-inline: -.375rem; }
 
 .console-region-row {
   display: grid;

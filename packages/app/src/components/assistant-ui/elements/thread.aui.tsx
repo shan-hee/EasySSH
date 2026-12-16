@@ -308,6 +308,7 @@ const AssistantMessage: FC = () => {
     <MessagePrimitive.Root
       data-slot="aui_assistant-message-root"
       data-role="assistant"
+      data-history={!isLast || undefined}
       className="relative min-w-0 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
     >
       <div
@@ -603,12 +604,14 @@ const UserImagePart: ImageMessagePartComponent = (part) => (
 )
 
 const UserMessage: FC = () => {
+  const isLast = useAuiState((s) => s.message.isLast)
   const { UserText } = useContext(ThreadComponentsContext)
   return (
     <MessagePrimitive.Root
       data-slot="aui_user-message-root"
       className="grid min-w-0 auto-rows-auto grid-cols-[minmax(1rem,1fr)_minmax(0,auto)] content-start gap-y-2 @min-[36rem]/thread:grid-cols-[minmax(16%,1fr)_minmax(0,auto)] [contain-intrinsic-size:auto_200px] [content-visibility:auto] [&:where(>*)]:col-start-2"
       data-role="user"
+      data-history={!isLast || undefined}
     >
       <UserMessageAttachments />
 

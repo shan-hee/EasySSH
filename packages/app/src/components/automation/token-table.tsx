@@ -2,7 +2,6 @@ import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import {
-  Search,
   Eye,
   MoreHorizontal,
   Pencil,
@@ -11,7 +10,7 @@ import {
   Trash2,
 } from "lucide-react"
 import { toast } from "sonner"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import {
@@ -24,7 +23,7 @@ import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { automationApi, type AccessToken } from "@/lib/api/automation"
 import { getErrorMessage } from "@/lib/error-utils"
 import { queryKeys } from "@/lib/query-keys"
-import { cn } from "@/lib/utils"
+import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
 import { LogTimestamp } from "@/components/logs/log-table-parts"
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
@@ -102,11 +101,8 @@ export function TokenTable({
     <div className="@container/tokens space-y-3">
       {confirmDialog}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 flex-1 basis-52 sm:max-w-xs">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" className="pl-9" value={query} onChange={event => setQuery(event.target.value)}
-            aria-label={t("tokenSearch")} placeholder={t("tokenSearch")} />
-        </div>
+        <SearchInput className="h-9 flex-1 basis-52 sm:max-w-xs" value={query} onChange={event => setQuery(event.target.value)}
+          aria-label={t("tokenSearch")} placeholder={t("tokenSearch")} />
         <Select value={filter} onValueChange={setFilter}>
           <SelectTrigger aria-label={t("columns.status")}><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -132,9 +128,8 @@ export function TokenTable({
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="max-w-full truncate text-sm font-medium" title={token.name}>{token.name}</h3>
-                  <span className={cn("text-xs", !token.active ? "text-muted-foreground" : soon ? "text-caution" : "text-positive")}>
-                    {token.active ? soon ? t("expiringSoon") : t("status.active") : token.revoked_at ? t("status.revoked") : t("status.inactive")}
-                  </span>
+                  <InlineStatusBadge status={!token.active ? "inactive" : soon ? "warning" : "success"}
+                    label={token.active ? soon ? t("expiringSoon") : t("status.active") : token.revoked_at ? t("status.revoked") : t("status.inactive")} />
                 </div>
                 {token.grant_name && token.grant_name !== token.name && (
                   <p className="truncate text-xs text-muted-foreground" title={token.grant_name}>{token.grant_name}</p>

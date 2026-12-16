@@ -1,4 +1,5 @@
 {
+  "allStatuses": "全部状态",
   "botAddressUnavailable": "暂时没有可用的机器人地址。",
   "title": "Agent 接入",
   "create": "添加接入",
@@ -9,8 +10,8 @@
   "empty": "把 Agent 带到聊天工具",
   "emptyHelp": "连接 Telegram 机器人或飞书应用，选择允许访问的服务器。之后有人给机器人发消息，在这里点一下批准即可开始使用。",
   "setupHelp": {
-    "telegram": "使用 Telegram Bot API 长轮询接收私聊消息，无需公网回调地址。服务端需要能访问 Telegram。",
-    "feishu": "通过飞书长连接接收私聊和群内 @ 机器人的消息，无需公网回调地址。服务端需要能访问 open.feishu.cn。"
+    "telegram": "确保服务器能够访问 Telegram。",
+    "feishu": "确保服务器能够访问 open.feishu.cn。"
   },
   "sections": {
     "bot": "机器人",

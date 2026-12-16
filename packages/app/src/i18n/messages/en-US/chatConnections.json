@@ -1,4 +1,5 @@
 {
+  "allStatuses": "All statuses",
   "botAddressUnavailable": "The bot address is not available yet.",
   "title": "Agent access",
   "create": "Add access",
@@ -9,8 +10,8 @@
   "empty": "Bring the Agent to your chat app",
   "emptyHelp": "Connect a Telegram bot or a Feishu app and choose the servers it may access. When someone messages the bot, approve them here to get started.",
   "setupHelp": {
-    "telegram": "Receives private messages through Telegram Bot API long polling; no public callback URL is needed. The server must be able to reach Telegram.",
-    "feishu": "Receives private messages and group @mentions over a Feishu long connection; no public callback URL is needed. The server must be able to reach open.feishu.cn."
+    "telegram": "The server needs access to Telegram.",
+    "feishu": "The server needs access to open.feishu.cn."
   },
   "sections": {
     "bot": "Bot",

@@ -6,11 +6,9 @@ import {
   Activity,
   CircleStop,
   ArrowRight,
-  KeyRound,
   Loader2,
   ChevronRight,
   Plus,
-  Wrench,
 } from "lucide-react"
 import { toast } from "sonner"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
@@ -118,7 +116,7 @@ export default function MCPPage() {
     <>
       {confirmDialog}
       <PageHeader title={t("mcpTitle")} />
-      <DashboardPageContent className="mx-auto min-h-0 w-full max-w-6xl gap-6 overflow-y-auto [scrollbar-gutter:stable]">
+      <DashboardPageContent className="mx-auto min-h-auto w-full max-w-[var(--dashboard-width)] gap-6">
         <section className="shrink-0 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-medium">{t("endpointLabel")}</h2>
@@ -128,7 +126,7 @@ export default function MCPPage() {
             </div>
             <Button onClick={() => setCreating(true)}><Plus />{t("createToken")}</Button>
           </div>
-          <details className="group max-w-[var(--reading-width)]">
+          <details className="group w-full">
             <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
               <ChevronRight aria-hidden="true" className="size-4 transition-transform group-open:rotate-90" />{t("connectionTitle")}
             </summary>
@@ -141,10 +139,10 @@ export default function MCPPage() {
           if (value === "tokens" || value === "tools" || value === "runs") setActiveTab(value)
         }} className="min-w-0 shrink-0 gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList className="h-auto max-w-full flex-wrap">
-              <TabsTrigger value="tokens"><KeyRound className="hidden sm:block" />{t("tabs.tokens")}</TabsTrigger>
-              <TabsTrigger value="tools"><Wrench className="hidden sm:block" />{t("tabs.tools")}</TabsTrigger>
-              <TabsTrigger value="runs"><Activity className="hidden sm:block" />{t("tabs.runs")}</TabsTrigger>
+            <TabsList variant="underline">
+              <TabsTrigger value="tokens">{t("tabs.tokens")}</TabsTrigger>
+              <TabsTrigger value="tools">{t("tabs.tools")}</TabsTrigger>
+              <TabsTrigger value="runs">{t("tabs.runs")}</TabsTrigger>
             </TabsList>
             {activeTab === "runs" ? (
               <Button

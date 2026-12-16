@@ -65,6 +65,7 @@ export const dashboardRouteRegistry: readonly DashboardRouteDefinition[] = [
       const action = getSearchParams(url).get("action") || undefined
       return queryClient.ensureQueryData({ ...auditLogsQueryOptions({
         ...defaultAuditLogListParams,
+        category: "audit",
         action,
       }, logsApi), revalidateIfStale: true })
     },
@@ -76,11 +77,12 @@ export const dashboardRouteRegistry: readonly DashboardRouteDefinition[] = [
     load: () => import("@easyssh/app/pages/dashboard/operation-logs-page"),
     loadData: (queryClient, url) => {
       const type = getSearchParams(url).get("type")
-      const validType = type === "connection" || type === "transfer" || type === "execution" || type === "audit"
+      const validType = type === "connection" || type === "transfer" || type === "execution"
         ? type
         : undefined
       return queryClient.ensureQueryData({ ...operationRecordsQueryOptions({
         ...defaultOperationRecordListParams,
+        category: "activity",
         type: validType ? [validType] : undefined,
       }), revalidateIfStale: true })
     },

@@ -1,3 +1,4 @@
+import { useMarkdownOptions } from "@/components/assistant-ui/elements/use-markdown-options"
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Check, ChevronDown, CircleAlert, CircleCheck, CirclePause, CircleSlash, CircleX, Clock3, Copy, Download, FileCode2, PanelRight, Server, SquareTerminal, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -157,7 +158,7 @@ export function CommandOutput({ task, className, viewportClassName }: { task: Ta
       }}
       className={cn("scrollbar-custom overflow-auto overscroll-contain bg-muted/40 px-3 py-2.5 font-mono text-xs leading-5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring", viewportClassName)}>
       {output
-        ? <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">{output}</pre>
+        ? <pre className="whitespace-pre">{output}</pre>
         : <p className="text-muted-foreground">{t(task.status === "queued" ? "workspaceQueuedOutput" : task.status === "running" ? "workspaceWaitingOutput" : "workspaceNoOutput")}</p>}
     </div>
     {!follow && <Button type="button" variant="secondary" size="sm" className="absolute bottom-2 end-3 h-8 gap-1 border px-2 text-xs shadow-sm" onClick={() => setFollow(true)}><ChevronDown className="size-3" />{t("workspaceFollowOutput")}</Button>}
@@ -265,7 +266,7 @@ function CommandDetail({ task }: { task: TaskView }) {
   return <div className="flex min-h-0 flex-1 flex-col">
     <div className="shrink-0 space-y-2 px-4 py-3">
       <div className="flex items-start gap-2">
-        <pre tabIndex={0} className="scrollbar-custom max-h-[25dvh] min-w-0 flex-1 overflow-auto whitespace-pre-wrap break-all font-mono text-xs leading-5"><span className="select-none text-muted-foreground">$ </span>{command}</pre>
+        <pre tabIndex={0} className="scrollbar-custom max-h-[25dvh] min-w-0 flex-1 overflow-auto whitespace-pre-wrap break-normal [overflow-wrap:break-word] font-mono text-xs leading-5"><span className="select-none text-muted-foreground">$ </span>{command}</pre>
         <CopyIconButton value={command} tooltip={t("commandCopy")} className="-my-1" />
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -307,6 +308,7 @@ function FileDetail({ task }: { task: TaskView }) {
 function FilePreview({ task }: { task: TaskView }) {
   const workspace = useContext(Context)!
   const { sessionId, loadFile } = workspace
+  const markdownOptions = useMarkdownOptions()
   const { t } = useTranslation("aiAssistant")
   const { resolvedTheme } = useTheme()
   const [file, setFile] = useState<AgentFileArtifact | null>(null)
@@ -360,7 +362,7 @@ function FilePreview({ task }: { task: TaskView }) {
         {tab === "diff" && file.before !== undefined ? <DiffEditor original={file.before} modified={file.content} language={language} theme={resolvedTheme === "dark" ? "vs-dark" : "light"} options={{ ...options, renderSideBySide: true, useInlineViewWhenSpaceIsLimited: true, originalEditable: false }} />
           : image ? <div className="flex h-full items-center justify-center overflow-auto p-4"><img src={`data:${file.media_type};base64,${file.content}`} alt={file.name} className="max-h-full max-w-full object-contain" /></div>
           : tab === "preview" && html ? <iframe title={file.name} sandbox="" referrerPolicy="no-referrer" srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">${file.content}`} className="h-full w-full border-0 bg-white" />
-          : tab === "preview" && markdown ? <div className="assistant-prose h-full overflow-auto p-5 text-sm [overflow-wrap:anywhere]"><Streamdown plugins={markdownPlugins} mode="static">{file.content}</Streamdown></div>
+          : tab === "preview" && markdown ? <div className="assistant-prose h-full overflow-auto p-5 text-sm [overflow-wrap:anywhere]"><Streamdown {...markdownOptions} plugins={markdownPlugins} mode="static">{file.content}</Streamdown></div>
           : <Editor value={file.content} language={language} theme={resolvedTheme === "dark" ? "vs-dark" : "light"} options={options} />}
       </Suspense>
     </div>

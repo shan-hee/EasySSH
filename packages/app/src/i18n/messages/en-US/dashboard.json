@@ -1,8 +1,11 @@
 {
+  "copyAddress": "Copy address",
+  "addressCopyFailed": "Could not copy address",
+  "quickAccessSSHKeys": "SSH keys",
   "title": "Console",
   "orbitDataUnavailable": "Some data could not be loaded. Refresh to retry.",
   "openTerminal": "Open terminal",
-  "orbitOpenFiles": "Open files",
+  "orbitOpenFiles": "File manager",
   "orbitCloseRegionServers": "Close region server list",
   "orbitConnectServer": "Connect to {name}",
   "orbitSessions": "Active sessions",

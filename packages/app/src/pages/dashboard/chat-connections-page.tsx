@@ -4,13 +4,13 @@ import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
 import {
   AlertCircle, ArrowLeft, ArrowDown, Check, ChevronDown, ExternalLink, Loader2,
-  MessageSquare, Pencil, Plus, Search, Settings2, Trash2, Users, X,
+  MessageSquare, Pencil, Plus, Settings2, Trash2, Users, X,
 } from "lucide-react"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/page-header"
 import { DashboardPageContent } from "@/components/dashboard-page-content"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
@@ -100,7 +100,7 @@ export default function ChatConnectionsPage() {
   return (
     <>
       <PageHeader title={t("title")} />
-      <DashboardPageContent className={cn("min-h-0", !activeConnection && "overflow-y-auto [scrollbar-gutter:stable]")}>
+      <DashboardPageContent className={activeConnection ? "min-h-0" : "mx-auto min-h-auto w-full max-w-[var(--dashboard-width)]"}>
         {connections.isPending && <PageLoading />}
 
         {connections.isError && (
@@ -114,7 +114,7 @@ export default function ChatConnectionsPage() {
 
         {connections.data?.length === 0 && (
           <section className="mx-auto w-full max-w-[var(--reading-width)] space-y-5 py-5">
-            <h2 className="text-base font-semibold">{t("empty")}</h2>
+            <h2 className="workspace-section-heading">{t("empty")}</h2>
             <p className="text-sm text-muted-foreground">{t("emptyHelp")}</p>
             <div className="divide-y divide-divider">
               {(["telegram", "feishu"] as const).map(provider => (
@@ -134,16 +134,14 @@ export default function ChatConnectionsPage() {
         )}
 
         {connectionList.length > 0 && !activeConnection && (
-          <div className="@container/channels mx-auto w-full max-w-5xl space-y-4">
+          <div className="@container/channels w-full space-y-4">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="relative min-w-0 flex-1 basis-52 sm:max-w-xs">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input className="pl-9" type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={event => setQuery(event.target.value)} />
-              </div>
+              <SearchInput className="h-9 flex-1 basis-52 sm:max-w-xs" aria-label={t("search")}
+                placeholder={t("search")} value={query} onChange={event => setQuery(event.target.value)} />
               <Select value={filter} onValueChange={setFilter}>
                 <SelectTrigger className="w-fit" aria-label={t("filterStatus")}><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">{t("summaryTotal", { count: connectionList.length })}</SelectItem>
+                  <SelectItem value="all">{t("allStatuses")} · {connectionList.length}</SelectItem>
                   {(["connected", "connecting", "error", "disabled"] as const).map(status => (
                     <SelectItem key={status} value={status}>{t(`connectionStatus.${status}`)} · {connectionList.filter(row => row.status === status).length}</SelectItem>
                   ))}
@@ -362,7 +360,7 @@ export default function ChatConnectionsPage() {
       </Sheet>
 
       <Dialog open={editor !== null} onOpenChange={(open) => { if (!open && !saving) setEditor(null) }}>
-        <DialogContent showCloseButton={!saving} className="flex h-[min(44rem,calc(100dvh-2rem))] min-w-0 sm:max-w-[var(--reading-width)] flex-col gap-0 overflow-hidden p-0">
+        <DialogContent showCloseButton={!saving} className="flex max-h-[min(44rem,calc(100dvh-2rem))] min-w-0 sm:max-w-[var(--reading-width)] flex-col gap-0 overflow-hidden p-0">
           {editor !== null && (
             <ConnectionForm
               key={editor.mode === "new" ? `new-${editor.provider ?? "telegram"}` : editor.connection.id}

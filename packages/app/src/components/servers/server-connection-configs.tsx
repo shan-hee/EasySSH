@@ -312,7 +312,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
 
   return <>
     <div data-server-connection-configs className="flex h-full min-w-0 flex-col items-center overflow-hidden bg-background px-(--workspace-gutter) py-4 text-foreground sm:py-6">
-      <div className={cn("flex min-h-0 w-full flex-1 flex-col gap-3", view === "grid" ? "max-w-6xl" : "max-w-4xl")}>
+      <div className="flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-3">
         <ServerConnectionToolbar search={search} onSearchChange={setSearch} viewMode={view} onViewModeChange={setView}
           total={statistics?.total ?? (loading ? "—" : servers.length)} groups={groupFilters} activeGroup={group}
           onGroupChange={setGroup} disabled={saving || !!drag} actions={<>
@@ -328,8 +328,8 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
         </div>}
         {loading && <PageLoading className="min-h-28 flex-none py-6" label={t("loadingList")} />}
         {!loading && visible && (
-          <div ref={scrollRef} aria-busy={loadingMore || searchPending} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 scrollbar-custom [scrollbar-gutter:stable]">
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={startDrag} onDragCancel={() => setDrag(null)}
+          <div ref={scrollRef} aria-busy={loadingMore || searchPending} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 pb-5 scrollbar-custom [scrollbar-gutter:stable]">
+            <DndContext accessibility={{ screenReaderInstructions: { draggable: t("dragInstructions") } }} sensors={sensors} collisionDetection={closestCenter} onDragStart={startDrag} onDragCancel={() => setDrag(null)}
               onDragEnd={({ active, over }) => {
                 setDrag(null)
                 if (over) void move(servers.findIndex(item => item.id === active.id), servers.findIndex(item => item.id === over.id))

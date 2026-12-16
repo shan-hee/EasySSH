@@ -12,7 +12,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { Input } from "@/components/ui/input"
+import { Input, SearchInput } from "@/components/ui/input"
 import type { serversApi } from "@/lib/api/servers"
 import { queryKeys } from "@/lib/query-keys"
 import { getServerDisplayName, loadAllServers } from "@/lib/server-utils"
@@ -236,7 +236,7 @@ export function LogFilterBar({
   }
   return (
     <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-2">
-      <Input type="search" aria-label={t("filterKeywordPlaceholder")} value={draft.keyword}
+      <SearchInput aria-label={t("filterKeywordPlaceholder")} value={draft.keyword}
         placeholder={t("filterKeywordPlaceholder")} onChange={event => setDraft({ ...draft, keyword: event.target.value })}
         onKeyDown={handleKeyDown} className="h-8 w-full sm:w-64" />
       {optionFilter("status", t("filterStatusTitle"), statusOptions)}
@@ -246,7 +246,7 @@ export function LogFilterBar({
       {dirty && <Button size="sm" variant="ghost" onClick={() => setDraft(applied)}>{common("cancel")}</Button>}
       {advanced && (
         <div className="flex min-w-0 basis-full flex-wrap items-center gap-2">
-          {optionFilter("type", t("filterTypeTitle"), typeOptions)}
+          {typeOptions.length > 0 && optionFilter("type", t("filterTypeTitle"), typeOptions)}
           {categoryOptions && optionFilter("category", t("filterCategoryTitle"), categoryOptions)}
           {serverOptions && (
             <DataTableFacetedFilter single title={t("filterServerTitle")} values={draft.server_id ? [draft.server_id] : []}

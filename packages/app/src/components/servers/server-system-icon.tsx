@@ -111,7 +111,7 @@ export function ServerSystemIcon({
     return (
       <Icon
         aria-hidden="true"
-        className={cn("flex-shrink-0", className)}
+        className={cn("flex-shrink-0", match.label === "Debian" && "dark:brightness-150", className)}
         color="default"
         focusable="false"
         size={size}

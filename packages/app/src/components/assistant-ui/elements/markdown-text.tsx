@@ -1,3 +1,4 @@
+import { useMarkdownOptions } from "./use-markdown-options"
 import { StreamdownTextPrimitive } from "@assistant-ui/react-streamdown"
 import "katex/dist/katex.min.css"
 import { cjk } from "@streamdown/cjk"
@@ -58,11 +59,13 @@ const diagramOptions: MermaidOptions = {
   }
 }
 export function MarkdownText() {
+  const options = useMarkdownOptions()
   const reducedMotion = useReducedMotion()
   const streaming = useAuiState((s) => s.message.status?.type === "running")
   return (
     <StreamingText streaming={streaming}>
       <StreamdownTextPrimitive
+        {...options}
         plugins={plugins}
         shikiTheme={syntaxThemes}
         mermaid={diagramOptions}

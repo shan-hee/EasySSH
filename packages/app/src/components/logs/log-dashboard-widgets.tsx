@@ -6,23 +6,6 @@ import { PageLoading } from "@/components/page-loading"
 import { Button } from "@/components/ui/button"
 import { ColumnVisibility } from "@/components/ui/column-visibility"
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
-import { cn } from "@/lib/utils"
-
-export function InlineStatusBadge({ label, status }: { label: string; status?: string }) {
-  if (!status) return <span className="block truncate text-sm" title={label}>{label}</span>
-  return (
-    <span className={cn(
-      "inline-flex min-w-0 items-center gap-1.5 text-xs font-medium",
-      status === "success" && "text-positive",
-      (status === "failure" || status === "timeout") && "text-negative",
-      (status === "warning" || status === "partial" || status === "unknown") && "text-caution",
-      (status === "pending" || status === "canceled") && "text-muted-foreground",
-    )} title={label}>
-      <span className="size-1.5 shrink-0 rounded-full bg-current" />
-      <span className="truncate">{label}</span>
-    </span>
-  )
-}
 
 // Keep the time, action and outcome visible. Do not surface web-only fields on desktop.
 const optionalColumns: Record<string, string> = {
@@ -48,10 +31,11 @@ export function LogColumns<T>({ table, t }: { table: Table<T>; t: (key: string) 
 }
 
 export function LogPayload({
-  title, value, loading, copyLabel, copyFailed,
+  title, value, rawValue, loading, copyLabel, copyFailed,
 }: {
   title: string
   value: string
+  rawValue?: string
   loading: boolean
   copyLabel: string
   copyFailed: string
@@ -64,7 +48,7 @@ export function LogPayload({
         <h3 className="text-sm font-semibold">{title}</h3>
         <Button variant="ghost" size="icon-sm" disabled={!value || value === "-" || loading}
           aria-label={copyLabel} title={copyLabel}
-          onClick={() => void copyToClipboard(value).catch(() => toast.error(copyFailed))}>
+          onClick={() => void copyToClipboard(rawValue ?? value).catch(() => toast.error(copyFailed))}>
           <CopyCheckIcon copied={isCopied} size={16} />
         </Button>
       </div>

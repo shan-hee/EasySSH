@@ -123,7 +123,7 @@ function DialogContent({
                 {showCloseButton && (
                   <DialogPrimitive.Close
                     data-slot="dialog-close"
-                    className="ring-offset-background focus:ring-ring text-muted-foreground absolute top-3.5 right-3 inline-flex size-8 items-center justify-center rounded-md opacity-75 hover:bg-accent transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+                    className="ring-offset-background focus:ring-ring text-muted-foreground absolute top-3.5 right-3 inline-flex size-8 items-center justify-center rounded-md opacity-75 hover:bg-accent transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
                   >
                     <XIcon />
                     <span className="sr-only">{t("close")}</span>

@@ -1,4 +1,5 @@
 {
+  "notificationTargets": "{count} servers",
   "githubTooltip": "Open project on GitHub",
   "notificationsTooltip": "Notifications",
   "notificationsTooltipCritical": "{count} critical alerts",
@@ -20,7 +21,7 @@
   "notificationsClearRead": "Clear read",
   "notificationsClearReadFailed": "Failed to clear read notifications",
   "notificationsRetry": "Retry",
-  "notificationsViewAll": "Open Task Center",
+  "notificationsViewAll": "Open Task Management",
   "activeTasksTooltip": "Background tasks",
   "activeTasksTooltipCount": "{count} active tasks",
   "activeTasksTitle": "Running tasks",

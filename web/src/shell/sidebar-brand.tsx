@@ -35,18 +35,18 @@ export const SidebarBrand = React.memo(function SidebarBrand() {
             aria-label={state === "expanded" ? t("console") : t("toggleSidebar")}
             onClick={handleBrandClick}
           >
-            <div className="relative flex aspect-square size-8 items-center justify-center rounded-lg">
+            <div className="relative flex size-6 shrink-0 items-center justify-center group-data-[collapsible=icon]:size-4">
               <img
                 src={config?.system_logo || DEFAULT_BRAND_LOGO}
                 alt={`${name} Logo`}
                 width={24}
                 height={24}
-                className="size-6 transition-opacity group-data-[collapsible=icon]:group-hover:opacity-0"
+                className="size-6 shrink-0 transition-opacity group-data-[collapsible=icon]:group-hover:opacity-0"
               />
               {/* 收起时悬停显示展开图标 */}
               <PanelLeft className="absolute inset-0 m-auto size-4 opacity-0 transition-opacity group-data-[collapsible=icon]:group-hover:opacity-100" />
             </div>
-            <div className="grid flex-1 text-left text-sm leading-tight">
+            <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
               <span className="truncate font-semibold">{name}</span>
             </div>
           </SidebarMenuButton>

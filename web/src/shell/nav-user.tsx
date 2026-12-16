@@ -36,7 +36,7 @@ export const NavUser = React.memo(function NavUser() {
 
   const avatar = (
     <SmartAvatar
-      className="h-8 w-8 rounded-lg"
+      className="size-8 rounded-lg dark:[&_img]:brightness-90"
       src={user.avatar || undefined}
       displayName={user.username}
       username={user.username}
@@ -46,7 +46,7 @@ export const NavUser = React.memo(function NavUser() {
   const identity = (
     <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
       <span className="truncate font-medium">{user.username}</span>
-      <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+      <span className="truncate text-xs text-muted-foreground" title={user.email}>{user.email}</span>
     </div>
   )
 
@@ -58,7 +58,7 @@ export const NavUser = React.memo(function NavUser() {
             <SidebarMenuButton
               size="lg"
               aria-label={`${user.username} · ${tCommon("accountSettings")}`}
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              className="gap-1.5 px-1.5 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               {avatar}
               {identity}

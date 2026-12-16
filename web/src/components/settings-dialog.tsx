@@ -42,6 +42,10 @@ export function SettingsDialog() {
     <Dialog open={section !== null} onOpenChange={value => { if (!value) setSection(null) }}>
       <DialogContent
         aria-describedby={undefined}
+        onOpenAutoFocus={event => {
+          event.preventDefault()
+          if (event.target instanceof HTMLElement) event.target.focus({ preventScroll: true })
+        }}
         className="flex h-[42rem] max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl lg:max-w-4xl"
       >
         <DialogTitle className="shrink-0 border-b border-divider px-5 py-4 pr-12 text-base font-semibold">{t("accountSettings")}</DialogTitle>

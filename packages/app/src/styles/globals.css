@@ -195,7 +195,7 @@
 .dark {
   --surface-hover: color-mix(in oklab, var(--background) 95%, var(--foreground));
   --surface-selected: color-mix(in oklab, var(--background) 92%, var(--foreground));
-  --sidebar: var(--background);
+  --sidebar: color-mix(in oklab, var(--background) 98%, var(--foreground));
   --sidebar-foreground: var(--foreground);
   --sidebar-accent: var(--surface-selected);
   --sidebar-accent-foreground: var(--foreground);
@@ -233,8 +233,8 @@
   .workspace-gutters { padding-inline: var(--workspace-gutter); }
   .workspace-reading { width: 100%; max-width: var(--reading-width); margin-inline: auto; }
   .workspace-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
-  .workspace-page-title { font-size: .9375rem; font-weight: 600; line-height: 1.5; }
-  .workspace-section-heading { font-size: .9375rem; font-weight: 600; line-height: 1.5; }
+  .workspace-page-title { font-size: 1rem; font-weight: 600; line-height: 1.5; }
+  .workspace-section-heading { font-size: .875rem; font-weight: 600; line-height: 1.5; }
   .workspace-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
   .workspace-filters:empty { display: none; }
 
@@ -777,6 +777,19 @@
 }
 
 @layer utilities {
+  .workspace-tabs > [data-slot="tabs-trigger"] {
+    flex: none;
+    height: 2.25rem;
+    padding-inline: .125rem;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+  }
+  .workspace-tabs > [data-slot="tabs-trigger"][data-state="active"] {
+    border-bottom-color: currentColor;
+    background: transparent;
+  }
+
   .terminal-sftp-glass [data-sftp-toolbar] {
     border-color: transparent;
     background: transparent;
@@ -1130,6 +1143,15 @@
     line-height: 1.65;
     tab-size: 4;
   }
+  :where(.workspace-page, [data-slot="dialog-content"], .assistant-prose) :is(pre, code),
+  pre.font-mono { font-variant-ligatures: none; }
+
+  /* Keep the row mounted for keyboard navigation and stable message heights. */
+  @media (hover: hover) and (pointer: fine) {
+    [data-history="true"]:not(:hover, :focus-within, :has([data-state="open"]))
+      :is(.aui-assistant-action-bar-root, .aui-user-action-bar-root) { opacity: 0; }
+  }
+
   .assistant-prose pre code { overflow-wrap: normal; }
   .assistant-prose :where([data-streamdown="table-wrapper"], .katex-display) {
     max-width: 100%;

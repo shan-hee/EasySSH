@@ -62,7 +62,7 @@ function TargetOutput({ content }: { content: string }) {
         onClick={() => void copyToClipboard(content).catch(() => toast.error(t("copyFailed")))}>
         {isCopied ? <Check className="text-positive" /> : <Copy />}
       </Button>
-      <pre tabIndex={0} className="scrollbar-custom max-h-80 overflow-auto whitespace-pre-wrap rounded-md bg-muted/60 p-3 pr-11 font-mono text-xs leading-5 [overflow-wrap:anywhere]">
+      <pre tabIndex={0} className="scrollbar-custom max-h-80 overflow-auto whitespace-pre rounded-md bg-muted/60 p-3 pr-11 font-mono text-xs leading-5 [overflow-wrap:anywhere]">
         {content}
       </pre>
     </div>
@@ -169,8 +169,8 @@ export function ExecutionResult({ raw }: { raw?: string }) {
           <p className="text-xs text-muted-foreground">{t("emptyOutput")}</p>
         )}
 
-        <details>
-          <summary className="cursor-pointer text-xs text-muted-foreground">{t("rawResultTitle", { defaultValue: "查看原始 JSON" })}</summary>
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><ChevronDown className="size-3.5 -rotate-90 group-open:rotate-0" />{t("rawResultTitle", { defaultValue: "查看原始 JSON" })}</summary>
           <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3 font-mono text-xs">
             {JSON.stringify(parsed, null, 2)}
           </pre>

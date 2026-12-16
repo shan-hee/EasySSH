@@ -11,7 +11,7 @@ import { ColumnVisibility } from "@/components/ui/column-visibility"
 import { DataTable, DEFAULT_TABLE_PAGE_SIZE } from "@/components/ui/data-table"
 import { DataTableFacetedFilter } from "@/components/ui/data-table-faceted-filter"
 import { DataTableToolbar } from "@/components/ui/data-table-toolbar"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { useAuthReady } from "@/hooks/use-auth-ready"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import type { scriptsApi, serversApi, batchTasksApi, Script } from "@/lib/api"
@@ -115,7 +115,7 @@ export default function ScriptsPage({
     <>
       {confirmDialog}
       {!hidePageHeader && <PageHeader title={t("pageTitle")} />}
-      <DashboardPageContent className="min-h-auto gap-3">
+      <DashboardPageContent className="mx-auto min-h-auto w-full max-w-[88rem] gap-3">
         {onReturnToTerminal && (
           <Button className="self-start" size="sm" variant="ghost" onClick={onReturnToTerminal}>
             <ArrowLeft />{t("back")}
@@ -127,7 +127,7 @@ export default function ScriptsPage({
             <Button variant="outline" size="sm" onClick={refresh} disabled={catalog.isFetching}>{common("retry")}</Button>
           </div>
         )}
-        <DataTable
+        <DataTable compactPage
           columns={columns}
           data={filtered}
           loading={catalog.isPending}
@@ -153,8 +153,7 @@ export default function ScriptsPage({
                   isRefreshing={catalog.isFetching}
                   filterSlot={(
                     <>
-                      <Input
-                        type="search"
+                      <SearchInput
                         aria-label={t("tableSearchPlaceholder")}
                         placeholder={t("tableSearchPlaceholder")}
                         className="h-8 w-full sm:w-60 lg:w-72"

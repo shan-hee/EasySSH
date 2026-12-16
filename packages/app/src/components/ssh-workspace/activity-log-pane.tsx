@@ -1,7 +1,7 @@
+import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
 
 import * as React from "react"
 import { Activity, Loader2, RefreshCw } from "lucide-react"
-import { InlineStatusBadge } from "@/components/logs/log-dashboard-widgets"
 import { LogTimestamp } from "@/components/logs/log-table-parts"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"

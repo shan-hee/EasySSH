@@ -135,10 +135,11 @@ export default function ConsolePreview() {
   const matches = inventory.filter(item => matchesDirectorySearch(item, filter.query))
   const start = (filter.page - 1) * DIRECTORY_PAGE_SIZE
   return (
-    <main className="h-dvh overflow-y-auto bg-background text-foreground">
+    <main className="fixed inset-0 scrollbar-custom overflow-y-auto bg-background text-foreground">
       <header className="workspace-gutters flex h-(--header-height) items-center justify-between gap-2">
         <span className="workspace-page-title min-w-0 truncate">{t("reviewTitle")}</span>
         <div className="workspace-toolbar">
+          <Button variant="ghost" size="sm" asChild><a href="/_preview/workspace">{i18n.language.startsWith("zh") ? "任务" : "Tasks"}</a></Button>
           <Button variant="ghost" size="sm" onClick={() => void i18n.changeLanguage(i18n.language === "zh-CN" ? "en-US" : "zh-CN")}>
             {i18n.language === "zh-CN" ? "English" : "中文"}
           </Button>
@@ -147,7 +148,7 @@ export default function ConsolePreview() {
           </Button>
         </div>
       </header>
-      <DashboardDirectory
+      <DashboardDirectory showReachability
         filter={filter}
         sessions={failed || loading || readOnly ? [] : sessions}
         inventory={failed || loading ? [] : matches.slice(start, start + DIRECTORY_PAGE_SIZE)}

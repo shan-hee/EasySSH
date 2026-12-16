@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { readSftpConnectionHistory } from "@/lib/sftp-connection-history"
-import { Server as ServerIcon } from "lucide-react"
+import { ServerSystemIcon } from "@/components/servers/server-system-icon"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -128,16 +129,21 @@ export function SftpServerPickerDialog({
       />
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs">
         <label htmlFor="sftp-start-directory">{t("sftpStartDirectory")}</label>
-        <select id="sftp-start-directory" className="h-8 max-w-full rounded-md border bg-popover px-2 text-sm" onKeyDown={event => event.stopPropagation()} value={directoryMode} onChange={event => setDirectoryMode(event.target.value)}>
-          <option value="last">{t("sftpLastDirectory")}</option>
-          <option value="home">{t("sftpHomeDirectory")}</option>
-          <option value="custom">{t("sftpCustomDirectory")}</option>
-        </select>
+        <Select value={directoryMode} onValueChange={setDirectoryMode}>
+          <SelectTrigger id="sftp-start-directory" size="sm" onKeyDown={event => {
+            if (event.key !== "Escape") event.stopPropagation()
+          }}><SelectValue /></SelectTrigger>
+          <SelectContent onKeyDown={event => event.stopPropagation()}>
+            <SelectItem value="last">{t("sftpLastDirectory")}</SelectItem>
+            <SelectItem value="home">{t("sftpHomeDirectory")}</SelectItem>
+            <SelectItem value="custom">{t("sftpCustomDirectory")}</SelectItem>
+          </SelectContent>
+        </Select>
         {directoryMode === "custom" && <Input aria-label={t("sftpCustomDirectory")} onKeyDown={event => { if (event.key !== "Escape") event.stopPropagation() }} autoComplete="off" spellCheck={false} className="h-8 min-w-36 flex-1 font-mono" value={customPath} onChange={event => setCustomPath(event.target.value)} />}
         {directoryMode === "custom" && !customPath.trim().startsWith("/") && <span role="alert" className="text-destructive">{t("sftpAbsolutePathRequired")}</span>}
       </div>
       {failed && <div role="alert" className="flex items-center justify-between gap-2 p-4 text-sm"><span>{t("sftpPickerFailed")}</span><Button variant="outline" size="sm" onClick={() => setRetry(value => value + 1)}>{t("sftpPickerRetry")}</Button></div>}
-      <CommandList aria-busy={loading}>
+      <CommandList label={t("sftpPickerServers")} aria-busy={loading}>
         {loading && <div role="status" className="px-4 py-2 text-sm text-muted-foreground">{t("sftpPickerLoading")}</div>}
         {!failed && !loading && <CommandEmpty>{t("sftpPickerEmpty")}</CommandEmpty>}
 
@@ -150,7 +156,7 @@ export function SftpServerPickerDialog({
               onSelect={() => handleSelect(server)}
               className="gap-2"
             >
-              <ServerIcon className="h-4 w-4 text-muted-foreground" />
+              <ServerSystemIcon server={server} size={18} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate" title={getServerDisplayName(server)}>{getServerDisplayName(server)}</span>
                 <span className="block truncate font-mono text-xs text-muted-foreground">

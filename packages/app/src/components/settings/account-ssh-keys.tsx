@@ -268,11 +268,12 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="text-muted-foreground hover:text-negative focus-visible:text-negative"
                         aria-label={tAccount("sshDeleteKeyButton")}
                         title={tAccount("sshDeleteKeyButton")}
                         onClick={() => handleDeleteKey(key.id, key.name)}
                       >
-                        <Trash2 className="size-4 text-negative" />
+                        <Trash2 className="size-4" />
                       </Button>
                     </div>
                   </div>

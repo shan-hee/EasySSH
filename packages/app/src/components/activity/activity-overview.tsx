@@ -78,7 +78,7 @@ export function ActivityOverview({
 
   return (
     <section className="@container shrink-0 space-y-3 pb-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="shrink-0 text-sm font-semibold">{t("title")}</h2>
           <span role="status" className="truncate text-xs text-muted-foreground">
@@ -87,7 +87,7 @@ export function ActivityOverview({
         </div>
         <div className="flex items-center gap-2">
           <Select value={range} onValueChange={setRange}>
-            <SelectTrigger size="sm" aria-label={t("range")} className="min-w-28">
+            <SelectTrigger size="sm" aria-label={t("range")} className="min-w-24 border-transparent bg-surface-hover shadow-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent align="end">

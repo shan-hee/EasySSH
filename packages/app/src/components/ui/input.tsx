@@ -1,3 +1,5 @@
+import { Search, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
@@ -21,6 +23,30 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
       )}
       {...props}
     />
+  )
+}
+
+type SearchInputProps = Omit<React.ComponentPropsWithoutRef<"input">, "type"> & {
+  clearAction?: { label: string; onClear: () => void }
+}
+
+export function SearchInput({ className, id, name, clearAction, ...props }: SearchInputProps) {
+  const generatedId = React.useId()
+  const input = React.useRef<HTMLInputElement>(null)
+  return (
+    <div className={cn("relative h-8 w-full min-w-0 pointer-coarse:min-h-10", className)}>
+      <Search aria-hidden="true" className="pointer-events-none absolute start-2.5 top-1/2 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
+      <Input ref={input} type="search" id={id ?? generatedId} name={name ?? "search"}
+        className={cn("h-full ps-8", clearAction && "pe-9 [&::-webkit-search-cancel-button]:hidden")} {...props} />
+      {clearAction && !!props.value && (
+        <Button type="button" size="icon-sm" variant="ghost" disabled={props.disabled}
+          className="absolute end-0.5 top-1/2 -translate-y-1/2"
+          aria-label={clearAction.label} title={clearAction.label}
+          onClick={() => { clearAction.onClear(); input.current?.focus({ preventScroll: true }) }}>
+          <X />
+        </Button>
+      )}
+    </div>
   )
 }
 

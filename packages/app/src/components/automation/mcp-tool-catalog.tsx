@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { automationApi, type MCPTool } from "@/lib/api/automation"
 import { queryKeys } from "@/lib/query-keys"
@@ -84,9 +84,9 @@ export function MCPToolCatalog() {
     </div>
   )
   return (
-    <div className="max-w-[var(--reading-width)] space-y-6">
+    <div className="min-w-0 space-y-6">
       <div className="space-y-2">
-        <Input type="search" className="sm:max-w-xs" value={query} placeholder={t("toolSearch")} aria-label={t("toolSearch")} onChange={event => setQuery(event.target.value)} />
+        <SearchInput className="sm:max-w-xs" value={query} placeholder={t("toolSearch")} aria-label={t("toolSearch")} onChange={event => setQuery(event.target.value)} />
         <p className="text-xs text-muted-foreground">{t("toolsPermissionHelp")}</p>
       </div>
       {grouped.length === 0 && <p className="text-sm text-muted-foreground">{t(query ? "noMatch" : "noTools")}</p>}

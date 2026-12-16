@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom"
 import { ArchiveRestore, Download, Loader2, Plus, RefreshCw, ShieldCheck, Trash2, Upload } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Input, SearchInput } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { SettingsSection } from "@/components/settings/settings-section"
@@ -156,7 +156,7 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
         <h3 className="text-sm font-medium">{t("instanceHistory", { count: data.items.length })}</h3>
-        <Input className="max-w-xs" value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} placeholder={t("instanceSearch")} aria-label={t("instanceSearch")} />
+        <SearchInput className="max-w-xs" value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} placeholder={t("instanceSearch")} aria-label={t("instanceSearch")} />
       </div>
       <div className="scrollbar-custom overflow-x-auto" tabIndex={0} role="region" aria-label={t("instanceHistory", { count: filtered.length })}>
         <table className="w-full text-left text-sm">

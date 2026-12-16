@@ -174,7 +174,7 @@ function TerminalPageContent() {
       layout="web"
     >
       <div className="flex min-h-0 flex-1 flex-col min-w-0 overflow-hidden">
-        <Workbench enableVnc enableRdp
+        <Workbench unframed enableVnc enableRdp
           aiAssistantAdapters={{ ...webAIAssistantAdapters, aiSettings: webAISettingsAdapter }}
           workbench={workbench}
           serverApi={defaultServerConnectionConfigsApi}
@@ -185,7 +185,7 @@ function TerminalPageContent() {
   )
 }
 
-/** Web 终端页：页头显示当前会话与活动，工作台在页面内留出边距。 */
+/** Web 终端页：页头显示当前会话与活动，工作台与导航共享画布。 */
 export default function TerminalPage() {
   return (
     <ViewportWorkspaceTransition>

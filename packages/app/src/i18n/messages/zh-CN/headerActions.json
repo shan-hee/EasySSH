@@ -1,4 +1,5 @@
 {
+  "notificationTargets": "{count} 台服务器",
   "githubTooltip": "在 GitHub 上打开项目",
   "notificationsTooltip": "通知",
   "notificationsTooltipCritical": "{count} 条关键提醒",
@@ -20,7 +21,7 @@
   "notificationsClearRead": "清除已读",
   "notificationsClearReadFailed": "清除已读通知失败",
   "notificationsRetry": "重试",
-  "notificationsViewAll": "打开任务中心",
+  "notificationsViewAll": "打开任务管理",
   "activeTasksTooltip": "后台任务",
   "activeTasksTooltipCount": "{count} 个任务正在运行",
   "activeTasksTitle": "运行中的任务",

@@ -48,7 +48,7 @@ import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { DataTableFacetedFilter } from "@/components/ui/data-table-faceted-filter"
 import { Switch } from "@/components/ui/switch"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
@@ -64,7 +64,6 @@ import { getEffectiveLocale, getEffectiveTimezone } from "@/utils/datetime"
 
 type StatusFilter = "all" | "active" | "attention" | TaskRunStatus
 const DETAIL_STATUS_FILTERS: TaskRunStatus[] = ["queued", "running", "canceling", "failed", "partial_success", "timeout", "unknown", "canceled"]
-const workspaceTabClass = "h-9 rounded-none border-b-2 border-transparent px-1 pb-2 data-[state=active]:border-b-primary data-[state=active]:bg-transparent"
 
 const TRIGGERS: TaskRun["trigger_type"][] = ["manual", "scheduled", "api", "system"]
 const SPLIT_MIN_WIDTH = 360
@@ -525,7 +524,7 @@ export function TaskCenterView({
   }
 
   const runsContent = (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto scrollbar-custom">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <div className="flex max-w-full items-center gap-1 overflow-x-auto" role="group" aria-label={t("statusFilter")}>
           {statuses.map(item => (
@@ -539,7 +538,7 @@ export function TaskCenterView({
           ))}
         </div>
         <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 basis-72">
-          <Input type="search" value={keyword} aria-label={t("searchPlaceholder")}
+          <SearchInput value={keyword} aria-label={t("searchPlaceholder")}
             placeholder={t("searchPlaceholder")} className="h-8 max-w-72"
             onChange={event => { changePage(); setKeyword(event.target.value) }} />
           <Button variant={advanced ? "secondary" : "outline"} size="sm" aria-expanded={advanced}
@@ -612,7 +611,7 @@ export function TaskCenterView({
       {/* 主工作区：宽屏左右 Master-Detail 分栏，窄屏单列列表 + 右侧滑出 Sheet */}
       <div
         ref={split.container}
-        className="flex min-h-72 flex-1 overflow-hidden"
+        className="flex min-h-72 grow basis-0 overflow-hidden"
         style={{ "--task-list-width": `${split.width}px` } as CSSProperties}
       >
         {/* 左栏：筛选头 + 高密度任务流 + 底部分页 */}
@@ -675,7 +674,7 @@ export function TaskCenterView({
                         <div className="flex items-center gap-1.5">
                           <button type="button" title={run.title} aria-current={isSelected ? "true" : undefined}
                             className={cn(
-                              "min-w-0 cursor-pointer line-clamp-2 text-left text-sm font-medium after:absolute after:inset-0 [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring",
+                              "block w-full min-w-0 cursor-pointer truncate text-left text-sm font-medium after:absolute after:inset-0 [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring",
                               (run.task_type === "command" || run.task_type === "command_execute") && "font-mono text-[13px] leading-5",
                             )}
                             onClick={() => { clearRequestedRun(); openDetails(run.id) }}>
@@ -684,9 +683,9 @@ export function TaskCenterView({
                         </div>
 
                         {facts.length > 0 && (
-                          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-5 text-muted-foreground">
+                          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs leading-5 text-muted-foreground">
                             {facts.map((value, index) => (
-                              <span key={index} className="flex max-w-full min-w-0 items-baseline gap-1.5">
+                              <span key={index} className="flex min-w-0 items-baseline gap-1.5">
                                 {index > 0 && <span aria-hidden="true" className="shrink-0">·</span>}
                                 <span className="truncate tabular-nums" title={value}>{value}</span>
                               </span>
@@ -846,12 +845,12 @@ export function TaskCenterView({
     <>
       {confirmDialog}
       {!hidePageHeader ? <PageHeader title={t("title")} /> : null}
-      <DashboardPageContent className="min-h-auto gap-3">
+      <DashboardPageContent className="min-h-0 gap-3 overflow-y-auto scrollbar-custom">
         {schedulesContent ? (
           <Tabs value={currentTab} onValueChange={handleTabChange} className="flex min-h-0 flex-1 flex-col">
-            <TabsList className="h-auto shrink-0 gap-5 rounded-none border-b border-divider">
-              <TabsTrigger value="runs" className={workspaceTabClass}>{t("runsTab")}</TabsTrigger>
-              <TabsTrigger value="schedules" className={workspaceTabClass}>{t("schedulesTab")}</TabsTrigger>
+            <TabsList variant="underline">
+              <TabsTrigger value="runs">{t("runsTab")}</TabsTrigger>
+              <TabsTrigger value="schedules">{t("schedulesTab")}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="runs" className="mt-2 min-h-0 flex-1 flex-col data-[state=active]:flex">

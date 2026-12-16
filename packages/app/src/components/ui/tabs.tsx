@@ -19,13 +19,15 @@ function Tabs({
 
 function TabsList({
   className,
+  variant = "default",
   ...props
-}: React.ComponentProps<typeof TabsPrimitive.List>) {
+}: React.ComponentProps<typeof TabsPrimitive.List> & { variant?: "default" | "underline" }) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
         "inline-flex h-9 w-fit items-center justify-center gap-0.5 text-muted-foreground",
+        variant === "underline" && "workspace-tabs h-auto max-w-full shrink-0 justify-start gap-5 overflow-x-auto",
         className
       )}
       {...props}

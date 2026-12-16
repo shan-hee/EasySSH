@@ -1,5 +1,5 @@
 import * as React from "react"
-import { FolderOpen, Loader2, Search, SquareArrowOutUpRight } from "lucide-react"
+import { FolderOpen, KeyRound, Loader2, Search, SquareArrowOutUpRight } from "lucide-react"
 import { useNavigate, useLocation } from "react-router-dom"
 import { buildNavigationGroups } from "@easyssh/app/shell/navigation/navigation-registry"
 import { useTranslation } from "react-i18next"
@@ -59,6 +59,7 @@ export function QuickAccessSearch() {
     if (canSearchServers && runtime.capabilities.sftp) {
       commands.splice(2, 0, { label: t("quickAccessCommandSftp"), href: "/dashboard/terminal?sftpPicker=1", icon: FolderOpen })
     }
+    commands.splice(3, 0, { label: t("quickAccessSSHKeys"), href: "?account_settings=sshKeys", icon: KeyRound })
     return commands
   }, [canSearchServers, runtime, t, tNav])
 
@@ -84,7 +85,7 @@ export function QuickAccessSearch() {
     let cancelled = false
     const timer = window.setTimeout(async () => {
       try {
-        const response = await serversApi.list({ page: 1, limit: 8, search: search || undefined })
+        const response = await serversApi.list({ page: 1, limit: search ? 8 : 3, search: search || undefined })
         if (!cancelled) setResults({ request, items: Array.isArray(response?.data) ? response.data : [], failed: false })
       } catch {
         if (!cancelled) setResults({ request, items: [], failed: true })
@@ -101,6 +102,10 @@ export function QuickAccessSearch() {
     setOpen(false)
     setQuery("")
     setResults(null)
+    if (href === "?account_settings=sshKeys") {
+      window.dispatchEvent(new CustomEvent("easyssh:open-account-settings", { detail: { section: "sshKeys" } }))
+      return
+    }
     navigate(href)
   }, [navigate])
 
@@ -131,17 +136,17 @@ export function QuickAccessSearch() {
       >
         <Search className="h-4 w-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:hidden">{t("quickAccessSearchPlaceholder")}</span>
-        {!inTerminal && <kbd className="hidden text-[11px] font-sans tabular-nums md:inline group-data-[collapsible=icon]:hidden">Ctrl K</kbd>}
+        {!inTerminal && <kbd className="hidden shrink-0 rounded bg-sidebar-foreground/5 px-1.5 font-sans text-[11px] leading-5 text-sidebar-foreground/70 md:inline group-data-[collapsible=icon]:hidden">Ctrl K</kbd>}
       </button>
 
-      <CommandDialog dismissOnEscape open={open} onOpenChange={handleOpenChange} title={t("quickAccessLabel")}>
+      <CommandDialog anchored dismissOnEscape open={open} onOpenChange={handleOpenChange} title={t("quickAccessLabel")}>
         <CommandInput
           value={query}
           onValueChange={setQuery}
           aria-label={t("quickAccessSearchPlaceholder")}
           placeholder={t("quickAccessSearchPlaceholder")}
         />
-        <CommandList>
+        <CommandList label={t("quickAccessLabel")} className="max-h-[min(26rem,60dvh)]">
           {!failed && !loading && <CommandEmpty>{t("quickAccessSearchEmpty")}</CommandEmpty>}
           {failed && (
             <div role="alert" className="flex items-center justify-between gap-2 border-b border-divider px-3 py-2 text-sm">

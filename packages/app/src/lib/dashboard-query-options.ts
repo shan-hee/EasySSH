@@ -79,10 +79,11 @@ export const defaultOperationRecordListParams: OperationRecordListParams = {
 
 export function operationRecordsQueryOptions(
   params: OperationRecordListParams = defaultOperationRecordListParams,
+  client: Pick<typeof operationRecordsApi, "list"> = operationRecordsApi,
 ) {
   return queryOptions({
     queryKey: queryKeys.logs.operations(params),
-    queryFn: () => operationRecordsApi.list(params),
+    queryFn: () => client.list(params),
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   })

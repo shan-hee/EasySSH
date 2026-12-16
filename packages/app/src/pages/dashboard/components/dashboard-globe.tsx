@@ -81,10 +81,10 @@ function getInteractiveAppearance(isDark: boolean, themeRevision = 0): GlobeAppe
     mapBrightness: 10,
     mapBaseBrightness: isDark ? 0.045 : 0.025,
     baseColor: isDark
-      ? mixColor(background, foreground, 0.24)
+      ? mixColor(background, foreground, 0.34)
       : mixColor(background, foreground, 0.025),
     markerColor: primary,
-    glowColor: background,
+    glowColor: isDark ? mixColor(background, foreground, 0.18) : background,
     opacity: isDark ? 0.9 : 0.78,
   }
 }
@@ -113,11 +113,12 @@ export function DashboardGlobe({
 }) {
   const { t } = useTranslation("dashboard")
   const { mode, version } = useEffectiveThemeMode()
-  const canvas = useRef<HTMLCanvasElement>(null)
+  const surface = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const labels = useRef(new Map<string, HTMLButtonElement>())
   const render = useRef<() => void>(() => {})
   const angle = useRef({ phi: 3.05, theta: 0.32 })
+  const oriented = useRef(false)
   const drag = useRef<{ id: number; x: number; y: number; phi: number; theta: number } | null>(null)
   const [hover, setHover] = useState<string | null>(null)
   const [unavailable, setUnavailable] = useState(false)
@@ -139,9 +140,10 @@ export function DashboardGlobe({
   const label = locations.find(item => item.countryCode === focused)
   const drawing = useRef({ appearance, locations, markers, focused, selectedCountryCode })
   useLayoutEffect(() => {
-    if (selectedCountryCode && drawing.current.selectedCountryCode !== selectedCountryCode) {
-      const selected = locations.find(place => place.countryCode === selectedCountryCode)
+    if (!oriented.current || (selectedCountryCode && drawing.current.selectedCountryCode !== selectedCountryCode)) {
+      const selected = locations.find(place => place.countryCode === selectedCountryCode) ?? locations[0]
       if (selected) {
+        oriented.current = true
         const [lat, lng] = selected.location
         angle.current = { phi: -Math.PI / 2 - lng * DEG, theta: clampTilt(lat * DEG) }
       }
@@ -151,9 +153,13 @@ export function DashboardGlobe({
   }, [appearance, locations, markers, focused, selectedCountryCode])
 
   useEffect(() => {
-    const el = canvas.current
+    const mount = surface.current
     const root = host.current
-    if (!el || !root) return
+    if (!mount || !root) return
+    // COBE owns this canvas and its wrapper for exactly one WebGL lifetime.
+    const el = document.createElement("canvas")
+    el.className = "size-full"
+    mount.append(el)
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
     let width = Math.max(1, root.clientWidth)
     let visible = false
@@ -170,6 +176,7 @@ export function DashboardGlobe({
         scale: 1, offset: [0, 0], markerElevation: 0, markers: previous.markers, ...previous.appearance,
       })
     } catch {
+      mount.replaceChildren()
       setUnavailable(true)
       return
     }
@@ -192,11 +199,14 @@ export function DashboardGlobe({
           continue
         }
         const left = Math.max(labelGap, Math.min(width - labelWidth - labelGap, Math.round(point.x - labelWidth / 2)))
-        const top = Math.max(labelGap, Math.min(width - labelHeight - labelGap, Math.round(point.y - labelHeight - labelGap)))
+        let top = Math.max(labelGap, Math.min(width - labelHeight - labelGap, Math.round(point.y - labelHeight - labelGap)))
         // Always give the focused region first choice, then prefer larger groups.
         if (occupied.some(slot => Math.abs(slot.x - left) < labelWidth + labelGap && Math.abs(slot.y - top) < labelHeight + labelGap)) {
-          node.hidden = true
-          continue
+          top = Math.round(point.y + labelGap)
+          if (top + labelHeight > width || occupied.some(slot => Math.abs(slot.x - left) < labelWidth + labelGap && Math.abs(slot.y - top) < labelHeight + labelGap)) {
+            node.hidden = true
+            continue
+          }
         }
         node.hidden = false
         occupied.push({ x: left, y: top })
@@ -255,11 +265,7 @@ export function DashboardGlobe({
       observer.disconnect()
       resize.disconnect()
       globe.destroy()
-      const wrapper = el.parentElement
-      if (wrapper && wrapper !== root && wrapper.parentElement === root) {
-        root.insertBefore(el, wrapper)
-        wrapper.remove()
-      }
+      mount.replaceChildren()
     }
   }, [])
 
@@ -270,8 +276,8 @@ export function DashboardGlobe({
   if (unavailable) return <p className="p-4 text-center text-sm text-muted-foreground">{t("globeFallback")}</p>
   return (
     <div className="console-globe" ref={host} role="group" aria-label={t("orbitGlobeLabel")}>
-      <canvas
-        ref={canvas}
+      <div
+        ref={surface}
         className="size-full cursor-grab touch-none select-none active:cursor-grabbing"
         aria-hidden="true"
         onPointerDown={event => {

@@ -16,7 +16,9 @@ if (!rootElement) {
 // Production builds cannot select the preview based on a URL or query parameter.
 const Entry = import.meta.env.DEV && window.location.pathname === "/_preview/console"
   ? React.lazy(() => import("@easyssh/app/pages/dashboard/console-preview"))
-  : React.lazy(() => import("./web-entry"))
+  : import.meta.env.DEV && window.location.pathname === "/_preview/workspace"
+    ? React.lazy(() => import("@easyssh/app/pages/dashboard/workspace-preview"))
+    : React.lazy(() => import("./web-entry"))
 
 createRoot(rootElement).render(
   <React.StrictMode>

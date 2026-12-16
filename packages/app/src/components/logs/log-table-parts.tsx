@@ -1,3 +1,4 @@
+import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
 import type * as React from "react"
 import { useTranslation } from "react-i18next"
 import { ArrowDown, ArrowUp, ArrowUpDown, RotateCw } from "lucide-react"
@@ -8,7 +9,6 @@ import { formatBytesString } from "@/lib/format-utils"
 import { useOptionalClientAuth } from "@/components/client-auth-provider"
 import { useOptionalSystemConfig } from "@/contexts/system-config-context"
 import { cn } from "@/lib/utils"
-import { InlineStatusBadge } from "./log-dashboard-widgets"
 
 export interface LogSortState {
   sort_by: string

@@ -14,11 +14,11 @@ import {
 import type { TaskRun, TaskRunStatus } from "@/components/task-center/task-center-contracts"
 import { formatTaskTypeLabel } from "@/components/task-center/task-labels"
 import { formatInTimezone } from "@/utils/datetime"
+import { resourceIds } from "@/lib/resource-label"
 import { cn } from "@/lib/utils"
 
 export const ACTIVE_STATUSES: TaskRunStatus[] = ["queued", "running", "canceling"]
 export const ATTENTION_STATUSES: TaskRunStatus[] = ["failed", "partial_success", "timeout", "unknown"]
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export const statusLabelKeys: Record<TaskRunStatus, string> = {
   queued: "statusQueued",
@@ -69,6 +69,9 @@ export function taskStageLabel(run: Pick<TaskRun, "status" | "stage">, t: TFunct
 export function formatTaskListTitle(run: Pick<TaskRun, "title" | "task_type" | "source_type" | "trigger_type">, t: TFunction) {
   const title = run.title.trim()
   if (!title) return formatTaskTypeLabel(run.task_type, t)
+  if (run.trigger_type === "api" && run.task_type === "command") {
+    return title.replace(/^MCP:\s+/u, "") || title
+  }
   if (run.task_type === "script" && run.trigger_type === "manual" &&
     (run.source_type === "batch_task" || run.source_type === "desktop_batch_task")) {
     const name = title.replace(/^(?:执行脚本|Run script):\s+/u, "")
@@ -81,8 +84,8 @@ export function formatTaskResourcePreview(run: Pick<TaskRun, "resource" | "serve
   const resource = run.resource?.trim()
   const host = run.server_name?.trim()
   if (!resource) return host || "—"
-  const parts = resource.split(",").map((item) => item.trim()).filter(Boolean)
-  if (parts.length > 0 && parts.every((part) => UUID_PATTERN.test(part))) {
+  const parts = resourceIds(resource)
+  if (parts.length > 0) {
     if (parts.length === 1 && host) return host
     return t("targetServersCount", { count: parts.length })
   }

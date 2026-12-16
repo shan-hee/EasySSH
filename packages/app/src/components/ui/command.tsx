@@ -26,16 +26,17 @@ Command.displayName = CommandPrimitive.displayName
 type CommandDialogProps = DialogProps & {
   title?: React.ReactNode
   dismissOnEscape?: boolean
+  anchored?: boolean
   showTitle?: boolean
   shouldFilter?: boolean
 }
 
-const CommandDialog = ({ children, title = "Command menu", dismissOnEscape = false, showTitle = false, shouldFilter = true, ...props }: CommandDialogProps) => {
+const CommandDialog = ({ children, anchored = false, title = "Command menu", dismissOnEscape = false, showTitle = false, shouldFilter = true, ...props }: CommandDialogProps) => {
   return (
     <Dialog {...props}>
-      <DialogContent dismissOnEscape={dismissOnEscape} className="overflow-hidden bg-popover p-0">
+      <DialogContent containerClassName={anchored ? "items-start pt-[min(16dvh,9rem)]" : undefined} dismissOnEscape={dismissOnEscape} className="overflow-hidden bg-popover p-0">
         <DialogTitle className={showTitle ? "px-4 pt-4 text-sm font-semibold" : "sr-only"}>{title}</DialogTitle>
-        <Command shouldFilter={shouldFilter} className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5">
+        <Command label={typeof title === "string" ? title : undefined} shouldFilter={shouldFilter} className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5">
           {children}
         </Command>
       </DialogContent>
@@ -135,7 +136,7 @@ const CommandItem = React.forwardRef<
   <CommandPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none data-[disabled=true]:pointer-events-none data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground data-[disabled=true]:opacity-50",
+      "relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none data-[disabled=true]:pointer-events-none data-[selected=true]:bg-surface-selected data-[selected=true]:text-foreground data-[disabled=true]:opacity-50",
       className
     )}
     {...props}

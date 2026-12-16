@@ -82,7 +82,7 @@ export function WorkspaceHeaderHost({
 
   return (
     <PageHeaderContext.Provider value={targets}>
-      <header data-slot="page-header" className={`workspace-gutters z-30 flex shrink-0 items-center justify-between gap-2 bg-background ${compact ? "h-12" : "h-(--header-height)"}`}>
+      <header data-slot="page-header" className={`workspace-gutters scrollbar-custom overflow-hidden [scrollbar-gutter:stable] z-30 flex shrink-0 items-center justify-between gap-2 bg-background ${compact ? "h-12" : "h-(--header-height)"}`}>
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {showSidebarTrigger && (
             <SidebarTrigger

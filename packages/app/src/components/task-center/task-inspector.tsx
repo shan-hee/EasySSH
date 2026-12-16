@@ -5,6 +5,7 @@ import type { TFunction } from "i18next"
 import {
   AlertCircle,
   Check,
+  ChevronRight,
   CircleStop,
   Copy,
   Download,
@@ -19,6 +20,7 @@ import type { TaskEvent, TaskRun } from "@/components/task-center/task-center-co
 import { formatTaskTypeLabel } from "@/components/task-center/task-labels"
 import {
   formatRunDuration,
+  formatTaskListTitle,
   formatTaskResourcePreview,
   isTaskActive,
   TaskStatusPill,
@@ -67,9 +69,14 @@ export function TaskInspector({
   formatTimestamp,
 }: TaskInspectorProps) {
   const { isCopied: copiedId, copyToClipboard } = useCopyToClipboard({ copiedDuration: 1500 })
+  const { isCopied: copiedText, copyToClipboard: copyText } = useCopyToClipboard({ copiedDuration: 1500 })
+  const executionText = run.execution_text
   const active = isTaskActive(run.status)
   const duration = active ? "" : formatRunDuration(run.started_at, run.finished_at)
-  const title = run.title.trim() || formatTaskTypeLabel(run.task_type, t)
+  const generatedCommand = run.trigger_type === "api" && run.task_type === "command" && run.title.startsWith("MCP: ")
+  const title = generatedCommand && executionText
+    ? t("commandHeading")
+    : generatedCommand ? formatTaskListTitle(run, t) : run.title.trim() || formatTaskTypeLabel(run.task_type, t)
   const fullTitle = title.length > 72 || title.includes("\n")
   const description = run.description?.trim()
   const resource = formatTaskResourcePreview(run, t)
@@ -90,7 +97,7 @@ export function TaskInspector({
         <div className="flex items-start gap-3">
           <TaskTypeAvatar taskType={run.task_type} active={active} size="lg" />
           <div className="min-w-0 flex-1">
-            <h2 className={cn("min-w-0 text-sm font-semibold leading-snug text-foreground [overflow-wrap:anywhere] sm:text-base", fullTitle && "line-clamp-2")} title={fullTitle ? title : undefined}>
+            <h2 className={cn("workspace-section-heading min-w-0 text-foreground [overflow-wrap:anywhere]", fullTitle && "line-clamp-2")} title={fullTitle ? title : undefined}>
               {title}
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -105,7 +112,7 @@ export function TaskInspector({
                 className="inline-flex items-center gap-1 rounded px-1 py-0.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <span>{run.id.slice(0, 8)}</span>
-                {copiedId ? <Check className="size-3 text-emerald-600 dark:text-emerald-400" /> : <Copy className="size-2.5" />}
+                {copiedId ? <Check className="size-3 text-positive" /> : <Copy className="size-2.5" />}
               </button>
             </div>
           </div>
@@ -156,9 +163,21 @@ export function TaskInspector({
       {/* 中间可滚动检查区 */}
       <div className="scrollbar-custom min-h-0 min-w-0 flex-1 space-y-6 overflow-y-auto px-4 pt-2.5 pb-4 [overflow-wrap:anywhere] [scrollbar-gutter:stable] sm:px-5">
         {refreshError && <p role="alert" className="text-sm text-negative">{refreshError}</p>}
-        {fullTitle && (
-          <details>
-            <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">{t("fullTaskName")}</summary>
+        {executionText && (
+          <section className="min-w-0">
+            <div className="mb-1 flex items-center justify-between">
+              <h3 className="text-sm font-medium">{t("executionText")}</h3>
+              <Button variant="ghost" size="icon-sm" aria-label={t("copyExecution")} title={t("copyExecution")}
+                onClick={() => void copyText(executionText).catch(() => toast.error(t("copyFailed")))}>
+                {copiedText ? <Check /> : <Copy />}
+              </Button>
+            </div>
+            <pre tabIndex={0} className="scrollbar-custom max-h-60 overflow-auto rounded-md bg-surface-hover p-3 font-mono text-xs leading-5 whitespace-pre-wrap [overflow-wrap:normal]">{executionText}</pre>
+          </section>
+        )}
+        {fullTitle && title !== executionText && (
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><ChevronRight className="size-3.5 group-open:rotate-90" />{t("fullTaskName")}</summary>
             <pre tabIndex={0} className="mt-2 max-h-44 overflow-auto whitespace-pre-wrap rounded-md bg-surface-hover p-2.5 font-mono text-xs [overflow-wrap:anywhere]">{run.title}</pre>
           </details>
         )}
@@ -195,7 +214,7 @@ export function TaskInspector({
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <span className="text-emerald-600 dark:text-emerald-400">{run.success_count}</span>
+                <span className="text-positive">{run.success_count}</span>
                 <span className="text-muted-foreground/60">/</span>
                 <span className={run.failure_count > 0 ? "text-destructive" : "text-muted-foreground"}>
                   {run.failure_count}
