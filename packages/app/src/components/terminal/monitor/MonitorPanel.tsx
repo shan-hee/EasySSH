@@ -213,7 +213,7 @@ const MonitorPanelComponent: React.FC<MonitorPanelProps> = ({
     >
       <div
         className={cn(
-          "h-full min-h-0 overflow-y-auto monitor-panel-scrollbar",
+          "h-full min-h-0 overflow-y-auto overscroll-contain monitor-panel-scrollbar",
           horizontal
             ? "grid grid-cols-[repeat(5,minmax(200px,1fr))] items-start gap-4 overflow-x-auto px-3 py-2"
             : twoColumns

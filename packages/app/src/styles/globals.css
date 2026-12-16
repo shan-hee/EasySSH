@@ -20,12 +20,6 @@
   .aui-streaming-text span { animation: none !important; }
 }
 
-@supports not (anchor-name: --cobe-marker) {
-  .cobe-server-marker {
-    display: none;
-  }
-}
-
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -44,6 +38,9 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-positive: var(--positive-ink);
+  --color-caution: var(--warning-ink);
+  --color-negative: var(--danger-ink);
   --color-status-connected: var(--status-connected);
   --color-status-warning: var(--status-warning);
   --color-status-danger: var(--status-danger);
@@ -101,16 +98,23 @@
   --motion-duration-state: 160ms;
   --motion-duration-page: 160ms;
   --motion-duration-content: 180ms;
-  --motion-duration-layout: 260ms;
+  --motion-duration-layout: 180ms;
   --motion-ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --window-opacity: 1;
   --font-inter: "Inter Variable";
   --font-noto-sans-sc: "Noto Sans SC Variable";
   --font-jetbrains-mono: "JetBrains Mono Variable";
-  --radius: 0.65rem;
-  --background: oklch(0.98 0 0);
-  --foreground: oklch(0.145 0 0);
+  --workspace-gutter: clamp(1rem, 2.35vw, 2rem);
+  --reading-width: 50rem;
+  --dashboard-width: 88rem;
+  --header-height: 3.5rem;
+  --focus-outline: oklch(0.52 0.15 248);
+  --positive-ink: oklch(0.46 0.11 157);
+  --warning-ink: oklch(0.51 0.12 66);
+  --danger-ink: oklch(0.53 0.18 26);
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.23 0.009 258);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
@@ -120,11 +124,11 @@
   --secondary: oklch(0.95 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.965 0 0);
-  --muted-foreground: oklch(0.50 0 0);
+  --muted-foreground: oklch(0.49 0.014 258);
   --accent: oklch(0.935 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.89 0 0);
+  --border: oklch(0.912 0.005 258);
   --input: oklch(0.88 0 0);
   --ring: oklch(0.64 0 0);
   --chart-1: oklch(0.60 0.17 259);
@@ -132,14 +136,14 @@
   --chart-3: oklch(0.72 0.19 50);
   --chart-4: oklch(0.73 0.13 306);
   --chart-5: oklch(0.65 0.21 7);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.955 0 0);
+  --radius: 0.5rem;
+  --sidebar: oklch(0.977 0.003 258);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.91 0 0);
+  --sidebar-accent: oklch(0.92 0.007 258);
   --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.86 0 0);
+  --sidebar-border: var(--border);
   --sidebar-ring: oklch(0.64 0 0);
   --table: var(--card);
   --table-header: color-mix(in oklab, var(--card) 35%, var(--muted));
@@ -153,6 +157,10 @@
 }
 
 .dark {
+  --focus-outline: oklch(0.78 0.11 248);
+  --positive-ink: oklch(0.78 0.14 157);
+  --warning-ink: oklch(0.8 0.13 76);
+  --danger-ink: oklch(0.76 0.15 24);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.19 0 0);
@@ -214,6 +222,69 @@
 
   #root {
     @apply bg-background;
+  }
+}
+
+@layer components {
+  .workspace-gutters { padding-inline: var(--workspace-gutter); }
+  .workspace-reading { width: 100%; max-width: var(--reading-width); margin-inline: auto; }
+  .workspace-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
+  .workspace-section-heading { font-size: .9375rem; font-weight: 600; line-height: 1.5; }
+  .workspace-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
+  .workspace-filters:empty { display: none; }
+
+  :where([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+    max-height: calc(100dvh - 2rem);
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  :where([data-slot="popover-content"]) {
+    max-width: min(calc(100vw - 1.5rem), var(--radix-popover-content-available-width, 100vw));
+    max-height: var(--radix-popover-content-available-height, 90dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  :where([data-slot="sheet-content"]) { min-height: 0; overscroll-behavior: contain; }
+  :where([data-slot="dialog-description"], [data-slot="alert-dialog-description"], [data-slot="sheet-description"]) {
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+  }
+  :where([data-slot="dialog-title"], [data-slot="alert-dialog-title"], [data-slot="sheet-title"]) {
+    overflow-wrap: anywhere;
+  }
+  :where([data-slot="page-header"], [data-slot="sidebar"], .workspace-page, [data-slot="dialog-content"], [data-slot="sheet-content"])
+    :where(a, button, [role="button"], [tabindex="0"]):focus-visible {
+    outline: 2px solid var(--focus-outline);
+    outline-offset: -2px;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  :root { --workspace-gutter: 1rem; --header-height: 3.25rem; }
+}
+
+@media (pointer: coarse) {
+  :where(.workspace-page, [data-slot="dialog-content"], [data-slot="sheet-content"], [data-sidebar="content"])
+    :is([data-slot="button"], [data-slot="select-trigger"], [data-slot="input"], [data-sidebar="menu-button"]) {
+    min-height: 2.5rem;
+  }
+  :is([data-slot="dropdown-menu-item"], [data-slot="context-menu-item"], [data-slot="command-item"], [data-slot="select-item"]) {
+    min-height: 2.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-fast: 0ms;
+    --motion-duration-exit: 0ms;
+    --motion-duration-state: 0ms;
+    --motion-duration-page: 0ms;
+    --motion-duration-content: 0ms;
+    --motion-duration-layout: 0ms;
+  }
+  :is([data-sidebar], [data-slot="sidebar-container"], [data-slot="sidebar-gap"], [data-slot="button"], [data-slot="input"], [data-slot="select-trigger"]) {
+    transition-duration: 0ms;
   }
 }
 
@@ -1023,4 +1094,40 @@
   .animate-skeleton {
     animation: skeleton-breathe 2s ease-in-out infinite;
   }
+}
+
+/* Assistants and approved read-only file previews. Never style the terminal's xterm spans. */
+@layer components {
+  .assistant-prose :is(h1, h2, h3, h4) {
+    margin-block: 1.35em .45em;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.55;
+    letter-spacing: normal;
+  }
+  .assistant-prose :is(h1, h2) { font-size: 1.125rem; }
+  .assistant-prose :is(p, ul, ol, blockquote) { margin-block: .75em; }
+  .assistant-prose :is(li, blockquote) > p { margin-block: .25em; }
+  .assistant-prose :not(pre) > code {
+    font-size: .92em;
+    border-radius: var(--radius-sm);
+    background: var(--muted);
+    padding: .125rem .25rem;
+    overflow-wrap: anywhere;
+  }
+  .assistant-prose pre {
+    max-width: 100%;
+    max-height: min(32rem, 60dvh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    font-size: .8125rem;
+    line-height: 1.65;
+    tab-size: 4;
+  }
+  .assistant-prose pre code { overflow-wrap: normal; }
+  .assistant-prose :where([data-streamdown="table-wrapper"], .katex-display) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .assistant-prose :where(td, th) { padding: .5rem .75rem; text-align: start; }
 }

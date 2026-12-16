@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { Loader2, Settings2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -95,6 +95,10 @@ export function AIAssistantConfigPopover({
   const { t } = useTranslation("aiAssistant")
   const { t: tAccount } = useTranslation("accountSettings")
   const queryClient = useQueryClient()
+  const { t: common } = useTranslation("common")
+  const [loadError, setLoadError] = useState("")
+  const loadVersion = useRef(0)
+  const probeVersion = useRef(0)
 
   const [config, setConfig] = useState<AIConfig | null>(null)
   const [form, setForm] = useState<AIConfigForm>(DEFAULT_FORM)
@@ -114,25 +118,38 @@ export function AIAssistantConfigPopover({
   )
 
   useEffect(() => {
+    probeVersion.current++
+    setProbingModels(false)
     setAvailableModels([])
   }, [form.provider, form.api_key, form.endpoint])
 
   const loadConfig = useCallback(async () => {
+    const version = ++loadVersion.current
+    setLoadError("")
     setLoading(true)
     try {
       const nextConfig = await adapter.getConfig()
+      if (version !== loadVersion.current) return
       setConfig(nextConfig)
       setForm(toForm(nextConfig))
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t("aiConfigLoadFailed")))
+      if (version === loadVersion.current) setLoadError(getErrorMessage(error, t("aiConfigLoadFailed")))
     } finally {
-      setLoading(false)
+      if (version === loadVersion.current) setLoading(false)
     }
   }, [adapter, t])
 
   useEffect(() => {
-    if (open) {
-      void loadConfig()
+    if (open) void loadConfig()
+    else {
+      setForm(DEFAULT_FORM)
+      setConfig(null)
+      setAvailableModels([])
+      setProbingModels(false)
+    }
+    return () => {
+      loadVersion.current++
+      probeVersion.current++
     }
   }, [loadConfig, open])
 
@@ -164,6 +181,7 @@ export function AIAssistantConfigPopover({
       toast.success(t("aiConfigSaveSuccess"))
       await queryClient.invalidateQueries({ queryKey: adapter.queryKey ?? ["aiConfig"] })
       onSaved?.()
+      onOpenChange(false)
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t("aiConfigSaveFailed")))
     } finally {
@@ -172,6 +190,7 @@ export function AIAssistantConfigPopover({
   }
 
   const probeModels = async () => {
+    const version = ++probeVersion.current
     setAvailableModels([])
     setProbingModels(true)
     try {
@@ -181,6 +200,7 @@ export function AIAssistantConfigPopover({
         endpoint: form.endpoint.trim(),
         ...(apiKey ? { api_key: apiKey } : {})
       })
+      if (version !== probeVersion.current) return
       const models = Array.from(new Set(response.models.map((model) => model.trim()).filter(Boolean)))
       setAvailableModels(models)
       if (models.length > 0) {
@@ -189,20 +209,20 @@ export function AIAssistantConfigPopover({
         toast.info(t("aiConfigProbeModelsEmpty"))
       }
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t("aiConfigProbeModelsFailed")))
+      if (version === probeVersion.current) toast.error(getErrorMessage(error, t("aiConfigProbeModelsFailed")))
     } finally {
-      setProbingModels(false)
+      if (version === probeVersion.current) setProbingModels(false)
     }
   }
 
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
+    <Popover open={open} onOpenChange={next => { if (!saving) onOpenChange(next) }}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent
         side={side}
         align={side === "right" ? "start" : "end"}
         sideOffset={8}
-        className="w-[420px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[calc(var(--radius)+8px)] border-border bg-popover p-0 shadow-2xl"
+        className="flex w-[26rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border-border bg-popover p-0 shadow-lg"
       >
         <div className="border-b border-border/60 px-4 py-3">
           <div className="flex items-center gap-2">
@@ -211,10 +231,15 @@ export function AIAssistantConfigPopover({
           </div>
         </div>
 
-        {loading || !config ? (
+        {loadError ? (
+          <div role="alert" className="space-y-3 p-4 text-sm text-negative">
+            <p className="break-words">{loadError}</p>
+            <Button variant="outline" size="sm" onClick={() => void loadConfig()}>{common("retry")}</Button>
+          </div>
+        ) : loading || !config ? (
           <PageLoading className="min-h-0 py-12" />
         ) : (
-          <SettingsPanel className="max-h-[70vh] overflow-y-auto rounded-none border-0 scrollbar-custom">
+          <SettingsPanel className="min-h-0 max-h-[70dvh] overflow-y-auto rounded-none border-0 scrollbar-custom">
             <div className="border-b border-border/60 pb-4">
               <SettingsPanelToggle
                 label={t("aiConfigEnabled")}
@@ -258,6 +283,8 @@ export function AIAssistantConfigPopover({
                 <Input
                   id="assistant-ai-api-key"
                   type="password"
+                  autoComplete="new-password"
+                  spellCheck={false}
                   className="h-8 text-xs"
                   placeholder={tAccount("aiAPIKeyPlaceholder")}
                   value={form.api_key}
@@ -307,8 +334,9 @@ export function AIAssistantConfigPopover({
               />
             </div>
 
-            <div className="mt-3 flex justify-end border-t border-border/60 pt-3">
-              <Button type="button" size="sm" onClick={() => void saveConfig()} disabled={saving}>
+            <div className="mt-3 flex justify-end gap-2 border-t border-border/60 pt-3">
+              <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
+              <Button type="button" size="sm" onClick={() => void saveConfig()} disabled={saving || probingModels}>
                 {saving && <Loader2 className="mr-2 size-3.5 animate-spin" />}
                 {t("aiConfigSaveButton")}
               </Button>

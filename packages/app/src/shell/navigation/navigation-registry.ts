@@ -5,6 +5,7 @@ import {
   Plug,
   ListChecks,
   FileText,
+  History,
   Monitor,
   ScrollText,
   Settings,
@@ -74,7 +75,7 @@ const workbench: NavigationItemDefinition[] = [
   {
     titleKey: "operationLogs",
     url: "/dashboard/operation-logs",
-    icon: ScrollText,
+    icon: History,
     profiles: ["web"],
     requiredCapabilities: ["activity_log"],
   },

@@ -29,18 +29,19 @@ export function AccessServerList({ resources, defaultContent, mode, opening, onC
   const { t } = useTranslation("sharing")
   const [search, setSearch] = useState("")
   const [viewMode, setViewMode] = useState<ServerViewMode>("grid")
+  const needle = search.trim().toLocaleLowerCase()
   const available = resources.filter(resource => !mode || resource.actions.includes(accessModeActions[mode]))
-  const visible = available.filter(resource => [resource.name, resource.host, resource.username].some(value => value.toLowerCase().includes(search.trim().toLowerCase())))
+  const visible = available.filter(resource => [resource.name, resource.host, resource.username].some(value => value?.toLocaleLowerCase().includes(needle)))
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center bg-background px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <div className={cn("flex min-h-0 w-full flex-1 flex-col gap-3 transition-[max-width] duration-200", viewMode === "grid" ? "max-w-6xl" : "max-w-3xl")}>
+    <div className="flex min-h-0 flex-1 flex-col items-center bg-background px-[var(--workspace-gutter)] py-5">
+      <div className={cn("flex min-h-0 w-full flex-1 flex-col gap-4", viewMode === "grid" ? "max-w-6xl" : "max-w-3xl")}>
         <ServerConnectionToolbar
           search={search}
           onSearchChange={setSearch}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
-          total={resources.length}
+          total={visible.length}
           onGroupChange={onClearMode}
           actions={mode && <Button variant="outline" size="sm" onClick={onClearMode}>{t(mode)}<X className="size-3.5" /></Button>}
         />
@@ -58,8 +59,8 @@ export function AccessServerList({ resources, defaultContent, mode, opening, onC
                     type="button"
                     className="col-span-2 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:flex-1"
                     disabled={resource.paused || opening || !primary}
-                    onDoubleClick={() => primary && onOpen(resource, primary)}
-                    onClick={event => { if (event.detail === 0 && primary) onOpen(resource, primary) }}
+                    onDoubleClick={() => { if (!window.matchMedia("(pointer: coarse)").matches && primary) onOpen(resource, primary) }}
+                    onClick={event => { if ((event.detail === 0 || window.matchMedia("(pointer: coarse)").matches) && primary) onOpen(resource, primary) }}
                     aria-label={t("openResource", { name: resource.name || resource.host })}
                     title={resource.paused ? t("paused") : t("doubleClickResource")}
                   >
@@ -81,7 +82,12 @@ export function AccessServerList({ resources, defaultContent, mode, opening, onC
               )
             })}
           </div>
-          {visible.length === 0 && <p className="py-12 text-center text-sm text-muted-foreground">{t("noResources")}</p>}
+          {visible.length === 0 && (
+            <div className="space-y-3 py-10 text-center text-sm text-muted-foreground">
+              <p>{t(needle ? "noMatch" : "noResources")}</p>
+              {needle && <Button size="sm" variant="outline" onClick={() => setSearch("")}>{t("clearSearch")}</Button>}
+            </div>
+          )}
         </div>
       </div>
     </div>

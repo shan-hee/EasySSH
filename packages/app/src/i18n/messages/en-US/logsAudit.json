@@ -2,8 +2,6 @@
   "pageTitle": "Activity Logs",
   "activityPageTitle": "Activity logs",
   "logsPageTitle": "Activity Logs",
-  "activityDashboardDescription": "Track connections, commands, logins, and system events for server operation auditing.",
-  "desktopActivityDashboardDescription": "Review locally recorded connection, command, transfer, and script execution events.",
   "lastUpdated": "Last updated at {time}",
   "columnTime": "Time",
   "columnUser": "User",
@@ -20,13 +18,11 @@
   "filterStatusTitle": "Status filter",
   "filterTypeTitle": "Type filter",
   "filterCategoryTitle": "Category filter",
-  "filterKeywordPlaceholder": "Search users, actions, resources, sources, IPs, or error summaries...",
+  "filterKeywordPlaceholder": "Search user, resource or event",
   "filterSourcePlaceholder": "Source",
   "filterIpPlaceholder": "IP address",
   "filterDateRange": "Date range",
   "filterToday": "Today",
-  "filterSelectedCount": "{count} selected",
-  "filterEmpty": "No results found",
   "applyFilters": "Search",
   "clearServerFilters": "Clear filters",
   "filterStatusSuccessLabel": "Success",
@@ -111,5 +107,7 @@
   "columnFiles": "Files",
   "filterServerTitle": "Server",
   "retryCount": "Retried {count} times",
-  "filesFailed": "{count} failed"
+  "filesFailed": "{count} failed",
+  "moreFilters": "More filters",
+  "serverOptionsFailed": "Server filters are unavailable. Logs are still accessible."
 }

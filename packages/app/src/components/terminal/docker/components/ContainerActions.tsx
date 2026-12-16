@@ -1,17 +1,20 @@
 import { useWorkspaceAction } from "@/components/ssh-workspace/use-workspace-action"
-/**
- * 容器操作按钮组件
- */
-
-import { Play, Square, RotateCcw, Pause, PlayCircle, Trash2, FileText, Loader2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
-import type { ContainerState, DockerAction } from '../types'
+import { Play, Square, RotateCcw, Pause, PlayCircle, Trash2, FileText, Loader2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import type { ContainerState, DockerAction } from "../types"
 import { useTranslation } from "react-i18next"
+import { cn } from "@/lib/utils"
+
+const tools = {
+  start: [Play, "dockerActionStart"],
+  unpause: [PlayCircle, "dockerActionUnpause"],
+  pause: [Pause, "dockerActionPause"],
+  stop: [Square, "dockerActionStop"],
+  restart: [RotateCcw, "dockerActionRestart"],
+  logs: [FileText, "dockerActionLogs"],
+  remove: [Trash2, "dockerActionRemove"],
+} as const
 
 interface ContainerActionsProps {
   state: ContainerState
@@ -30,160 +33,37 @@ export function ContainerActions({
 }: ContainerActionsProps) {
   const { t } = useTranslation('terminal')
   const can = useWorkspaceAction()
-  const iconSize = size === 'sm' ? 'h-3 w-3' : 'h-4 w-4'
-  const buttonSize = size === 'sm' ? 'h-6 w-6' : 'h-7 w-7'
-
-  const isLoading = (action: DockerAction) => loading === action
+  const stopped = state === "exited" || state === "created" || state === "dead"
+  const active = state === "running" || state === "paused"
+  const actions: (DockerAction | "logs")[] = []
+  if (stopped) actions.push("start")
+  if (active) actions.push(state === "paused" ? "unpause" : "pause")
+  if (active || state === "restarting") actions.push("stop")
+  if (active) actions.push("restart")
+  actions.push("logs")
+  if (stopped) actions.push("remove")
 
   return (
-    <div className="flex items-center gap-1">
-      {/* 启动/恢复 */}
-      {(state === 'exited' || state === 'created' || state === 'dead') && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className={buttonSize}
-              onClick={() => onAction('start')}
-              disabled={!!loading || !can("docker.manage")}
-            >
-              {isLoading('start') ? (
-                <Loader2 className={`${iconSize} animate-spin`} />
-              ) : (
-                <Play className={iconSize} />
-              )}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{t('dockerActionStart')}</TooltipContent>
-        </Tooltip>
-      )}
-
-      {/* 恢复（暂停状态） */}
-      {state === 'paused' && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className={buttonSize}
-              onClick={() => onAction('unpause')}
-              disabled={!!loading || !can("docker.manage")}
-            >
-              {isLoading('unpause') ? (
-                <Loader2 className={`${iconSize} animate-spin`} />
-              ) : (
-                <PlayCircle className={iconSize} />
-              )}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{t('dockerActionUnpause')}</TooltipContent>
-        </Tooltip>
-      )}
-
-      {/* 暂停 */}
-      {state === 'running' && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className={buttonSize}
-              onClick={() => onAction('pause')}
-              disabled={!!loading || !can("docker.manage")}
-            >
-              {isLoading('pause') ? (
-                <Loader2 className={`${iconSize} animate-spin`} />
-              ) : (
-                <Pause className={iconSize} />
-              )}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{t('dockerActionPause')}</TooltipContent>
-        </Tooltip>
-      )}
-
-      {/* 停止 */}
-      {(state === 'running' || state === 'paused' || state === 'restarting') && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className={buttonSize}
-              onClick={() => onAction('stop')}
-              disabled={!!loading || !can("docker.manage")}
-            >
-              {isLoading('stop') ? (
-                <Loader2 className={`${iconSize} animate-spin`} />
-              ) : (
-                <Square className={iconSize} />
-              )}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{t('dockerActionStop')}</TooltipContent>
-        </Tooltip>
-      )}
-
-      {/* 重启 */}
-      {(state === 'running' || state === 'paused') && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className={buttonSize}
-              onClick={() => onAction('restart')}
-              disabled={!!loading || !can("docker.manage")}
-            >
-              {isLoading('restart') ? (
-                <Loader2 className={`${iconSize} animate-spin`} />
-              ) : (
-                <RotateCcw className={iconSize} />
-              )}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{t('dockerActionRestart')}</TooltipContent>
-        </Tooltip>
-      )}
-
-      {/* 日志 */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={buttonSize}
-            onClick={onViewLogs}
-            disabled={!!loading || !can("docker.read")}
-          >
-            <FileText className={iconSize} />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">{t('dockerActionLogs')}</TooltipContent>
-      </Tooltip>
-
-      {/* 删除 */}
-      {(state === 'exited' || state === 'created' || state === 'dead') && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className={`${buttonSize} text-destructive hover:text-destructive`}
-              onClick={() => onAction('remove')}
-              disabled={!!loading || !can("docker.manage")}
-            >
-              {isLoading('remove') ? (
-                <Loader2 className={`${iconSize} animate-spin`} />
-              ) : (
-                <Trash2 className={iconSize} />
-              )}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{t('dockerActionRemove')}</TooltipContent>
-        </Tooltip>
-      )}
+    <div className="flex flex-wrap items-center gap-1">
+      {actions.map(action => {
+        const [Icon, label] = tools[action]
+        return (
+          <Tooltip key={action}>
+            <TooltipTrigger asChild>
+              <Button
+                type="button" variant="ghost" size={size === "sm" ? "icon-sm" : "icon"}
+                className={cn(size === "sm" && "size-7", action === "remove" && "text-negative hover:text-negative")}
+                aria-label={t(label)}
+                disabled={!!loading || !can(action === "logs" ? "docker.read" : "docker.manage")}
+                onClick={() => action === "logs" ? onViewLogs() : onAction(action)}
+              >
+                {loading === action ? <Loader2 className="size-3.5 animate-spin" /> : <Icon className="size-3.5" />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{t(label)}</TooltipContent>
+          </Tooltip>
+        )
+      })}
     </div>
   )
 }

@@ -59,7 +59,7 @@ export function AccessWorkspace({
   fileActions?: (resource: AccessResource, path: string) => ReactNode
   onLeave?: () => Promise<void>
 }) {
-  const { t } = useTranslation("sharing")
+  const { t, i18n } = useTranslation("sharing")
   const { confirm, confirmDialog } = useConfirmDialog()
   const [tabs, setTabs] = useState<OpenTab[]>([])
   const [resourceMode, setResourceMode] = useState<Mode | null>(null)
@@ -79,6 +79,7 @@ export function AccessWorkspace({
   const [active, setActive] = useState("")
   const [error, setError] = useState("")
   const [opening, setOpening] = useState(false)
+  const [handoffBusy, setHandoffBusy] = useState(false)
   const [handoff, setHandoff] = useState<
     components["schemas"]["AccessHandoff"] | null
   >(null)
@@ -119,6 +120,11 @@ export function AccessWorkspace({
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
+  }
+  const runHandoff = async (action: () => Promise<void>) => {
+    if (handoffBusy) return
+    setHandoffBusy(true)
+    try { await attempt(action) } finally { if (mounted.current) setHandoffBusy(false) }
   }
   const openResource = async (r: AccessResource, mode: Mode, duplicate = false) => {
     if (pendingOpen.current || !latestContext.current.resources.some(resource => resource.id === r.id && !resource.paused && resource.actions.includes(modeAction[mode]))) return
@@ -232,15 +238,16 @@ export function AccessWorkspace({
       defaultOpen={false}
       className="h-svh min-h-0 flex-col overflow-hidden"
     >
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border/60 bg-muted/40 px-4 py-2" data-share-banner>
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b bg-muted/30 px-3 py-1.5" data-share-banner>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground"><Share2 className="size-3.5" />{t("sharedWorkspace")}</span>
           <h1 className="max-w-64 truncate text-sm font-semibold" title={context.grant_name}>{context.grant_name}</h1>
-          <span className="text-xs text-muted-foreground">{t("expires", { date: new Date(context.expires_at).toLocaleString() })}</span>
+          <span className="text-xs tabular-nums text-muted-foreground">{t("expires", { date: new Date(context.expires_at).toLocaleString(i18n.language) })}</span>
         </div>
-        <div className="flex min-w-0 max-w-full items-center gap-1 overflow-x-auto scrollbar-none">
+        <div className="scrollbar-custom flex min-w-0 max-w-full items-center gap-1 overflow-x-auto [&>*]:shrink-0">
             <Button
               size="sm"
+              aria-pressed={activeView === WORKBENCH_VIEW}
               variant={activeView === WORKBENCH_VIEW ? "secondary" : "ghost"}
               onClick={() => {
                 showResources()
@@ -252,6 +259,7 @@ export function AccessWorkspace({
             {canAI && (
               <Button
                 size="sm"
+                aria-pressed={activeView === "ai"}
                 variant={activeView === "ai" ? "secondary" : "ghost"}
                 onClick={() => {
                   setActive("ai")
@@ -263,6 +271,7 @@ export function AccessWorkspace({
             {
               <Button
                 size="sm"
+                aria-pressed={activeView === "tasks"}
                 variant={activeView === "tasks" ? "secondary" : "ghost"}
                 onClick={() => setActive("tasks")}
               >
@@ -272,6 +281,7 @@ export function AccessWorkspace({
             {canActivity && (
               <Button
                 size="sm"
+                aria-pressed={activeView === "activity"}
                 variant={activeView === "activity" ? "secondary" : "ghost"}
                 onClick={() => setActive("activity")}
               >
@@ -290,8 +300,9 @@ export function AccessWorkspace({
               <Button
                 size="sm"
                 variant="outline"
+                disabled={handoffBusy || Boolean(handoff)}
                 onClick={() =>
-                  void attempt(async () => {
+                  void runHandoff(async () => {
                     const value = await apiFetch<
                       components["schemas"]["AccessHandoff"]
                     >("/access/handoffs", { method: "POST", body: {} })
@@ -310,7 +321,9 @@ export function AccessWorkspace({
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => void attempt(onLeave)}
+                onClick={async () => {
+                  if (await confirm({ title: t("leave"), description: t("leaveConfirm"), variant: "destructive", confirmText: t("leave") })) await attempt(onLeave)
+                }}
               >
                 {t("leave")}
               </Button>
@@ -320,22 +333,23 @@ export function AccessWorkspace({
         {error && (
           <div
             role="alert"
-            className="shrink-0 border-b p-3 text-sm text-destructive"
+            className="max-h-28 shrink-0 overflow-y-auto break-all border-b p-3 text-sm text-negative"
           >
             {error}
           </div>
         )}
         {handoff && (
-          <div className="shrink-0 space-y-2 border-b p-3 text-sm">
+          <div role="status" className="max-h-[35dvh] shrink-0 space-y-2 overflow-y-auto break-words border-b p-3 text-sm">
             <p>{t("handoffHint")}</p>
             <p>
-              {handoff.receiver_name} {handoff.confirmation}
+              {handoff.receiver_name} <strong className="font-mono tabular-nums">{handoff.confirmation}</strong>
             </p>
             <div className="flex gap-2">
               <Button
                 size="sm"
+                disabled={handoffBusy}
                 onClick={() =>
-                  void attempt(async () =>
+                  void runHandoff(async () =>
                     setHandoff(await apiFetch(`/access/handoffs/${handoff.id}`)),
                   )
                 }
@@ -344,9 +358,9 @@ export function AccessWorkspace({
               </Button>
               <Button
                 size="sm"
-                disabled={!handoff.confirmation || !!handoff.approved_at}
+                disabled={handoffBusy || !handoff.confirmation || !!handoff.approved_at}
                 onClick={() => {
-                  void attempt(async () => {
+                  void runHandoff(async () => {
                     if (!await confirm({ description: t("approveHandoff", { code: handoff.confirmation }) })) return
                     await apiFetch(`/access/handoffs/${handoff.id}/approve`, {
                       method: "POST",
@@ -358,7 +372,7 @@ export function AccessWorkspace({
               >
                 {t("confirm")}
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => setHandoff(null)}>
+              <Button variant="ghost" size="sm" disabled={handoffBusy} onClick={() => setHandoff(null)}>
                 {t("close")}
               </Button>
             </div>

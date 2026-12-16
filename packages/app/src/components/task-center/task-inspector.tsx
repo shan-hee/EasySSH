@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from "react"
+import type { ReactNode } from "react"
+import { toast } from "sonner"
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
 import type { TFunction } from "i18next"
 import {
   AlertCircle,
@@ -40,6 +42,7 @@ export interface TaskInspectorProps {
   onAction: (action: "cancel" | "retry", run: TaskRun) => void
   onRefresh?: () => void
   refreshing?: boolean
+  refreshError?: string
   onClose?: () => void
   t: TFunction
   formatTimestamp: (value: string | undefined) => string
@@ -57,11 +60,12 @@ export function TaskInspector({
   onAction,
   onRefresh,
   refreshing,
+  refreshError,
   onClose,
   t,
   formatTimestamp,
 }: TaskInspectorProps) {
-  const [copiedId, setCopiedId] = useState(false)
+  const { isCopied: copiedId, copyToClipboard } = useCopyToClipboard({ copiedDuration: 1500 })
   const active = isTaskActive(run.status)
   const duration = formatRunDuration(run.started_at, run.finished_at)
   const hasBytes = run.bytes_total > 0 || run.bytes_processed > 0
@@ -70,10 +74,7 @@ export function TaskInspector({
   const hasFooterActions = Boolean(onDownloadArtifact || canCancel || canRetry)
 
   const handleCopyId = () => {
-    void navigator.clipboard?.writeText(run.id).then(() => {
-      setCopiedId(true)
-      window.setTimeout(() => setCopiedId(false), 1500)
-    })
+    void copyToClipboard(run.id).catch(() => toast.error(t("copyFailed")))
   }
 
   return (
@@ -90,14 +91,15 @@ export function TaskInspector({
               <TaskStatusPill status={run.status} t={t} compact />
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              <span className="truncate">{formatTaskResourcePreview(run, t)}</span>
+              <span className="truncate" title={formatTaskResourcePreview(run, t)}>{formatTaskResourcePreview(run, t)}</span>
               <span aria-hidden="true">·</span>
               <TaskTriggerChip trigger={run.trigger_type} t={t} />
               <button
                 type="button"
                 onClick={handleCopyId}
                 title={t("copyTaskId")}
-                className="inline-flex items-center gap-1 rounded px-1 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                aria-label={t("copyTaskId")}
+                className="inline-flex items-center gap-1 rounded px-1 py-0.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <span>{run.id.slice(0, 8)}</span>
                 {copiedId ? <Check className="size-3 text-emerald-600 dark:text-emerald-400" /> : <Copy className="size-2.5" />}
@@ -136,22 +138,23 @@ export function TaskInspector({
         </div>
 
         {active ? (
-          <div className="mt-3 rounded-lg border border-sky-500/20 bg-sky-500/[0.06] px-3 py-2">
+          <div className="mt-3">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="truncate font-medium text-sky-700 dark:text-sky-300">
+              <span className="truncate font-medium text-muted-foreground">
                 {run.stage ? `${formatTaskTypeLabel(run.task_type, t)} · ${run.stage}` : formatTaskTypeLabel(run.task_type, t)}
               </span>
-              <span className="shrink-0 font-mono text-[11px] font-medium tabular-nums text-sky-700 dark:text-sky-300">
+              <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-muted-foreground">
                 {run.progress}%
               </span>
             </div>
-            <Progress value={run.progress} className="mt-1.5 h-1.5" />
+            <Progress aria-label={t("detailProgress")} value={run.progress} className="mt-1.5 h-1.5" />
           </div>
         ) : null}
       </div>
 
       {/* 中间可滚动检查区 */}
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-5">
+      <div className="scrollbar-custom min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 [overflow-wrap:anywhere] sm:px-5">
+        {refreshError && <p role="alert" className="text-sm text-negative">{refreshError}</p>}
         {run.description ? (
           <p className="text-xs leading-relaxed text-muted-foreground">{run.description}</p>
         ) : null}
@@ -161,7 +164,7 @@ export function TaskInspector({
             <AlertCircle className="mt-0.5 size-4 shrink-0" />
             <div className="min-w-0 flex-1 space-y-1">
               {run.error_code ? (
-                <div className="font-mono text-[11px] font-semibold uppercase tracking-wide opacity-85">
+                <div className="font-mono text-xs font-semibold uppercase tracking-wide opacity-85">
                   {run.error_code}
                 </div>
               ) : null}
@@ -171,7 +174,7 @@ export function TaskInspector({
         ) : null}
 
         {/* 紧凑指标表面卡片网格 */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-b pb-4 sm:grid-cols-3">
           <MetaTile label={t("detailType")}>{formatTaskTypeLabel(run.task_type, t)}</MetaTile>
           <MetaTile label={t("detailDuration")}>
             <span className="tabular-nums">{duration || (active ? `${run.progress}%` : "—")}</span>
@@ -201,7 +204,7 @@ export function TaskInspector({
           </MetaTile>
           {run.stage ? (
             <MetaTile label={t("detailStage")}>
-              <span className="font-mono text-[11px]">{run.stage}</span>
+              <span className="font-mono text-xs">{run.stage}</span>
             </MetaTile>
           ) : run.attempt > 1 ? (
             <MetaTile label={t("detailAttempt")}>{t("attemptValue", { count: run.attempt })}</MetaTile>
@@ -218,20 +221,20 @@ export function TaskInspector({
         {/* 竖向执行事件时间轴 */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <h3 className="text-sm font-semibold">
               {t("timelineTitle")}
             </h3>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+            <span className=" text-xs font-medium tabular-nums text-muted-foreground">
               {events.length}
             </span>
           </div>
 
           {events.length === 0 ? (
-            <div className="rounded-lg border border-dashed bg-muted/20 px-4 py-6 text-center text-xs text-muted-foreground">
+            <div className="py-3 text-xs text-muted-foreground">
               {t("eventsEmpty")}
             </div>
           ) : (
-            <div className="rounded-lg border bg-muted/15 px-3.5 py-3">
+            <div className="px-1 py-1">
               <ol className="relative ml-2 space-y-3 border-l border-border pl-4">
                 {events.map((event) => {
                   const dotClass =
@@ -251,7 +254,7 @@ export function TaskInspector({
                       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                         <span
                           className={cn(
-                            "text-[11px] font-medium",
+                            "text-xs font-medium",
                             event.level === "error"
                               ? "text-destructive"
                               : event.level === "warning"
@@ -263,17 +266,17 @@ export function TaskInspector({
                             defaultValue: event.level,
                           })}
                         </span>
-                        <time className="text-[11px] tabular-nums text-muted-foreground">
+                        <time className="text-xs tabular-nums text-muted-foreground">
                           {formatTimestamp(event.created_at)}
                         </time>
                       </div>
                       <p className="mt-0.5 break-words leading-5 text-foreground/90">{event.message}</p>
                       {event.data_json ? (
                         <details className="mt-1.5">
-                          <summary className="cursor-pointer text-[11px] text-muted-foreground hover:text-foreground">
+                          <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
                             {t("eventDataToggle")}
                           </summary>
-                          <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md border bg-background/80 p-2.5 font-mono text-[11px] leading-relaxed">
+                          <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md border bg-background/80 p-2.5 font-mono text-xs leading-relaxed">
                             {formatPrettyJson(event.data_json)}
                           </pre>
                         </details>
@@ -298,7 +301,7 @@ export function TaskInspector({
       {/* 底部吸底操作栏 */}
       {hasFooterActions ? (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t bg-muted/20 px-4 py-2.5 sm:px-5">
-          <div className="text-[11px] text-muted-foreground tabular-nums">
+          <div className="text-xs text-muted-foreground tabular-nums">
             {run.attempt > 1 ? t("attemptValue", { count: run.attempt }) : formatTimestamp(run.created_at)}
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -335,9 +338,9 @@ export function TaskInspector({
 
 function MetaTile({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="min-w-0 rounded-lg border bg-muted/25 px-3 py-2">
-      <div className="truncate text-[11px] text-muted-foreground">{label}</div>
-      <div className="mt-0.5 truncate text-xs font-medium text-foreground">{children}</div>
+    <div className="min-w-0">
+      <div className="truncate text-xs text-muted-foreground">{label}</div>
+      <div className="mt-1 break-words text-sm font-medium text-foreground">{children}</div>
     </div>
   )
 }

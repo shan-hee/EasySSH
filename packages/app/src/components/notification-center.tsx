@@ -215,7 +215,7 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
             <Button type="button" variant="ghost" size="icon-sm" className="relative" aria-label={tooltipText}>
               <Bell />
               {criticalUnreadCount > 0 ? (
-                <span className="absolute right-0.5 top-0.5 flex min-h-3.5 min-w-3.5 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-semibold leading-none text-destructive-foreground tabular-nums">
+                <span className="absolute right-0.5 top-0.5 flex min-h-3.5 min-w-3.5 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-semibold leading-none text-white tabular-nums">
                   {criticalUnreadCount > 99 ? "99+" : criticalUnreadCount}
                 </span>
               ) : unreadCount > 0 ? (
@@ -263,7 +263,8 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
               type="button"
               variant={filter === tab.id ? "secondary" : "ghost"}
               size="sm"
-              className="h-6 gap-1 px-2 text-xs"
+              className="h-8 gap-1 px-2 text-xs"
+              aria-pressed={filter === tab.id}
               onClick={() => setFilter(tab.id)}
             >
               <span>{tab.label}</span>
@@ -299,7 +300,7 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
                       />
                     ) : null}
                     <Icon className={cn("mt-0.5 size-4 shrink-0", severityClassName(item.severity))} />
-                    <button type="button" className="min-w-0 flex-1 text-left outline-none" onClick={() => openGroup(group)}>
+                    <button type="button" className="min-w-0 flex-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring" onClick={() => openGroup(group)}>
                       <span className="flex items-baseline gap-2">
                         <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-medium" : "text-muted-foreground")}>
                           {t(`notificationEvents.${item.event_type}`, { defaultValue: item.title })}
@@ -315,7 +316,7 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
                       </span>
                       {item.message ? <span className="mt-0.5 line-clamp-2 text-xs leading-5 text-muted-foreground">{item.message}</span> : null}
                     </button>
-                    <Button variant="ghost" size="icon-sm" className="size-7 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => removeGroup(group)} title={t("notificationsDelete")} aria-label={t("notificationsDelete")}>
+                    <Button variant="ghost" size="icon-sm" className="size-7 shrink-0 text-muted-foreground hover:text-negative focus-visible:text-negative" onClick={() => removeGroup(group)} title={t("notificationsDelete")} aria-label={t("notificationsDelete")}>
                       <Trash2 className="size-3.5" />
                     </Button>
                   </div>

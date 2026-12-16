@@ -30,10 +30,10 @@ export function SyncScopeOptions({
   const { t } = useTranslation("settingsManagementBackup")
   const id = useId()
   return (
-    <div className="space-y-2">
+    <div className="divide-y border-y">
       {authorizationOptions.map(({ key, icon: Icon, hint }) => (
         <Label key={key} htmlFor={`${id}-${key}`}
-          className={cn("flex items-start gap-3 rounded-lg border p-4 transition-colors", value[key] && "border-primary/40 bg-primary/5", disabled ? "cursor-default opacity-60" : "cursor-pointer hover:bg-muted/30")}>
+          className={cn("flex items-start gap-3 px-2 py-3 transition-colors", value[key] && "bg-muted/50", disabled ? "cursor-default opacity-60" : "cursor-pointer hover:bg-muted/30")}>
           <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <span className="min-w-0 flex-1 space-y-1">
             <span className="block text-sm font-medium">{t(scopeLabels[key])}</span>

@@ -52,7 +52,7 @@ function LoginSecuritySection() {
       description={t("loginProtectionDescription")}
     >
       {isLoading ? <SectionLoading /> : <>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 @2xl/settings:grid-cols-3">
           <FormInput form={form} name="login_limit" label={t("loginLimit")} type="number" min={1} max={100} />
           <FormInput form={form} name="two_fa_limit" label={t("twoFALimit")} type="number" min={1} max={20} />
           <FormInput form={form} name="api_limit" label={t("apiLimit")} type="number" min={10} max={10000} />
@@ -64,7 +64,7 @@ function LoginSecuritySection() {
 
 export function AuthenticationTab() {
   return (
-    <div className="space-y-6 p-4">
+    <div className="space-y-6">
       <LoginSessionSection />
       <div className="border-t" />
       <LoginSecuritySection />

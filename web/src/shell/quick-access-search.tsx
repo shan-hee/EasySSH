@@ -1,6 +1,7 @@
 import * as React from "react"
-import { Bot, CalendarClock, FileText, FolderOpen, Loader2, Search, Server as ServerIcon, Settings, Terminal } from "lucide-react"
-import { useNavigate } from "react-router-dom"
+import { FolderOpen, Loader2, Search, Server as ServerIcon, SquareArrowOutUpRight } from "lucide-react"
+import { useNavigate, useLocation } from "react-router-dom"
+import { buildNavigationGroups } from "@easyssh/app/shell/navigation/navigation-registry"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -25,47 +26,65 @@ type QuickCommand = {
 }
 
 function getServerLabel(server: Server) {
-  return server.name || `${server.username}@${server.host}:${server.port}`
+  return server.name?.trim() || getServerTarget(server)
 }
 
 function getServerTarget(server: Server) {
-  return `${server.username}@${server.host}:${server.port}`
+  const host = server.host.includes(":") && !server.host.startsWith("[") ? `[${server.host}]` : server.host
+  return `${server.username}@${host}:${server.port}`
 }
 
 export function QuickAccessSearch() {
   const navigate = useNavigate()
   const { t } = useTranslation("dashboard")
   const { runtime } = useRuntime()
+  const { t: tNav } = useTranslation("nav")
+  const { t: tCommon } = useTranslation("common")
+  const { pathname } = useLocation()
+  const inTerminal = pathname.startsWith("/dashboard/terminal")
+  const canSearchServers = Boolean(runtime && isRouteAllowed(runtime, "/dashboard/terminal"))
+  const [attempt, setAttempt] = React.useState(0)
+  const [failed, setFailed] = React.useState(false)
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
   const [servers, setServers] = React.useState<Server[]>([])
   const [loading, setLoading] = React.useState(false)
 
-  const commands = React.useMemo<QuickCommand[]>(() => [
-    { label: t("quickAccessCommandTerminal"), href: "/dashboard/terminal", icon: Terminal },
-    { label: t("quickAccessCommandServers"), href: "/dashboard", icon: ServerIcon },
-    { label: t("quickAccessCommandSftp"), href: "/dashboard/terminal?sftpPicker=1", icon: FolderOpen },
-    { label: t("quickAccessCommandAi"), href: "/dashboard/ai-assistant", icon: Bot },
-    { label: t("quickAccessCommandScripts"), href: "/dashboard/scripts", icon: FileText },
-    { label: t("quickAccessCommandTasks"), href: "/dashboard/tasks", icon: CalendarClock },
-    { label: t("quickAccessCommandSettings"), href: "/dashboard/settings", icon: Settings },
-  ], [t])
-
-  const visibleCommands = React.useMemo(() => (
-    commands.filter((command) => (
-      runtime && isRouteAllowed(runtime, command.href.split("?", 1)[0])
-      && (!command.href.includes("sftpPicker") || runtime.capabilities.sftp === true)
-    ))
-  ), [commands, runtime])
+  const visibleCommands = React.useMemo<QuickCommand[]>(() => {
+    if (!runtime) return []
+    const groups = buildNavigationGroups({ runtime, t: tNav })
+    const commands = [...groups.workbench, ...groups.automation, ...groups.systemOrg].map(item => ({
+      label: item.title, href: item.url, icon: item.icon ?? SquareArrowOutUpRight,
+    }))
+    if (canSearchServers && runtime.capabilities.sftp) {
+      commands.splice(2, 0, { label: t("quickAccessCommandSftp"), href: "/dashboard/terminal?sftpPicker=1", icon: FolderOpen })
+    }
+    return commands
+  }, [canSearchServers, runtime, t, tNav])
 
   React.useEffect(() => {
-    if (!open) {
+    if (inTerminal || open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey) ||
+        event.isComposing || event.defaultPrevented || event.repeat || event.shiftKey || event.altKey) return
+      if (event.target instanceof Element &&
+        event.target.closest("input, textarea, select, [contenteditable], .xterm, [role=dialog], [role=menu], [role=textbox]")) return
+      event.preventDefault()
+      setOpen(true)
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [inTerminal, open])
+
+  React.useEffect(() => {
+    if (!open || !canSearchServers) {
       return
     }
 
     let cancelled = false
     const timer = window.setTimeout(async () => {
       setLoading(true)
+      setFailed(false)
       try {
         const response = await serversApi.list({
           page: 1,
@@ -75,9 +94,9 @@ export function QuickAccessSearch() {
         if (!cancelled) {
           setServers(Array.isArray(response?.data) ? response.data : [])
         }
-      } catch (error) {
+      } catch {
         if (!cancelled) {
-          console.error("Failed to load quick access servers:", error)
+          setFailed(true)
           setServers([])
         }
       } finally {
@@ -91,7 +110,7 @@ export function QuickAccessSearch() {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [open, query])
+  }, [open, query, canSearchServers, attempt])
 
   const navigateTo = React.useCallback((href: string) => {
     setOpen(false)
@@ -114,27 +133,37 @@ export function QuickAccessSearch() {
     <>
       <button
         type="button"
+        aria-label={t("quickAccessLabel")}
+        title={t("quickAccessLabel")}
+        aria-keyshortcuts={inTerminal ? undefined : "Control+k Meta+k"}
         onClick={() => handleOpenChange(true)}
         className={cn(
-          "flex h-8 w-full items-center gap-2 rounded-md border border-input bg-background px-2 text-left text-sm text-muted-foreground shadow-xs outline-none transition-colors",
+          "flex h-9 w-full items-center gap-2 rounded-md border border-input bg-background px-2 text-left text-sm text-muted-foreground outline-none transition-colors group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent",
           "hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
         )}
       >
         <Search className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate">{t("quickAccessSearchPlaceholder")}</span>
+        <span className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:hidden">{t("quickAccessSearchPlaceholder")}</span>
+        {!inTerminal && <kbd className="hidden text-xs md:inline group-data-[collapsible=icon]:hidden">Ctrl K</kbd>}
       </button>
 
-      <CommandDialog open={open} onOpenChange={handleOpenChange} title={t("quickAccessLabel")}>
+      <CommandDialog dismissOnEscape open={open} onOpenChange={handleOpenChange} title={t("quickAccessLabel")}>
         <CommandInput
           autoFocus
           value={query}
-          onValueChange={setQuery}
+          onValueChange={(value) => { setQuery(value); setServers([]); setFailed(false) }}
           placeholder={t("quickAccessSearchPlaceholder")}
         />
         <CommandList>
-          <CommandEmpty>{loading ? t("quickAccessSearchLoading") : t("quickAccessSearchEmpty")}</CommandEmpty>
+          {!failed && !loading && <CommandEmpty>{t("quickAccessSearchEmpty")}</CommandEmpty>}
+          {failed && canSearchServers && (
+            <div role="alert" className="flex items-center justify-between gap-2 border-b px-3 py-2 text-sm">
+              {tCommon("loadingFailed")}
+              <button type="button" className="font-medium underline" onClick={() => setAttempt(n => n + 1)}>{tCommon("retry")}</button>
+            </div>
+          )}
 
-          <CommandGroup heading={t("quickAccessSearchServers")}>
+          {canSearchServers && <CommandGroup heading={t("quickAccessSearchServers")}>
             {servers.map((server) => (
               <CommandItem
                 key={server.id}
@@ -155,7 +184,7 @@ export function QuickAccessSearch() {
                 <span>{t("quickAccessSearchLoading")}</span>
               </div>
             ) : null}
-          </CommandGroup>
+          </CommandGroup>}
 
           <CommandGroup heading={t("quickAccessSearchCommands")}>
             {visibleCommands.map((item) => {

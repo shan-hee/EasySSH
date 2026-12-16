@@ -2,6 +2,7 @@
 import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogCancel } from "@/components/ui/alert-dialog"
 import { Loader2, ShieldAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { formatHostPort } from "@/lib/server-utils"
 import type { TerminalHostKeyPrompt } from "@/lib/websocket-terminal"
 
 export interface TerminalHostKeyDialogProps {
@@ -33,10 +34,10 @@ export function TerminalHostKeyDialog({
       <AlertDialogContent
         overlayClassName="z-[100] bg-black/60 backdrop-blur-sm"
         containerClassName="z-[100]"
-        className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto bg-popover p-5 text-popover-foreground shadow-2xl sm:max-w-xl"
+        className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto bg-popover p-5 text-popover-foreground shadow-lg sm:max-w-xl"
       >
         <div className="flex items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300">
+          <div className="mt-0.5 shrink-0 text-negative">
             <ShieldAlert className="size-5" />
           </div>
           <div className="min-w-0 flex-1">
@@ -51,8 +52,8 @@ export function TerminalHostKeyDialog({
 
         <div className="mt-4 space-y-3 text-sm">
           <div className="rounded-md border border-border bg-muted/60 p-3">
-            <div className="mb-3 font-medium text-foreground">
-              {prompt?.host}:{prompt?.port}
+            <div className="mb-3 break-all font-mono text-sm font-medium text-foreground">
+              {prompt && formatHostPort(prompt.host, prompt.port)}
             </div>
             <div className="grid gap-3">
               <div>
@@ -80,7 +81,7 @@ export function TerminalHostKeyDialog({
             </div>
           </div>
 
-          <p className="text-xs leading-relaxed text-muted-foreground">
+          <p className="text-sm leading-relaxed text-negative">
             {labels.risk}
           </p>
         </div>
@@ -93,6 +94,7 @@ export function TerminalHostKeyDialog({
           </AlertDialogCancel>
           <Button
             type="button"
+            variant="destructive"
             onClick={onTrust}
             disabled={isTrusting}
           >

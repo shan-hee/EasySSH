@@ -31,16 +31,29 @@ export function AccountNotifications() {
     } catch (error) { setError(getErrorMessage(error, t("notificationsUpdateFailed"))) }
     finally { setBusy(false) }
   }
-  return <SettingsSection title={t("navNotifications")}>
-    <div className="divide-y rounded-lg border">
-      {options.map(({ field, label, description }) => <div className="flex items-center justify-between gap-4 p-4" key={field}>
-        <label className="space-y-1" htmlFor={`notification-${field}`}>
-          <span className="block text-sm font-medium">{t(label)}</span>
-          <span className="block text-sm text-muted-foreground">{t(description)}</span>
-        </label>
-        <Switch id={`notification-${field}`} checked={user?.[field] ?? (field !== "notify_task_external")} disabled={busy || !user} onCheckedChange={(value) => void update(field, value)} />
-      </div>)}
+  const groups = [
+    { title: t("notificationsSecurityTitle"), items: options.filter(item => !item.field.startsWith("notify_task_")) },
+    { title: t("notificationsTaskTitle"), items: options.filter(item => item.field.startsWith("notify_task_")) },
+  ]
+  return (
+    <div className="space-y-6" aria-busy={busy}>
+      {error && <p role="alert" className="text-sm text-negative">{error}</p>}
+      {groups.map(group => (
+        <SettingsSection key={group.title} title={group.title}>
+          <div className="divide-y border-y">
+            {group.items.map(({ field, label, description }) => (
+              <div className="flex items-center justify-between gap-4 py-3" key={field}>
+                <label className="min-w-0 space-y-1" htmlFor={`notification-${field}`}>
+                  <span className="block text-sm font-medium">{t(label)}</span>
+                  <span className="block text-xs leading-5 text-muted-foreground">{t(description)}</span>
+                </label>
+                <Switch id={`notification-${field}`} checked={user?.[field] ?? (field !== "notify_task_external")}
+                  disabled={busy || !user} onCheckedChange={value => void update(field, value)} />
+              </div>
+            ))}
+          </div>
+        </SettingsSection>
+      ))}
     </div>
-    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-  </SettingsSection>
+  )
 }

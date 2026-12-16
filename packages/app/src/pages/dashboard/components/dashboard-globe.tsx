@@ -3,16 +3,15 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
-  type CSSProperties,
+  useState,
 } from "react"
-import createGlobe, { type COBEOptions, type Globe, type Marker } from "cobe"
+import createGlobe, { type COBEOptions, type Marker } from "cobe"
 import { useTranslation } from "react-i18next"
 
 import { useEffectiveThemeMode } from "@/hooks/use-effective-theme-mode"
 import { hexToRgb } from "@/lib/color-utils"
 import { getCountryCoord } from "@/lib/country-coords"
 import type { OverviewRegionCount } from "@/lib/api/dashboard"
-import { cn } from "@/lib/utils"
 
 interface InteractiveLocation {
   id: string
@@ -35,16 +34,8 @@ type GlobeAppearance = Pick<
   | "opacity"
 >
 
-type MarkerAnchorStyle = CSSProperties & {
-  positionAnchor: string
-}
-
-const MIN_THETA = -0.45
-const MAX_THETA = 0.45
-
-function clampTheta(theta: number) {
-  return Math.min(MAX_THETA, Math.max(MIN_THETA, theta))
-}
+const DEG = Math.PI / 180
+const clampTilt = (tilt: number) => Math.min(1.25, Math.max(-1.25, tilt))
 
 function readThemeColor(token: string, fallback: [number, number, number]) {
   if (typeof document === "undefined") return fallback
@@ -98,234 +89,220 @@ function getInteractiveAppearance(isDark: boolean, themeRevision = 0): GlobeAppe
   }
 }
 
+// Orthographic projection for a square COBE viewport with zero offset and scale 1.
+// Labels use the same rotation as the dots; they never chase a second animation.
+function project(point: InteractiveLocation, phi: number, theta: number, width: number) {
+  const [lat, lng] = point.location
+  const y = Math.sin(lat * DEG)
+  const radius = Math.cos(lat * DEG)
+  const a = lng * DEG + phi
+  const depth = y * Math.sin(theta) - radius * Math.sin(a) * Math.cos(theta)
+  if (depth < 0.075) return null
+  return {
+    x: width * (0.5 + 0.4 * radius * Math.cos(a)),
+    y: width * (0.5 - 0.4 * (y * Math.cos(theta) + radius * Math.sin(a) * Math.sin(theta))),
+  }
+}
+
 export function DashboardGlobe({
-  distribution,
-  selectedCountryCode,
-  onSelectCountry,
+  distribution, selectedCountryCode, onSelectCountry,
 }: {
   distribution: OverviewRegionCount[]
   selectedCountryCode: string | null
-  onSelectCountry: (countryCode: string | null) => void
+  onSelectCountry: (country: string | null) => void
 }) {
   const { t } = useTranslation("dashboard")
   const { mode, version } = useEffectiveThemeMode()
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const hostRef = useRef<HTMLDivElement>(null)
-  const globeRef = useRef<Globe | null>(null)
-  const appearanceRef = useRef<GlobeAppearance>(getInteractiveAppearance(mode === "dark"))
-  const markersRef = useRef<Marker[]>([])
-  const selectedCountryRef = useRef(selectedCountryCode)
-  const rotationRef = useRef({ phi: 4.35, theta: 0.17 })
-  const dragRef = useRef<{
-    pointerId: number
-    x: number
-    y: number
-    phi: number
-    theta: number
-  } | null>(null)
-
-  const interactiveLocations = useMemo<InteractiveLocation[]>(() => {
-    const maxCount = Math.max(1, ...distribution.map((item) => item.count))
-    return distribution.flatMap((item) => {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const host = useRef<HTMLDivElement>(null)
+  const labels = useRef(new Map<string, HTMLButtonElement>())
+  const render = useRef<() => void>(() => {})
+  const angle = useRef({ phi: 3.05, theta: 0.32 })
+  const drag = useRef<{ id: number; x: number; y: number; phi: number; theta: number } | null>(null)
+  const [hover, setHover] = useState<string | null>(null)
+  const [unavailable, setUnavailable] = useState(false)
+  const appearance = useMemo(() => getInteractiveAppearance(mode === "dark", version), [mode, version])
+  const locations = useMemo<InteractiveLocation[]>(() => {
+    const max = Math.max(1, ...distribution.map(item => item.count))
+    return distribution.flatMap<InteractiveLocation>(item => {
       const coordinate = getCountryCoord(item.country_code)
       if (!coordinate) return []
-      const [longitude, latitude] = coordinate
+      const [lng, lat] = coordinate
       return [{
-        id: `dashboard-region-${item.country_code.toLowerCase()}`,
-        countryCode: item.country_code,
-        name: item.region || item.country_code,
-        location: [latitude, longitude],
-        count: item.count,
-        size: 0.018 + (item.count / maxCount) * 0.018,
+        id: item.country_code.toLowerCase(), countryCode: item.country_code, name: item.region || item.country_code,
+        location: [lat, lng], count: item.count, size: 0.024 + Math.sqrt(item.count / max) * 0.03,
       }]
     })
   }, [distribution])
-  const interactiveMarkers = useMemo<Marker[]>(() => (
-    interactiveLocations.map((item) => ({
-      id: item.id,
-      location: item.location,
-      size: item.size,
-    }))
-  ), [interactiveLocations])
-
-  const appearance = useMemo(
-    () => getInteractiveAppearance(mode === "dark", version),
-    [mode, version],
-  )
-
+  const markers = useMemo<Marker[]>(() => locations.map(({ location, size }) => ({ location, size })), [locations])
+  const focused = hover ?? selectedCountryCode
+  const label = locations.find(item => item.countryCode === focused)
+  const drawing = useRef({ appearance, locations, markers, focused, selectedCountryCode })
   useLayoutEffect(() => {
-    appearanceRef.current = appearance
-  }, [appearance])
-
-  useLayoutEffect(() => {
-    markersRef.current = interactiveMarkers
-  }, [interactiveMarkers])
-
-  useLayoutEffect(() => {
-    selectedCountryRef.current = selectedCountryCode
-  }, [selectedCountryCode])
-
-  useEffect(() => {
-    globeRef.current?.update(appearance)
-  }, [appearance])
-
-  useEffect(() => {
-    globeRef.current?.update({ markers: interactiveMarkers })
-  }, [interactiveMarkers])
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    const host = hostRef.current
-    if (!canvas || !host) return
-
-    const width = Math.max(1, host.clientWidth)
-    const height = Math.max(1, host.clientHeight)
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
-    let visible = true
-    let animationFrame = 0
-    let resizeTimer: number | undefined
-
-    const globe = createGlobe(canvas, {
-      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.75),
-      width,
-      height,
-      phi: rotationRef.current.phi,
-      theta: rotationRef.current.theta,
-      mapSamples: 16_000,
-      scale: 1,
-      offset: [0, -8],
-      markerElevation: 0,
-      markers: markersRef.current,
-      ...appearanceRef.current,
-    })
-    globeRef.current = globe
-
-    const intersectionObserver = new IntersectionObserver(([entry]) => {
-      visible = entry?.isIntersecting ?? true
-    })
-    const resizeObserver = new ResizeObserver(([entry]) => {
-      const nextWidth = Math.max(1, Math.round(entry.contentRect.width))
-      const nextHeight = Math.max(1, Math.round(entry.contentRect.height))
-      window.clearTimeout(resizeTimer)
-      resizeTimer = window.setTimeout(() => {
-        globe.update({ width: nextWidth, height: nextHeight })
-      }, 60)
-    })
-
-    intersectionObserver.observe(host)
-    resizeObserver.observe(host)
-
-    const render = () => {
-      animationFrame = window.requestAnimationFrame(render)
-      if (!visible || document.hidden) return
-      if (!dragRef.current && !selectedCountryRef.current && !reduceMotion.matches) {
-        rotationRef.current.phi += 0.00125
+    if (selectedCountryCode && drawing.current.selectedCountryCode !== selectedCountryCode) {
+      const selected = locations.find(place => place.countryCode === selectedCountryCode)
+      if (selected) {
+        const [lat, lng] = selected.location
+        angle.current = { phi: -Math.PI / 2 - lng * DEG, theta: clampTilt(lat * DEG) }
       }
-      globe.update(rotationRef.current)
     }
-    render()
+    drawing.current = { appearance, locations, markers, focused, selectedCountryCode }
+    render.current()
+  }, [appearance, locations, markers, focused, selectedCountryCode])
 
-    window.requestAnimationFrame(() => {
-      canvas.style.opacity = "1"
+  useEffect(() => {
+    const el = canvas.current
+    const root = host.current
+    if (!el || !root) return
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
+    let width = Math.max(1, root.clientWidth)
+    let visible = false
+    let frame = 0
+    let lastFrame = 0
+    let dirty = true
+    let previous = drawing.current
+    let previousWidth = width
+    let globe: ReturnType<typeof createGlobe>
+    try {
+      globe = createGlobe(el, {
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.75),
+        width, height: width, ...angle.current, mapSamples: 16_000,
+        scale: 1, offset: [0, 0], markerElevation: 0, markers: previous.markers, ...previous.appearance,
+      })
+    } catch {
+      setUnavailable(true)
+      return
+    }
+
+    const positionLabels = () => {
+      const { locations, focused } = drawing.current
+      const ordered = focused ? [...locations.filter(item => item.countryCode === focused), ...locations.filter(item => item.countryCode !== focused)] : locations
+      const occupied: Array<{ x: number; y: number }> = []
+      for (const location of ordered) {
+        const node = labels.current.get(location.id)
+        if (!node) continue
+        const point = project(location, angle.current.phi, angle.current.theta, width)
+        // Always give the focused region first choice, then prefer larger groups.
+        if (!point || occupied.some(slot => Math.abs(slot.x - point.x) < 61 && Math.abs(slot.y - point.y) < 28)) {
+          node.hidden = true
+          continue
+        }
+        node.hidden = false
+        occupied.push(point)
+        node.style.transform = `translate3d(${Math.round(point.x)}px,${Math.round(point.y)}px,0) translate(-50%, -125%)`
+      }
+    }
+    const draw = (now: number) => {
+      frame = 0
+      if (!visible || document.hidden) return
+      const current = drawing.current
+      const rotate = !motion.matches && !current.focused && !drag.current
+      if (dirty || (rotate && now - lastFrame >= 40)) {
+        if (rotate && !dirty) angle.current.phi += Math.min(80, now - lastFrame) * 0.00007
+        globe.update({
+          ...angle.current,
+          ...(width !== previousWidth ? { width, height: width } : {}),
+          ...(previous.appearance !== current.appearance ? current.appearance : {}),
+          ...(previous.markers !== current.markers ? { markers: current.markers } : {}),
+        })
+        previousWidth = width
+        previous = current
+        lastFrame = now
+        dirty = false
+        positionLabels()
+      }
+      if (rotate) frame = requestAnimationFrame(draw)
+    }
+    const invalidate = () => {
+      dirty = true
+      if (!visible || document.hidden) {
+        cancelAnimationFrame(frame)
+        frame = 0
+      } else if (!frame) frame = requestAnimationFrame(draw)
+    }
+    render.current = invalidate
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = Boolean(entry?.isIntersecting)
+      invalidate()
     })
-
+    const resize = new ResizeObserver(([entry]) => {
+      width = Math.max(1, Math.round(entry.contentRect.width))
+      invalidate()
+    })
+    observer.observe(root)
+    resize.observe(root)
+    document.addEventListener("visibilitychange", invalidate)
+    motion.addEventListener("change", invalidate)
+    // The map texture can arrive after the first static frame on reduced motion.
+    const initialPaint = window.setTimeout(invalidate, 300)
     return () => {
-      window.cancelAnimationFrame(animationFrame)
-      window.clearTimeout(resizeTimer)
-      intersectionObserver.disconnect()
-      resizeObserver.disconnect()
+      render.current = () => {}
+      window.clearTimeout(initialPaint)
+      cancelAnimationFrame(frame)
+      document.removeEventListener("visibilitychange", invalidate)
+      motion.removeEventListener("change", invalidate)
+      observer.disconnect()
+      resize.disconnect()
       globe.destroy()
-      globeRef.current = null
-
-      const cobeWrapper = canvas.parentElement
-      if (cobeWrapper && cobeWrapper !== host && cobeWrapper.parentElement === host) {
-        host.insertBefore(canvas, cobeWrapper)
-        cobeWrapper.remove()
+      const wrapper = el.parentElement
+      if (wrapper && wrapper !== root && wrapper.parentElement === root) {
+        root.insertBefore(el, wrapper)
+        wrapper.remove()
       }
     }
   }, [])
 
+  const release = () => {
+    drag.current = null
+    render.current()
+  }
+  if (unavailable) return <p className="p-4 text-center text-sm text-muted-foreground">{t("globeFallback")}</p>
   return (
-    <div
-      ref={hostRef}
-      className="relative size-full contain-[layout_paint_size]"
-      role="group"
-      aria-label={t("orbitGlobeLabel")}
-    >
+    <div className="console-globe" ref={host} role="group" aria-label={t("orbitGlobeLabel")}>
       <canvas
-        ref={canvasRef}
-        className="size-full cursor-grab touch-none select-none opacity-0 transition-opacity duration-1000 active:cursor-grabbing"
-        onPointerDown={(event) => {
-          if (event.button !== 0) return
-          dragRef.current = {
-            pointerId: event.pointerId,
-            x: event.clientX,
-            y: event.clientY,
-            phi: rotationRef.current.phi,
-            theta: rotationRef.current.theta,
-          }
+        ref={canvas}
+        className="size-full cursor-grab touch-none select-none active:cursor-grabbing"
+        aria-hidden="true"
+        onPointerDown={event => {
+          if (event.button !== 0 || !event.isPrimary) return
+          drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, ...angle.current }
           event.currentTarget.setPointerCapture(event.pointerId)
+          render.current()
         }}
-        onPointerMove={(event) => {
-          const drag = dragRef.current
-          if (!drag || drag.pointerId !== event.pointerId) return
-          rotationRef.current.phi = drag.phi + (event.clientX - drag.x) / 260
-          rotationRef.current.theta = clampTheta(drag.theta + (event.clientY - drag.y) / 720)
+        onPointerMove={event => {
+          const start = drag.current
+          if (!start || start.id !== event.pointerId) return
+          angle.current.phi = start.phi + (event.clientX - start.x) / 120
+          angle.current.theta = clampTilt(start.theta + (event.clientY - start.y) / 220)
+          render.current()
         }}
-        onPointerUp={(event) => {
-          if (dragRef.current?.pointerId !== event.pointerId) return
-          dragRef.current = null
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-            event.currentTarget.releasePointerCapture(event.pointerId)
-          }
-        }}
-        onPointerCancel={() => {
-          dragRef.current = null
-        }}
-        onLostPointerCapture={() => {
-          dragRef.current = null
-        }}
+        onPointerUp={release}
+        onPointerCancel={release}
+        onLostPointerCapture={release}
       />
-
-      {interactiveLocations.map((location) => {
-        const expanded = selectedCountryCode === location.countryCode
-        return (
-          <button
-            key={location.id}
-            id={location.id}
-            type="button"
-            className={cn(
-              "cobe-server-marker dashboard-interactive-marker",
-              expanded && "is-expanded",
-            )}
-            style={{
-              positionAnchor: `--cobe-${location.id}`,
-              bottom: "anchor(top)",
-              left: "anchor(center)",
-              translate: "-50% -0.45rem",
-              opacity: `var(--cobe-visible-${location.id}, 0)`,
-              visibility: `var(--cobe-visible-${location.id}, hidden)` as CSSProperties["visibility"],
-              filter: `blur(calc((1 - var(--cobe-visible-${location.id}, 0)) * 8px))`,
-            } as MarkerAnchorStyle}
-            aria-expanded={expanded}
-            aria-controls={expanded ? "dashboard-region-servers" : undefined}
-            aria-label={t("orbitInteractiveLocationLabel", {
-              region: location.name,
-              count: location.count,
-            })}
-            onClick={() => {
-              onSelectCountry(expanded ? null : location.countryCode)
-            }}
-          >
-            <span className="dashboard-interactive-name">{location.name}</span>
-            {expanded ? (
-              <span className="dashboard-interactive-detail">
-                {t("mapServerCount", { count: location.count })}
-              </span>
-            ) : null}
-          </button>
-        )
-      })}
+      {locations.map(item => (
+        <button
+          key={item.id}
+          ref={node => {
+            if (node) labels.current.set(item.id, node)
+            else labels.current.delete(item.id)
+          }}
+          type="button"
+          className="console-marker"
+          hidden
+          aria-pressed={selectedCountryCode === item.countryCode}
+          aria-controls="dashboard-region-servers"
+          aria-label={t("orbitInteractiveLocationLabel", { region: item.name, count: item.count })}
+          onFocus={() => setHover(item.countryCode)}
+          onBlur={() => setHover(null)}
+          onPointerEnter={() => setHover(item.countryCode)}
+          onPointerLeave={() => setHover(null)}
+          onClick={() => onSelectCountry(selectedCountryCode === item.countryCode ? null : item.countryCode)}
+        >
+          {item.countryCode} <span>{item.count > 99 ? "99+" : item.count}</span>
+        </button>
+      ))}
+      {label && <div className="console-globe-label">{label.name} · {t("mapServerCount", { count: label.count })}</div>}
     </div>
   )
 }

@@ -14,7 +14,7 @@ export function DashboardPageContent({ className, ...props }: ComponentProps<"di
   return (
     <div
       className={cn(
-        "flex min-h-[520px] min-w-0 flex-1 flex-col gap-4 px-4 pb-4",
+        "workspace-page workspace-gutters flex min-h-[min(32rem,100dvh)] min-w-0 flex-1 flex-col gap-5 py-4 md:py-5",
         className,
       )}
       {...props}

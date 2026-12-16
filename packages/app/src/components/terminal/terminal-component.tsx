@@ -28,6 +28,7 @@ import { TerminalSettingsDialog } from "./terminal-settings-dialog"
 import { useTerminalSettingsStore } from "@/stores/terminal-settings-store"
 import { useTabUIStore } from "@/stores/tab-ui-store"
 import { useTranslation } from "react-i18next"
+import { TERMINAL_WORKSPACE_TAB_ID } from "./types"
 import { useOptionalSshWorkspace } from "@/components/ssh-workspace/ssh-workspace"
 import { toast } from "@/components/ui/sonner"
 import { useEffectiveThemeMode } from "@/hooks/use-effective-theme-mode"
@@ -161,8 +162,6 @@ const mergeVisibleSessionOrderIds = (
   return next
 }
 
-const TERMINAL_WORKSPACE_TAB_ID = "__terminal-workspace__"
-const WORKSPACE_TAB_LABEL = "工作空间"
 const DEFAULT_TERMINAL_SFTP_PATH = "/root"
 
 const unavailableTransfer = () => Promise.reject(new Error("SFTP transfer API is unavailable"))
@@ -626,7 +625,7 @@ export function TerminalComponent({
     setSplitLayout: setWorkspaceSplitLayout,
     workspaceTab: {
       id: TERMINAL_WORKSPACE_TAB_ID,
-      label: WORKSPACE_TAB_LABEL,
+      label: tTerminal("splitWorkspaceTab"),
     },
     isActiveConfigSession: isConnectionConfigVisible,
     setActiveSessionId: setActiveSessionFromUser,
@@ -835,6 +834,8 @@ export function TerminalComponent({
   ])
 
   useEffect(() => {
+    let disposed = false
+    let rearmTimer: number | undefined
     const handlePopState = () => {
       if (internalBackSentinelDisarmingRef.current) {
         internalBackSentinelDisarmingRef.current = false
@@ -858,6 +859,7 @@ export function TerminalComponent({
 
         if (handler) {
           handled = await handler.handle()
+          if (disposed) return
         }
 
         if (!handled) {
@@ -881,7 +883,8 @@ export function TerminalComponent({
           return
         }
 
-        window.setTimeout(() => {
+        window.clearTimeout(rearmTimer)
+        rearmTimer = window.setTimeout(() => {
           const currentSessionId = activeSessionRef.current
           if (
             currentSessionId &&
@@ -897,7 +900,11 @@ export function TerminalComponent({
     }
 
     window.addEventListener("popstate", handlePopState)
-    return () => window.removeEventListener("popstate", handlePopState)
+    return () => {
+      disposed = true
+      window.clearTimeout(rearmTimer)
+      window.removeEventListener("popstate", handlePopState)
+    }
   }, [armInternalBackSentinel, contentSessionIdSet, setActiveSessionWithoutHistory])
 
   // 主题样式全部改为静态类 + dark: 前缀，避免 SSR/CSR 水合不一致
@@ -1365,6 +1372,7 @@ export function TerminalComponent({
                 <div
                   key={session.id}
                   aria-hidden={!isVisible}
+                  inert={!isVisible}
                   className={cn(
                     "absolute inset-0 min-h-0 min-w-0 overflow-hidden",
                     isVisible

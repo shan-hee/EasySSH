@@ -47,7 +47,7 @@ import { useTranslation } from "react-i18next"
 
 // Both columns use the workspace width, so the message scrollbar cannot make
 // the transcript narrower than the composer on small screens.
-const conversationColumnClass = "mx-auto w-[min(50rem,calc(100cqw-2rem))] @min-[30rem]:w-[min(50rem,calc(100cqw-6rem))] max-w-none"
+const conversationColumnClass = "mx-auto w-[min(var(--reading-width),calc(100cqw-2rem))] @min-[36rem]:w-[min(var(--reading-width),calc(100cqw-6rem))] max-w-full"
 
 export interface AIAssistantWorkspaceAdapters {
   aiConfig: AIConfigAdapter
@@ -173,6 +173,20 @@ export function AIAssistantWorkspaceView({
   const [configOpen, setConfigOpen] = useState(false)
   const [sessionCreating, setSessionCreating] = useState(false)
   const inputRef = useRef<HTMLDivElement>(null)
+  const focusFrame = useRef<number | null>(null)
+  useEffect(() => () => {
+    if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current)
+  }, [active])
+  function focusComposer() {
+    if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current)
+    focusFrame.current = requestAnimationFrame(() => {
+      focusFrame.current = null
+      const input = inputRef.current
+      if (input?.getClientRects().length && !document.querySelector('[role="dialog"][data-state="open"]')) {
+        input.focus({ preventScroll: true })
+      }
+    })
+  }
   const fileInputRef = useRef<HTMLInputElement>(null)
   const sessionCreatingRef = useRef(false)
   const history = useAISessionHistory({
@@ -426,9 +440,7 @@ export function AIAssistantWorkspaceView({
 
   const handleUseTemplate = (prompt: string) => {
     setDraft(prompt)
-    requestAnimationFrame(() => {
-      inputRef.current?.focus()
-    })
+    focusComposer()
   }
 
   const handleCreateNewSession = async () => {
@@ -448,7 +460,7 @@ export function AIAssistantWorkspaceView({
       history.setOpen(false)
       history.setSearch("")
       sidebar?.closeMobile()
-      requestAnimationFrame(() => inputRef.current?.focus())
+      focusComposer()
     } finally {
       sessionCreatingRef.current = false
       setSessionCreating(false)
@@ -463,9 +475,7 @@ export function AIAssistantWorkspaceView({
     if (targetSessionId === sessionId) {
       history.setOpen(false)
       sidebar?.closeMobile()
-      requestAnimationFrame(() => {
-        inputRef.current?.focus()
-      })
+      focusComposer()
       return
     }
 
@@ -473,9 +483,7 @@ export function AIAssistantWorkspaceView({
     if (restored) {
       history.setOpen(false)
       sidebar?.closeMobile()
-      requestAnimationFrame(() => {
-        inputRef.current?.focus()
-      })
+      focusComposer()
     }
   }
 
@@ -611,12 +619,12 @@ export function AIAssistantWorkspaceView({
               variant="ghost"
               size="sm"
               className="-ml-2 h-9 gap-1 bg-transparent px-2 text-sm font-medium text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
-              aria-label="返回终端"
-              title="返回终端"
+              aria-label={t("backToTerminal")}
+              title={t("backToTerminal")}
               onClick={onReturnToTerminal}
             >
               <ArrowLeft className="size-4" />
-              <span>返回终端</span>
+              <span>{t("backToTerminal")}</span>
             </Button>
           ) : (
             <div />
@@ -629,7 +637,7 @@ export function AIAssistantWorkspaceView({
       </div>}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className={cn("@container flex min-h-0 flex-1 min-w-0 flex-col pb-4 md:pb-6", hasTimeline ? "overflow-hidden" : "overflow-y-auto")}>
+        <div className={cn("@container flex min-h-0 flex-1 min-w-0 flex-col pb-3 md:pb-4", hasTimeline ? "overflow-hidden" : "overflow-y-auto")}>
           <div className={cn("flex flex-1 flex-col", hasTimeline ? "min-h-0" : "min-h-fit py-8")}>
             <div className={hasTimeline ? "min-h-0 flex-1 overflow-hidden" : "hidden"}>
               {hasTimeline && (
@@ -650,7 +658,7 @@ export function AIAssistantWorkspaceView({
               )}
             </div>
 
-            <div className={cn("w-full shrink-0", hasTimeline ? "pt-4" : "my-auto")}>
+            <div className={cn("w-full shrink-0", hasTimeline ? "pt-2" : "my-auto")}>
               {!canConfigure && ready && !isLoading && !isConfigured && <p role="status" className={cn(conversationColumnClass, "mb-3 text-sm text-muted-foreground")}>{t("sharedAINotConfigured")}</p>}
               {agentSession.reconnecting && (
                 <div role="status" className={cn(conversationColumnClass, "mb-3 flex items-center gap-2 text-sm text-muted-foreground")}>
@@ -667,7 +675,7 @@ export function AIAssistantWorkspaceView({
               )}
 
               <EmptyState className={cn(conversationColumnClass, "block")}>
-                {!hasTimeline && <EmptyStateGreeting className="mb-8 text-3xl font-semibold">{t("auiWelcomeGreeting")}</EmptyStateGreeting>}
+                {!hasTimeline && <EmptyStateGreeting className="mb-5 text-xl font-semibold sm:text-2xl">{t("auiWelcomeGreeting")}</EmptyStateGreeting>}
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -687,6 +695,7 @@ export function AIAssistantWorkspaceView({
                   />
                   <AgentComposerInput
                     ref={inputRef}
+                    aria-label={t("composerPlaceholder")}
                     disabled={sessionCreating || agentSession.transport === "connecting"}
                     directivePluginProps={{ onDirectiveSelect: handleServerReferenceSelected }}
                     onPaste={handleAttachmentPaste}
@@ -694,7 +703,7 @@ export function AIAssistantWorkspaceView({
                   />
                   <ServerReferencePicker servers={availableServers} references={serverReferences} onChange={setServerReferences} loading={serversLoading} disabled={serverReferenceDisabled} />
 
-                  <AgentComposerToolbar className="flex-wrap gap-2">
+                  <AgentComposerToolbar className="flex-wrap gap-x-2 gap-y-1">
                     <AgentComposerTools className="min-w-0 flex-wrap">
                       <AgentComposerAttachButton onClick={() => fileInputRef.current?.click()} disabled={attachmentDisabled} aria-busy={attachmentsLoading} title={t("attachFile")} />
 
@@ -713,7 +722,7 @@ export function AIAssistantWorkspaceView({
                       )}
                     </AgentComposerTools>
 
-                    <div className="ml-auto flex min-w-0 items-center gap-1">
+                    <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1">
                       <AgentReasoningSelector value={agentSession.reasoningEffort} onValueChange={agentSession.setReasoningEffort} disabled={modelSelectDisabled} />
                       <AgentModelSelector models={models} value={selectedModel} onValueChange={setSelectedModel} disabled={modelSelectDisabled} />
                       <AgentComposerDictation disabled={isConfigChecking || !isConfigured || isAssistantActive} />
@@ -723,9 +732,14 @@ export function AIAssistantWorkspaceView({
                 </AgentComposer>
                 {!hasTimeline && <AgentSuggestions onUseTemplate={handleUseTemplate} />}
 
-                <div className="mt-2 text-center text-xs text-muted-foreground">
-                  {t("safetyNotice")}
-                </div>
+                {pendingApprovalCount > 0 && (
+                  <p role="status" className="mt-2 text-center text-xs text-caution">
+                    {t("pendingToolsHint", { count: pendingApprovalCount })}
+                  </p>
+                )}
+                <p className={cn("mt-2 text-center text-xs leading-5", permissionMode === "privileged" ? "text-caution" : "text-muted-foreground")}>
+                  {permissionMode === "privileged" ? t("permissionModePrivilegedRisk") : t("safetyNotice")}
+                </p>
               </EmptyState>
             </div>
           </div>

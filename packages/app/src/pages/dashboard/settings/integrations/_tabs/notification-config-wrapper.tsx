@@ -129,13 +129,13 @@ export function NotificationConfigWrapper() {
   const clearable = (field: "has_webhook_secret" | "has_dingtalk_secret") => saved(field) && <button type="button" className="underline-offset-2 hover:text-foreground hover:underline" onClick={() => form.setValue(field, false, { shouldDirty: true })}>{t("clearSaved")}</button>
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4">
       <ChannelCard form={form} channel="email" icon={<Mail className="size-4" />} onTest={() => settingsApi.testSMTPConnection(current().smtp!)}>
-        <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+        <div className="grid gap-4 @2xl/settings:grid-cols-[1fr_8rem]">
           <FormInput form={form} name="host" label={t("email.host")} placeholder="smtp.example.com" required />
           <FormInput form={form} name="port" label={t("email.port")} type="number" placeholder="465" min={1} max={65535} required />
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 @2xl/settings:grid-cols-2">
           <FormInput form={form} name="username" label={t("email.username")} placeholder="name@example.com" required />
           <FormInput form={form} name="password" label={t("email.password")} type="password" placeholder={saved("has_password") ? savedPlaceholder : undefined} required={!saved("has_password")} />
           <FormInput form={form} name="from_email" label={t("email.fromEmail")} type="email" placeholder="noreply@example.com" required />
@@ -148,7 +148,7 @@ export function NotificationConfigWrapper() {
       </ChannelCard>
 
       <ChannelCard form={form} channel="webhook" icon={<Webhook className="size-4" />} onTest={() => settingsApi.testWebhookConnection(current().webhook!)} help={<WebhookFormat />}>
-        <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+        <div className="grid gap-4 @2xl/settings:grid-cols-[1fr_8rem]">
           <FormInput form={form} name="webhook_url" label={t("webhook.url")} type="url" placeholder={saved("has_webhook_url") ? savedPlaceholder : "https://example.com/webhook/easyssh"} required={!saved("has_webhook_url")} />
           <FormSelect form={form} name="webhook_method" label={t("webhook.method")} options={methodOptions} required />
         </div>
@@ -182,16 +182,16 @@ function ChannelCard({ channel, icon, form, onTest, help, children }: {
   const title = t(`${channel}.title`)
 
   return (
-    <section className="rounded-lg border">
-      <div className="flex items-center gap-3 p-4">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">{icon}</span>
+    <section aria-busy={testing} className="border-b pb-5 last:border-b-0">
+      <div className="flex items-start gap-3 py-1">
+        <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-medium">{title}</h3>
+          <h3 className="text-sm font-semibold">{title}</h3>
           <p className="text-xs text-muted-foreground">{t(`${channel}.description`)}</p>
         </div>
-        <Switch aria-label={title} checked={enabled} onCheckedChange={checked => form.setValue(enabledField, checked, { shouldDirty: true, shouldValidate: true })} />
+        <Switch aria-label={title} disabled={testing} checked={enabled} onCheckedChange={checked => form.setValue(enabledField, checked, { shouldDirty: true, shouldValidate: true })} />
       </div>
-      {enabled && <div className="space-y-4 border-t p-4">
+      {enabled && <div className="mt-3 space-y-4 sm:pl-7" inert={testing}>
         {children}
         <Button type="button" variant="outline" size="sm" disabled={testing} onClick={() => void execute(async () => {
           await onTest()

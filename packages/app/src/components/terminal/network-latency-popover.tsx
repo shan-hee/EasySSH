@@ -49,13 +49,13 @@ export function NetworkLatencyPopover({ sessionId }: NetworkLatencyPopoverProps)
     )
 
     const networkNodes: NetworkNode[] = [
-      { name: t("latencyNodeLocal"), latency: 0, icon: "monitor" },
+      { name: t("latencyNodeLocal"), latency: null, icon: "monitor" },
       {
         name: config?.system_name || "EasySSH",
         latency: localLatency,
         icon: "wifi",
       },
-      { name: t("latencyNodeServer"), latency: total, icon: "server" },
+      { name: t("latencyNodeServer"), latency: sshLatency, icon: "server" },
     ]
 
     return {
@@ -89,29 +89,25 @@ export function NetworkLatencyPopover({ sessionId }: NetworkLatencyPopoverProps)
   const getLatencyStatus = (latency: number | null) => {
     if (latency === null) return {
       textColor: "text-muted-foreground",
-      bgColor: "bg-muted-foreground",
       label: t("latencyStatusUnknown"),
     }
     if (latency < 50) return {
       textColor: "text-status-connected",
-      bgColor: "bg-status-connected",
       label: t("latencyStatusExcellent"),
     }
     if (latency < 100) return {
       textColor: "text-status-warning",
-      bgColor: "bg-status-warning",
       label: t("latencyStatusGood"),
     }
     return {
       textColor: "text-status-danger",
-      bgColor: "bg-status-danger",
       label: t("latencyStatusSlow"),
     }
   }
 
-  const status = getLatencyStatus(currentLatency ?? currentLatencyLowerBound)
+  const status = getLatencyStatus(currentLatency)
   const formatLatency = (latency: number | null) =>
-    latency === null ? t("latencyStatusUnknown") : `${latency} ms`
+    latency === null ? t("latencyStatusUnknown") : `${Math.round(latency * 10) / 10} ms`
   const formatTotalLatency = () => {
     if (currentLatency !== null) {
       return formatLatency(currentLatency)
@@ -129,7 +125,8 @@ export function NetworkLatencyPopover({ sessionId }: NetworkLatencyPopoverProps)
           variant="ghost"
           size="sm"
           className="h-6 rounded-md transition-colors flex items-center gap-1 px-1.5 has-[>svg]:px-1.5 text-foreground hover:bg-accent hover:text-accent-foreground"
-          aria-label={t("latencyAriaLabel")}
+          aria-label={`${t("latencyAriaLabel")} · ${formatTotalLatency()}`}
+          title={`${t("latencyTitle")} · ${status.label}`}
         >
           <Globe className="size-3.5 shrink-0" />
           <div className="flex flex-col items-start leading-none text-left min-w-[2rem]">
@@ -143,65 +140,33 @@ export function NetworkLatencyPopover({ sessionId }: NetworkLatencyPopoverProps)
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-auto min-w-[320px] p-4"
+        className="w-96 max-w-[calc(100vw-1.5rem)] p-4"
         align="center"
         sideOffset={8}
       >
         <div className="space-y-4">
-          {/* 标题 - 居中对齐 */}
-          <div className="text-center">
-            <h4 className="text-sm font-medium text-foreground">
-              {t("latencyTitle")}:{" "}
-              <span className={`${status.textColor} inline-block min-w-[4.5rem] text-center tabular-nums`}>
-                {formatTotalLatency()}
-              </span>
-            </h4>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h4 className="text-sm font-medium">{t("latencyTitle")}</h4>
+            <span className={`${status.textColor} text-xs tabular-nums`}>
+              {currentLatency === null ? formatTotalLatency() : `${status.label} · ${formatTotalLatency()}`}
+            </span>
           </div>
-
-          {/* 节点横向布局 */}
-          <div className="relative px-6">
-            {/* 节点和延迟混合布局 */}
-            <div className="flex items-start">
-              {nodes.map((node, index) => {
-                const isLast = index === nodes.length - 1
-                const nextNode = nodes[index + 1]
-                const segmentLatency =
-                  nextNode && node.latency !== null && nextNode.latency !== null
-                    ? nextNode.latency - node.latency
-                    : null
-
-                return (
-                  <div key={node.name} className="flex items-start">
-                    {/* 节点 */}
-                    <div className="flex flex-col items-center gap-3 w-[3.5rem]">
-                      {/* 节点图标 */}
-                      <div className="text-foreground relative z-10 bg-background w-[14px] h-[14px] flex items-center justify-center">
-                        {getNodeIcon(node.icon)}
-                      </div>
-
-                      {/* 节点名称 */}
-                      <span className="text-xs text-muted-foreground whitespace-nowrap text-center w-full">
-                        {node.name}
-                      </span>
-                    </div>
-
-                    {/* 连接线和延迟 */}
-                    {!isLast && (
-                      <div className="flex flex-col items-center pt-[7px] w-[80px]">
-                        {/* 连接线 */}
-                        <div className="w-full h-px bg-border mb-1.5" />
-
-                        {/* 延迟信息 - 固定宽度，居中对齐 */}
-                        <span className={`text-xs font-mono tabular-nums text-center ${getLatencyStatus(segmentLatency).textColor}`}>
-                          ~ {formatLatency(segmentLatency)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
+          <ol className="divide-y border-y">
+            {nodes.map((node, index) => {
+              const segment = node.latency
+              return (
+                <li key={node.icon} className="flex items-center gap-2 py-2 text-xs">
+                  {getNodeIcon(node.icon)}
+                  <span className="min-w-0 flex-1 break-all">{node.name}</span>
+                  {index > 0 && (
+                    <span className={`${getLatencyStatus(segment).textColor} tabular-nums`}>
+                      {formatLatency(segment)}
+                    </span>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
         </div>
       </PopoverContent>
     </Popover>

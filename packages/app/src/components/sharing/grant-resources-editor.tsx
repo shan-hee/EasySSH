@@ -1,3 +1,4 @@
+import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
@@ -54,6 +55,7 @@ export function GrantResourcesEditor({
   onChange: (resources: Resource[]) => void
 }) {
   const { t } = useTranslation("sharing")
+  const { confirm, confirmDialog } = useConfirmDialog()
   const interactiveId = useId()
   const [individual, setIndividual] = useState(() => new Set(value.map(permissionKey)).size > 1)
   const [selected, setSelected] = useState(value[0]?.server_id ?? "")
@@ -80,7 +82,8 @@ export function GrantResourcesEditor({
 
   return (
     <fieldset disabled={disabled} className="min-w-0 space-y-3">
-      <legend className="sr-only">{t("resources")}</legend>
+      <legend className="pb-2 text-sm font-semibold">{t("resources")}</legend>
+      {confirmDialog}
       <ServerScopePicker
         servers={servers}
         value={value.map((resource) => resource.server_id)}
@@ -98,7 +101,7 @@ export function GrantResourcesEditor({
           {t("selectResourceToConfigure")}
         </p>
       ) : (
-        <div className="min-w-0 space-y-4 rounded-lg border p-3">
+        <div className="min-w-0 space-y-4 border-t pt-4">
           {value.length > 1 && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-xs">
               {individual ? (
@@ -112,7 +115,7 @@ export function GrantResourcesEditor({
                       aria-pressed={r.server_id === active.server_id}
                       onClick={() => setSelected(r.server_id)}
                     >
-                      <span className="max-w-40 truncate">{name(r.server_id)}</span>
+                      <span className="max-w-40 truncate" title={name(r.server_id)}>{name(r.server_id)}</span>
                     </Button>
                   ))}
                 </div>
@@ -124,9 +127,11 @@ export function GrantResourcesEditor({
                 size="sm"
                 variant="link"
                 className="h-auto px-0 text-xs"
-                onClick={() => {
-                  // Leaving per-server mode applies the server being edited to every server.
-                  if (individual) onChange(value.map((r) => ({ ...structuredClone(active), server_id: r.server_id })))
+                onClick={async () => {
+                  if (individual) {
+                    if (!await confirm({ title: t("applyToAll", { name: name(active.server_id) }), description: t("overwriteScopes", { count: value.length }) })) return
+                    onChange(value.map(r => ({ ...structuredClone(active), server_id: r.server_id })))
+                  }
                   setIndividual(!individual)
                 }}
               >

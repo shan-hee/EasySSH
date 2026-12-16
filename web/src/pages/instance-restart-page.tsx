@@ -20,6 +20,7 @@ export function InstanceRestartPage() {
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    setOperation(null)
     // 恢复后的实例可能不再认可当前会话，完成后重新登录。
     ownerSession.end()
     if (!/^[a-f0-9]{64}$/.test(id)) { setTimedOut(true); return }
@@ -48,14 +49,15 @@ export function InstanceRestartPage() {
   }, [id, attempt])
 
   const done = operation?.status === "succeeded" || operation?.status === "rolled_back"
-  const message = timedOut ? "instanceRestartTimeout" : operation?.status === "succeeded" ? "instanceRestartSucceeded" : operation?.status === "rolled_back" ? "instanceRestartRolledBack" : "instanceRestartWaiting"
-  return <main className="flex min-h-screen items-center justify-center bg-background p-6">
-    <section className="w-full max-w-lg space-y-5 rounded-xl border bg-card p-8 text-center" aria-live="polite">
-      {operation?.status === "succeeded" ? <CheckCircle2 className="mx-auto size-10 text-green-600" /> : done || timedOut ? <AlertTriangle className="mx-auto size-10 text-amber-600" /> : <Loader2 className="mx-auto size-10 animate-spin text-primary" />}
+  const valid = /^[a-f0-9]{64}$/.test(id)
+  const message = !valid ? "instanceRestartInvalid" : timedOut ? "instanceRestartTimeout" : operation?.status === "succeeded" ? "instanceRestartSucceeded" : operation?.status === "rolled_back" ? "instanceRestartRolledBack" : "instanceRestartWaiting"
+  return <main className="flex min-h-dvh items-center justify-center bg-background p-6">
+    <section className="w-full max-w-md space-y-4 text-center" aria-live="polite">
+      {operation?.status === "succeeded" ? <CheckCircle2 className="mx-auto size-7 text-positive" /> : done || timedOut ? <AlertTriangle className="mx-auto size-7 text-caution" /> : <Loader2 className="mx-auto size-7 animate-spin text-muted-foreground" />}
       <h1 className="text-xl font-semibold">{t("instanceRestartTitle")}</h1>
       <p className="text-sm leading-6 text-muted-foreground">{t(message)}</p>
-      {done && <Button onClick={() => window.location.replace("/login")}>{t("instanceRestartLogin")}</Button>}
-      {timedOut && <Button variant="outline" onClick={() => setAttempt(value => value + 1)}>{t("instanceRestartRetry")}</Button>}
+      {(done || !valid) && <Button onClick={() => window.location.replace("/login")}>{t("instanceRestartLogin")}</Button>}
+      {valid && timedOut && <Button variant="outline" onClick={() => setAttempt(value => value + 1)}>{t("instanceRestartRetry")}</Button>}
     </section>
   </main>
 }

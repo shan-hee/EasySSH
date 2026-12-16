@@ -46,9 +46,9 @@ export function FileTransferTab() {
   const patternCount = (form.watch("download_exclude_patterns") || "").split("\n").filter(pattern => pattern.trim()).length
 
   return (
-    <div className="space-y-6 p-4">
+    <div className="space-y-6">
       <SettingsSection title={t("sessionTitle")} description={t("sessionDescription")}>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 @2xl/settings:grid-cols-2">
           <FormInput form={form} name="max_file_upload_size" label={t("maxUploadSize")} description={t("maxUploadSizeDesc")} type="number" min={1} max={1024} step={1} required />
           <FormSwitch form={form} name="skip_excluded_on_upload" label={t("skipExcluded")} description={t("skipExcludedDesc")} className="self-end" />
         </div>
@@ -58,7 +58,7 @@ export function FileTransferTab() {
       <div className="border-t" />
 
       <SettingsSection title={t("storageTitle")} description={t("storageDescription")}>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 @2xl/settings:grid-cols-2">
           <FormInput form={form} name="transfer_storage_path" label={t("storagePath")} description={t("storagePathDesc")} placeholder="/var/lib/easyssh/transfers" />
           <FormInput form={form} name="transfer_max_storage_gb" label={t("maxStorage")} description={t("maxStorageDesc")} type="number" min={1} max={1024} step={1} required />
           <FormInput form={form} name="transfer_retention_days" label={t("retentionDays")} description={t("retentionDaysDesc")} type="number" min={1} max={30} step={1} required />
@@ -73,7 +73,7 @@ export function FileTransferTab() {
       <div className="border-t" />
 
       <SettingsSection title={t("poolTitle")} description={t("poolDescription")}>
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 @2xl/settings:grid-cols-2">
           <FormInput form={form} name="sftp_max_idle_time_seconds" label={t("idleTime")} description={t("idleTimeDesc")} type="number" min={5} max={3600} />
           <FormInput form={form} name="sftp_cleanup_interval_seconds" label={t("cleanupInterval")} description={t("cleanupIntervalDesc")} type="number" min={5} max={600} />
           <FormInput form={form} name="sftp_max_life_time_minutes" label={t("maxLifetime")} description={t("maxLifetimeDesc")} type="number" min={0} max={1440} />

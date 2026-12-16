@@ -31,8 +31,8 @@ export function AccessControlTab() {
   }
 
   return (
-    <div className="space-y-4 p-4">
-      <div className="grid gap-4 lg:grid-cols-2">
+    <div className="space-y-4">
+      <div className="grid gap-4 @2xl/settings:grid-cols-2">
         <FormTextarea form={form} name="allowlist_ips" label={t("labelAllowlist")} description={t("helperAllowlist")} placeholder={t("placeholderAllowlist")} rows={6} />
         <FormTextarea form={form} name="blocklist_ips" label={t("labelBlocklist")} description={t("helperBlocklist")} placeholder={t("placeholderBlocklist")} rows={6} />
       </div>

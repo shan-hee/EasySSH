@@ -72,14 +72,15 @@ export function ActivityOverview({
   const display = (key: StatKey) => {
     if (!value || unavailable.has(key)) return "—"
     const number = Number(statValue(value, key))
+    if (!Number.isFinite(number)) return "—"
     return key === "completed_bytes" ? formatLogBytes(number) : number.toLocaleString()
   }
 
   return (
-    <section className="@container shrink-0 space-y-3 rounded-xl border bg-card p-4">
+    <section className="@container shrink-0 space-y-3 border-b pb-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="shrink-0 font-medium">{t("title")}</h2>
+          <h2 className="shrink-0 text-sm font-semibold">{t("title")}</h2>
           <span role="status" className="truncate text-xs text-muted-foreground">
             {server ? t("filteredServer", { name: server.name }) : t("all")}
           </span>
@@ -111,13 +112,13 @@ export function ActivityOverview({
           {query.error.message}
         </p>
       )}
-      <dl className="grid grid-cols-2 gap-3 @md:grid-cols-3 @4xl:grid-cols-6">
+      <dl className="grid grid-cols-2 gap-y-3 @md:grid-cols-3 @4xl:grid-cols-6">
         {STAT_KEYS.map((key) => {
           const alert = key === "unresolved_failures" && Boolean(value && statValue(value, key) > 0)
           return (
-            <div key={key} className="min-w-0 rounded-lg bg-muted/40 px-3 py-2.5">
-              <dt className="truncate text-xs text-muted-foreground">{t(key)}</dt>
-              <dd className={cn("mt-1 truncate text-xl font-semibold tabular-nums", alert && "text-rose-600 dark:text-rose-400")}>
+            <div key={key} className="min-w-0 pr-3 @4xl:not-first:border-l @4xl:not-first:pl-4">
+              <dt className="text-xs text-muted-foreground">{t(key)}</dt>
+              <dd className={cn("mt-1 text-base font-semibold tabular-nums [overflow-wrap:anywhere] @4xl:text-lg", alert && "text-negative")}>
                 {display(key)}
               </dd>
             </div>
@@ -125,7 +126,7 @@ export function ActivityOverview({
         })}
       </dl>
       {value && (!value.coverage.known || !value.coverage.complete_window) && (
-        <p className="text-xs text-amber-700 dark:text-amber-400">
+        <p className="text-xs text-caution">
           {t("coverage", {
             date: value.coverage.available_from
               ? new Date(value.coverage.available_from).toLocaleString()

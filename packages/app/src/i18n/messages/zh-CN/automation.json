@@ -79,7 +79,7 @@
   "done": "完成",
   "toolsTitle": "可用工具",
   "recentTasksTitle": "最近执行任务",
-  "recentTasksDescription": "展示由 MCP / API 令牌发起的命令与脚本任务，可直接查看结果或取消运行中的任务。",
+  "recentTasksDescription": "最近 15 条 API 触发的任务，包含 MCP 调用。",
   "recentTasksViewAll": "在任务管理中查看",
   "recentTasksEmpty": "暂无经由 MCP / API 触发的执行任务。",
   "recentTasksEmptyHint": "创建令牌并在 Codex、Claude Code 或 Cursor 中调用后，执行记录会实时出现在这里。",
@@ -203,5 +203,17 @@
     "saving": "正在保存…",
     "saved": "令牌权限已更新",
     "saveFailed": "保存失败，请重试。"
-  }
+  },
+  "hide": "隐藏",
+  "reveal": "显示",
+  "copyIncludesSecret": "复制的配置包含完整令牌",
+  "missingGrant": "原授权不可用，请重新选择权限来源。",
+  "tokenSearch": "搜索令牌或授权名称",
+  "allTokens": "全部状态",
+  "noMatch": "没有符合条件的结果",
+  "clearFilters": "清除条件",
+  "toolSearch": "查找工具或用途",
+  "noTools": "还没有可用工具",
+  "unknownSafety": "待核实",
+  "otherTools": "其他工具"
 }

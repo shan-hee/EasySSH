@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react"
+import { useId, useState } from "react"
 import {
   Dialog,
   DialogContent,
@@ -22,288 +22,87 @@ interface ChmodDialogProps {
   onOpenChange: (open: boolean) => void
   fileName: string
   currentPermissions: string
-  onConfirm: (mode: string) => void
+  onConfirm: (mode: string) => void | Promise<void>
 }
 
-export function ChmodDialog({
-  open,
-  onOpenChange,
-  fileName,
-  currentPermissions,
-  onConfirm,
-}: ChmodDialogProps) {
-  const tSftp = useWorkspaceSftpTranslator()
-  const tCommon = useWorkspaceCommonTranslator()
+const groups = ["chmodDialogOwner", "chmodDialogGroup", "chmodDialogOthers"] as const
+const rights = ["chmodDialogRead", "chmodDialogWrite", "chmodDialogExecute"] as const
 
-  // 解析当前权限（如 "drwxr-xr-x" 或 "-rw-r--r--"）
-  const parsePermissions = (perms: string): number => {
-    // 空值检查
-    if (!perms || perms.length < 10) {
-      return 0o644 // 默认权限
+// Never guess permissions or silently clear special bits in an unsupported representation.
+function parseMode(raw: string) {
+  if (/^0?[0-7]{3}$/.test(raw)) return raw.slice(-3)
+  if (!/^.[r-][w-][x-][r-][w-][x-][r-][w-][x-]$/.test(raw)) return ""
+  return Number.parseInt(raw.slice(1).replaceAll("-", "0").replace(/[rwx]/g, "1"), 2).toString(8).padStart(3, "0")
+}
+
+export function ChmodDialog(props: ChmodDialogProps) {
+  return props.open ? <PermissionForm key={props.fileName} {...props} /> : null
+}
+
+function PermissionForm({ onOpenChange, fileName, currentPermissions, onConfirm }: ChmodDialogProps) {
+  const t = useWorkspaceSftpTranslator()
+  const common = useWorkspaceCommonTranslator()
+  const id = useId()
+  const initial = parseMode(currentPermissions)
+  const [input, setInput] = useState(initial)
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const valid = /^[0-7]{3}$/.test(input)
+  const mode = valid ? Number.parseInt(input, 8) : 0
+  const preview = Array.from("rwxrwxrwx", (symbol, index) => mode & (1 << (8 - index)) ? symbol : "-").join("")
+
+  async function confirm() {
+    if (!valid || !initial || saving || input === initial) return
+    setSaving(true)
+    setFailed(false)
+    try {
+      await onConfirm(`0${input}`)
+      onOpenChange(false)
+    } catch {
+      setSaving(false)
+      setFailed(true)
     }
-
-    // 移除第一个字符（文件类型标识）
-    const permStr = perms.slice(1)
-    let mode = 0
-
-    // Owner (rwx)
-    if (permStr[0] === 'r') mode += 0o400
-    if (permStr[1] === 'w') mode += 0o200
-    if (permStr[2] === 'x') mode += 0o100
-
-    // Group (rwx)
-    if (permStr[3] === 'r') mode += 0o040
-    if (permStr[4] === 'w') mode += 0o020
-    if (permStr[5] === 'x') mode += 0o010
-
-    // Others (rwx)
-    if (permStr[6] === 'r') mode += 0o004
-    if (permStr[7] === 'w') mode += 0o002
-    if (permStr[8] === 'x') mode += 0o001
-
-    return mode
-  }
-
-  const [mode, setMode] = useState(0o644)
-  const [octalInput, setOctalInput] = useState('644')
-
-  useEffect(() => {
-    // 只在对话框打开且有有效权限时才解析
-    if (open && currentPermissions) {
-      const newMode = parsePermissions(currentPermissions)
-      const timer = setTimeout(() => {
-        setMode(newMode)
-        setOctalInput(newMode.toString(8).padStart(3, '0'))
-      }, 0)
-
-      return () => clearTimeout(timer)
-    }
-  }, [currentPermissions, open])
-
-  // 权限位定义
-  const permissions = {
-    owner: { read: 0o400, write: 0o200, execute: 0o100 },
-    group: { read: 0o040, write: 0o020, execute: 0o010 },
-    others: { read: 0o004, write: 0o002, execute: 0o001 },
-  }
-
-  const hasPermission = (perm: number) => (mode & perm) !== 0
-
-  const togglePermission = (perm: number) => {
-    const newMode = mode ^ perm
-    setMode(newMode)
-    setOctalInput(newMode.toString(8).padStart(3, '0'))
-  }
-
-  const handleOctalChange = (value: string) => {
-    setOctalInput(value)
-    // 验证并更新模式
-    const parsed = parseInt(value, 8)
-    if (!isNaN(parsed) && parsed >= 0 && parsed <= 0o777) {
-      setMode(parsed)
-    }
-  }
-
-  const formatPermissionString = (m: number): string => {
-    const perms = [
-      m & 0o400 ? 'r' : '-',
-      m & 0o200 ? 'w' : '-',
-      m & 0o100 ? 'x' : '-',
-      m & 0o040 ? 'r' : '-',
-      m & 0o020 ? 'w' : '-',
-      m & 0o010 ? 'x' : '-',
-      m & 0o004 ? 'r' : '-',
-      m & 0o002 ? 'w' : '-',
-      m & 0o001 ? 'x' : '-',
-    ]
-    return perms.join('')
-  }
-
-  const handleConfirm = () => {
-    // 转换为八进制字符串（带前导0）
-    const modeStr = '0' + mode.toString(8).padStart(3, '0')
-    onConfirm(modeStr)
-    onOpenChange(false)
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]">
+    <Dialog open onOpenChange={open => { if (!saving) onOpenChange(open) }}>
+      <DialogContent showCloseButton={!saving} className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{tSftp("chmodDialogTitle")}</DialogTitle>
-          <DialogDescription>
-            {tSftp("chmodDialogDescriptionPrefix")}{" "}
-            <span className="font-mono text-foreground">{fileName}</span>{" "}
-            {tSftp("chmodDialogDescriptionSuffix")}
-          </DialogDescription>
+          <DialogTitle>{t("chmodDialogTitle")}</DialogTitle>
+          <DialogDescription className="font-mono [overflow-wrap:anywhere]">{fileName} · {currentPermissions}</DialogDescription>
         </DialogHeader>
-
-        <div className="space-y-6 py-4">
-          {/* 八进制输入 */}
-          <div className="space-y-2">
-            <Label htmlFor="octal">{tSftp("chmodDialogOctalLabel")}</Label>
-            <Input
-              id="octal"
-              value={octalInput}
-              onChange={(e) => handleOctalChange(e.target.value)}
-              placeholder="755"
-              maxLength={3}
-              className="font-mono"
-            />
-            <p className="text-xs text-muted-foreground">
-              {tSftp("chmodDialogPreview")}: {formatPermissionString(mode)}
-            </p>
+        {initial ? <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Label htmlFor={id}>{t("chmodDialogOctalLabel")}</Label>
+            <Input id={id} value={input} inputMode="numeric" maxLength={3} autoComplete="off" spellCheck={false}
+              className="w-20 text-center font-mono" aria-invalid={!valid} disabled={saving}
+              onChange={event => { setInput(event.target.value); setFailed(false) }} />
+            <output htmlFor={id} className="font-mono text-sm" aria-label={t("chmodDialogPreview")}>{valid ? preview : "—"}</output>
           </div>
-
-          {/* 权限复选框 */}
-          <div className="space-y-4">
-            {/* Owner */}
-            <div>
-              <Label className="text-sm font-semibold mb-2 block">{tSftp("chmodDialogOwner")}</Label>
-              <div className="flex gap-4">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="owner-read"
-                    checked={hasPermission(permissions.owner.read)}
-                    onCheckedChange={() => togglePermission(permissions.owner.read)}
-                  />
-                  <label
-                    htmlFor="owner-read"
-                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    {tSftp("chmodDialogRead")} (r)
-                  </label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="owner-write"
-                    checked={hasPermission(permissions.owner.write)}
-                    onCheckedChange={() => togglePermission(permissions.owner.write)}
-                  />
-                  <label
-                    htmlFor="owner-write"
-                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    {tSftp("chmodDialogWrite")} (w)
-                  </label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="owner-execute"
-                    checked={hasPermission(permissions.owner.execute)}
-                    onCheckedChange={() => togglePermission(permissions.owner.execute)}
-                  />
-                  <label
-                    htmlFor="owner-execute"
-                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    {tSftp("chmodDialogExecute")} (x)
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            {/* Group */}
-            <div>
-              <Label className="text-sm font-semibold mb-2 block">{tSftp("chmodDialogGroup")}</Label>
-              <div className="flex gap-4">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="group-read"
-                    checked={hasPermission(permissions.group.read)}
-                    onCheckedChange={() => togglePermission(permissions.group.read)}
-                  />
-                  <label
-                    htmlFor="group-read"
-                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    {tSftp("chmodDialogRead")} (r)
-                  </label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="group-write"
-                    checked={hasPermission(permissions.group.write)}
-                    onCheckedChange={() => togglePermission(permissions.group.write)}
-                  />
-                  <label
-                    htmlFor="group-write"
-                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    {tSftp("chmodDialogWrite")} (w)
-                  </label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="group-execute"
-                    checked={hasPermission(permissions.group.execute)}
-                    onCheckedChange={() => togglePermission(permissions.group.execute)}
-                  />
-                  <label
-                    htmlFor="group-execute"
-                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    {tSftp("chmodDialogExecute")} (x)
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            {/* Others */}
-            <div>
-              <Label className="text-sm font-semibold mb-2 block">{tSftp("chmodDialogOthers")}</Label>
-              <div className="flex gap-4">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="others-read"
-                    checked={hasPermission(permissions.others.read)}
-                    onCheckedChange={() => togglePermission(permissions.others.read)}
-                  />
-                  <label
-                    htmlFor="others-read"
-                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    {tSftp("chmodDialogRead")} (r)
-                  </label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="others-write"
-                    checked={hasPermission(permissions.others.write)}
-                    onCheckedChange={() => togglePermission(permissions.others.write)}
-                  />
-                  <label
-                    htmlFor="others-write"
-                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    {tSftp("chmodDialogWrite")} (w)
-                  </label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="others-execute"
-                    checked={hasPermission(permissions.others.execute)}
-                    onCheckedChange={() => togglePermission(permissions.others.execute)}
-                  />
-                  <label
-                    htmlFor="others-execute"
-                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    {tSftp("chmodDialogExecute")} (x)
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
+          {!valid && <p role="alert" className="text-sm text-negative">{t("chmodInvalid")}</p>}
+          <table className="w-full table-fixed text-sm">
+            <thead><tr className="text-muted-foreground">
+              <td />
+              {rights.map(right => <th className="break-words py-2 text-center font-medium" scope="col" key={right}>{t(right)}</th>)}
+            </tr></thead>
+            <tbody>{groups.map((group, row) => (
+              <tr className="border-t" key={group}>
+                <th scope="row" className="break-words py-3 text-left font-medium">{t(group)}</th>
+                {rights.map((right, column) => {
+                  const mask = 1 << (8 - row * 3 - column)
+                  return <td key={right} className="text-center">
+                    <Checkbox disabled={!valid || saving} checked={!!(mode & mask)} aria-label={`${t(group)} · ${t(right)}`}
+                      onCheckedChange={() => { setInput((mode ^ mask).toString(8).padStart(3, "0")); setFailed(false) }} />
+                  </td>
+                })}
+              </tr>
+            ))}</tbody>
+          </table>
+        </> : <p role="alert" className="text-sm text-caution">{t("chmodUnsupported")}</p>}
+        {failed && <p role="alert" className="text-sm text-negative">{t("toastChmodFailedGeneric")}</p>}
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {tCommon("cancel")}
-          </Button>
-          <Button onClick={handleConfirm}>
-            {tCommon("confirm")}
-          </Button>
+          <Button variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>{common("cancel")}</Button>
+          <Button disabled={!valid || !initial || input === initial || saving} onClick={() => void confirm()}>{common("confirm")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -6,7 +6,7 @@ export const motionDurations = {
   state: 0.16,
   page: 0.16,
   content: 0.18,
-  layout: 0.26,
+  layout: 0.18,
 } as const
 
 export const motionEase = [0.22, 1, 0.36, 1] as const

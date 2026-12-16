@@ -5,8 +5,6 @@ import { TableCell, TableRow } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
 import { useWorkspaceSftpTranslator } from "@/components/ssh-workspace/use-workspace-translator"
 import { cn } from "@/lib/utils"
-import Folder from "@/components/Folder"
-import FileIcon from "@/components/File"
 
 export interface SftpCreateEntryProps {
   containerRef?: Ref<HTMLDivElement>
@@ -36,6 +34,11 @@ export function SftpCreateEntry({
   const tSftp = useWorkspaceSftpTranslator()
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (event.key === "Enter" || event.key === "Escape") {
+      event.preventDefault()
+      event.stopPropagation()
+    }
     if (event.key === "Enter") {
       onConfirm()
     } else if (event.key === "Escape") {
@@ -53,25 +56,16 @@ export function SftpCreateEntry({
         <div
           data-sftp-create-entry="grid"
           className={cn(
-            "group relative rounded-lg p-3 cursor-pointer select-none transition-all bg-table-row-selected",
+            "group relative rounded-lg p-3 cursor-pointer select-none bg-table-row-selected",
           )}
         >
           <div className="flex flex-col items-center gap-2">
-            <div className="flex items-center justify-center h-16 w-16">
-              {type === "folder" ? (
-                <Folder color="var(--chart-1)" size={0.6} isFocused={true} />
-              ) : (
-                <FileIcon
-                  color="var(--chart-1)"
-                  size={0.6}
-                  fileType="TXT"
-                  isFocused={true}
-                />
-              )}
+            <div className="flex h-11 items-center justify-center text-muted-foreground">
+              {type === "folder" ? <FolderOpen className="size-9" /> : <FileText className="size-9" />}
             </div>
             <div className="text-center w-full">
               <Input
-                ref={inputRef}
+                ref={inputRef} aria-label={tSftp(type === "folder" ? "contextNewFolder" : "contextNewFile")}
                 value={name}
                 onChange={(event) => onNameChange(event.target.value)}
                 onKeyDown={handleKeyDown}
@@ -80,7 +74,7 @@ export function SftpCreateEntry({
                   "h-6 text-xs text-center px-1 bg-background text-foreground",
                 )}
               />
-              <div className="text-[10px] text-muted-foreground truncate mt-1">
+              <div className="text-xs text-muted-foreground truncate mt-1">
                 {type === "folder" ? tSftp("itemTypeFolder") : "0 B"}
               </div>
             </div>
@@ -100,12 +94,12 @@ export function SftpCreateEntry({
       <TableCell>
         <div className="flex items-center gap-2">
           {type === "folder" ? (
-            <FolderOpen className="h-4 w-4 text-chart-1" />
+            <FolderOpen className="h-4 w-4 text-muted-foreground" />
           ) : (
-            <FileText className="h-4 w-4 text-chart-1" />
+            <FileText className="h-4 w-4 text-muted-foreground" />
           )}
           <Input
-            ref={inputRef}
+            ref={inputRef} aria-label={tSftp(type === "folder" ? "contextNewFolder" : "contextNewFile")}
             value={name}
             onChange={(event) => onNameChange(event.target.value)}
             onKeyDown={handleKeyDown}
@@ -118,7 +112,7 @@ export function SftpCreateEntry({
         </div>
       </TableCell>
 
-      <TableCell>
+      <TableCell className="text-right">
         <span className="font-mono text-xs text-muted-foreground">
           {type === "folder" ? "-" : "0 B"}
         </span>

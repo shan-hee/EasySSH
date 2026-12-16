@@ -5,7 +5,8 @@ import { createPortal } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import type { TerminalSession } from "@/components/terminal/types"
-import { ChevronDown, Plus, Settings, X, FolderOpen, Monitor, Terminal as TerminalIcon } from "lucide-react"
+import { ChevronDown, Plus, Settings, X } from "lucide-react"
+import { SessionTabLabel } from "./session-tab-label"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -107,8 +108,6 @@ export type SessionTabDragEvent = {
   isOverTabBar: boolean
 }
 
-// 标签色彩算法暂不需要，后续如需按分组着色可恢复
-
 const CONNECTION_PROTOCOLS = ["SFTP", "noVNC", "RDP"] as const
 type ConnectionProtocol = typeof CONNECTION_PROTOCOLS[number]
 
@@ -168,10 +167,19 @@ interface SortableTabProps {
   onCrossSessionFileDrop?: (targetSessionId: string, dragData: CrossSessionFileDragData) => void
 }
 
-function SortableTab({
-  session: s,
-  isActive: active,
-  isDetached = false,
+function SortableTab(props: SortableTabProps) {
+  const drag = useSortable({
+    id: props.session.id,
+    transition: { duration: 120, easing: "ease-out" },
+  })
+  return <SessionTab {...props} drag={drag} />
+}
+
+function SessionTab({
+  drag,
+  session,
+  isActive,
+  isDetached,
   canClose,
   onChangeActive,
   onCloseSession,
@@ -179,164 +187,57 @@ function SortableTab({
   onDoubleClick,
   canAcceptCrossSessionFileDrop,
   onCrossSessionFileDrop,
-}: SortableTabProps) {
-  const { t: tTerminal } = useTranslation("terminal")
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
-    id: s.id,
-    transition: { duration: 100, easing: "ease-out" },
-  })
-
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition: isDragging ? "none" : transition,
-    opacity: isDragging ? 0 : 1,
-  }
+}: SortableTabProps & { drag?: ReturnType<typeof useSortable> }) {
+  const { t } = useTranslation("terminal")
   const { isCrossSessionFileDragOver, fileDropRef } = useCrossSessionFileDropTarget({
-    sessionId: s.id,
-    enabled: canAcceptCrossSessionFileDrop?.(s) ?? true,
+    sessionId: session.id,
+    enabled: canAcceptCrossSessionFileDrop?.(session) ?? true,
     onDrop: onCrossSessionFileDrop,
   })
-
+  const setNodeRef = drag?.setNodeRef
   const combinedTabRef = useCallback((element: HTMLDivElement | null) => {
-    setNodeRef(element)
+    setNodeRef?.(element)
     fileDropRef(element)
   }, [setNodeRef, fileDropRef])
-
-  const statusColor =
-    s.status === "connected"
-      ? "bg-green-500"
-      : s.status === "reconnecting"
-      ? "bg-yellow-500 animate-pulse"
-      : "bg-red-500"
 
   return (
     <div
       ref={combinedTabRef}
-      style={style}
-      {...attributes}
-      {...listeners}
-      title={s.type === "sftp" ? `${s.serverName} · SFTP · ${s.currentPath ?? "/"}` : `${s.serverName} · ${s.type === "vnc" ? "noVNC" : s.type === "rdp" ? "RDP" : "SSH"}`}
-      data-session-tab-id={s.id}
-      role="button"
-      onClick={() => onChangeActive(s.id)}
-      onAuxClick={(e) => onAuxClick(e, s.id, s.pinned)}
-      onDoubleClick={() => onDoubleClick(s.id)}
+      style={drag ? {
+        transform: CSS.Transform.toString(drag.transform),
+        transition: drag.isDragging ? "none" : drag.transition,
+        opacity: drag.isDragging ? 0 : 1,
+      } : undefined}
+      data-session-tab-id={session.id}
+      onAuxClick={(event) => onAuxClick(event, session.id, session.pinned)}
       className={cn(
-        "group relative flex items-center gap-2 h-8 rounded-md pl-3 transition-colors duration-100 ease-out touch-none select-none cursor-grab active:cursor-grabbing",
-        canClose || s.pinned ? "pr-8" : "pr-3",
-        active
-          ? "bg-accent/70 text-foreground"
-          : "text-muted-foreground hover:bg-accent/40 hover:text-foreground",
+        "flex h-8 shrink-0 select-none items-center rounded-md text-xs font-medium",
+        isActive ? "bg-accent text-foreground ring-1 ring-inset ring-border" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
         isDetached && "italic",
-        isDragging && "cursor-grabbing transition-none",
-        isCrossSessionFileDragOver && "bg-primary/10 text-primary"
+        isCrossSessionFileDragOver && "bg-primary/10 text-primary ring-2 ring-inset ring-primary",
       )}
     >
-      {/* 状态指示点 */}
-      <div className={cn("w-1.5 h-1.5 rounded-full flex-shrink-0", statusColor)} />
-
-      {s.type === "sftp" ? <FolderOpen className="h-3 w-3 shrink-0" aria-label="SFTP" /> : (s.type === "vnc" || s.type === "rdp") ? <Monitor className="h-3 w-3 shrink-0" aria-label={s.type === "vnc" ? "noVNC" : "RDP"} /> : s.type === "terminal" ? <TerminalIcon className="h-3 w-3 shrink-0" aria-label="SSH" /> : null}
-      <span className={cn(
-        "max-w-32 truncate text-xs text-inherit transition-colors",
-        active ? "font-semibold" : "font-medium"
-      )}>
-        {s.serverName}
-      </span>
-
-      {/* 固定图标 */}
-      {s.pinned && (
-        <div className="absolute top-1 right-1 w-1 h-1 rounded-full bg-blue-400" />
-      )}
-
+      <button
+        {...drag?.attributes}
+        {...drag?.listeners}
+        ref={drag?.setActivatorNodeRef}
+        type="button"
+        aria-pressed={isActive}
+        className={cn("flex h-full min-w-0 touch-none items-center rounded-md pl-2.5 active:cursor-grabbing focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", canClose ? "pr-1" : "pr-2.5", drag && "cursor-grab")}
+        onClick={() => onChangeActive(session.id)}
+        onDoubleClick={() => onDoubleClick(session.id)}
+      >
+        <SessionTabLabel session={session} />
+      </button>
       {canClose && (
         <button
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 hover:bg-red-500/20 hover:text-red-400 opacity-100 scale-100 pointer-events-auto transition-all duration-150 md:opacity-0 md:scale-90 md:pointer-events-none md:group-hover:opacity-100 md:group-hover:scale-100 md:group-hover:pointer-events-auto"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => { e.stopPropagation(); onCloseSession(s.id) }}
-          aria-label={tTerminal("ariaCloseTab")}
-        >
-          <X className="h-3 w-3" />
-        </button>
-      )}
-    </div>
-  )
-}
-
-function StaticTab(props: SortableTabProps) {
-  const {
-    session: s,
-    isActive: active,
-    isDetached = false,
-    canClose,
-    onChangeActive,
-    onCloseSession,
-    onAuxClick,
-    onDoubleClick,
-    canAcceptCrossSessionFileDrop,
-    onCrossSessionFileDrop,
-  } = props
-  const { t: tTerminal } = useTranslation("terminal")
-  const { isCrossSessionFileDragOver, fileDropRef } = useCrossSessionFileDropTarget({
-    sessionId: s.id,
-    enabled: canAcceptCrossSessionFileDrop?.(s) ?? true,
-    onDrop: onCrossSessionFileDrop,
-  })
-  const statusColor =
-    s.status === "connected"
-      ? "bg-green-500"
-      : s.status === "reconnecting"
-      ? "bg-yellow-500 animate-pulse"
-      : "bg-red-500"
-
-  return (
-    <div
-      title={s.type === "sftp" ? `${s.serverName} · SFTP · ${s.currentPath ?? "/"}` : `${s.serverName} · ${s.type === "vnc" ? "noVNC" : s.type === "rdp" ? "RDP" : "SSH"}`}
-      data-session-tab-id={s.id}
-      role="button"
-      onClick={() => onChangeActive(s.id)}
-      onAuxClick={(e) => onAuxClick(e, s.id, s.pinned)}
-      onDoubleClick={() => onDoubleClick(s.id)}
-      ref={fileDropRef}
-      className={cn(
-        "group relative flex items-center gap-2 h-8 rounded-md pl-3 transition-colors duration-200 ease-out select-none",
-        canClose || s.pinned ? "pr-8" : "pr-3",
-        active
-          ? "bg-accent/70 text-foreground"
-          : "text-muted-foreground hover:bg-accent/40 hover:text-foreground",
-        isDetached && "italic",
-        isCrossSessionFileDragOver && "bg-primary/10 text-primary"
-      )}
-    >
-      <div className={cn("w-1.5 h-1.5 rounded-full flex-shrink-0", statusColor)} />
-
-      {s.type === "sftp" ? <FolderOpen className="h-3 w-3 shrink-0" aria-label="SFTP" /> : (s.type === "vnc" || s.type === "rdp") ? <Monitor className="h-3 w-3 shrink-0" aria-label={s.type === "vnc" ? "noVNC" : "RDP"} /> : s.type === "terminal" ? <TerminalIcon className="h-3 w-3 shrink-0" aria-label="SSH" /> : null}
-      <span className={cn(
-        "max-w-32 truncate text-xs text-inherit transition-colors",
-        active ? "font-semibold" : "font-medium"
-      )}>
-        {s.serverName}
-      </span>
-
-      {s.pinned && (
-        <div className="absolute top-1 right-1 w-1 h-1 rounded-full bg-blue-400" />
-      )}
-
-      {canClose && (
-        <button
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 hover:bg-red-500/20 hover:text-red-400 opacity-100 scale-100 pointer-events-auto transition-all duration-150 md:opacity-0 md:scale-90 md:pointer-events-none md:group-hover:opacity-100 md:group-hover:scale-100 md:group-hover:pointer-events-auto"
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => { e.stopPropagation(); onCloseSession(s.id) }}
-          aria-label={tTerminal("ariaCloseTab")}
-        >
-          <X className="h-3 w-3" />
-        </button>
+          type="button"
+          className="mr-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:size-7"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => { event.stopPropagation(); onCloseSession(session.id) }}
+          aria-label={`${t("ariaCloseTab")} · ${session.serverName}`}
+          title={t("ariaCloseTab")}
+        ><X className="size-3.5" /></button>
       )}
     </div>
   )
@@ -349,7 +250,7 @@ export function SessionTabBar(props: SessionTabBarProps) {
     onChangeActive,
     onNewSession,
     onNewVncSession,
-  onNewRdpSession,
+    onNewRdpSession,
     onNewSftpSession,
     onCloseSession,
     onDuplicateSession,
@@ -389,6 +290,20 @@ export function SessionTabBar(props: SessionTabBarProps) {
   }, [])
 
   const tabBarRef = useRef<HTMLDivElement>(null)
+  const stripRef = useRef<HTMLDivElement>(null)
+
+  // Keep the active tab visible without scrolling the terminal or moving keyboard focus.
+  useEffect(() => {
+    const strip = stripRef.current
+    if (!strip || !activeId) return
+    const tab = Array.from(strip.querySelectorAll<HTMLElement>("[data-session-tab-id]"))
+      .find(element => element.dataset.sessionTabId === activeId)
+    if (!tab) return
+    const viewport = strip.getBoundingClientRect()
+    const bounds = tab.getBoundingClientRect()
+    if (bounds.left < viewport.left) strip.scrollLeft += bounds.left - viewport.left
+    else if (bounds.right > viewport.right) strip.scrollLeft += bounds.right - viewport.right
+  }, [activeId, isMounted, sessions.length])
 
   // 使用 @dnd-kit 配置拖拽传感器
   const sensors = useSensors(
@@ -501,27 +416,8 @@ export function SessionTabBar(props: SessionTabBarProps) {
       zIndex={10000}
     >
       {draggedSession ? (
-        <div className={cn(
-          "group relative flex h-8 items-center gap-2 rounded-md bg-accent/70 pl-3 text-foreground transition-none select-none",
-          (canCloseSession?.(draggedSession) ?? !draggedSession.pinned) || draggedSession.pinned ? "pr-8" : "pr-3"
-        )}>
-          <div className={cn(
-            "h-1.5 w-1.5 flex-shrink-0 rounded-full",
-            draggedSession.status === "connected"
-              ? "bg-green-500"
-              : draggedSession.status === "reconnecting"
-              ? "bg-yellow-500"
-              : "bg-red-500"
-          )} />
-          {draggedSession.type === "sftp"
-            ? <FolderOpen className="h-3 w-3 shrink-0" />
-            : draggedSession.type === "terminal" ? <TerminalIcon className="h-3 w-3 shrink-0" /> : null}
-          <span className="max-w-32 truncate text-xs font-medium text-foreground">
-            {draggedSession.serverName}
-          </span>
-          {draggedSession.pinned && (
-            <div className="absolute right-1 top-1 h-1 w-1 rounded-full bg-blue-400" />
-          )}
+        <div aria-hidden className="flex h-8 items-center rounded-md border bg-popover px-2.5 text-xs font-medium text-popover-foreground shadow-sm">
+          <SessionTabLabel session={draggedSession} />
         </div>
       ) : null}
     </DragOverlay>
@@ -570,13 +466,13 @@ export function SessionTabBar(props: SessionTabBarProps) {
         <ContextMenuTrigger asChild>
           <div className="shrink-0">{tab}</div>
         </ContextMenuTrigger>
-        <ContextMenuContent className="min-w-48 rounded-lg border-border/60 bg-popover/95 text-popover-foreground backdrop-blur-xl">
-          <ContextMenuLabel className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <ContextMenuContent className="min-w-48">
+          <ContextMenuLabel className="text-xs font-medium text-muted-foreground">
             {tTerminal("tabMenuTitle")}
           </ContextMenuLabel>
           <ContextMenuSeparator />
           {session.type === "terminal" && session.serverId && onOpenSftpSession && <ContextMenuItem onSelect={() => onOpenSftpSession(session.id)}>{tTerminal("sftpOpenCurrent")}</ContextMenuItem>}
-          <ContextMenuItem disabled={session.pinned} onSelect={() => onCloseSession(session.id)}>{tTerminal("ariaCloseTab")}</ContextMenuItem>
+          <ContextMenuItem disabled={!(canCloseSession?.(session) ?? !session.pinned)} onSelect={() => onCloseSession(session.id)}>{tTerminal("ariaCloseTab")}</ContextMenuItem>
           <ContextMenuItem onSelect={() => onDuplicateSession(session.id)}>
             {tTerminal("tabMenuDuplicate")}
           </ContextMenuItem>
@@ -588,7 +484,7 @@ export function SessionTabBar(props: SessionTabBarProps) {
           </ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem onSelect={() => onTogglePin(session.id)}>
-            {tTerminal("tabMenuTogglePin")}
+            {tTerminal(session.pinned ? "unpinTab" : "pinTab")}
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenu>
@@ -639,7 +535,10 @@ export function SessionTabBar(props: SessionTabBarProps) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuRadioGroup value={activeProtocol} onValueChange={(value) => setConnectionProtocol(value as ConnectionProtocol)}>
+              <DropdownMenuRadioGroup value={activeProtocol} onValueChange={(value) => {
+                const next = availableProtocols.find(protocol => protocol === value)
+                if (next) setConnectionProtocol(next)
+              }}>
                 {availableProtocols.map((protocol) => (
                   <DropdownMenuRadioItem key={protocol} value={protocol}>
                     {protocol}
@@ -657,8 +556,8 @@ export function SessionTabBar(props: SessionTabBarProps) {
     <>
       {/* 面包屑导航（可隐藏） */}
       {!hideBreadcrumb && (
-        <header className="flex h-16 shrink-0 items-center gap-2 border-b transition-none">
-          <div className="flex items-center gap-2 px-4 flex-1">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b transition-none">
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden px-4 [&_[data-slot=breadcrumb-page]]:max-w-48 [&_[data-slot=breadcrumb-page]]:truncate">
             <Breadcrumb>
               <BreadcrumbList>
                 <BreadcrumbItem className="hidden md:block">
@@ -696,9 +595,9 @@ export function SessionTabBar(props: SessionTabBarProps) {
             </Breadcrumb>
             {/* 标签显示 */}
             {activeSession?.tags && activeSession.tags.length > 0 && (
-              <div className="flex items-center gap-1 ml-4">
+              <div className="ml-4 hidden min-w-0 items-center gap-1 lg:flex">
                 {activeSession.tags.slice(0, 3).map((tag, i) => (
-                  <Badge key={i} variant="secondary" className="text-xs">
+                  <Badge key={i} variant="secondary" className="max-w-36 truncate text-xs">
                     {tag}
                   </Badge>
                 ))}
@@ -717,7 +616,7 @@ export function SessionTabBar(props: SessionTabBarProps) {
           endContent ? "pl-2" : "px-2"
         )}>
           {/* Tabs 容器 */}
-          <div className="h-10 min-w-0 flex-1 overflow-x-auto overflow-y-hidden pb-1 scrollbar-custom [--wails-draggable:drag]">
+          <div ref={stripRef} className="h-10 min-w-0 overflow-x-auto overflow-y-hidden pb-1 scrollbar-custom [--wails-draggable:drag]">
             {isMounted ? (
               // 客户端渲染：带拖动功能
               <DndContext
@@ -750,7 +649,7 @@ export function SessionTabBar(props: SessionTabBarProps) {
                         onCrossSessionFileDrop={onCrossSessionFileDrop}
                       />
                     ))}
-                    {connectionActions}
+
                   </div>
                 </SortableContext>
 
@@ -764,7 +663,7 @@ export function SessionTabBar(props: SessionTabBarProps) {
               <div className="flex min-h-0 w-max items-center gap-1 pt-1 [--wails-draggable:no-drag]">
                 {sessions.map((s) => renderTabContextMenu(
                   s,
-                  <StaticTab
+                  <SessionTab
                     key={s.id}
                     session={s}
                     isActive={s.id === activeId}
@@ -778,12 +677,14 @@ export function SessionTabBar(props: SessionTabBarProps) {
                     onCrossSessionFileDrop={onCrossSessionFileDrop}
                   />
                 ))}
-                {connectionActions}
+
               </div>
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 px-2 [--wails-draggable:no-drag]">
+          <div className="flex shrink-0 items-center [--wails-draggable:no-drag]">{connectionActions}</div>
+          <div className="h-full min-w-0 flex-1" />
+          <div className="flex shrink-0 items-center gap-1 px-1 [--wails-draggable:no-drag]">
             {onOpenSettings && (
               <Button
                 variant="ghost"

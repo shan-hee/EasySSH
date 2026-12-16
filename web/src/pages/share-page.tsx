@@ -33,10 +33,12 @@ export default function SharePage() {
   const { t: sftp } = useTranslation("sftp")
   const [context, setContext] = useState<AccessContext | null>(null)
   const [error, setError] = useState("")
+  const [ended, setEnded] = useState(false)
   useEffect(() => {
     let active = true
     setContext(null)
     setError("")
+    setEnded(false)
     void accessSession
       .start(publicId)
       .then((r) => {
@@ -48,14 +50,14 @@ export default function SharePage() {
     const off = accessTransport.subscribeCredentials(() => {
       if (!accessTransport.hasCredentials()) {
         setContext(null)
-        setError(t("ended"))
+        setEnded(true)
       }
     })
     return () => {
       active = false
       off()
     }
-  }, [publicId, t])
+  }, [publicId])
   const adapters = useMemo(
     () =>
       createWorkspaceAdapters({
@@ -75,10 +77,10 @@ export default function SharePage() {
     <ThemeProvider defaultTheme="light" enableSystem disableTransitionOnChange>
       <QueryProvider key={context?.actor.session_id ?? publicId}>
         <StaticSystemConfigProvider workspaceReady={!!context}>
-          {error ? (
-            <main className="mx-auto max-w-xl space-y-4 p-8">
-              <h1 className="text-lg font-medium">{t("unavailable")}</h1>
-              <p role="alert">{error}</p>
+          {error || ended ? (
+            <main className="mx-auto flex min-h-dvh max-w-md flex-col items-start justify-center gap-4 p-6">
+              <h1 className="text-xl font-semibold">{t("unavailable")}</h1>
+              <p role="alert" className="max-h-48 overflow-y-auto break-all text-sm text-negative">{error || t("ended")}</p>
               <p className="text-sm text-muted-foreground">{t("reopen")}</p>
               <Button onClick={() => window.location.reload()}>
                 {t("refresh")}

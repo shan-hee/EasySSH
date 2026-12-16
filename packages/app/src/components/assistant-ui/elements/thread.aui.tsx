@@ -120,6 +120,7 @@ export const Thread: FC<ThreadProps> = ({ components = {}, ...options }) => {
   const [visibleCount, setVisibleCount] = useState(MESSAGE_BATCH)
   const viewportRef = useRef<HTMLDivElement>(null)
   const [navigationTarget, setNavigationTarget] = useState<string | null>(null)
+  const prependAnchor = useRef<{ element: HTMLElement; top: number } | null>(null)
   const allPairs = useMemo(() => {
     const groups: { id: string; indices: number[] }[] = []
     messages.forEach((message, index) => {
@@ -141,10 +142,19 @@ export const Thread: FC<ThreadProps> = ({ components = {}, ...options }) => {
     }
   }), [allPairs, messages, t])
   useLayoutEffect(() => {
-    if (!navigationTarget) return
     const viewport = viewportRef.current
+    const anchor = prependAnchor.current
+    prependAnchor.current = null
+    if (anchor?.element.isConnected && viewport && !navigationTarget) {
+      // Prepending history should keep the former first message in the same visual position.
+      viewport.scrollTop += anchor.element.getBoundingClientRect().top - anchor.top
+    }
+    if (!navigationTarget) return
     const target = Array.from(viewport?.querySelectorAll<HTMLElement>("[data-message-anchor]") ?? []).find((node) => node.dataset.messageAnchor === navigationTarget)
-    if (!viewport || !target) return
+    if (!viewport || !target) {
+      setNavigationTarget(null)
+      return
+    }
     viewport.scrollTo({
       top: viewport.scrollTop + target.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 20,
       behavior: "instant",
@@ -167,7 +177,7 @@ export const Thread: FC<ThreadProps> = ({ components = {}, ...options }) => {
             style={
               {
                 "--composer-bg": "var(--color-card)",
-                "--composer-radius": "calc(var(--radius) + 12px)",
+                "--composer-radius": "var(--radius-xl)",
                 "--composer-padding": "8px"
               } as React.CSSProperties
             }
@@ -175,13 +185,17 @@ export const Thread: FC<ThreadProps> = ({ components = {}, ...options }) => {
             <ThreadPrimitive.Viewport
               ref={viewportRef}
               autoScroll={navigationTarget === null}
-              className={cn("scrollbar-custom relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]", viewportClassName)}
+              scrollToBottomOnRunStart={false}
+              tabIndex={0}
+              aria-label={t("panelAriaHistoryLabel")}
+              className={cn("scrollbar-custom relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring [scrollbar-gutter:stable]", viewportClassName)}
             >
               <div
                 role="log"
                 aria-label={t("panelAriaHistoryLabel")}
                 className={cn(
-                  "mx-auto flex min-h-full w-full shrink-0 flex-col gap-6 px-4 py-4",
+                  "mx-auto flex min-h-full w-full min-w-0 shrink-0 flex-col px-4 py-4",
+                  compact ? "gap-4" : "gap-7",
                   contentClassName
                 )}
               >
@@ -191,7 +205,11 @@ export const Thread: FC<ThreadProps> = ({ components = {}, ...options }) => {
                     variant="ghost"
                     size="sm"
                     className="mx-auto"
-                    onClick={() => setVisibleCount((n) => n + MESSAGE_BATCH)}
+                    onClick={() => {
+                      const element = viewportRef.current?.querySelector<HTMLElement>("[data-message-anchor]")
+                      if (element) prependAnchor.current = { element, top: element.getBoundingClientRect().top }
+                      setVisibleCount(current => current + MESSAGE_BATCH)
+                    }}
                   >
                     {t("loadEarlierMessages", { count: hidden })}
                   </Button>
@@ -248,7 +266,7 @@ const ThreadScrollToBottom: FC = () => {
       <TooltipIconButton
         tooltip={t("scrollToBottom")}
         variant="outline"
-        className="aui-thread-scroll-to-bottom dark:border-border dark:bg-background dark:hover:bg-accent terminal-ai-glass-control absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full p-4 disabled:hidden"
+        className="aui-thread-scroll-to-bottom dark:border-border dark:bg-background dark:hover:bg-accent terminal-ai-glass-control absolute bottom-3 left-1/2 z-10 size-9 -translate-x-1/2 rounded-full border bg-background p-0 shadow-sm disabled:hidden"
       >
         <ArrowDownIcon />
       </TooltipIconButton>
@@ -286,19 +304,15 @@ const AssistantMessage: FC = () => {
     Data
   } = useContext(ThreadComponentsContext)
 
-  const ACTION_BAR_PT = "pt-1.5"
-  // Keep the action bar inside the contained root's paint box, then cancel its reserved space in flow.
-  const ACTION_BAR_HEIGHT = `min-h-7.5 ${ACTION_BAR_PT}`
-
   return (
     <MessagePrimitive.Root
       data-slot="aui_assistant-message-root"
       data-role="assistant"
-      className="fade-in slide-in-from-bottom-1 animate-in relative -mb-7.5 pb-7.5 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
+      className="relative min-w-0 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
     >
       <div
         data-slot="aui_assistant-message-content"
-        className="agent-message-content min-w-0 text-foreground px-2 text-sm leading-relaxed wrap-break-word"
+        className="agent-message-content min-w-0 px-2 text-sm leading-6 text-foreground [overflow-wrap:anywhere]"
       >
         <MessagePrimitive.GroupedParts
           // Loading comes from the session, not the final part's type or status.
@@ -370,7 +384,7 @@ const AssistantMessage: FC = () => {
 
       <div
         data-slot="aui_assistant-message-footer"
-        className={cn("ms-2 flex items-center", ACTION_BAR_HEIGHT)}
+        className="mt-1 flex min-h-7 flex-wrap items-center gap-1"
       >
         <BranchPicker />
         <AssistantActionBar />
@@ -381,7 +395,14 @@ const AssistantMessage: FC = () => {
 
 function ThreadToolGroup({ group, children }: PropsWithChildren<{ group: ThreadGroupPart }>) {
   const active = group.status.type === "running"
+  const waiting = useAuiState(state => group.indices.some(index => {
+    const part = state.message.content[index]
+    return part?.type === "tool-call" && part.approval != null &&
+      part.approval.approved === undefined && !part.approval.resolution
+  }))
   const { open, onOpenChange } = useToolExpansion()
+  // Pending decisions must never be buried inside two collapsed disclosures.
+  if (waiting) return <div className="space-y-2">{children}</div>
   return (
     <ToolTimeline
       count={group.indices.length}
@@ -468,8 +489,8 @@ const AssistantActionBar: FC = () => {
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
-      autohide="not-last"
-      className="aui-assistant-action-bar-root text-muted-foreground animate-in fade-in col-start-3 row-start-2 -ms-1 flex flex-wrap items-center gap-1 duration-200"
+      autohide="never"
+      className="aui-assistant-action-bar-root text-muted-foreground -ms-1 flex min-w-0 flex-wrap items-center gap-0.5"
     >
       <MessageCopyButton>
         <TooltipIconButton tooltip={t("copy")}>
@@ -586,13 +607,13 @@ const UserMessage: FC = () => {
   return (
     <MessagePrimitive.Root
       data-slot="aui_user-message-root"
-      className="fade-in slide-in-from-bottom-1 animate-in grid auto-rows-auto grid-cols-[minmax(72px,1fr)_auto] content-start gap-y-2 px-2 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto] [&:where(>*)]:col-start-2"
+      className="grid min-w-0 auto-rows-auto grid-cols-[minmax(1rem,1fr)_minmax(0,auto)] content-start gap-y-2 @min-[36rem]/thread:grid-cols-[minmax(16%,1fr)_minmax(0,auto)] [contain-intrinsic-size:auto_200px] [content-visibility:auto] [&:where(>*)]:col-start-2"
       data-role="user"
     >
       <UserMessageAttachments />
 
       <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0">
-        <div className="agent-message-content aui-user-message-content peer ms-auto w-fit max-w-full border border-border/60 bg-background text-foreground dark:bg-popover rounded-2xl px-3.5 py-2 wrap-break-word empty:hidden">
+        <div className="agent-message-content aui-user-message-content peer ms-auto w-fit max-w-full rounded-xl bg-muted px-3.5 py-2.5 text-sm leading-6 text-foreground [overflow-wrap:anywhere] empty:hidden">
           <MessagePrimitive.Parts components={{ File: UserFilePart, Image: UserImagePart, ...(UserText ? { Text: UserText } : {}) }} />
         </div>
         <div className="aui-user-action-bar-wrapper mt-1 flex min-h-6 justify-end peer-empty:hidden">
@@ -618,7 +639,7 @@ const UserActionBar: FC = () => {
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
-      autohide="not-last"
+      autohide="never"
       className="aui-user-action-bar-root flex flex-wrap items-center justify-end gap-1 text-muted-foreground"
     >
       <CurrentMessageTimestamp />
@@ -674,7 +695,7 @@ export const MessageEditComposer: FC<{ onSave?: (id: string, text: string) => bo
   return (
     <MessagePrimitive.Root
       data-slot="aui_edit-composer-wrapper"
-      className="flex flex-col px-2"
+      className="flex min-w-0 flex-col"
     >
       <ComposerPrimitive.Unstable_TriggerPopoverRoot>
         <ComposerPrimitive.Root
@@ -694,7 +715,7 @@ export const MessageEditComposer: FC<{ onSave?: (id: string, text: string) => bo
               }
             })()
           }}
-          className="relative terminal-ai-glass-editor aui-edit-composer-root border-border/60 dark:border-muted-foreground/15 ms-auto flex w-full max-w-[85%] cursor-text flex-col rounded-(--composer-radius) border bg-(--composer-bg)"
+          className="relative terminal-ai-glass-editor aui-edit-composer-root border-border/60 dark:border-muted-foreground/15 ms-auto flex w-full max-w-full cursor-text @min-[36rem]/thread:max-w-[85%] flex-col rounded-(--composer-radius) border bg-(--composer-bg)"
         >
           {typeof children === "function" ? children(busy || running) : children}
           {renderInput ? renderInput(busy || running) : <ComposerPrimitive.Input
@@ -704,7 +725,7 @@ export const MessageEditComposer: FC<{ onSave?: (id: string, text: string) => bo
           />}
           <div className="aui-edit-composer-footer mx-2.5 mb-2.5 flex items-center gap-1.5 self-end">
             <ComposerPrimitive.Cancel disabled={busy} asChild>
-              <Button variant="ghost" size="sm" className="h-8 rounded-full px-3.5">
+              <Button variant="ghost" size="sm" className="h-8 rounded-md px-3.5">
                 {t("cancel")}
               </Button>
             </ComposerPrimitive.Cancel>
@@ -712,7 +733,7 @@ export const MessageEditComposer: FC<{ onSave?: (id: string, text: string) => bo
               type="submit"
               disabled={busy || running}
               size="sm"
-              className="h-8 rounded-full px-3.5"
+              className="h-8 rounded-md px-3.5"
             >
               {t("save")}
             </Button>

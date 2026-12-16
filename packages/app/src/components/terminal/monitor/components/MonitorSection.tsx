@@ -44,15 +44,15 @@ export const MonitorSectionHeader: React.FC<MonitorSectionHeaderProps> = ({
   const toggle = useMonitorSections((state) => state.toggle);
 
   return (
-    <div className={cn('flex items-center justify-between gap-2', density === 'full' ? 'h-7' : 'h-6')}>
+    <div className={cn('flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5', density === 'full' ? 'min-h-7' : 'min-h-6')}>
       {expandable ? (
         <button
           type="button"
           aria-expanded={expanded}
           onClick={() => toggle(section)}
-          className="-ml-1 flex min-w-0 items-center gap-1 rounded px-1 text-xs font-semibold hover:bg-muted/60"
+          className="-ml-1 flex min-h-6 min-w-0 items-center gap-1 rounded px-1 text-xs font-semibold hover:bg-muted/60"
         >
-          <span className="truncate">{title}</span>
+          <span className="truncate" title={typeof title === "string" ? title : undefined}>{title}</span>
           <ChevronDown className={cn('size-3 shrink-0 text-muted-foreground transition-transform', expanded && 'rotate-180')} />
         </button>
       ) : (

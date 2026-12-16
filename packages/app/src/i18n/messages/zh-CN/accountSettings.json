@@ -312,5 +312,8 @@
   "security2faEnableButton": "启用",
   "security2faPasswordDescription": "输入当前密码以开始设置双因子认证。",
   "security2faContinueButton": "继续",
-  "security2faDisableCodeLabel": "验证码或备份码"
+  "security2faDisableCodeLabel": "验证码或备份码",
+  "avatarUpload": "上传头像",
+  "hideSecret": "隐藏",
+  "showSecret": "显示"
 }

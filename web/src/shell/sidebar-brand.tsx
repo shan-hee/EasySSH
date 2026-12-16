@@ -12,7 +12,7 @@ import { useSystemConfig } from "@easyssh/app/contexts/system-config-context"
 import { DEFAULT_BRAND_LOGO, DEFAULT_BRAND_NAME } from "@easyssh/app/lib/brand"
 import { DASHBOARD_PATH } from "./workspace-routes"
 
-/** 侧边栏顶部的实例品牌：展开时点击回到仪表盘，收起时点击展开。 */
+/** 侧边栏顶部的实例品牌：展开时点击回到控制台，收起时点击展开。 */
 export const SidebarBrand = React.memo(function SidebarBrand() {
   const { toggleSidebar, state } = useSidebar()
   const navigate = useNavigate()
@@ -47,7 +47,7 @@ export const SidebarBrand = React.memo(function SidebarBrand() {
               <PanelLeft className="absolute inset-0 m-auto size-4 opacity-0 transition-opacity group-data-[collapsible=icon]:group-hover:opacity-100" />
             </div>
             <div className="grid flex-1 text-left text-sm leading-tight">
-              <span className="truncate font-medium">{name}</span>
+              <span className="truncate text-base font-semibold">{name}</span>
             </div>
           </SidebarMenuButton>
           <button

@@ -15,14 +15,12 @@ export function DesktopBackupRestoreView({
 
   return (
     <DesktopWebViewShell locale={locale}>
-      <div className="flex min-h-0 flex-1 flex-col">
-        <DesktopPageContent>
-          <BackupRestoreTab adapter={adapter} />
-          <div className="mt-6 border-t pt-2">
-            <RetentionPanel adapter={desktopRetentionAdapter} />
-          </div>
-        </DesktopPageContent>
-      </div>
+      <DesktopPageContent className="workspace-gutters mx-auto w-full max-w-[var(--dashboard-width)] py-5">
+        <BackupRestoreTab adapter={adapter} showHeader={false} />
+        <div className="mt-6 border-t pt-2">
+          <RetentionPanel adapter={desktopRetentionAdapter} />
+        </div>
+      </DesktopPageContent>
     </DesktopWebViewShell>
   )
 }

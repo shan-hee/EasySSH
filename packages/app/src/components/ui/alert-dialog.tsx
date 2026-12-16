@@ -62,17 +62,19 @@ function AlertDialogContent({
   children,
   overlayClassName,
   containerClassName,
+  onExitComplete,
   className,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   overlayClassName?: string
   containerClassName?: string
+  onExitComplete?: () => void
 }) {
   const contentRef = useDialogSizeAnimation(ref)
   const open = React.useContext(ModalOpenContext)
   const animation = useModalMotion()
   return (
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={onExitComplete}>
       {open && (
         <AlertDialogPortal forceMount>
           <AlertDialogOverlay forceMount className={overlayClassName} />
@@ -83,7 +85,7 @@ function AlertDialogContent({
               ref={contentRef}
               data-slot="alert-dialog-content"
               className={cn(
-                "dialog-scrollbar-root bg-background pointer-events-auto data-[state=closed]:pointer-events-none relative grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border p-6 shadow-lg sm:max-w-lg",
+                "dialog-scrollbar-root bg-background pointer-events-auto data-[state=closed]:pointer-events-none relative grid w-full max-w-full gap-4 rounded-xl border p-5 shadow-lg sm:max-w-lg",
                 className
               )}
               {...props}
@@ -104,7 +106,7 @@ function AlertDialogHeader({
   return (
     <div
       data-slot="alert-dialog-header"
-      className={cn("flex flex-col gap-2 text-center sm:text-left", className)}
+      className={cn("flex flex-col gap-1.5 text-left", className)}
       {...props}
     />
   )
@@ -133,7 +135,7 @@ function AlertDialogTitle({
   return (
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
-      className={cn("text-lg font-semibold", className)}
+      className={cn("text-base leading-6 font-semibold", className)}
       {...props}
     />
   )

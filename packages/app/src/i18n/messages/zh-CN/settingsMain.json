@@ -2,10 +2,7 @@
   "pageTitle": "系统设置",
   "navigationTitle": "设置导航",
   "groupGeneral": "常规",
-  "groupIdentity": "认证与安全",
-  "groupWorkspace": "工作区",
-  "groupAutomation": "任务调度",
-  "groupNetwork": "网络与连接",
+  "groupIdentity": "安全与连接",
   "groupIntegrations": "服务集成",
   "groupData": "数据保护",
   "itemBasic": "基本信息",
@@ -29,5 +26,9 @@
   "itemNotificationConfigDescription": "任务完成时投递通知的外部渠道；是否发送由账户通知偏好决定。",
   "itemBackupDescription": "实例完整备份、校验与恢复；跨端个人数据请使用设备同步。",
   "itemRetention": "数据保留",
-  "itemRetentionDescription": "任务记录和日志的保留期与清理。"
+  "itemRetentionDescription": "任务记录和日志的保留期与清理。",
+  "discardTitle": "放弃当前修改？",
+  "discardHint": "离开后，当前设置中尚未保存的修改将丢失。",
+  "discard": "放弃并离开",
+  "unsaved": "未保存"
 }

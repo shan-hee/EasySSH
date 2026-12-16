@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import type { DiskData, MonitorPanelDensity } from '../types/metrics';
 import { formatBytes } from "@/lib/format-utils";
 import { cn } from "@/lib/utils";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useMonitorChartTheme } from "../hooks/useMonitorChartTheme";
 import { MonitorSectionHeader, useSectionExpanded } from "./MonitorSection";
 
@@ -30,13 +30,13 @@ const MiniDiskUsage: React.FC<{ disk?: DiskData }> = ({ disk }) => {
     <div className="space-y-2">
       <div className="flex justify-between items-center h-6 gap-2">
         <span className="min-w-0 truncate text-xs font-semibold">{disk?.name ?? t("diskLabel")}</span>
-        <span className={cn("text-xs font-mono font-semibold tabular-nums transition-colors duration-500", percentClassName(percent))}>
-          {percent}%
+        <span className={cn("text-xs font-mono font-semibold tabular-nums motion-safe:transition-colors motion-safe:duration-150", percentClassName(percent))}>
+          {disk ? `${percent}%` : "—"}
         </span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full rounded-full transition-all duration-500"
+          className="h-full rounded-full motion-safe:transition-[width,background-color] motion-safe:duration-150"
           style={{ width: `${Math.max(0, Math.min(100, percent))}%`, backgroundColor: chartTheme.disk }}
         />
       </div>
@@ -70,7 +70,7 @@ const DiskDetails: React.FC<{ disk: DiskData }> = ({ disk }) => {
 };
 
 /**
- * 100 个方格，每格 1%，已用部分着色；悬浮显示容量、文件系统和 inode
+ * 100 个方格，每格 1%，已用部分着色；按下后显示容量、文件系统和 inode
  */
 const DiskWaffle: React.FC<{ disk: DiskData }> = ({ disk }) => {
   const chartTheme = useMonitorChartTheme();
@@ -78,22 +78,24 @@ const DiskWaffle: React.FC<{ disk: DiskData }> = ({ disk }) => {
   const color = disk.percent > 90 ? chartTheme.danger : disk.percent > 80 ? chartTheme.warning : chartTheme.disk;
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <div className="grid gap-[2px]" style={{ gridTemplateColumns: `repeat(${WAFFLE_COLUMNS}, minmax(0, 1fr))` }}>
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" aria-label={`${disk.name} · ${disk.percent}%`}
+          title={`${disk.name} · ${shortBytes(disk.usedBytes)} / ${shortBytes(disk.totalBytes)}`}
+          className="grid w-full gap-[2px] rounded-sm" style={{ gridTemplateColumns: `repeat(${WAFFLE_COLUMNS}, minmax(0, 1fr))` }}>
           {Array.from({ length: 100 }, (_, index) => (
-            <div
+            <span
               key={index}
-              className="aspect-square rounded-[2px] transition-colors duration-500"
+              className="aspect-square rounded-[2px] motion-safe:transition-colors motion-safe:duration-150"
               style={{ backgroundColor: index < filled ? color : chartTheme.freeSegmentStrong }}
             />
           ))}
-        </div>
-      </TooltipTrigger>
-      <TooltipContent side="top" className="px-2 py-1.5">
+        </button>
+      </PopoverTrigger>
+      <PopoverContent side="top" aria-label={disk.name} className="max-w-[calc(100vw-1.5rem)] break-all p-3 text-xs leading-5">
         <DiskDetails disk={disk} />
-      </TooltipContent>
-    </Tooltip>
+      </PopoverContent>
+    </Popover>
   );
 };
 
@@ -122,7 +124,7 @@ const FullDiskUsage: React.FC<DiskUsageProps> = ({
         {disk && (
           <div className="flex items-center gap-2 text-xs font-mono font-semibold tabular-nums">
             <span className="text-muted-foreground">{shortBytes(disk.usedBytes)} / {shortBytes(disk.totalBytes)}</span>
-            <span className={cn("transition-colors duration-500", percentClassName(disk.percent))}>{disk.percent}%</span>
+            <span className={cn("motion-safe:transition-colors motion-safe:duration-150", percentClassName(disk.percent))}>{disk.percent}%</span>
           </div>
         )}
       </MonitorSectionHeader>
@@ -149,11 +151,11 @@ const FullDiskUsage: React.FC<DiskUsageProps> = ({
                 aria-pressed={item.name === disk?.name}
                 onClick={() => setSelected(item.name)}
                 className={cn(
-                  "flex h-6 w-full items-center gap-2 rounded px-1.5 text-[11px] hover:bg-muted/60",
+                  "flex min-h-7 w-full flex-wrap items-center gap-x-2 rounded px-1.5 py-1 text-xs hover:bg-muted/60",
                   item.name === disk?.name && "bg-muted",
                 )}
               >
-                <span className="min-w-0 truncate" title={item.name}>{item.name}</span>
+                <span className="min-w-0 max-w-full truncate" title={item.name}>{item.name}</span>
                 {itemInode !== null && (
                   <span className={cn("shrink-0 font-mono tabular-nums", percentClassName(itemInode))}>inode {itemInode}%</span>
                 )}

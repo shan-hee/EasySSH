@@ -119,5 +119,18 @@
   "bindingsManage": "管理",
   "formHintBotRequired": "请填写名称和机器人凭据",
   "formHintServerRequired": "请在「访问范围」中至少选择 1 台服务器",
-  "formHintReady": "配置已就绪，保存时将自动验证凭据"
+  "formHintReady": "配置已就绪，保存时将自动验证凭据",
+  "search": "按渠道、平台或机器人查找",
+  "filterStatus": "连接状态",
+  "clearFilters": "清除条件",
+  "noMatch": "没有符合条件的渠道",
+  "approveIdentity": "确认将「{channel}」的{scope}权限（{count} 台服务器）授予 {name}（{account}）？只批准你认识的账号。",
+  "latest": "回到最新",
+  "transcriptButtons": "原消息选项：{labels}",
+  "nextStep": "下一步",
+  "saved": "接入配置已保存",
+  "nameTooLong": "渠道名称不能超过 100 字节。",
+  "missingScope": "部分已选服务器不可用。请核对范围，避免保存时误删授权。",
+  "keepAvailable": "仅保留当前可用服务器",
+  "promptInvalid": "请检查提示词长度和引用的服务器。"
 }

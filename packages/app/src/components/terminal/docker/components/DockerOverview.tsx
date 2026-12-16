@@ -2,7 +2,8 @@
  * Docker 资源页签组件
  */
 
-import { Cpu, HardDrive, Server, Database, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
+import { formatBytesString } from '@/lib/format-utils'
 import type { DockerSystemInfo, ContainerStats } from '../types'
 import { useTranslation } from "react-i18next"
 import { cn } from '@/lib/utils'
@@ -30,15 +31,6 @@ export function DockerOverview({
 }: DockerOverviewProps) {
   const { t } = useTranslation('terminal')
 
-  // 格式化内存
-  const formatMemory = (bytes: number) => {
-    if (bytes === 0) return '0 B'
-    const k = 1024
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
-    const i = Math.floor(Math.log(bytes) / Math.log(k))
-    return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`
-  }
-
   // 计算总资源使用
   const resourceUsage = useMemo(() => {
     let totalCpu = 0
@@ -62,82 +54,45 @@ export function DockerOverview({
       .sort((a, b) => b.cpu - a.cpu) // 按 CPU 使用率排序
   }, [stats])
 
-  // 顶部 4 个指标卡片
-  const statCards = [
-    {
-      icon: Cpu,
-      label: t(statsTruncated ? 'dockerSampledCpu' : 'dockerTotalCpu'),
-      value: `${resourceUsage.cpu.toFixed(1)}%`,
-      color: 'text-blue-500',
-    },
-    {
-      icon: HardDrive,
-      label: t(statsTruncated ? 'dockerSampledMemory' : 'dockerTotalMemory'),
-      value: formatMemory(resourceUsage.memory),
-      color: 'text-green-500',
-    },
-    {
-      icon: Server,
-      label: t('dockerVersion'),
-      value: systemInfo?.serverVersion ?? '-',
-      color: 'text-purple-500',
-    },
-    {
-      icon: Database,
-      label: t('dockerStorageDriver'),
-      value: systemInfo?.storageDriver ?? '-',
-      color: 'text-orange-500',
-    },
+  const facts = [
+    [t(statsTruncated ? 'dockerSampledCpu' : 'dockerTotalCpu'), `${resourceUsage.cpu.toFixed(1)}%`],
+    [t(statsTruncated ? 'dockerSampledMemory' : 'dockerTotalMemory'), formatBytesString(resourceUsage.memory, 1)],
+    [t('dockerVersion'), systemInfo?.serverVersion || '—'],
+    [t('dockerStorageDriver'), systemInfo?.storageDriver || '—'],
   ]
-
   return (
-    <div className="flex flex-col gap-3">
-      {/* 顶部 4 个指标卡片 */}
-      <div className="grid grid-cols-4 gap-2">
-        {statCards.map((card, index) => (
-          <div
-            key={index}
-            className="rounded-lg border border-border p-2 text-center"
-          >
-            <div className="flex items-center justify-center gap-1 mb-1">
-              <card.icon className={cn('h-3.5 w-3.5', card.color)} />
-            </div>
-            <div className="text-xs font-semibold tabular-nums truncate" title={card.value}>
-              {card.value}
-            </div>
-            <div className="text-[10px] text-muted-foreground truncate">
-              {card.label}
-            </div>
+    <div className="space-y-3">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-b pb-3 text-xs">
+        {facts.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="mt-1 break-all font-medium tabular-nums">{value}</dd>
           </div>
         ))}
-      </div>
-
-      {/* 容器资源占用列表 */}
-      <div className="rounded-lg border border-border p-2.5">
-        <div className="flex items-center gap-2 mb-2">
+      </dl>
+      <div>
+        <div className="mb-2 flex items-center gap-2">
           <h3 className="text-sm font-medium">{t('dockerResourcesTitle')}</h3>
-          {statsTruncated && (
-            <span className="text-[10px] text-muted-foreground truncate">
-              {t('dockerResourcesSampled', {
-                shown: String(stats.length),
-                total: String(runningStatsTotal || stats.length),
-                limit: String(statsLimit || stats.length),
-              })}
-            </span>
-          )}
           <Button
             variant="ghost"
-            size="icon"
-            className="h-6 w-6 ml-auto"
+            size="icon-sm"
+            aria-label={t("common:refresh")}
+            className="ml-auto size-7"
             onClick={onRefresh}
             disabled={isLoading}
           >
-            <RefreshCw
-              className={cn('h-3.5 w-3.5', isLoading && 'animate-spin')}
-            />
+            <RefreshCw className={cn('size-3.5', isLoading && 'animate-spin')} />
           </Button>
         </div>
-
+        {statsTruncated && (
+          <p className="mb-3 text-xs leading-5 text-muted-foreground">
+            {t('dockerResourcesSampled', {
+              shown: String(stats.length),
+              total: String(runningStatsTotal || stats.length),
+              limit: String(statsLimit || stats.length),
+            })}
+          </p>
+        )}
         {containersWithStats.length === 0 ? (
           <div className="text-xs text-muted-foreground text-center py-4">
             {t('dockerNoRunningContainers')}
@@ -147,11 +102,11 @@ export function DockerOverview({
             {containersWithStats.map((container) => (
               <div
                 key={container.id}
-                className="flex items-center gap-3 text-xs"
+                className="grid grid-cols-[minmax(0,1fr)_minmax(4rem,1fr)_auto] items-center gap-2 text-xs"
               >
                 {/* 容器名称 */}
                 <span
-                  className="w-24 truncate font-medium"
+                  className="min-w-0 truncate font-medium"
                   title={container.name}
                 >
                   {container.name}
@@ -161,18 +116,18 @@ export function DockerOverview({
                 <div className="flex-1 flex items-center gap-2">
                   <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-blue-500 rounded-full transition-all"
-                      style={{ width: `${Math.min(container.cpu, 100)}%` }}
+                      className="h-full rounded-full bg-primary/60 motion-safe:transition-[width]"
+                      style={{ width: `${Math.max(0, Math.min(container.cpu, 100))}%` }}
                     />
                   </div>
-                  <span className="w-12 text-right tabular-nums text-muted-foreground">
+                  <span className="min-w-12 text-right tabular-nums text-muted-foreground">
                     {container.cpu.toFixed(1)}%
                   </span>
                 </div>
 
                 {/* 内存 */}
                 <span className="w-16 text-right tabular-nums text-muted-foreground">
-                  {formatMemory(container.memory)}
+                  {formatBytesString(container.memory, 1)}
                 </span>
               </div>
             ))}

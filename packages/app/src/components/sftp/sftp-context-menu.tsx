@@ -74,6 +74,7 @@ export function SftpBlankContextMenuContent({
 }: Omit<SftpBlankContextMenuProps, "children" | "disabled" | "onOpenChange">) {
   const tSftp = useWorkspaceSftpTranslator()
   const can = useWorkspaceAction()
+  const mac = typeof navigator !== "undefined" && navigator.platform.toUpperCase().includes("MAC")
   const pendingCreateActionRef = useRef<(() => void) | null>(null)
 
   const handleCreateAction = (action: () => void) => {
@@ -93,7 +94,7 @@ export function SftpBlankContextMenuContent({
         pendingCreateAction()
       }}
       className={cn(
-        "min-w-[200px] rounded-lg border-border/60 bg-popover/95 text-popover-foreground backdrop-blur-xl"
+        "min-w-52"
       )}
     >
       <SftpContextMenuSelectedLabel count={selectedFilesCount} />
@@ -101,19 +102,19 @@ export function SftpBlankContextMenuContent({
       <ContextMenuItem disabled={!can("files.write")} onSelect={() => handleCreateAction(onCreateFolder)}>
         <FolderPlus className="h-4 w-4" />
         <span>{tSftp("contextNewFolder")}</span>
-        <ContextMenuShortcut>⌘⇧N</ContextMenuShortcut>
+        <ContextMenuShortcut>{mac ? "⌘⇧N" : "Ctrl+Shift+N"}</ContextMenuShortcut>
       </ContextMenuItem>
 
       <ContextMenuItem disabled={!can("files.write")} onSelect={() => handleCreateAction(onCreateFile)}>
         <FileText className="h-4 w-4" />
         <span>{tSftp("contextNewFile")}</span>
-        <ContextMenuShortcut>⌘N</ContextMenuShortcut>
+        <ContextMenuShortcut>{mac ? "⌘N" : "Ctrl+N"}</ContextMenuShortcut>
       </ContextMenuItem>
 
       <ContextMenuItem disabled={!can("files.upload")} onSelect={onUpload}>
         <Upload className="h-4 w-4" />
         <span>{tSftp("contextUploadFile")}</span>
-        <ContextMenuShortcut>⌘U</ContextMenuShortcut>
+        <ContextMenuShortcut>{mac ? "⌘U" : "Ctrl+U"}</ContextMenuShortcut>
       </ContextMenuItem>
 
       {/* 文件夹上传会创建目录，需要写入权限 */}
@@ -125,7 +126,7 @@ export function SftpBlankContextMenuContent({
       <ContextMenuItem onSelect={onRefresh}>
         <RefreshCw className="h-4 w-4" />
         <span>{tSftp("contextRefresh")}</span>
-        <ContextMenuShortcut>⌘R</ContextMenuShortcut>
+        <ContextMenuShortcut>{mac ? "⌘R" : "Ctrl+R"}</ContextMenuShortcut>
       </ContextMenuItem>
     </ContextMenuContent>
   )
@@ -139,7 +140,7 @@ export function SftpFileContextMenuContent({
   return (
     <ContextMenuContent
       className={cn(
-        "min-w-[200px] rounded-lg border-border/60 bg-popover/95 text-popover-foreground backdrop-blur-xl"
+        "min-w-52"
       )}
     >
       <SftpContextMenuSelectedLabel count={selectedFilesCount} />

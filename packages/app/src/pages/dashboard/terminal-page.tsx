@@ -104,11 +104,9 @@ function TerminalPageContent() {
 
     consumedSftpOpenRef.current = true
     openSftpPicker()
-    setTimeout(() => {
-      const url = new URL(window.location.href)
-      url.searchParams.delete("sftpPicker")
-      navigate(`${url.pathname}${url.search}${url.hash}`, { replace: true })
-    }, 0)
+    const url = new URL(window.location.href)
+    url.searchParams.delete("sftpPicker")
+    navigate(`${url.pathname}${url.search}${url.hash}`, { replace: true })
   }, [navigate, openSftpPicker, ready, shouldOpenSftpFromSearch])
 
   const startConnectionRef = useRef(startConnection)
@@ -136,6 +134,7 @@ function TerminalPageContent() {
         return
       }
       const url = new URL(window.location.href)
+      if (url.searchParams.get("serverId")?.trim() !== serverIdFromSearch) return
       url.searchParams.delete("serverId")
       navigate(`${url.pathname}${url.search}${url.hash}`, { replace: true })
     }

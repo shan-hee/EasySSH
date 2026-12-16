@@ -14,13 +14,13 @@ export interface SftpFileTypeInfo {
 }
 
 const FILE_TYPE_GROUPS = [
-  { extensions: ["js", "jsx", "ts", "tsx", "py", "java", "c", "cpp", "go", "rs", "sh", "bash"], color: "var(--chart-4)", iconClassName: "text-chart-4", icon: FileCode },
-  { extensions: ["jpg", "jpeg", "png", "gif", "bmp", "svg", "webp", "ico"], color: "var(--chart-5)", iconClassName: "text-chart-5", icon: FileImage },
-  { extensions: ["mp4", "avi", "mov", "wmv", "flv", "mkv", "webm"], color: "var(--status-danger)", iconClassName: "text-status-danger", icon: FileVideo },
-  { extensions: ["mp3", "wav", "flac", "aac", "ogg", "m4a"], color: "var(--chart-3)", iconClassName: "text-chart-3", icon: FileAudio },
-  { extensions: ["zip", "tar", "gz", "rar", "7z", "bz2", "xz"], color: "var(--status-warning)", iconClassName: "text-status-warning", icon: FileArchive },
-  { extensions: ["sql", "db", "sqlite", "mdb"], color: "var(--status-connected)", iconClassName: "text-status-connected", icon: Database },
-  { extensions: ["txt", "md", "json", "xml", "yaml", "yml", "csv", "log"], color: "var(--chart-1)", iconClassName: "text-chart-1", icon: FileText },
+  { extensions: ["js", "jsx", "ts", "tsx", "py", "java", "c", "cpp", "go", "rs", "sh", "bash"], icon: FileCode },
+  { extensions: ["jpg", "jpeg", "png", "gif", "bmp", "svg", "webp", "ico"], icon: FileImage },
+  { extensions: ["mp4", "avi", "mov", "wmv", "flv", "mkv", "webm"], icon: FileVideo },
+  { extensions: ["mp3", "wav", "flac", "aac", "ogg", "m4a"], icon: FileAudio },
+  { extensions: ["zip", "tar", "gz", "rar", "7z", "bz2", "xz"], icon: FileArchive },
+  { extensions: ["sql", "db", "sqlite", "mdb"], icon: Database },
+  { extensions: ["txt", "md", "json", "xml", "yaml", "yml", "csv", "log"], icon: FileText },
 ]
 
 function getExtension(fileName: string) {
@@ -38,20 +38,17 @@ export function getSftpFileTypeInfo(fileName: string): SftpFileTypeInfo {
   const Icon = group?.icon ?? FileText
 
   return {
-    color: group?.color ?? "var(--muted-foreground)",
-    label: extension.toUpperCase() || "FILE",
+    color: "var(--muted-foreground)",
+    label: extension.slice(0, 8).toUpperCase() || "FILE",
     icon: <Icon className="h-4 w-4" />,
   }
 }
 
 export function renderSftpFileListIcon(file: SftpFileIconItem) {
   if (file.type === "directory") {
-    return <FolderOpen className="h-4 w-4 text-chart-1" />
+    return <FolderOpen aria-hidden className="size-4 shrink-0 text-foreground/80" />
   }
 
-  const group = getFileTypeGroup(file.name)
-  const Icon = group?.icon ?? FileText
-  const iconClassName = group?.iconClassName ?? "text-muted-foreground"
-
-  return <Icon className={`h-4 w-4 ${iconClassName}`} />
+  const Icon = getFileTypeGroup(file.name)?.icon ?? FileText
+  return <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
 }

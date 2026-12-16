@@ -23,23 +23,24 @@ const formatTime = (value: string) =>
   new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
 
 export function TokenEditDialog({ token, onClose }: { token: AccessToken | null; onClose: () => void }) {
+  const [busy, setBusy] = useState(false)
   return (
-    <Dialog open={!!token} onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
-        {token && <TokenEdit key={token.id} token={token} onDone={onClose} />}
+    <Dialog open={!!token} onOpenChange={open => { if (!open && !busy) onClose() }}>
+      <DialogContent showCloseButton={!busy} className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+        {token && <TokenEdit key={token.id} token={token} busy={busy} setBusy={setBusy} onDone={onClose} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function TokenEdit({ token, onDone }: { token: AccessToken; onDone: () => void }) {
+function TokenEdit({ token, onDone, busy, setBusy }: { token: AccessToken; onDone: () => void; busy: boolean; setBusy: (value: boolean) => void }) {
   const { t } = useTranslation("automation")
   const detail = useQuery({ queryKey: queryKeys.automation.grant(token.grant_id), queryFn: () => grantsApi.detail(token.grant_id), staleTime: 0 })
   const sources = useQuery({ queryKey: queryKeys.automation.tokenSources, queryFn: loadTokenSources, staleTime: 0 })
   const header = (
     <DialogHeader className="shrink-0 border-b px-6 py-4 pr-12">
       <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+        <span className="mt-0.5 shrink-0 text-muted-foreground">
           <Pencil className="size-4" />
         </span>
         <div className="min-w-0 flex-1 text-left">
@@ -53,6 +54,8 @@ function TokenEdit({ token, onDone }: { token: AccessToken; onDone: () => void }
     return (
       <TokenEditForm
         header={header}
+        busy={busy}
+        setBusy={setBusy}
         detail={detail.data}
         servers={sources.data.servers}
         scripts={sources.data.scripts}
@@ -65,7 +68,7 @@ function TokenEdit({ token, onDone }: { token: AccessToken; onDone: () => void }
       {header}
       <div className="px-6 py-5">
         {detail.isError || sources.isError ? (
-          <div role="alert" className="flex items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/[0.06] px-3.5 py-2.5 text-xs text-destructive">
+          <div role="alert" className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/[0.06] px-3.5 py-2.5 text-xs text-destructive">
             <span>{t("loadFailed")}</span>
             <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => void Promise.all([detail.refetch(), sources.refetch()])}>
               {t("retry")}
@@ -80,12 +83,16 @@ function TokenEdit({ token, onDone }: { token: AccessToken; onDone: () => void }
 }
 
 function TokenEditForm({
+  busy,
+  setBusy,
   header,
   detail,
   servers,
   scripts,
   onDone,
 }: {
+  busy: boolean
+  setBusy: (value: boolean) => void
   header: ReactNode
   detail: GrantDetail
   servers: Server[]
@@ -104,7 +111,6 @@ function TokenEditForm({
   // 0 keeps the current expiry; other values count from now, as at creation.
   const [days, setDays] = useState(0)
   const [connections, setConnections] = useState(grant.max_connections)
-  const [busy, setBusy] = useState(false)
   const tokenName = name.trim()
   const nameInvalid = !tokenName || new TextEncoder().encode(tokenName).length > 100
   const issue = tokenAuthorizationIssue(draft, servers, scripts)
@@ -135,6 +141,7 @@ function TokenEditForm({
       onDone()
     } catch (error) {
       toast.error(getErrorMessage(error, t("edit.saveFailed")))
+    } finally {
       setBusy(false)
     }
   }
@@ -144,7 +151,7 @@ function TokenEditForm({
       {header}
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
         {!uniform && (
-          <div className="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+          <div className="flex items-start gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
             <p className="leading-5">{t("edit.nonUniform")}</p>
           </div>
@@ -153,12 +160,12 @@ function TokenEditForm({
         <TokenAuthorizationEditor value={draft} servers={servers} scripts={scripts} loading={false} disabled={busy} onChange={setDraft} />
 
         {/* 有效期与名称：一键保留/延展胶囊 + 名称输入 */}
-        <section className="space-y-3.5 rounded-xl border bg-muted/20 p-4">
+        <section className="space-y-4 border-t pt-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-medium text-foreground">{t("expiry")}</span>
               {grant.expires_at && days === 0 ? (
-                <span className="text-[11px] tabular-nums text-muted-foreground">
+                <span className="text-xs tabular-nums text-muted-foreground">
                   {t("edit.keepExpiry", { date: formatTime(grant.expires_at) })}
                 </span>
               ) : null}
@@ -170,7 +177,7 @@ function TokenEditForm({
                   disabled={busy}
                   onClick={() => setDays(0)}
                   className={cn(
-                    "rounded-lg border px-3 py-1.5 text-xs font-medium transition-all",
+                    "rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
                     days === 0
                       ? "border-primary bg-primary text-primary-foreground shadow-xs"
                       : "bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
@@ -188,7 +195,7 @@ function TokenEditForm({
                     disabled={busy}
                     onClick={() => setDays(value)}
                     className={cn(
-                      "rounded-lg border px-3 py-1.5 text-xs font-medium tabular-nums transition-all",
+                      "rounded-lg border px-3 py-1.5 text-xs font-medium tabular-nums transition-colors",
                       selected
                         ? "border-primary bg-primary text-primary-foreground shadow-xs"
                         : "bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
@@ -221,7 +228,7 @@ function TokenEditForm({
           </CollapsibleTrigger>
           {/* Padding keeps input focus rings visible inside the clipped animation. */}
           <CollapsibleContent className="-mx-1 px-1">
-            <div className="mt-2.5 grid gap-3 rounded-xl border bg-muted/20 p-4 sm:grid-cols-2">
+            <div className="mt-2.5 grid gap-4 border-t pt-4 sm:grid-cols-2">
               <label className="space-y-1.5 text-xs">
                 <span className="font-medium text-foreground">{t("maxConnections")}</span>
                 <Input
@@ -240,7 +247,7 @@ function TokenEditForm({
         </Collapsible>
       </div>
 
-      <DialogFooter className="shrink-0 flex-row items-center justify-between gap-3 border-t bg-muted/20 px-6 py-3.5 sm:justify-between">
+      <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-3 border-t px-5 py-3 sm:justify-between">
         <div className="flex min-w-0 items-center gap-2 text-xs">
           <span
             className={cn(
@@ -248,7 +255,7 @@ function TokenEditForm({
               nameInvalid || issue ? "bg-amber-500" : "bg-sky-500",
             )}
           />
-          <p className={cn("min-w-0 truncate", nameInvalid || issue ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
+          <p className={cn("min-w-0 truncate", nameInvalid || issue ? "text-caution" : "text-muted-foreground")}>
             {nameInvalid
               ? t(tokenName ? "authorization.nameTooLong" : "edit.nameRequired")
               : issue

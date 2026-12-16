@@ -2,8 +2,6 @@
   "pageTitle": "活动日志",
   "activityPageTitle": "活动日志",
   "logsPageTitle": "活动日志",
-  "activityDashboardDescription": "跟踪连接、命令、登录与系统事件，帮助你审计服务器操作。",
-  "desktopActivityDashboardDescription": "查看本机记录的连接、命令、传输与脚本执行事件。",
   "lastUpdated": "最后更新于 {time}",
   "columnTime": "时间",
   "columnUser": "用户",
@@ -20,13 +18,11 @@
   "filterStatusTitle": "状态筛选",
   "filterTypeTitle": "类型筛选",
   "filterCategoryTitle": "类别筛选",
-  "filterKeywordPlaceholder": "搜索用户、操作、资源、来源、IP、错误摘要...",
+  "filterKeywordPlaceholder": "搜索用户、资源或事件",
   "filterSourcePlaceholder": "来源",
   "filterIpPlaceholder": "IP 地址",
   "filterDateRange": "日期范围",
   "filterToday": "今天",
-  "filterSelectedCount": "{count} 项已选择",
-  "filterEmpty": "未找到结果",
   "applyFilters": "查询",
   "clearServerFilters": "清除筛选",
   "filterStatusSuccessLabel": "成功",
@@ -111,5 +107,7 @@
   "columnFiles": "文件",
   "filterServerTitle": "服务器",
   "retryCount": "重试 {count} 次",
-  "filesFailed": "{count} 个失败"
+  "filesFailed": "{count} 个失败",
+  "moreFilters": "更多筛选",
+  "serverOptionsFailed": "服务器筛选项加载失败，仍可浏览日志。"
 }

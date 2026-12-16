@@ -83,9 +83,9 @@ export function FileManagerPanel({
     if (!isOpen || !keyboardActive) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return
-      if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"], .monaco-editor')) return
-      if ((e.ctrlKey || e.metaKey) && e.key === 'e') {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat) return
+      if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [contenteditable="true"], [inert], input, textarea, select, .monaco-editor, .xterm')) return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') {
         e.preventDefault()
         onClose()
       }

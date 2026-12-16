@@ -1,426 +1,133 @@
-.dashboard-overview-shell {
-  container-name: dashboard-overview;
-  container-type: inline-size;
+.console-home {
+  display: grid;
+  width: 100%;
+  max-width: var(--dashboard-width);
+  margin-inline: auto;
+  padding-block: 1.25rem 2rem;
+  gap: 1.25rem;
+  font-size: .875rem;
 }
 
-.dashboard-orbit {
-  isolation: isolate;
-  min-height: 900px;
-  container-type: inline-size;
-  background:
-    radial-gradient(circle at 73% 73%, color-mix(in oklab, var(--primary) 11%, transparent), transparent 34%),
-    radial-gradient(circle at 18% 18%, color-mix(in oklab, var(--primary) 6%, transparent), transparent 30%),
-    linear-gradient(145deg, color-mix(in oklab, var(--card) 65%, var(--background)) 0%, var(--background) 100%);
-  border: 1px solid var(--border);
-  /* Keep depth inside the card so the scroll boundary cannot clip an outer shadow. */
-  box-shadow: inset 0 1px color-mix(in oklab, var(--foreground) 5%, transparent);
+.console-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--border);
 }
 
-.dashboard-orbit::before {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  content: "";
-  pointer-events: none;
-  opacity: 0.56;
-  background-image:
-    radial-gradient(circle at 8% 17%, color-mix(in oklab, var(--foreground) 78%, transparent) 0 0.55px, transparent 0.75px),
-    radial-gradient(circle at 24% 62%, color-mix(in oklab, var(--primary) 62%, transparent) 0 0.65px, transparent 0.9px),
-    radial-gradient(circle at 48% 28%, color-mix(in oklab, var(--foreground) 58%, transparent) 0 0.45px, transparent 0.7px),
-    radial-gradient(circle at 67% 12%, color-mix(in oklab, var(--primary) 52%, transparent) 0 0.6px, transparent 0.9px),
-    radial-gradient(circle at 83% 39%, color-mix(in oklab, var(--foreground) 64%, transparent) 0 0.45px, transparent 0.75px),
-    radial-gradient(circle at 93% 74%, color-mix(in oklab, var(--foreground) 62%, transparent) 0 0.5px, transparent 0.8px);
-  background-size: 290px 270px, 410px 390px, 330px 350px, 520px 440px, 370px 310px, 460px 420px;
-}
-
-.dashboard-orbit-grid {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.18;
-  background-image:
-    linear-gradient(color-mix(in oklab, var(--foreground) 10%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in oklab, var(--foreground) 10%, transparent) 1px, transparent 1px);
-  background-size: 72px 72px;
-  mask-image: linear-gradient(to bottom, transparent 5%, black 48%, transparent 94%);
-}
-
-.dashboard-orbit-vignette {
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, color-mix(in oklab, var(--background) 34%, transparent) 0%, transparent 54%),
-    radial-gradient(ellipse at center, transparent 48%, color-mix(in oklab, var(--background) 72%, transparent) 118%);
-}
-
-.dashboard-live-dot {
-  position: relative;
-  width: 0.38rem;
-  height: 0.38rem;
-  border-radius: 999px;
-  background: var(--status-connected);
-  box-shadow: 0 0 12px color-mix(in oklab, var(--status-connected) 68%, transparent);
-}
-
-.dashboard-live-dot::after {
-  position: absolute;
-  inset: -0.28rem;
-  content: "";
-  border: 1px solid color-mix(in oklab, var(--status-connected) 42%, transparent);
-  border-radius: inherit;
-  animation: dashboard-live-pulse 2.4s ease-out infinite;
-}
-
-.dashboard-live-dot.is-loading {
-  background: var(--status-warning);
-  box-shadow: 0 0 12px color-mix(in oklab, var(--status-warning) 68%, transparent);
-}
-
-.dashboard-live-dot.is-loading::after {
-  border-color: color-mix(in oklab, var(--status-warning) 42%, transparent);
-}
-
-.dashboard-live-dot.is-error {
-  background: var(--status-danger);
-  box-shadow: 0 0 12px color-mix(in oklab, var(--status-danger) 68%, transparent);
-}
-
-.dashboard-live-dot.is-error::after {
-  border-color: color-mix(in oklab, var(--status-danger) 42%, transparent);
-}
-
-.dashboard-primary-action {
-  background: var(--primary);
-  box-shadow:
-    inset 0 1px color-mix(in oklab, var(--primary-foreground) 24%, transparent),
-    0 10px 30px color-mix(in oklab, var(--primary) 14%, transparent);
-  transition: transform 220ms ease, box-shadow 220ms ease, filter 220ms ease;
-}
-
-.dashboard-primary-action:hover {
-  transform: translateY(-1px);
-  filter: saturate(1.08) brightness(1.04);
-  box-shadow:
-    inset 0 1px color-mix(in oklab, var(--primary-foreground) 32%, transparent),
-    0 14px 36px color-mix(in oklab, var(--primary) 22%, transparent);
-}
-
-.dashboard-hero-copy {
-  width: min(46rem, 48cqi);
-  padding-top: clamp(4rem, 8vh, 6rem);
-}
-
-.dashboard-orbit-headline {
-  max-width: 9.5ch;
-  font-size: clamp(3.5rem, 4.65cqi, 5rem);
-  line-height: 0.94;
-  letter-spacing: -0.062em;
-  text-wrap: balance;
-}
-
-.dashboard-orbit-description {
-  max-width: 36rem;
-}
-
-.dashboard-globe-stage {
-  position: absolute;
-  z-index: 2;
-  right: clamp(-1rem, -0.5cqi, 0rem);
-  bottom: clamp(-9rem, -8vh, -5.5rem);
-  width: clamp(50rem, 60cqi, 66rem);
-  aspect-ratio: 1;
-}
-
-.dashboard-globe-aura {
-  position: absolute;
-  inset: 14%;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--primary) 9%, transparent);
-  filter: blur(64px);
-  animation: dashboard-aura 7s ease-in-out infinite alternate;
-}
-
-.dashboard-region-panel {
-  position: absolute;
-  z-index: 20;
-  right: 2.5rem;
-  bottom: 2rem;
-  width: min(22rem, 30cqi);
-  padding: 1.1rem 1.2rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 1.15rem;
-  background: linear-gradient(
-    135deg,
-    color-mix(in oklab, var(--card) 84%, transparent),
-    color-mix(in oklab, var(--background) 70%, transparent)
-  );
-  box-shadow:
-    inset 0 1px color-mix(in oklab, var(--foreground) 5%, transparent),
-    0 20px 60px color-mix(in oklab, var(--foreground) 8%, transparent);
-  backdrop-filter: blur(18px) saturate(1.15);
-  -webkit-backdrop-filter: blur(18px) saturate(1.15);
-}
-
-.dashboard-region-server-list {
-  max-height: min(22rem, 42vh);
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-
-.dashboard-metrics {
-  position: absolute;
-  z-index: 20;
-  left: 2.5rem;
-  bottom: 2rem;
-  width: min(25rem, 34cqi);
-  display: flex;
-  align-items: stretch;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  background: color-mix(in oklab, var(--card) 76%, transparent);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-}
-
-.dashboard-metric {
-  display: flex;
-  flex: 1;
+.console-stats > div {
   min-width: 0;
-  align-items: flex-start;
-  gap: 0.7rem;
-  padding: 0.9rem 0.85rem;
+  padding-inline-start: clamp(1rem, 2.4vw, 2rem);
+  border-inline-start: 1px solid var(--border);
 }
 
-.dashboard-metric > svg {
-  flex-shrink: 0;
+.console-stats > div:first-child { padding-inline-start: 0; border: 0; }
+.console-stats dt { font-size: .8125rem; color: var(--muted-foreground); }
+.console-stats dd {
+  margin-top: .25rem;
+  font-size: clamp(1.125rem, 1.5vw, 1.375rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.dashboard-metric + .dashboard-metric {
-  border-left: 1px solid var(--border);
+.console-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(17rem, 27vw, 23rem);
+  align-items: start;
+  gap: clamp(1.5rem, 3vw, 3rem);
 }
 
-.dashboard-interactive-marker {
-  position: absolute;
-  z-index: 30;
-  display: flex;
-  max-width: 10rem;
-  flex-direction: column;
+.console-inventory {
+  container-type: inline-size;
+  border-block: 1px solid var(--border);
+}
+
+.console-host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(13rem, 38%) 5.75rem;
   align-items: center;
-  gap: 0.15rem;
-  padding: 0.42rem 0.68rem;
+  gap: .75rem;
+  padding-inline: .25rem;
+}
+
+.console-signals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+  font-size: .8125rem;
+}
+
+.console-heading {
+  min-height: 2.25rem;
+  font-size: .75rem;
+  color: var(--muted-foreground);
+  border-bottom: 1px solid var(--border);
+}
+.console-heading .console-signals { font-size: inherit; }
+.console-inline-label { display: none; }
+
+@container (max-width: 34rem) {
+  .console-host { grid-template-columns: minmax(0, 1fr) auto; gap: 0 .5rem; padding-block-end: .5rem; }
+  .console-heading { display: none; }
+  .console-signals { grid-column: 1/-1; grid-row: 2; display: flex; flex-wrap: wrap; padding-inline-start: 1.375rem; font-size: .75rem; }
+  .console-inline-label { display: inline; }
+}
+
+.console-globe {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 21rem);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  contain: layout paint;
+}
+.console-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 2.75rem;
+  max-width: 3.75rem;
+  padding-inline: .25rem;
   border: 1px solid var(--border);
-  border-radius: calc(var(--radius) + 0.2rem);
-  background: color-mix(in oklab, var(--popover) 88%, transparent);
-  color: var(--popover-foreground);
-  box-shadow:
-    inset 0 1px color-mix(in oklab, var(--foreground) 6%, transparent),
-    0 8px 28px color-mix(in oklab, var(--foreground) 10%, transparent);
+  border-radius: .375rem;
+  color: var(--foreground);
+  background: color-mix(in oklab, var(--card) 92%, transparent);
+  font-size: .75rem;
+  line-height: 1.35rem;
+  font-weight: 500;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  backdrop-filter: blur(14px) saturate(1.12);
-  -webkit-backdrop-filter: blur(14px) saturate(1.12);
-  transition:
-    opacity 260ms ease,
-    filter 260ms ease,
-    padding 220ms ease,
-    color 220ms ease,
-    background-color 220ms ease,
-    transform 220ms ease;
 }
-
-.dashboard-interactive-marker:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in oklab, var(--primary) 42%, var(--border));
-}
-
-.dashboard-interactive-marker.is-expanded {
-  padding: 0.52rem 0.78rem;
-  border-color: var(--primary);
-  background: var(--primary);
+.console-marker:is(:hover, :focus-visible, [aria-pressed="true"]) {
   color: var(--primary-foreground);
+  background: var(--primary);
+  border-color: var(--primary);
+  z-index: 1;
 }
-
-.dashboard-interactive-name {
+.console-globe-label {
+  position: absolute;
+  inset-inline: 0;
+  bottom: .125rem;
   overflow: hidden;
-  max-width: 8.5rem;
-  font-size: 0.68rem;
-  font-weight: 650;
-  line-height: 1rem;
+  white-space: nowrap;
   text-overflow: ellipsis;
+  font-size: .8125rem;
+  text-align: center;
+  pointer-events: none;
 }
 
-.dashboard-interactive-detail {
-  font-size: 0.6rem;
-  line-height: 0.85rem;
-  opacity: 0.72;
+@media (max-width: 63.99rem) {
+  .console-columns { grid-template-columns: minmax(0, 1fr); }
+  .console-region-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1rem; }
 }
-
-@keyframes dashboard-live-pulse {
-  0% { transform: scale(0.65); opacity: 0.8; }
-  70%, 100% { transform: scale(1.45); opacity: 0; }
-}
-
-@keyframes dashboard-aura {
-  from { transform: scale(0.94); opacity: 0.6; }
-  to { transform: scale(1.08); opacity: 1; }
-}
-
-@container dashboard-overview (max-width: 84rem) {
-  .dashboard-hero-copy {
-    width: min(42rem, 56cqi);
-    padding-top: clamp(3.5rem, 7vh, 5rem);
-  }
-
-  .dashboard-orbit-headline {
-    max-width: 9.5ch;
-    font-size: clamp(3.35rem, 5.6cqi, 4.6rem);
-  }
-
-  .dashboard-globe-stage {
-    right: -4rem;
-    bottom: -5.5rem;
-    width: clamp(48rem, 70cqi, 54rem);
-  }
-
-  .dashboard-metrics {
-    width: min(24rem, 43cqi);
-  }
-}
-
-@container dashboard-overview (max-width: 64rem) {
-  .dashboard-hero-copy {
-    width: min(38rem, 67cqi);
-    padding-top: 4rem;
-  }
-
-  .dashboard-orbit-headline {
-    max-width: 9ch;
-    font-size: clamp(3rem, 7cqi, 4.1rem);
-  }
-
-  .dashboard-orbit-description {
-    max-width: min(32rem, 62cqi);
-  }
-
-  .dashboard-globe-stage {
-    right: -7.5rem;
-    bottom: -2rem;
-    width: min(50rem, 82cqi);
-    opacity: 0.9;
-  }
-
-  .dashboard-metrics {
-    left: 1.75rem;
-    bottom: 1.75rem;
-    width: min(23rem, 48cqi);
-  }
-
-  .dashboard-region-panel {
-    right: 1.75rem;
-    bottom: 1.75rem;
-    width: min(21rem, 38cqi);
-  }
-}
-
-@media (min-width: 640px) {
-  .dashboard-orbit {
-    min-height: 820px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .dashboard-orbit {
-    min-height: max(820px, calc(100svh - 5rem));
-  }
-}
-
-@container dashboard-overview (max-width: 48rem) {
-  .dashboard-orbit {
-    min-height: 0;
-    padding-bottom: 1.25rem;
-  }
-
-  .dashboard-hero-copy {
-    width: 100%;
-    padding-top: 4.5rem;
-  }
-
-  .dashboard-orbit-headline {
-    max-width: 10ch;
-    font-size: clamp(2.65rem, 10.5cqi, 4rem);
-    line-height: 0.96;
-  }
-
-  .dashboard-orbit-description {
-    max-width: min(34rem, 88cqi);
-  }
-
-  .dashboard-orbit-actions {
-    max-width: 18rem;
-  }
-
-  .dashboard-globe-stage {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    width: 120cqi;
-    margin: 1rem -10cqi 0;
-    opacity: 0.82;
-  }
-
-  .dashboard-metrics,
-  .dashboard-region-panel {
-    position: relative;
-    left: auto;
-    right: auto;
-    bottom: auto;
-    width: auto;
-    margin: 1.5rem 1.25rem 0;
-  }
-
-  .dashboard-region-panel {
-    margin-top: 0;
-  }
-
-  .dashboard-orbit-vignette {
-    background:
-      linear-gradient(
-        to bottom,
-        color-mix(in oklab, var(--background) 14%, transparent) 0%,
-        color-mix(in oklab, var(--background) 7%, transparent) 50%,
-        color-mix(in oklab, var(--background) 76%, transparent) 82%
-      ),
-      radial-gradient(
-        ellipse at center,
-        transparent 40%,
-        color-mix(in oklab, var(--background) 70%, transparent) 115%
-      );
-  }
-}
-
-@container dashboard-overview (max-width: 30rem) {
-  .dashboard-hero-copy {
-    padding-top: 3.5rem;
-  }
-
-  .dashboard-orbit-description {
-    max-width: 100%;
-  }
-
-  .dashboard-metric {
-    flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.85rem 0.65rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dashboard-live-dot::after,
-  .dashboard-globe-aura {
-    animation: none;
-  }
+@media (max-width: 39.99rem) {
+  .console-home { padding-block-start: 1rem; }
+  .console-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .console-stats > div:nth-child(odd) { padding-inline-start: 0; border: 0; }
+  .console-region-content { grid-template-columns: minmax(0, 1fr); }
 }

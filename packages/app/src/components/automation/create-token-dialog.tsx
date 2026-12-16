@@ -24,22 +24,12 @@ import { apiFetch } from "@/lib/api-client"
 import { getErrorMessage } from "@/lib/error-utils"
 import type { components } from "@/generated/openapi"
 import { queryKeys } from "@/lib/query-keys"
-import type { Script } from "@/lib/script-types"
+import { readCatalog } from "@/lib/paged-catalog"
 import { loadAllServers } from "@/lib/server-utils"
 import { newTokenAuthorization, tokenAuthorizationIssue, tokenResources } from "@/lib/token-authorization"
 import { cn } from "@/lib/utils"
 
 export const expiryDays = [7, 30, 90, 180, 365]
-
-// Only the creation form needs the full catalog, so it loads when the dialog opens.
-async function loadAllScripts() {
-  const scripts: Script[] = []
-  for (let page = 1; ; page++) {
-    const result = await scriptsApi.list({ page, limit: 100 })
-    scripts.push(...result.data)
-    if (!result.data.length || scripts.length >= result.total) return scripts
-  }
-}
 
 async function loadActiveGrants() {
   const grants: Grant[] = []
@@ -51,10 +41,10 @@ async function loadActiveGrants() {
   return grants.filter((grant) => !grant.revoked_at && (!grant.expires_at || Date.parse(grant.expires_at) > Date.now()))
 }
 
-export async function loadTokenSources() {
+export async function loadTokenSources({ signal }: { signal: AbortSignal }) {
   const [servers, scripts, grants] = await Promise.all([
     loadAllServers((params) => serversApi.list(params)),
-    loadAllScripts(),
+    readCatalog(page => scriptsApi.list({ page, limit: 100 }), signal),
     loadActiveGrants(),
   ])
   return { servers, scripts, grants }
@@ -62,20 +52,22 @@ export async function loadTokenSources() {
 
 export function CreateTokenDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [secret, setSecret] = useState("")
+  const [busy, setBusy] = useState(false)
   // Dialog blocks outside clicks and Escape so the new token is not dismissed before it is copied.
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={value => { if (!busy) onOpenChange(value) }}>
       <DialogContent
+        showCloseButton={!busy}
         onExitComplete={() => setSecret("")}
         className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
       >
-        {secret ? <TokenCreated token={secret} onDone={() => onOpenChange(false)} /> : <CreateTokenForm onCreated={setSecret} />}
+        {secret ? <TokenCreated token={secret} onDone={() => onOpenChange(false)} /> : <CreateTokenForm busy={busy} setBusy={setBusy} onCreated={setSecret} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function CreateTokenForm({ onCreated }: { onCreated: (token: string) => void }) {
+function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: string) => void; busy: boolean; setBusy: (value: boolean) => void }) {
   const { t } = useTranslation("automation")
   const queryClient = useQueryClient()
   const sources = useQuery({ queryKey: queryKeys.automation.tokenSources, queryFn: loadTokenSources, staleTime: 0 })
@@ -84,7 +76,6 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: string) => void }) 
   const [name, setName] = useState("")
   const [days, setDays] = useState(30)
   const [connections, setConnections] = useState(4)
-  const [busy, setBusy] = useState(false)
   const servers = sources.data?.servers ?? []
   const scripts = sources.data?.scripts ?? []
   const grants = sources.data?.grants ?? []
@@ -95,7 +86,8 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: string) => void }) 
   const nameTooLong = new TextEncoder().encode(tokenName).length > 100
   const issue = !sources.isSuccess || grant ? null : tokenAuthorizationIssue(draft, servers, scripts)
   const validConnections = Number.isInteger(connections) && connections >= 1 && connections <= 100
-  const canCreate = !busy && sources.isSuccess && !issue && !nameTooLong && (!!grant || validConnections)
+  const missingGrant = Boolean(grantId && !grant)
+  const canCreate = !busy && sources.isSuccess && !missingGrant && !issue && !nameTooLong && (!!grant || validConnections)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -103,6 +95,11 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: string) => void }) 
     setBusy(true)
     try {
       const expires = Math.min(Date.now() + days * 86400000, grant?.expires_at ? Date.parse(grant.expires_at) : Infinity)
+      if (!Number.isFinite(expires) || expires <= Date.now()) {
+        toast.error(t("missingGrant"))
+        void sources.refetch()
+        return
+      }
       const result = await automationApi.createToken({
         name: tokenName,
         expires_at: new Date(expires).toISOString(),
@@ -112,6 +109,7 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: string) => void }) 
       onCreated(result.token)
     } catch (error) {
       toast.error(getErrorMessage(error, t("createFailed")))
+    } finally {
       setBusy(false)
     }
   }
@@ -120,7 +118,7 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: string) => void }) 
     <form onSubmit={(event) => void submit(event)} className="flex min-h-0 flex-1 flex-col">
       <DialogHeader className="shrink-0 border-b px-6 py-4 pr-12">
         <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <span className="mt-0.5 shrink-0 text-muted-foreground">
             <KeyRound className="size-4" />
           </span>
           <div className="min-w-0 flex-1 text-left">
@@ -132,7 +130,7 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: string) => void }) 
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
         {sources.isError && (
-          <div role="alert" className="flex items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/[0.06] px-3.5 py-2.5 text-xs text-destructive">
+          <div role="alert" className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/[0.06] px-3.5 py-2.5 text-xs text-destructive">
             <span>{t("loadFailed")}</span>
             <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => void sources.refetch()}>
               {t("retry")}
@@ -140,8 +138,14 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: string) => void }) 
           </div>
         )}
 
+        {missingGrant && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-negative">
+            {t("missingGrant")}
+            <Button variant="outline" type="button" size="sm" onClick={() => setGrantId("")}>{t("useNewPermissions")}</Button>
+          </div>
+        )}
         {grant ? (
-          <div className="flex items-center justify-between gap-2 rounded-xl border bg-muted/35 px-3.5 py-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/35 px-3.5 py-2.5 text-xs">
             <span className="min-w-0 truncate font-medium">{t("grantSource", { name: grant.name })}</span>
             <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 text-xs" disabled={busy} onClick={() => setGrantId("")}>
               {t("useNewPermissions")}
@@ -158,8 +162,8 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: string) => void }) 
           />
         )}
 
-        {/* 有效期与名称：一键周期胶囊 + 名称输入框 */}
-        <section className="space-y-3.5 rounded-xl border bg-muted/20 p-4">
+        {/* Expiry applies to both permission sources. */}
+        <section className="space-y-4 border-t pt-4">
           <div className="space-y-2">
             <span className="text-xs font-medium text-foreground">{t("expiry")}</span>
             <div className="flex flex-wrap gap-1.5">
@@ -170,9 +174,10 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: string) => void }) 
                     key={value}
                     type="button"
                     disabled={busy}
+                    aria-pressed={selected}
                     onClick={() => setDays(value)}
                     className={cn(
-                      "rounded-lg border px-3 py-1.5 text-xs font-medium tabular-nums transition-all",
+                      "rounded-lg border px-3 py-1.5 text-xs font-medium tabular-nums transition-colors",
                       selected
                         ? "border-primary bg-primary text-primary-foreground shadow-xs"
                         : "bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
@@ -183,7 +188,7 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: string) => void }) 
                 )
               })}
             </div>
-            {grant?.expires_at && <p className="text-[11px] text-muted-foreground">{t("expiryHelp")}</p>}
+            {grant?.expires_at && <p className="text-xs text-muted-foreground">{t("expiryHelp")}</p>}
           </div>
 
           <label className="block space-y-1.5 text-xs">
@@ -207,7 +212,7 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: string) => void }) 
           </CollapsibleTrigger>
           {/* Padding keeps input focus rings visible inside the clipped animation. */}
           <CollapsibleContent className="-mx-1 px-1">
-            <div className="mt-2.5 grid gap-3 rounded-xl border bg-muted/20 p-4 sm:grid-cols-2">
+            <div className="mt-2.5 grid gap-4 border-t pt-4 sm:grid-cols-2">
               <label className="space-y-1.5 text-xs">
                 <span className="font-medium text-foreground">{t("permissionSource")}</span>
                 <Select value={grantId || "new"} disabled={busy || !grants.length} onValueChange={(value) => setGrantId(value === "new" ? "" : value)}>
@@ -244,7 +249,7 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: string) => void }) 
         </Collapsible>
       </div>
 
-      <DialogFooter className="shrink-0 flex-row items-center justify-between gap-3 border-t bg-muted/20 px-6 py-3.5 sm:justify-between">
+      <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-3 border-t px-5 py-3 sm:justify-between">
         <div className="flex min-w-0 items-center gap-2 text-xs">
           <span
             className={cn(
@@ -252,7 +257,7 @@ function CreateTokenForm({ onCreated }: { onCreated: (token: string) => void }) 
               nameTooLong || issue ? "bg-amber-500" : "bg-emerald-500",
             )}
           />
-          <p className={cn("min-w-0 truncate", nameTooLong || issue ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
+          <p className={cn("min-w-0 break-words", nameTooLong || issue ? "text-caution" : "text-muted-foreground")}>
             {nameTooLong
               ? t("authorization.nameTooLong")
               : issue
@@ -284,7 +289,7 @@ function TokenCreated({ token, onDone }: { token: string; onDone: () => void }) 
     <>
       <DialogHeader className="shrink-0 border-b px-6 py-4 pr-12">
         <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="size-4" />
           </span>
           <div className="min-w-0 flex-1 text-left">
@@ -310,24 +315,26 @@ function TokenCreated({ token, onDone }: { token: string; onDone: () => void }) 
 
 export function TokenSecretView({ token }: { token: string }) {
   const { t } = useTranslation("automation")
+  const [revealed, setRevealed] = useState(false)
   return (
     <>
       <section className="space-y-1.5">
         <span className="text-xs font-medium text-muted-foreground">
           {t("secret.tokenValueLabel")}
         </span>
-        <div className="flex items-center gap-2 rounded-xl border bg-muted/40 py-2 pl-3.5 pr-2">
+        <div className="flex items-center gap-2 rounded-md border bg-muted/40 py-2 pl-3.5 pr-2">
           <code className="min-w-0 flex-1 break-all font-mono text-xs text-foreground sm:text-sm">
-            {token}
+            {revealed ? token : "••••••••••••••••"}
           </code>
+          <Button size="sm" variant="ghost" aria-pressed={revealed} onClick={() => setRevealed(!revealed)}>{t(revealed ? "hide" : "reveal")}</Button>
           <CopyButton value={token} label={t("copyToken")} />
         </div>
       </section>
       <section className="space-y-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <h3 className="text-sm font-medium">
           {t("createdNext")}
         </h3>
-        <MCPConnection token={token} variant="hero" />
+        <MCPConnection token={token} revealed={revealed} />
       </section>
     </>
   )

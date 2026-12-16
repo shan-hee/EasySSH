@@ -152,7 +152,7 @@
   "reviewGrants": "查看关联分享",
   "affectedHint": "下面列出包含此服务器的分享。暂停的资源需核对当前连接身份后确认。",
   "updateScriptVersion": "授权当前脚本版本",
-  "scriptChanged": "脚本已变更，当前授权仍引用旧版本",
+  "scriptChanged": "脚本已变更或不再可用，请重新选择。",
   "noResources": "没有可用服务器",
   "transferStatus": {
     "running": "传输中",
@@ -199,5 +199,16 @@
   "setIndividually": "为每台服务器单独设置",
   "applyToAll": "将“{name}”的设置应用到全部",
   "noScripts": "还没有可授权的脚本，请先在脚本库创建。",
-  "scriptParameters": "设置允许的参数（可选）"
+  "scriptParameters": "设置允许的参数（可选）",
+  "showLink": "显示",
+  "hideLink": "隐藏",
+  "leaveConfirm": "将关闭此分享工作区和其中的会话。",
+  "overwriteScopes": "当前服务器的权限将覆盖全部 {count} 台服务器的设置。",
+  "endSessionConfirm": "确定结束这个 {name} 访客会话？",
+  "confirmScript": "确认在当前服务器执行已授权脚本「{name}」？",
+  "noMatch": "没有匹配的服务器",
+  "clearSearch": "清除搜索",
+  "recentEmpty": "尚未打开过分享。",
+  "openShareFailed": "无法打开分享，请核对链接、来源和授权状态。",
+  "inboxFailed": "无法读取本机分享列表。"
 }

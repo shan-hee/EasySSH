@@ -23,7 +23,7 @@ export function AgentModelSelector({
       searchable
       variant="ghost"
       size="sm"
-      className="min-w-0 max-w-[min(16rem,45vw)] rounded-full text-muted-foreground"
+      className="min-w-0 max-w-[min(15rem,46cqw)] rounded-md text-muted-foreground"
       contentClassName="terminal-ai-glass-popover"
     />
   )

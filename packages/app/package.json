@@ -90,6 +90,7 @@
     "./pages/dashboard/dashboard-error": "./src/pages/dashboard/dashboard-error.tsx",
     "./pages/dashboard/logs-page": "./src/pages/dashboard/logs-page.tsx",
     "./pages/dashboard/operation-logs-page": "./src/pages/dashboard/operation-logs-page.tsx",
+    "./pages/dashboard/console-preview": "./src/pages/dashboard/console-preview.tsx",
     "./pages/dashboard/overview-page": "./src/pages/dashboard/overview-page.tsx",
     "./pages/dashboard/scripts-page": "./src/pages/dashboard/scripts-page.tsx",
     "./pages/dashboard/settings-page": "./src/pages/dashboard/settings-page.tsx",

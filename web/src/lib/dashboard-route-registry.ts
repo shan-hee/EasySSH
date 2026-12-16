@@ -13,7 +13,6 @@ import {
   operationRecordsQueryOptions,
   scriptsListQueryOptions,
   taskCenterRunsQueryOptions,
-  taskCenterStatisticsQueryOptions,
 } from "@easyssh/app/lib/dashboard-query-options"
 
 type DashboardPageModule = { default: ComponentType }
@@ -98,12 +97,10 @@ export const dashboardRouteRegistry: readonly DashboardRouteDefinition[] = [
     namespaces: ["taskCenter"],
     path: "tasks",
     load: () => import("@easyssh/app/pages/dashboard/task-center-page"),
-    loadData: async (queryClient) => {
-      await Promise.all([
-        queryClient.ensureQueryData({ ...taskCenterRunsQueryOptions(undefined, taskCenterApi), revalidateIfStale: true }),
-        queryClient.ensureQueryData({ ...taskCenterStatisticsQueryOptions(taskCenterApi), revalidateIfStale: true }),
-      ])
-    },
+    loadData: (queryClient) => queryClient.ensureQueryData({
+      ...taskCenterRunsQueryOptions(undefined, taskCenterApi),
+      revalidateIfStale: true,
+    }),
   },
   {
     url: "/dashboard/chat-connections",

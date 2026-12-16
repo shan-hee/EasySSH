@@ -19,9 +19,9 @@ export default function Home() {
 
   if (error) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-6">
+      <div role="alert" className="flex min-h-dvh items-center justify-center p-6">
         <div className="max-w-md space-y-4 text-center">
-          <p className="text-muted-foreground">{t("authStatusUnavailable")}</p>
+          <p className="text-sm leading-6 text-muted-foreground">{t("authStatusUnavailable")}</p>
           <Button onClick={() => void refreshConfig().catch(() => undefined)}>
             {t("retry")}
           </Button>

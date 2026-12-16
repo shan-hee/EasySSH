@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 import { AnimatePresence, motion } from "motion/react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
@@ -82,6 +83,7 @@ function DialogContent({
   dismissOnEscape?: boolean
 }) {
   const contentRef = useDialogSizeAnimation(ref)
+  const { t } = useTranslation("common")
   const open = React.useContext(ModalOpenContext)
   const animation = useModalMotion()
   return (
@@ -96,7 +98,7 @@ function DialogContent({
               ref={contentRef}
               data-slot="dialog-content"
               className={cn(
-                "dialog-scrollbar-root bg-background pointer-events-auto data-[state=closed]:pointer-events-none relative grid w-full max-w-[calc(100%-2rem)] gap-4 rounded-lg border p-6 shadow-lg sm:max-w-lg",
+                "dialog-scrollbar-root bg-background pointer-events-auto data-[state=closed]:pointer-events-none relative grid w-full max-w-full gap-4 rounded-xl border p-5 shadow-lg sm:max-w-lg",
                 className
               )}
               onOpenAutoFocus={onOpenAutoFocus}
@@ -119,10 +121,10 @@ function DialogContent({
                 {showCloseButton && (
                   <DialogPrimitive.Close
                     data-slot="dialog-close"
-                    className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+                    className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-2 right-2 inline-flex size-8 items-center justify-center rounded-md opacity-75 hover:bg-accent transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
                   >
                     <XIcon />
-                    <span className="sr-only">Close</span>
+                    <span className="sr-only">{t("close")}</span>
                   </DialogPrimitive.Close>
                 )}
               </motion.div>
@@ -138,7 +140,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2 text-center sm:text-left", className)}
+      className={cn("flex flex-col gap-1.5 text-left", className)}
       {...props}
     />
   )
@@ -164,7 +166,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-lg leading-none font-semibold", className)}
+      className={cn("pr-7 text-base leading-6 font-semibold", className)}
       {...props}
     />
   )

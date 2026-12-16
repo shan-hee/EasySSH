@@ -94,19 +94,20 @@ export function DesktopSyncAction({ onOpenSettings }: { onOpenSettings: () => vo
         <Button type="button" variant="ghost" size="icon-sm"
           className={cn("relative size-[30px] rounded-r-none", !configured && "text-muted-foreground")}
           disabled={busy || syncing || !configured || Boolean(loadError)}
-          aria-label={label} onClick={() => void handleClick()}>
+          aria-label={[...new Set([label, stateLabel])].join(" · ")} onClick={() => void handleClick()}>
           {syncing || busy ? <Loader2 className="size-4 animate-spin" /> : <Cloud className="size-4" />}
           {needsAttention && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-destructive" />}
         </Button>
       </span>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="icon-sm" className="h-[30px] !w-4 rounded-l-none px-0"
+          <Button type="button" variant="ghost" size="icon-sm" className="h-[30px] !w-6 rounded-l-none px-0"
             aria-label={t("syncOptionsLabel")} title={t("syncOptionsLabel")}>
             <ChevronDown className="size-3" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64 [--wails-draggable:no-drag]">
+          <p className={cn("px-2 py-1 text-sm font-medium", needsAttention && "text-negative")} role="status">{stateLabel}</p>
           {status?.account_name && <div className="truncate px-2 py-1 text-xs text-muted-foreground" title={status.account_name}>{status.account_name}</div>}
           {status?.last_sync && <div className="px-2 py-1 text-xs text-muted-foreground">{t("syncLastTimeLabel", { time: new Date(status.last_sync).toLocaleString() })}</div>}
           {(status?.account_name || status?.last_sync) && <DropdownMenuSeparator />}

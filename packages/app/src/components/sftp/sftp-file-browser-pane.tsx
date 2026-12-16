@@ -58,6 +58,7 @@ export interface SftpFileBrowserPaneProps {
   onCancelRename: () => void
   onRenameBlur: (event: FocusEvent<HTMLInputElement>) => void
   onFileSelect: (fileName: string, event: MouseEvent<HTMLElement>) => void
+  onToggleFile: (name: string) => void
   onFileDoubleClick: (fileName: string, fileType: "file" | "directory") => void
   onOpenFileContextMenu: (fileName: string, fileType: "file" | "directory") => void
   onSort: (key: SftpFileSortKey) => void
@@ -106,6 +107,7 @@ export function SftpFileBrowserPane({
   onCancelRename,
   onRenameBlur,
   onFileSelect,
+  onToggleFile,
   onFileDoubleClick,
   onOpenFileContextMenu,
   onSort,
@@ -134,6 +136,7 @@ export function SftpFileBrowserPane({
   }, [viewMode])
 
   const rememberScroll = (element: HTMLDivElement) => {
+    if (searchTerm) return
     const positions = scrollPositions.current
     const key = `${viewMode}:${currentPath}`
     positions.delete(key)
@@ -146,8 +149,8 @@ export function SftpFileBrowserPane({
 
   useLayoutEffect(() => {
     const element = viewMode === "grid" ? gridScrollRef.current : listScrollRef.current
-    if (element) element.scrollTop = scrollPositions.current.get(`${viewMode}:${currentPath}`) ?? 0
-  }, [currentPath, viewMode])
+    if (element) element.scrollTop = searchTerm ? 0 : scrollPositions.current.get(`${viewMode}:${currentPath}`) ?? 0
+  }, [currentPath, viewMode, searchTerm])
 
   useLayoutEffect(() => {
     const element = gridCreateRef.current
@@ -195,10 +198,12 @@ export function SftpFileBrowserPane({
       onCancelRename={onCancelRename}
       onRenameBlur={onRenameBlur}
       onSelect={onFileSelect}
+      onToggle={() => onToggleFile(file.name)}
       onDoubleClick={onFileDoubleClick}
       onOpenContextMenu={onOpenFileContextMenu}
       onCloseContextMenu={onCloseContextMenu}
       selectedFilesCount={selectedFiles.length}
+      onAction={action => onAction(file, action)}
       onContextAction={onContextAction}
     />
   )
@@ -222,6 +227,7 @@ export function SftpFileBrowserPane({
       onCancelRename={onCancelRename}
       onRenameBlur={onRenameBlur}
       onSelect={onFileSelect}
+      onToggle={() => onToggleFile(file.name)}
       onDoubleClick={onFileDoubleClick}
       onOpenContextMenu={onOpenFileContextMenu}
       onCloseContextMenu={onCloseContextMenu}
@@ -238,7 +244,6 @@ export function SftpFileBrowserPane({
       data-file-drop-target
       className={cn(
         "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
-        viewMode === "grid" ? "overflow-hidden" : "",
         isDragging && "bg-primary/10",
       )}
       onMouseDown={(event) => {
@@ -312,8 +317,13 @@ export function SftpFileBrowserPane({
             </div>
           </div>
         ) : (
-          <div ref={listScrollRef} onScroll={(event) => rememberScroll(event.currentTarget)} className="overflow-auto h-full scrollbar-custom">
-            <Table className="sftp-table text-xs [&_th]:h-9 [&_th]:px-3 [&_th]:text-xs [&_td]:px-3 [&_td]:py-1.5 [&_td]:align-middle">
+          <div ref={listScrollRef} onScroll={(event) => rememberScroll(event.currentTarget)} className="@container/files h-full overflow-auto scrollbar-custom">
+            <Table fixedLayout className={cn(
+              "sftp-table min-w-56 text-xs [&_th]:h-9 [&_th]:px-2 [&_th]:text-xs [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-middle",
+              "[&_tr>:nth-child(2)]:hidden @sm/files:[&_tr>:nth-child(2)]:table-cell",
+              "[&_tr>:nth-child(3)]:hidden @xl/files:[&_tr>:nth-child(3)]:table-cell",
+              "[&_tr>:nth-child(4)]:hidden @3xl/files:[&_tr>:nth-child(4)]:table-cell",
+            )}>
               <SftpFileTableHeader
                 sortBy={sortBy}
                 sortOrder={sortOrder}

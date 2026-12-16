@@ -30,7 +30,10 @@
   --dv-transition-duration: 0ms;
 }
 .easyssh-dockview .dv-tab {
-  --dv-transition-duration: 100ms;
+  --dv-transition-duration: var(--motion-duration-fast);
+}
+.easyssh-dockview .dv-tab[aria-selected="true"] {
+  background: var(--accent);
 }
 .easyssh-dockview .dv-tab.dv-tab--dragging {
   transition: none;
@@ -46,11 +49,11 @@
   inset: 0;
   z-index: 40;
   pointer-events: none;
-  border: 1px dashed color-mix(in srgb, var(--border) 55%, transparent);
+  border: 1px solid var(--border);
   border-radius: 8px;
 }
 .easyssh-dockview .dv-groupview.dv-active-group::after {
-  border-color: color-mix(in srgb, var(--primary) 70%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 58%, var(--border));
 }
 .easyssh-dockview .dv-tabs-and-actions-container > .dv-right-actions-container {
   flex: 1;

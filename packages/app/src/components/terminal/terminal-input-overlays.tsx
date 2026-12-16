@@ -66,6 +66,7 @@ export function TerminalSearch({
   }, [clampPosition, open])
   const [query, setQuery] = useState("")
   const [found, setFound] = useState(true)
+  const [composing, setComposing] = useState(false)
   useEffect(() => {
     if (!terminal || !open) return
     const addon = new SearchAddon()
@@ -79,14 +80,14 @@ export function TerminalSearch({
     }
   }, [terminal, open, inputRef])
   useEffect(() => {
-    if (!open) return
+    if (!open || composing) return
     if (!query) {
       addonRef.current?.clearDecorations()
       setFound(true)
       return
     }
     setFound(addonRef.current?.findNext(query, { incremental: true }) ?? false)
-  }, [open, query])
+  }, [open, composing, query, terminal])
   const find = (previous: boolean) => {
     if (!query) return
     setFound(
@@ -104,6 +105,7 @@ export function TerminalSearch({
       style={position}
       onKeyDown={(event) => {
         event.stopPropagation()
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return
         if (event.key === "Escape") {
           event.preventDefault()
           onClose()
@@ -164,8 +166,11 @@ export function TerminalSearch({
       </button>
       <Input
         ref={inputRef}
-        className="min-w-0 flex-1"
+        className="min-w-24 flex-1"
         value={query}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={() => setComposing(false)}
+        onBlur={() => setComposing(false)}
         aria-label={t("searchPlaceholder")}
         placeholder={t("searchPlaceholder")}
         onChange={(event) => setQuery(event.target.value)}
@@ -173,17 +178,20 @@ export function TerminalSearch({
       <Button
         size="icon"
         variant="ghost"
+        disabled={!query || composing}
+        title={t("searchPrevious")}
         aria-label={t("searchPrevious")}
         onClick={() => find(true)}
       >
         <ArrowUp className="h-4 w-4" />
       </Button>
-      <Button size="icon" variant="ghost" aria-label={t("searchNext")} onClick={() => find(false)}>
+      <Button size="icon" variant="ghost" disabled={!query || composing} title={t("searchNext")} aria-label={t("searchNext")} onClick={() => find(false)}>
         <ArrowDown className="h-4 w-4" />
       </Button>
       <Button
         size="icon"
         variant="ghost"
+        title={t("searchClose")}
         aria-label={t("searchClose")}
         onClick={() => {
           onClose()

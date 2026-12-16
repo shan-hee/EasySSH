@@ -1,6 +1,5 @@
 {
   "pageTitle": "Operation Logs",
-  "dashboardDescription": "Centralized records for connection, transfer, and execution workflows.",
   "lastUpdated": "Last updated at {time}",
   "refresh": "Refresh",
   "loadFailed": "Failed to load operation logs",
@@ -24,13 +23,11 @@
   "filterTypeTitle": "Type filter",
   "filterCategoryTitle": "Category filter",
   "filterStatusTitle": "Status filter",
-  "filterKeywordPlaceholder": "Search users, servers, IP, actions, results...",
+  "filterKeywordPlaceholder": "Search host, action or result",
   "filterSourcePlaceholder": "Source",
   "filterIpPlaceholder": "IP address",
   "filterDateRange": "Date range",
   "filterToday": "Today",
-  "filterSelectedCount": "{count} selected",
-  "filterEmpty": "No results found",
   "applyFilters": "Search",
   "clearServerFilters": "Clear filters",
   "filterAll": "All",
@@ -116,5 +113,7 @@
   "columnFiles": "Files",
   "filterServerTitle": "Server",
   "retryCount": "Retried {count} times",
-  "filesFailed": "{count} failed"
+  "filesFailed": "{count} failed",
+  "moreFilters": "More filters",
+  "serverOptionsFailed": "Server filters are unavailable. Logs are still accessible."
 }

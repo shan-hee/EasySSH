@@ -6,7 +6,6 @@ import type { ColumnDef, Row } from "@tanstack/react-table"
 import { Download } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useAuthReady } from "@/hooks/use-auth-ready"
-import { CopyCheckIcon } from "@/components/animate-ui/icons/copy-check"
 import { DashboardPageContent } from "@/components/dashboard-page-content"
 import { Button } from "@/components/ui/button"
 import {
@@ -16,7 +15,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { toast } from "@/components/ui/sonner"
 import { getErrorMessage } from "@/lib/error-utils"
 import type {
   AuditLog,
@@ -29,13 +27,14 @@ import { DataTableToolbar } from "@/components/ui/data-table-toolbar"
 import type { DataTableColumnMeta } from "@/components/ui/column-meta"
 import {
   InlineStatusBadge,
-  type DashboardTone,
+  LogColumns,
+  LogLoadError,
+  LogPayload,
 } from "./log-dashboard-widgets"
 import { auditLogDetailPreview } from "./audit-log-utils"
 import {
   LogFilterBar,
   createLogFilters,
-  hasActiveLogFilters,
   useLogServerOptions,
   type LogFilterValues,
   type LogServersApi,
@@ -47,7 +46,7 @@ import {
   LogProgressCell,
   LogSortHeader,
   LogStatusCell,
-  LogTableSummary,
+  LogTimestamp,
   defaultLogSort,
   downloadLogsJson,
   formatLogDuration,
@@ -57,7 +56,6 @@ import {
 } from "./log-table-parts"
 import { queryKeys } from "@/lib/query-keys"
 import { auditLogsQueryOptions } from "@/lib/dashboard-query-options"
-import { PageLoading } from "@/components/page-loading"
 
 interface LogsClientProps {
   defaultAction?: string
@@ -83,13 +81,6 @@ const defaultFilters = createLogFilters()
 // 单机桌面端没有多用户、来源与 IP；服务器、进度与文件统计目前只有桌面端活动记录提供。
 const webOnlyColumns = ["category", "username", "source", "ip"]
 const desktopOnlyColumns = ["server_name", "progress", "files"]
-
-function formatDate(value?: string) {
-  if (!value) return "-"
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString()
-}
 
 function actionLabel(t: (key: string) => string, action: string) {
   const labels: Record<string, string> = {
@@ -143,21 +134,6 @@ function actionLabel(t: (key: string) => string, action: string) {
     update: t("actionUpdate"),
   }
   return labels[action] || action
-}
-
-function actionTone(action: string): DashboardTone {
-  if (action.includes("delete") || action.includes("failure")) return "rose"
-  if (action.includes("upload") || action.includes("download") || action.includes("sftp")) return "blue"
-  if (action.includes("server") || action.includes("ssh") || action.includes("connect")) return "emerald"
-  if (action.includes("user")) return "violet"
-  return "amber"
-}
-
-function statusTone(status: AuditLogStatus): DashboardTone {
-  if (status === "success") return "emerald"
-  if (status === "running" || status === "pending") return "blue"
-  if (status === "warning" || status === "partial" || status === "timeout") return "amber"
-  return "rose"
 }
 
 function statusLabel(t: (key: string) => string, status: AuditLogStatus) {
@@ -220,12 +196,9 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
   const [pageSize, setPageSize] = React.useState(DEFAULT_TABLE_PAGE_SIZE)
   const [selectedLogId, setSelectedLogId] = React.useState<string | null>(null)
   const [isDetailDialogOpen, setIsDetailDialogOpen] = React.useState(false)
-  const [copied, setCopied] = React.useState(false)
-  const [filters, setFilters] = React.useState<LogFilterValues>(defaultFilters)
   const [appliedFilters, setAppliedFilters] = React.useState<LogFilterValues>(defaultFilters)
   const [sort, setSort] = React.useState<LogSortState>(defaultLogSort)
-  const copyResetTimerRef = React.useRef<number | null>(null)
-  const serverOptions = useLogServerOptions(servers, ready)
+  const { options: serverOptions, error: serverError, retry: retryServers } = useLogServerOptions(servers, ready)
   const filteredServer = React.useMemo(() => {
     const id = appliedFilters.server_id
     if (!id) return null
@@ -241,6 +214,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
   const logsQuery = useQuery({
     ...auditLogsQueryOptions(queryParams, api),
     enabled: ready,
+    placeholderData: undefined,
     refetchInterval: (query) => (
       query.state.data?.logs.some((log) => log.status === "pending" || log.status === "running")
         ? 3_000
@@ -249,7 +223,10 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
   })
   const detailQuery = useQuery({
     queryKey: queryKeys.logs.auditDetail(selectedLogId ?? "none"),
-    queryFn: () => api.getById(selectedLogId as string),
+    queryFn: () => {
+      if (!selectedLogId) throw new Error(t("detailLoadFailed"))
+      return api.getById(selectedLogId)
+    },
     enabled: ready && isDetailDialogOpen && selectedLogId !== null,
     staleTime: 0,
     refetchInterval: (query) => {
@@ -264,22 +241,8 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
   const tableLoading = logsQuery.isFetching && !logsQuery.isPending
 
   React.useEffect(() => {
-    if (!logsQuery.error) return
-    toast.error(getErrorMessage(logsQuery.error, t("toastLoadFailed")))
-  }, [logsQuery.error, t])
-
-  React.useEffect(() => {
-    if (!detailQuery.error || detailQuery.data) return
-    toast.error(getErrorMessage(detailQuery.error, t("detailLoadFailed")))
-  }, [detailQuery.data, detailQuery.error, t])
-
-  React.useEffect(() => {
-    if (page > totalPages && !logsQuery.isPlaceholderData) setPage(totalPages)
-  }, [logsQuery.isPlaceholderData, page, totalPages])
-
-  React.useEffect(() => () => {
-    if (copyResetTimerRef.current !== null) window.clearTimeout(copyResetTimerRef.current)
-  }, [])
+    if (logsQuery.data && page > totalPages) setPage(totalPages)
+  }, [logsQuery.data, page, totalPages])
 
   const selectedSummary = React.useMemo(
     () => logs.find((log) => log.id === selectedLogId) || null,
@@ -287,21 +250,6 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
   )
   const selectedLog = detailQuery.data ?? selectedSummary
   const detailPreviewValue = auditLogDetailPreview(detailQuery.data)
-
-  const handleCopyDetail = React.useCallback(async () => {
-    if (!detailPreviewValue || !navigator.clipboard?.writeText) return
-    try {
-      await navigator.clipboard.writeText(detailPreviewValue)
-      setCopied(true)
-      if (copyResetTimerRef.current !== null) window.clearTimeout(copyResetTimerRef.current)
-      copyResetTimerRef.current = window.setTimeout(() => {
-        setCopied(false)
-        copyResetTimerRef.current = null
-      }, 2_000)
-    } catch (error) {
-      toast.error(getErrorMessage(error, t("copyFailed")))
-    }
-  }, [detailPreviewValue, t])
 
   const handleRefresh = () => {
     void logsQuery.refetch()
@@ -317,19 +265,11 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     setPage(1)
   }
 
-  const handleApplyFilters = () => {
+  const handleApplyFilters = (values: LogFilterValues) => {
     setPage(1)
     setSelectedLogId(null)
     setIsDetailDialogOpen(false)
-    setAppliedFilters(filters)
-  }
-
-  const handleResetFilters = () => {
-    setFilters(defaultFilters)
-    setAppliedFilters(defaultFilters)
-    setPage(1)
-    setSelectedLogId(null)
-    setIsDetailDialogOpen(false)
+    setAppliedFilters(values)
   }
 
   const handleSort = React.useCallback((field: string) => {
@@ -337,7 +277,6 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     setPage(1)
     setSelectedLogId(null)
     setIsDetailDialogOpen(false)
-    setCopied(false)
   }, [sort])
 
   const logColumns = React.useMemo<ColumnDef<AuditLogSummary>[]>(() => {
@@ -346,42 +285,12 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     {
       id: "created_at",
       accessorKey: "created_at",
-      size: 110,
-      minSize: 100,
+      size: 132,
+      minSize: 110,
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnTime")} field="created_at" sort={sort} onSort={handleSort} />,
       cell: ({ row }: { row: Row<AuditLogSummary> }) => (
-        <span className="whitespace-nowrap font-mono text-xs">
-          {formatLogTime(row.original.created_at)}
-        </span>
-      ),
-    },
-    {
-      id: "type",
-      accessorKey: "type",
-      size: 90,
-      minSize: 80,
-      meta: meta({ align: "left" }),
-      header: () => <LogSortHeader label={t("columnType")} field="type" sort={sort} onSort={handleSort} />,
-      cell: ({ row }: { row: Row<AuditLogSummary> }) => (
-        <InlineStatusBadge
-          label={typeLabel(t, row.original.type)}
-          tone={row.original.type === "audit" ? "amber" : actionTone(row.original.action)}
-        />
-      ),
-    },
-    {
-      id: "category",
-      accessorKey: "category",
-      size: 100,
-      minSize: 90,
-      meta: meta({ align: "left" }),
-      header: () => <LogSortHeader label={t("columnCategory")} field="category" sort={sort} onSort={handleSort} />,
-      cell: ({ row }: { row: Row<AuditLogSummary> }) => (
-        <InlineStatusBadge
-          label={categoryLabel(t, row.original.category)}
-          tone={row.original.category === "audit" ? "violet" : "emerald"}
-        />
+        <LogTimestamp value={row.original.created_at} />
       ),
     },
     {
@@ -396,7 +305,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
         return (
           <LogStatusCell
             label={statusLabel(t, row.original.status)}
-            tone={statusTone(row.original.status)}
+            status={row.original.status}
             retries={retries}
             retryLabel={t("retryCount", { count: retries })}
           />
@@ -406,25 +315,28 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     {
       id: "action",
       accessorKey: "action",
-      size: 130,
+      size: 192,
       minSize: 110,
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnAction")} field="action" sort={sort} onSort={handleSort} />,
       cell: ({ row }: { row: Row<AuditLogSummary> }) => (
         <InlineStatusBadge
           label={actionLabel(t, row.original.action)}
-          tone={actionTone(row.original.action)}
         />
       ),
     },
     {
-      id: "username",
-      accessorKey: "username",
-      size: 110,
-      minSize: 90,
+      id: "resource",
+      accessorKey: "resource",
+      size: 210,
+      minSize: 120,
       meta: meta({ align: "left" }),
-      header: () => <LogSortHeader label={t("columnUser")} field="username" sort={sort} onSort={handleSort} />,
-      cell: ({ row }: { row: Row<AuditLogSummary> }) => row.original.username || "-",
+      header: () => <LogSortHeader label={t("columnResource")} field="resource" sort={sort} onSort={handleSort} />,
+      cell: ({ row }: { row: Row<AuditLogSummary> }) => (
+        <span className="block w-full truncate" title={row.original.resource || undefined}>
+          {row.original.resource || "-"}
+        </span>
+      ),
     },
     {
       id: "server_name",
@@ -440,42 +352,73 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
       ),
     },
     {
-      id: "resource",
-      accessorKey: "resource",
-      size: 150,
-      minSize: 120,
+      id: "username",
+      accessorKey: "username",
+      size: 110,
+      minSize: 90,
       meta: meta({ align: "left" }),
-      header: () => <LogSortHeader label={t("columnResource")} field="resource" sort={sort} onSort={handleSort} />,
+      header: () => <LogSortHeader label={t("columnUser")} field="username" sort={sort} onSort={handleSort} />,
+      cell: ({ row }: { row: Row<AuditLogSummary> }) => <span className="block truncate" title={row.original.username || undefined}>{row.original.username || "—"}</span>,
+    },
+    {
+      id: "duration",
+      accessorKey: "duration",
+      size: 90,
+      minSize: 80,
+      meta: meta({ align: "left" }),
+      header: () => <LogSortHeader label={t("columnDuration")} field="duration_ms" sort={sort} onSort={handleSort} />,
       cell: ({ row }: { row: Row<AuditLogSummary> }) => (
-        <span className="block w-full truncate" title={row.original.resource || undefined}>
-          {row.original.resource || "-"}
+        <span className="whitespace-nowrap font-mono text-xs">
+          {formatLogDuration(row.original.duration)}
         </span>
+      ),
+    },
+    {
+      id: "type",
+      accessorKey: "type",
+      size: 90,
+      minSize: 80,
+      meta: meta({ align: "left" }),
+      header: () => <LogSortHeader label={t("columnType")} field="type" sort={sort} onSort={handleSort} />,
+      cell: ({ row }: { row: Row<AuditLogSummary> }) => (
+        <InlineStatusBadge
+          label={typeLabel(t, row.original.type)}
+        />
+      ),
+    },
+    {
+      id: "category",
+      accessorKey: "category",
+      size: 100,
+      minSize: 90,
+      meta: meta({ align: "left" }),
+      header: () => <LogSortHeader label={t("columnCategory")} field="category" sort={sort} onSort={handleSort} />,
+      cell: ({ row }: { row: Row<AuditLogSummary> }) => (
+        <InlineStatusBadge
+          label={categoryLabel(t, row.original.category)}
+        />
       ),
     },
     {
       id: "source",
       accessorKey: "source",
-      size: 90,
+      size: 128,
       minSize: 80,
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnSource")} field="source" sort={sort} onSort={handleSort} />,
       cell: ({ row }: { row: Row<AuditLogSummary> }) => (
-        <span className="whitespace-nowrap text-xs text-muted-foreground">
-          {row.original.source || "-"}
-        </span>
+        <span className="block truncate text-xs text-muted-foreground" title={row.original.source || undefined}>{row.original.source || "—"}</span>
       ),
     },
     {
       id: "ip",
       accessorKey: "ip",
-      size: 120,
+      size: 196,
       minSize: 100,
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnIp")} field="ip" sort={sort} onSort={handleSort} />,
       cell: ({ row }: { row: Row<AuditLogSummary> }) => (
-        <span className="whitespace-nowrap font-mono text-xs">
-          {row.original.ip || "-"}
-        </span>
+        <span className="block truncate font-mono text-xs" title={row.original.ip || undefined}>{row.original.ip || "—"}</span>
       ),
     },
     {
@@ -508,19 +451,6 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
           failed={row.original.failure_count}
           failedLabel={t("filesFailed", { count: row.original.failure_count ?? 0 })}
         />
-      ),
-    },
-    {
-      id: "duration",
-      accessorKey: "duration",
-      size: 90,
-      minSize: 80,
-      meta: meta({ align: "left" }),
-      header: () => <LogSortHeader label={t("columnDuration")} field="duration_ms" sort={sort} onSort={handleSort} />,
-      cell: ({ row }: { row: Row<AuditLogSummary> }) => (
-        <span className="whitespace-nowrap font-mono text-xs">
-          {formatLogDuration(row.original.duration)}
-        </span>
       ),
     },
     {
@@ -570,14 +500,13 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     // 内容画布填满可视高度，剩余高度交给表格行区域；固定部分本身放不下时才由外层页面滚动。
     <DashboardPageContent className="min-h-auto gap-3 sm:gap-4">
       {overview?.({ server: filteredServer })}
-      <LogTableSummary
-        description={desktopMode ? t("desktopActivityDashboardDescription") : t("activityDashboardDescription")}
-        updatedAt={t("lastUpdated", {
-          time: logsQuery.dataUpdatedAt
-            ? formatLogTime(new Date(logsQuery.dataUpdatedAt).toISOString())
-            : "-",
-        })}
-      />
+      {serverError && (
+        <LogLoadError message={t("serverOptionsFailed")} retry={() => void retryServers()} pending={false} />
+      )}
+      {logsQuery.error && (
+        <LogLoadError message={getErrorMessage(logsQuery.error, t("toastLoadFailed"))}
+          retry={handleRefresh} pending={logsQuery.isFetching} />
+      )}
 
       <DataTable
         data={logs}
@@ -590,37 +519,39 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
         onPageChange={handlePageChange}
         onPageSizeChange={handlePageSizeChange}
         emptyMessage={t("emptyMessage")}
-        density="compact"
+        density="standard"
+        getRowId={row => row.id}
+        initialColumnVisibility={{ category: false, source: false, ip: false, details: false }}
         onRowClick={(log) => {
           setSelectedLogId(log.id)
-          setCopied(false)
           setIsDetailDialogOpen(true)
         }}
         getRowClassName={(log) => (
-          selectedSummary?.id === log.id ? "bg-emerald-500/5 hover:bg-emerald-500/10" : undefined
+          selectedSummary?.id === log.id ? "bg-muted hover:bg-muted" : undefined
         )}
         toolbar={(table) => (
           <DataTableToolbar
-            table={table}
             filterSlot={
               <LogFilterBar
-                filters={filters}
-                onFiltersChange={setFilters}
+                key={JSON.stringify(appliedFilters)}
+                applied={appliedFilters}
                 onApply={handleApplyFilters}
-                onReset={handleResetFilters}
-                canReset={hasActiveLogFilters(filters) || hasActiveLogFilters(appliedFilters)}
+                onReset={() => handleApplyFilters(createLogFilters())}
                 {...filterOptions}
                 serverOptions={serverOptions}
                 showOriginFilters={!desktopMode}
                 t={t}
               />
             }
-            showRefresh
             onRefresh={handleRefresh}
             isRefreshing={tableLoading}
           >
-            <Button variant="outline" size="sm" onClick={() => downloadLogsJson(table.getFilteredRowModel().rows.map((row) => row.original), "logs")} className="h-8">
-              <Download className="mr-2 h-4 w-4" />
+            <span className="text-xs tabular-nums text-muted-foreground">
+              {t("lastUpdated", { time: logsQuery.dataUpdatedAt ? formatLogTime(new Date(logsQuery.dataUpdatedAt).toISOString()) : "—" })}
+            </span>
+            <LogColumns table={table} t={t} />
+            <Button variant="outline" size="sm" disabled={!logs.length || logsQuery.isPending} onClick={() => downloadLogsJson(logs, "logs")} className="h-8">
+              <Download />
               {t("exportCurrentPage")}
             </Button>
           </DataTableToolbar>
@@ -631,23 +562,26 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
         setIsDetailDialogOpen(open)
         if (!open) {
           setSelectedLogId(null)
-          setCopied(false)
         }
       }}>
-        <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-3xl">
+        <DialogContent dismissOnEscape className="flex max-h-[90dvh] min-w-0 flex-col sm:max-w-3xl">
           <DialogHeader className="shrink-0 pr-8">
             <div className="flex flex-wrap items-center gap-2">
               <DialogTitle>{detailTitle(t, selectedLog?.type)}</DialogTitle>
-              {selectedLog && <InlineStatusBadge label={actionLabel(t, selectedLog.action)} tone={actionTone(selectedLog.action)} />}
-              {selectedLog && <span className="font-mono text-xs text-muted-foreground">ID: {selectedLog.id}</span>}
+              {selectedLog && <InlineStatusBadge label={actionLabel(t, selectedLog.action)} />}
+              {selectedLog && <span className="break-all font-mono text-xs text-muted-foreground">ID: {selectedLog.id}</span>}
             </div>
-            <DialogDescription>{selectedLog?.resource || selectedLog?.source || t("emptyMessage")}</DialogDescription>
+            <DialogDescription className="line-clamp-2 [overflow-wrap:anywhere]">{selectedLog?.resource || selectedLog?.source || t("emptyMessage")}</DialogDescription>
           </DialogHeader>
+          {detailQuery.error && (
+            <LogLoadError message={getErrorMessage(detailQuery.error, t("detailLoadFailed"))}
+              retry={() => void detailQuery.refetch()} pending={detailQuery.isFetching} />
+          )}
           {selectedLog ? (
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2 scrollbar-custom">
               <ActivityLinks sourceTable={selectedLog.source_table} sourceId={selectedLog.source_id} resources={selectedLog.resources} />
               <div className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                <LogDetailItem label={t("columnTime")} value={`${formatDate(selectedLog.created_at)} ${formatLogTime(selectedLog.created_at)}`} />
+                <LogDetailItem label={t("columnTime")} value={<LogTimestamp value={selectedLog.created_at} inline />} />
                 <LogDetailItem label={t("columnType")} value={typeLabel(t, selectedLog.type)} />
                 <LogDetailItem label={t("columnResource")} value={selectedLog.resource || "-"} />
                 <LogDetailItem label={t("columnSource")} value={selectedLog.source || "-"} />
@@ -665,28 +599,14 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
                   </>
                 ) : null}
               </div>
-              <div className="rounded-lg border bg-muted/25 p-4">
-                <div className="mb-2 flex items-center justify-between gap-2 text-sm font-medium">
-                  <span>{t("detailPayloadTitle")}</span>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t("copy")}
-                    title={t("copy")}
-                    disabled={!detailPreviewValue}
-                    onClick={() => void handleCopyDetail()}
-                  >
-                    <CopyCheckIcon copied={copied} size={14} />
-                  </Button>
-                </div>
-                {detailQuery.isPending && !detailQuery.data ? (
-                  <PageLoading className="min-h-24 flex-none rounded-md bg-background/70" />
-                ) : (
-                  <pre className="min-h-24 max-h-[42vh] overflow-auto whitespace-pre-wrap break-words rounded-md bg-background/70 p-3 font-mono text-xs text-muted-foreground">
-                    {detailPreviewValue || auditLogSummaryPreview(selectedSummary)}
-                  </pre>
-                )}
-              </div>
+              <LogPayload
+                key={selectedLogId ?? "none"}
+                title={t("detailPayloadTitle")}
+                value={detailPreviewValue || auditLogSummaryPreview(selectedSummary)}
+                loading={detailQuery.isPending}
+                copyLabel={t("copy")}
+                copyFailed={t("copyFailed")}
+              />
             </div>
           ) : (
             <div className="py-10 text-center text-sm text-muted-foreground">{t("emptyMessage")}</div>

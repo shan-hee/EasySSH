@@ -16,7 +16,7 @@ export function ComposerBar({
       data-drag-active={dragActive || undefined}
       className={cn(
         paper,
-        "flex w-full flex-col gap-2 rounded-[calc(var(--radius)+12px)] p-2.5 transition-colors",
+        "flex w-full min-w-0 flex-col gap-2 rounded-xl border-border p-2.5 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20",
         dragActive && "bg-primary/10",
         className
       )}

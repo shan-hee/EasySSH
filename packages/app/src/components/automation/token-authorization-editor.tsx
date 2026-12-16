@@ -16,7 +16,6 @@ import { TokenPermissionActions, useActionLabel } from "./token-permission-field
 import { ApprovedScriptsField } from "@/components/sharing/grant-permissions"
 import {
   presetPermissions,
-  tokenPresets,
   tokenResourceLimit,
   type TokenAuthorizationDraft,
   type TokenPermissions,
@@ -26,13 +25,9 @@ import { cn } from "@/lib/utils"
 import type { Server } from "@/lib/server-types"
 import type { Script } from "@/lib/script-types"
 
-const presets = (Object.keys(tokenPresets) as TokenPreset[]).filter((preset) => preset !== "custom")
-
-const PRESET_VISUALS: Record<Exclude<TokenPreset, "custom">, { icon: typeof Eye; tone: string }> = {
-  inspect: { icon: Eye, tone: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400" },
-  files: { icon: FolderPen, tone: "bg-sky-500/12 text-sky-600 dark:text-sky-400" },
-  scripts: { icon: FileCode2, tone: "bg-violet-500/12 text-violet-600 dark:text-violet-400" },
-  operations: { icon: Terminal, tone: "bg-amber-500/12 text-amber-600 dark:text-amber-400" },
+const presets = ["inspect", "files", "scripts", "operations"] as const
+const icons: Record<Exclude<TokenPreset, "custom">, typeof Eye> = {
+  inspect: Eye, files: FolderPen, scripts: FileCode2, operations: Terminal,
 }
 
 export function TokenAuthorizationEditor({
@@ -63,20 +58,19 @@ export function TokenAuthorizationEditor({
       <legend className="sr-only">{t("authorization.title")}</legend>
 
       <section className="space-y-2.5" aria-labelledby={`${id}-purpose`}>
-        <h3 id={`${id}-purpose`} className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <h3 id={`${id}-purpose`} className="text-sm font-medium">
           {t("authorization.purposeTitle")}
         </h3>
 
         <div className="grid gap-2.5 sm:grid-cols-2">
           {presets.map((preset) => {
-            const visual = PRESET_VISUALS[preset as Exclude<TokenPreset, "custom">]
-            const Icon = visual.icon
+            const Icon = icons[preset]
             const selected = value.preset === preset
             return (
               <label
                 key={preset}
                 className={cn(
-                  "relative flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-all",
+                  "relative flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring",
                   selected
                     ? "border-primary bg-primary/[0.04] ring-1 ring-primary/15"
                     : "bg-card hover:border-foreground/20 hover:bg-muted/30",
@@ -91,9 +85,7 @@ export function TokenAuthorizationEditor({
                   disabled={disabled}
                   onChange={() => changePermissions(presetPermissions(preset), preset)}
                 />
-                <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", visual.tone)}>
-                  <Icon className="size-4" />
-                </span>
+                <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 pr-4">
                   <span className="block text-sm font-medium text-foreground">
                     {t(`authorization.presets.${preset}.name`)}
@@ -119,7 +111,7 @@ export function TokenAuthorizationEditor({
         </div>
 
         {/* 生效权限摘要条 + 展开细粒度勾选 */}
-        <div className="rounded-xl border bg-muted/25 p-3">
+        <div className="space-y-3 border-b pb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5" aria-label={t("authorization.permissions")}>
               {actions.map((action) => (
@@ -165,7 +157,7 @@ export function TokenAuthorizationEditor({
       </section>
 
       <section className="space-y-2.5" aria-labelledby={`${id}-scope`}>
-        <h3 id={`${id}-scope`} className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <h3 id={`${id}-scope`} className="text-sm font-medium">
           {t("authorization.scopeTitle")}
         </h3>
         <ServerScopePicker
@@ -181,13 +173,13 @@ export function TokenAuthorizationEditor({
       {(actions.includes("terminal.connect") || actions.includes("scripts.execute")) && (
         <div className="space-y-2">
           {actions.includes("terminal.connect") && (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+            <div className="flex items-start gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
               <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
               <p className="leading-5">{t("commandWarning")}</p>
             </div>
           )}
           {actions.includes("scripts.execute") && (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+            <div className="flex items-start gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
               <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
               <p className="leading-5">{t("authorization.scriptEffects")}</p>
             </div>

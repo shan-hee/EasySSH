@@ -58,7 +58,7 @@ export function SyncConflicts({ status, adapter, busy, action }: {
         <SettingsSection
           title={t("syncConflicts")}
           description={t("syncConflictHint")}
-          className="rounded-xl border border-border bg-card/40 p-5"
+          className="border-b pb-6"
           actions={batchable.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {(["desktop", "server"] as const).map((source) => (
@@ -82,12 +82,12 @@ export function SyncConflicts({ status, adapter, busy, action }: {
                     ? t("syncVersionField")
                     : t("syncContentField")}
               </p>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 @2xl/sync:grid-cols-2">
                 {conflict.values.map((value, i) => {
                   const selected = selecting?.key === conflict.key && selecting.field === conflict.field && selecting.value === value
                   return (
                     <div key={value} className={cn(
-                      "flex min-w-0 flex-col overflow-hidden rounded-lg border bg-muted/20 transition-colors",
+                      "flex min-w-0 flex-col overflow-hidden rounded-md border bg-muted/20 transition-colors",
                       selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border",
                     )}>
                       <button

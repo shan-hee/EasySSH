@@ -75,13 +75,13 @@ export function BasicTab() {
   }
 
   return (
-    <div className="space-y-6 p-4">
-      <div className="grid gap-4 lg:grid-cols-2">
-        <FormInput form={form} name="system_name" label={t("fieldSystemName")} description={t("fieldSystemNameDesc")} required placeholder="EasySSH" className="lg:col-span-2" />
+    <div className="space-y-6">
+      <div className="grid gap-4 @2xl/settings:grid-cols-2">
+        <FormInput form={form} name="system_name" label={t("fieldSystemName")} description={t("fieldSystemNameDesc")} required placeholder="EasySSH" className="@2xl/settings:col-span-2" />
         <ImageUrlField form={form} name="system_logo" label={t("fieldSystemLogo")} placeholder="https://example.com/logo.svg" url={logoUrl} previewClassName="h-10" />
         <ImageUrlField form={form} name="system_favicon" label={t("fieldFavicon")} placeholder="https://example.com/favicon.ico" url={faviconUrl} previewClassName="h-6" />
       </div>
-      <div className="grid gap-4 border-t pt-6 lg:grid-cols-3">
+      <div className="grid gap-4 border-t pt-6 @2xl/settings:grid-cols-3">
         <FormSelect form={form} name="default_language" label={t("fieldDefaultLanguage")} description={t("fieldDefaultLanguageDesc")} required options={languageOptions} />
         <FormSelect form={form} name="default_timezone" label={t("fieldDefaultTimezone")} description={t("fieldDefaultTimezoneDesc")} required options={timezoneOptions} />
         <FormSelect form={form} name="date_format" label={t("fieldDateFormat")} description={selectedFormat ? t("dateFormatPreview", { value: formatPreview(selectedFormat) }) : undefined} required options={dateFormatOptions} />

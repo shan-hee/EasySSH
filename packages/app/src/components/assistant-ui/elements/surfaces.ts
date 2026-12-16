@@ -3,10 +3,10 @@ export const paper = "bg-background border border-border/60 dark:bg-popover"
 
 export const field = "bg-foreground/[0.04] dark:bg-foreground/[0.06]"
 
-export const mono = "font-mono text-[11px] tracking-tight"
+export const mono = "font-mono text-xs"
 
 export const ghostButton =
-  "flex items-center justify-center rounded-full text-foreground/45 outline-none transition-[background-color,color,scale] duration-150 hover:bg-foreground/[0.06] hover:text-foreground/90 active:scale-[0.96] focus-visible:ring-1 focus-visible:ring-foreground/20 motion-reduce:transition-none dark:hover:bg-foreground/[0.09]"
+  "flex items-center justify-center rounded-md text-muted-foreground outline-none transition-[background-color,color,scale] duration-150 hover:bg-foreground/[0.06] hover:text-foreground/90 active:scale-[0.96] focus-visible:ring-1 focus-visible:ring-ring motion-reduce:transition-none dark:hover:bg-foreground/[0.09]"
 
 export const inkButton =
   "bg-foreground text-background transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:opacity-90 active:scale-[0.96] motion-reduce:transition-none"

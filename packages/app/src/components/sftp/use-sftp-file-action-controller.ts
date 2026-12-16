@@ -44,9 +44,10 @@ export interface SftpChmodDialogState {
 
 export interface SftpDeleteConfirmDialogState {
   isOpen: boolean
-  fileName: string | null
-  fileNames: string[]
-  isDirectory: boolean
+  serverId: string
+  path: string
+  batch: boolean
+  targets: Pick<SftpFileActionItem, "name" | "type">[]
 }
 
 export interface SftpFileContextMenuState {
@@ -60,6 +61,8 @@ export interface UseSftpFileActionControllerOptions {
   keyboardShortcutsEnabled: boolean
   serverId: string
   currentPath: string
+  files: Pick<SftpFileItem, "name">[]
+  directoryBusy: boolean
   filteredFiles: SftpFileActionItem[]
   selectedFiles: string[]
   setSelectedFiles: Dispatch<SetStateAction<string[]>>
@@ -79,12 +82,12 @@ export interface UseSftpFileActionControllerOptions {
     handler: { handle: () => boolean | Promise<boolean> } | null
   ) => void
   onDownload: (fileName: string) => void
-  onDelete: (fileName: string, isDirectory: boolean) => void
+  onDelete: (fileName: string, isDirectory: boolean) => void | Promise<void>
   onBatchDelete?: (fileNames: string[], hasDirectory: boolean) => Promise<BatchDeleteResult>
   onBatchDownload?: (fileNames: string[], excludePatterns?: string[]) => Promise<void>
-  onCreateFolder: (name: string) => void
-  onCreateFile?: (name: string) => void
-  onRename: (oldName: string, newName: string) => void
+  onCreateFolder: (name: string) => void | Promise<void>
+  onCreateFile?: (name: string) => void | Promise<void>
+  onRename: (oldName: string, newName: string) => void | Promise<void>
   onRefresh: () => void
   onReadFile?: (fileName: string) => Promise<string>
   onSaveFile?: (fileName: string, content: string) => Promise<void>
@@ -107,9 +110,7 @@ const emptyChmodDialogState: SftpChmodDialogState = {
 
 const emptyDeleteConfirmDialogState: SftpDeleteConfirmDialogState = {
   isOpen: false,
-  fileName: null,
-  fileNames: [],
-  isDirectory: false,
+  serverId: "", path: "", batch: false, targets: [],
 }
 
 const defaultNotifier: SshWorkspaceNotifier = {
@@ -134,7 +135,7 @@ function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   return (
     target.matches("input, textarea, select, [role='textbox']") ||
     target.isContentEditable ||
-    target.closest("[contenteditable]:not([contenteditable='false']), [role='textbox'], [role='tree'], [role='dialog'], [role='alertdialog']") !== null
+    target.closest("[role='menu'], [role='listbox'], .xterm, .monaco-editor, [inert], [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='tree'], [role='dialog'], [role='alertdialog']") !== null
   )
 }
 
@@ -142,6 +143,8 @@ export function useSftpFileActionController({
   keyboardShortcutsEnabled,
   serverId,
   currentPath,
+  files,
+  directoryBusy,
   filteredFiles,
   selectedFiles,
   setSelectedFiles,
@@ -172,6 +175,7 @@ export function useSftpFileActionController({
 }: UseSftpFileActionControllerOptions) {
   const can = useWorkspaceAction()
   const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const entryVersion = useRef(0)
   const [contextMenu, setContextMenu] = useState<SftpFileContextMenuState | null>(null)
   const [editingFile, setEditingFile] = useState<string | null>(null)
   const [editingFileName, setEditingFileName] = useState("")
@@ -180,6 +184,7 @@ export function useSftpFileActionController({
   const fileRequestVersion = useRef(0)
   const [editorState, setEditorState] = useState<SftpEditorState>(emptyEditorState)
   const [chmodDialog, setChmodDialog] = useState<SftpChmodDialogState>(emptyChmodDialogState)
+  const [deleting, setDeleting] = useState(false)
   const [deleteConfirmDialog, setDeleteConfirmDialog] = useState<SftpDeleteConfirmDialogState>(emptyDeleteConfirmDialogState)
 
   const draftRef = useRef("")
@@ -211,7 +216,7 @@ export function useSftpFileActionController({
   const openEditor = useCallback(async (fileName: string) => {
     if (!can("files.read")) return
     if (!onReadFile) {
-      console.warn("onReadFile 回调未提供")
+      notifier.error(tSftp("toastServiceUnavailable"))
       return
     }
 
@@ -230,11 +235,12 @@ export function useSftpFileActionController({
         filePath: fullPath,
         content,
       })
-    } catch (error) {
-      if (requestVersion === fileRequestVersion.current) setPendingFilePath(null)
-      console.error("读取文件失败:", error)
+    } catch {
+      if (requestVersion !== fileRequestVersion.current) return
+      setPendingFilePath(null)
+      notifier.error(tSftp("toastReadFileFailed"))
     }
-  }, [can, currentPath, onReadFile])
+  }, [can, currentPath, notifier, onReadFile, tSftp])
 
   const handleOpenEditor = useCallback((path: string) => {
     if (editorState.isOpen && resolveSftpNavigationPath(path, currentPath) === editorState.filePath) return
@@ -289,6 +295,7 @@ export function useSftpFileActionController({
 
   const handleFileDoubleClick = useCallback((fileName: string, fileType: "file" | "directory") => {
     if (fileType === "directory") {
+      if (!can("files.list")) return
       fileRequestVersion.current += 1
       setPendingFilePath(null)
       const next = joinSftpRemotePath(currentPath, fileName)
@@ -297,7 +304,7 @@ export function useSftpFileActionController({
     }
 
     void handleOpenEditor(fileName)
-  }, [currentPath, handleOpenEditor, onNavigate])
+  }, [can, currentPath, handleOpenEditor, onNavigate])
 
   const openFileContextMenu = useCallback((fileName: string, fileType: "file" | "directory") => {
     setContextMenu({
@@ -331,106 +338,98 @@ export function useSftpFileActionController({
     event.target.value = ""
   }, [onUploadFiles])
 
-  const startRename = useCallback((fileName: string) => {
-    if (!can("files.write")) return
-    if (blurTimeoutRef.current) {
-      clearTimeout(blurTimeoutRef.current)
-      blurTimeoutRef.current = null
-    }
+  const clearBlur = useCallback(() => {
+    if (blurTimeoutRef.current !== null) clearTimeout(blurTimeoutRef.current)
+    blurTimeoutRef.current = null
+  }, [])
 
+  const cancelEntry = useCallback(() => {
+    clearBlur()
+    entryVersion.current += 1
+    setEditingFile(null)
+    setCreatingNew(null)
+    setEditingFileName("")
+  }, [clearBlur])
+
+  useLayoutEffect(() => {
+    cancelEntry()
+    setContextMenu(null)
+    setChmodDialog(emptyChmodDialogState)
+    setDeleteConfirmDialog(emptyDeleteConfirmDialogState)
+    return () => {
+      entryVersion.current += 1
+      clearBlur()
+    }
+  }, [currentPath, serverId, cancelEntry, clearBlur])
+
+  // Never let a delayed blur apply a snapshot from before a refresh or permission change.
+  useLayoutEffect(() => clearBlur, [can, files, directoryBusy, clearBlur])
+
+  const startRename = useCallback((fileName: string) => {
+    if (directoryBusy || !can("files.write")) return
+    cancelEntry()
     setEditingFile(fileName)
     setEditingFileName(fileName)
-  }, [can])
-
-  const finishRename = useCallback(() => {
-    if (editingFile && editingFileName.trim() && editingFileName !== editingFile) {
-      onRename(editingFile, editingFileName.trim())
-    }
-    setEditingFile(null)
-    setEditingFileName("")
-  }, [editingFile, editingFileName, onRename])
-
-  const cancelRename = useCallback(() => {
-    setEditingFile(null)
-    setEditingFileName("")
-  }, [])
-
-  const handleRenameBlur = useCallback((event: FocusEvent) => {
-    if (blurTimeoutRef.current) {
-      clearTimeout(blurTimeoutRef.current)
-    }
-
-    const relatedTarget = event.relatedTarget as HTMLElement | null
-    if (relatedTarget && (
-      relatedTarget.tagName === "BUTTON" ||
-      relatedTarget.closest('[role="menuitem"]') ||
-      relatedTarget.closest('[role="menu"]')
-    )) {
-      blurTimeoutRef.current = setTimeout(() => {
-        if (editInputRef.current && !editInputRef.current.contains(document.activeElement)) {
-          finishRename()
-        }
-      }, 150)
-    } else {
-      blurTimeoutRef.current = setTimeout(() => finishRename(), 50)
-    }
-  }, [editInputRef, finishRename])
-
-  const finishCreate = useCallback(async () => {
-    const nextName = editingFileName.trim()
-    if (nextName) {
-      if (creatingNew === "folder") {
-        onCreateFolder(nextName)
-      } else if (creatingNew === "file") {
-        if (onCreateFile) {
-          onCreateFile(nextName)
-        } else if (onSaveFile) {
-          try {
-            await onSaveFile(nextName, "")
-          } catch (error) {
-            console.error("创建文件失败:", error)
-          }
-        }
-      }
-    }
-
-    setCreatingNew(null)
-    setEditingFileName("")
-  }, [creatingNew, editingFileName, onCreateFile, onCreateFolder, onSaveFile])
-
-  const handleCreateBlur = useCallback((event: FocusEvent) => {
-    if (blurTimeoutRef.current) {
-      clearTimeout(blurTimeoutRef.current)
-    }
-
-    const relatedTarget = event.relatedTarget as HTMLElement | null
-    if (relatedTarget && (
-      relatedTarget.tagName === "BUTTON" ||
-      relatedTarget.closest('[role="menuitem"]') ||
-      relatedTarget.closest('[role="menu"]')
-    )) {
-      blurTimeoutRef.current = setTimeout(() => {
-        if (editInputRef.current && !editInputRef.current.contains(document.activeElement)) {
-          void finishCreate()
-        }
-      }, 150)
-    } else {
-      blurTimeoutRef.current = setTimeout(() => {
-        void finishCreate()
-      }, 50)
-    }
-  }, [editInputRef, finishCreate])
+  }, [can, cancelEntry, directoryBusy])
 
   const startCreateNew = useCallback((type: SftpCreateEntryType) => {
-    if (!can("files.write")) return
+    if (directoryBusy || !can("files.write")) return
+    cancelEntry()
     setCreatingNew(type)
     setEditingFileName(type === "folder" ? tSftp("defaultNewFolderName") : tSftp("defaultNewFileName"))
-  }, [can, tSftp])
+  }, [can, cancelEntry, directoryBusy, tSftp])
 
-  const cancelCreate = useCallback(() => {
-    setCreatingNew(null)
-    setEditingFileName("")
-  }, [])
+  const finishEntry = useCallback(async () => {
+    clearBlur()
+    const nextName = editingFileName.trim()
+    if (!nextName || nextName === editingFile || (!editingFile && !creatingNew)) return cancelEntry()
+    if (directoryBusy || !can("files.write")) {
+      notifier.error(tSftp("operationNotAllowed"))
+      return cancelEntry()
+    }
+    // Creation uses an empty write on some hosts. Check *all* entries, including
+    // hidden names and items excluded by search, before calling that adapter.
+    if (nextName === "." || nextName === ".." || nextName.includes("/") || nextName.includes("\\") || nextName.includes("\0")) {
+      notifier.error(tSftp("invalidEntryName"))
+      editInputRef.current?.select()
+      return
+    }
+    if (editingFile && !files.some(file => file.name === editingFile)) {
+      notifier.error(tSftp("selectionChanged"))
+      return cancelEntry()
+    }
+    if (files.some(file => file.name === nextName)) {
+      notifier.error(tSftp("entryAlreadyExists", { name: nextName }))
+      editInputRef.current?.select()
+      return
+    }
+    cancelEntry()
+    const operation = entryVersion.current
+    try {
+      if (editingFile) await onRename(editingFile, nextName)
+      else if (creatingNew === "folder") await onCreateFolder(nextName)
+      else if (onCreateFile) await onCreateFile(nextName)
+      else if (onSaveFile) await onSaveFile(nextName, "")
+      else notifier.error(tSftp("toastServiceUnavailable"))
+    } catch {
+      // The operation notifier owns the failure message. Only restore this
+      // draft if the user is still here and has not started another action.
+      if (operation !== entryVersion.current) return
+      setEditingFile(editingFile)
+      setCreatingNew(creatingNew)
+      setEditingFileName(nextName)
+    }
+  }, [can, cancelEntry, clearBlur, creatingNew, directoryBusy, editInputRef, editingFile, editingFileName, files,
+    notifier, onCreateFile, onCreateFolder, onRename, onSaveFile, tSftp])
+
+  const handleEntryBlur = useCallback((event: FocusEvent) => {
+    clearBlur()
+    const next = event.relatedTarget
+    const openingMenu = next instanceof Element && next.closest("button, [role='menuitem'], [role='menu']")
+    blurTimeoutRef.current = setTimeout(() => {
+      if (editInputRef.current && editInputRef.current !== document.activeElement) void finishEntry()
+    }, openingMenu ? 150 : 50)
+  }, [clearBlur, editInputRef, finishEntry])
 
   const handleBatchDownload = useCallback(async (fileNames?: string[]) => {
     if (!can("files.download")) return
@@ -463,80 +462,67 @@ export function useSftpFileActionController({
     }
   }, [can, contextMenu, excludePatterns, notifier, onBatchDownload, onDownload, selectedFiles, setSelectedFiles, tSftp])
 
-  const handleBatchDelete = useCallback(async () => {
-    if (selectedFiles.length === 0) return
-
-    if (onBatchDelete) {
-      try {
-        const hasDirectory = selectedFiles.some((name) => filteredFiles.find((item) => item.name === name)?.type === "directory")
-        const result = await onBatchDelete(selectedFiles, hasDirectory)
-
-        if (result.failed.length > 0) {
-          const failedNames = result.failed
-            .map((item) => sftpRemoteBaseName(item.path, item.path))
-            .filter(Boolean)
-            .join(", ")
-
-          notifier.error(
-            tSftp("toastBatchDeletePartialFailed", {
-              count: result.failed.length,
-              names: failedNames || "-",
-            })
-          )
-        }
-
-        setSelectedFiles([])
-      } catch (error: unknown) {
-        console.error("[SftpManager] 批量删除失败:", error)
-        notifier.error(formatSftpDeleteOperationError(error, tSftp, true))
-      }
-    } else {
-      selectedFiles.forEach((fileName) => onDelete(fileName, filteredFiles.find((item) => item.name === fileName)?.type === "directory"))
-      setSelectedFiles([])
+  const requestDeletion = useCallback((names: string[], batch: boolean) => {
+    if (!can("files.delete") || !names.length) return
+    const wanted = new Set(names)
+    const targets = filteredFiles.filter(file => wanted.has(file.name) && file.name !== "." && file.name !== "..")
+      .map(({ name, type }) => ({ name, type }))
+    if (targets.length !== wanted.size) {
+      notifier.error(tSftp("selectionChanged"))
+      return
     }
-  }, [filteredFiles, notifier, onBatchDelete, onDelete, selectedFiles, setSelectedFiles, tSftp])
+    setDeleteConfirmDialog({ isOpen: true, serverId, path: currentPath, targets, batch })
+  }, [can, currentPath, filteredFiles, notifier, serverId, tSftp])
 
-  const requestDelete = useCallback((fileName: string) => {
-    if (!can("files.delete")) return
-    const file = filteredFiles.find((item) => item.name === fileName)
-    setDeleteConfirmDialog({
-      isOpen: true,
-      fileName,
-      fileNames: [],
-      isDirectory: file?.type === "directory",
-    })
-  }, [can, filteredFiles])
+  const requestDelete = useCallback((name: string) => requestDeletion([name], false), [requestDeletion])
+  const requestBatchDelete = useCallback(() => requestDeletion(selectedFiles, true), [requestDeletion, selectedFiles])
 
-  const requestBatchDelete = useCallback(() => {
-    if (!can("files.delete")) return
-    if (selectedFiles.length === 0) return
-
-    const hasDirectory = selectedFiles.some((name) => (
-      filteredFiles.find((item) => item.name === name)?.type === "directory"
-    ))
-    setDeleteConfirmDialog({
-      isOpen: true,
-      fileName: null,
-      fileNames: [...selectedFiles],
-      isDirectory: hasDirectory,
-    })
-  }, [can, filteredFiles, selectedFiles])
-
+  // Confirm the displayed snapshot, not a selection changed by navigation or a refresh.
   const confirmDelete = useCallback(async () => {
-    if (!can("files.delete")) return
-    if (deleteConfirmDialog.fileNames.length > 0) {
-      await handleBatchDelete()
-    } else if (deleteConfirmDialog.fileName) {
-      onDelete(deleteConfirmDialog.fileName, deleteConfirmDialog.isDirectory)
+    const { targets, path, batch, isOpen, serverId: targetServer } = deleteConfirmDialog
+    if (!isOpen || deleting || !targets.length) return
+    const visible = new Map(filteredFiles.map(file => [file.name, file.type]))
+    if (!can("files.delete") || path !== currentPath || targetServer !== serverId ||
+      targets.some(file => visible.get(file.name) !== file.type)) {
+      notifier.error(tSftp("selectionChanged"))
+      setDeleteConfirmDialog(emptyDeleteConfirmDialogState)
+      return
     }
-
-    setDeleteConfirmDialog(emptyDeleteConfirmDialogState)
-  }, [can, deleteConfirmDialog, handleBatchDelete, onDelete])
+    setDeleting(true)
+    const version = entryVersion.current
+    try {
+      if (batch && onBatchDelete) {
+        const result = await onBatchDelete(targets.map(file => file.name), targets.some(file => file.type === "directory"))
+        if (version !== entryVersion.current) return
+        const failed = result.failed.map(item => sftpRemoteBaseName(item.path, item.path)).filter(Boolean)
+        if (result.failed.length) {
+          notifier.error(tSftp("toastBatchDeletePartialFailed", {
+            count: result.failed.length, names: failed.slice(0, 5).join(", ") || "-",
+          }))
+        }
+        setSelectedFiles(selected => selected.filter(name => failed.includes(name)))
+      } else {
+        for (const file of targets) {
+          if (version !== entryVersion.current) return
+          await onDelete(file.name, file.type === "directory")
+        }
+        if (version !== entryVersion.current) return
+        const removed = new Set(targets.map(file => file.name))
+        setSelectedFiles(selected => selected.filter(name => !removed.has(name)))
+      }
+      setDeleteConfirmDialog(emptyDeleteConfirmDialogState)
+    } catch (cause) {
+      notifier.error(formatSftpDeleteOperationError(cause, tSftp, batch))
+    } finally {
+      setDeleting(false)
+    }
+  }, [can, currentPath, deleteConfirmDialog, deleting, filteredFiles, notifier, onBatchDelete, onDelete, serverId, setSelectedFiles, tSftp])
 
   const handleFileAction = useCallback((file: SftpFileActionItem, action: FileAction) => {
     switch (action) {
       case "open":
         if (file.type === "directory") {
+          if (!can("files.list")) return
           onNavigate(joinSftpRemotePath(currentPath, file.name))
         } else {
           void handleOpenEditor(file.name)
@@ -552,7 +538,7 @@ export function useSftpFileActionController({
         }
         break
       case "rename":
-        setTimeout(() => startRename(file.name), 50)
+        startRename(file.name)
         break
       case "chmod":
         if (!can("files.write")) return
@@ -589,21 +575,25 @@ export function useSftpFileActionController({
       return
     }
 
+    if (action === "download" && selectedFiles.length > 1) {
+      void handleBatchDownload()
+      return
+    }
     if (action === "delete" && selectedFiles.length > 1) {
       requestBatchDelete()
       return
     }
 
     handleFileAction(contextMenuFile, action)
-  }, [contextMenuFile, handleFileAction, requestBatchDelete, selectedFiles.length])
+  }, [contextMenuFile, handleBatchDownload, handleFileAction, requestBatchDelete, selectedFiles.length])
 
   const setChmodDialogOpen = useCallback((open: boolean) => {
     setChmodDialog((prev) => ({ ...prev, isOpen: open }))
   }, [])
 
   const setDeleteConfirmDialogOpen = useCallback((open: boolean) => {
-    setDeleteConfirmDialog((prev) => ({ ...prev, isOpen: open }))
-  }, [])
+    if (!open && !deleting) setDeleteConfirmDialog(emptyDeleteConfirmDialogState)
+  }, [deleting])
 
   const handleChmod = useCallback(async (mode: string) => {
     if (!can("files.write")) throw new Error(tSftp("operationNotAllowed"))
@@ -659,7 +649,7 @@ export function useSftpFileActionController({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || isEditableKeyboardTarget(event.target)) {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || isEditableKeyboardTarget(event.target) || deleteConfirmDialog.isOpen) {
         return
       }
 
@@ -681,7 +671,7 @@ export function useSftpFileActionController({
         onSelectAll()
       }
 
-      if ((event.key === "Delete" || event.key === "Backspace") && selectedFiles.length > 0) {
+      if (!event.repeat && (event.key === "Delete" || event.key === "Backspace") && selectedFiles.length > 0) {
         event.preventDefault()
         requestBatchDelete()
       }
@@ -726,6 +716,7 @@ export function useSftpFileActionController({
   }, [
     can,
     clearSelectedFiles,
+    deleteConfirmDialog.isOpen,
     creatingNew,
     editingSessionLabelRef,
     editingFile,
@@ -764,12 +755,6 @@ export function useSftpFileActionController({
     }
   }, [creatingNew, editInputRef, editingFile])
 
-  useEffect(() => () => {
-    if (blurTimeoutRef.current) {
-      clearTimeout(blurTimeoutRef.current)
-    }
-  }, [])
-
   return {
     contextMenu,
     contextMenuFile,
@@ -789,6 +774,7 @@ export function useSftpFileActionController({
     navigateWithGuard: onNavigate,
     chmodDialog,
     deleteConfirmDialog,
+    deleting,
     setEditingFileName,
     setChmodDialogOpen,
     setDeleteConfirmDialogOpen,
@@ -797,12 +783,9 @@ export function useSftpFileActionController({
     handleFileDoubleClick,
     handleContextMenu: openFileContextMenu,
     handleBlankContextMenu: openBlankContextMenu,
-    finishRename,
-    cancelRename,
-    handleRenameBlur,
-    finishCreate,
-    cancelCreate,
-    handleCreateBlur,
+    finishEntry,
+    cancelEntry,
+    handleEntryBlur,
     startCreateNew,
     handleCloseEditor,
     handleSaveFile,

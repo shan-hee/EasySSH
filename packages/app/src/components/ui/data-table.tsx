@@ -1,17 +1,13 @@
 import React from "react"
 import {
   ColumnDef,
-  ColumnFiltersState,
   SortingState,
   VisibilityState,
   RowSelectionState,
   flexRender,
   getCoreRowModel,
-  getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
-  getFacetedRowModel,
-  getFacetedUniqueValues,
   useReactTable,
 } from "@tanstack/react-table"
 
@@ -45,6 +41,7 @@ interface DataTableProps<TData, TValue = unknown> {
   data: TData[]
   columns: ColumnDef<TData, TValue>[]
   loading?: boolean
+  initialColumnVisibility?: VisibilityState
   currentPage?: number
   pageCount?: number
   pageSize?: number
@@ -62,12 +59,12 @@ interface DataTableProps<TData, TValue = unknown> {
   getRowId?: (row: TData, index: number) => string
 }
 
-export function formatTimestamp(timestamp: string): { date: string; time: string } {
+export function formatTimestamp(timestamp: string, locale?: string): { date: string; time: string } {
   const date = new Date(timestamp)
+  if (!Number.isFinite(date.getTime())) return { date: "—", time: "" }
   return {
-    // 使用运行环境默认 locale，避免写死为中文
-    date: date.toLocaleDateString(),
-    time: date.toLocaleTimeString(undefined, {
+    date: date.toLocaleDateString(locale),
+    time: date.toLocaleTimeString(locale, {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
@@ -81,17 +78,17 @@ function getDensityClasses(density: TableDensity) {
     case "compact":
       return {
         header: "px-2 py-1 h-8 text-xs",
-        cell: "px-2 py-0.5 text-xs",
+        cell: "h-9 px-2 py-0.5 text-[13px]",
       }
     case "comfortable":
       return {
-        header: "px-4 py-3 h-12",
-        cell: "px-4 py-2.5",
+        header: "px-4 py-2 h-10",
+        cell: "h-12 px-4 py-2",
       }
     default: // standard
       return {
         header: "px-3 py-2 h-10",
-        cell: "px-3 py-1.5",
+        cell: "h-11 px-3 py-1.5",
       }
   }
 }
@@ -100,6 +97,7 @@ export function DataTable<TData, TValue = unknown>({
   data,
   columns,
   loading = false,
+  initialColumnVisibility,
   currentPage: currentPageProp,
   pageCount,
   pageSize: pageSizeProp,
@@ -118,8 +116,7 @@ export function DataTable<TData, TValue = unknown>({
 }: DataTableProps<TData, TValue>) {
   const { t: tCommon } = useTranslation("common")
   const [sorting, setSorting] = React.useState<SortingState>([])
-  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
-  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>(initialColumnVisibility ?? {})
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
   const [internalCurrentPage, setInternalCurrentPage] = React.useState(1)
   const [internalPageSize, setInternalPageSize] = React.useState(
@@ -128,10 +125,13 @@ export function DataTable<TData, TValue = unknown>({
   const [inputPage, setInputPage] = React.useState("")
   const scrollContainerRef = React.useRef<HTMLDivElement>(null)
 
-  const currentPage = currentPageProp ?? internalCurrentPage
   const pageSize = pageSizeProp ?? internalPageSize
   const totalItems = totalRows ?? data.length
   const totalPages = pageCount ?? Math.ceil(totalItems / pageSize)
+  const currentPage = currentPageProp ?? Math.min(internalCurrentPage, Math.max(1, totalPages))
+  const firstVisible = Math.max(1, Math.min(currentPage - 2, totalPages - 4))
+  const pageWindow = Array.from({ length: Math.min(5, totalPages) }, (_, index) => firstVisible + index)
+  const lastVisible = pageWindow.at(-1) ?? 0
   const densityClasses = getDensityClasses(density)
 
   // TanStack Table 的 hook 按设计会返回带有命令式能力的对象，这里保留其官方用法。
@@ -142,18 +142,13 @@ export function DataTable<TData, TValue = unknown>({
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
-    getFacetedRowModel: getFacetedRowModel(),
-    getFacetedUniqueValues: getFacetedUniqueValues(),
     onSortingChange: setSorting,
-    onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: setColumnVisibility,
     onRowSelectionChange: setRowSelection,
     getRowId,
     enableRowSelection: enableRowSelection,
     state: {
       sorting,
-      columnFilters,
       columnVisibility,
       rowSelection,
       pagination: {
@@ -165,12 +160,10 @@ export function DataTable<TData, TValue = unknown>({
     pageCount: pageCount,
   })
 
-  // 加载时重置滚动位置到顶部
+  // Background refreshes preserve the current reading position.
   React.useEffect(() => {
-    if (loading && scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop = 0
-    }
-  }, [loading])
+    if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0
+  }, [currentPage, pageSize])
 
   const handlePageChange = (page: number) => {
     if (totalPages < 1) {
@@ -187,8 +180,8 @@ export function DataTable<TData, TValue = unknown>({
   }
 
   const handleJumpToPage = () => {
-    const page = parseInt(inputPage, 10)
-    if (!isNaN(page) && page >= 1 && page <= totalPages) {
+    const page = Number(inputPage)
+    if (Number.isInteger(page) && page >= 1 && page <= totalPages) {
       handlePageChange(page)
     } else {
       setInputPage("")
@@ -205,18 +198,19 @@ export function DataTable<TData, TValue = unknown>({
 
   return (
     // 作为纵向 flex 子项占满父容器剩余高度。只有行区域是弹性的：工具栏与分页始终完整显示，
-    // 高度不够时先压缩行区域（可到 0）并在其内部滚动。
-    <div className={cn("@container/data-table flex min-h-0 flex-1 flex-col gap-4", className)}>
-      <div className="rounded-md border overflow-hidden flex min-h-0 flex-1 flex-col">
+    // 表格主体保留最小可读高度，行区域内滚动。
+    <div className={cn("@container/data-table flex min-h-auto flex-1 flex-col gap-4", className)}>
+      <div className="flex min-h-80 flex-1 flex-col overflow-hidden rounded-lg border">
         {toolbar && toolbar(table)}
 
         {/* 可滚动内容区域（单表 + 吸顶表头，避免对不齐） */}
         <div
           ref={scrollContainerRef}
+          aria-busy={loading}
           // basis-0 是确定的 0px（flex-1 是 0%，在自适应高度下会按整表内容计算），
           // 外层容器据此只把工具栏和分页计入内容高度，行再多也不会把页面撑高。
           className={cn(
-            "grow basis-0 scrollbar-custom relative bg-table",
+            "relative min-h-36 grow basis-0 bg-table scrollbar-custom",
             loading ? "overflow-hidden" : "overflow-auto",
           )}
         >
@@ -245,8 +239,10 @@ export function DataTable<TData, TValue = unknown>({
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
+                      scope="col"
+                      aria-sort={header.column.getIsSorted() === "asc" ? "ascending" : header.column.getIsSorted() === "desc" ? "descending" : undefined}
                       className={cn(
-                        "sticky top-0 z-[1] whitespace-nowrap bg-table-header",
+                        "sticky top-0 z-[2] whitespace-nowrap bg-table-header",
                         densityClasses.header,
                         resolveColumnClass(header.column.columnDef, "head")
                       )}
@@ -268,9 +264,22 @@ export function DataTable<TData, TValue = unknown>({
                   <TableRow
                     key={row.id}
                     data-state={row.getIsSelected() && "selected"}
-                    onClick={() => onRowClick?.(row.original)}
+                    aria-selected={enableRowSelection ? row.getIsSelected() : undefined}
+                    tabIndex={onRowClick ? 0 : undefined}
+                    onKeyDown={(event) => {
+                      if (!onRowClick || event.currentTarget !== event.target || event.nativeEvent.isComposing) return
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault()
+                        onRowClick(row.original)
+                      }
+                    }}
+                    onClick={(event) => {
+                      if (event.target instanceof Element && event.target.closest("button, a, input, select, textarea, [role=checkbox], [role=menuitem]")) return
+                      onRowClick?.(row.original)
+                    }}
                     className={cn(
-                      onRowClick && "cursor-pointer",
+                      "bg-table",
+                      onRowClick && "cursor-pointer focus-visible:bg-table-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                       getRowClassName?.(row.original)
                     )}
                   >
@@ -293,7 +302,7 @@ export function DataTable<TData, TValue = unknown>({
               ) : (
                 <TableRow>
                   <TableCell
-                    colSpan={columns.length}
+                    colSpan={table.getVisibleLeafColumns().length}
                     className={cn("h-24 text-center", densityClasses.cell)}
                   >
                     {effectiveEmptyMessage}
@@ -303,15 +312,15 @@ export function DataTable<TData, TValue = unknown>({
             </TableBody>
           </Table>
           {loading && (
-            <div className="absolute inset-0 bg-background/95 backdrop-blur-sm p-4 space-y-3 overflow-hidden">
+            <div role="status" aria-label={tCommon("loading")} className="absolute inset-0 space-y-3 overflow-hidden bg-background p-4">
               {Array.from({ length: Math.min(pageSize, 10) }).map((_, i) => (
                 <div
                   key={i}
                   className="flex items-center gap-3"
                 >
-                  <div className="h-8 bg-primary/10 rounded-md flex-1 animate-pulse" />
-                  <div className="h-8 bg-primary/10 rounded-md w-1/4 animate-pulse" />
-                  <div className="h-8 bg-primary/10 rounded-md w-1/6 animate-pulse" />
+                  <div className="h-8 bg-muted rounded-md flex-1 animate-pulse" />
+                  <div className="h-8 bg-muted rounded-md w-1/4 animate-pulse" />
+                  <div className="h-8 bg-muted rounded-md w-1/6 animate-pulse" />
                 </div>
               ))}
             </div>
@@ -320,7 +329,7 @@ export function DataTable<TData, TValue = unknown>({
       </div>
 
       {/* 分页控件：按表格自身宽度折叠页码与跳转，而不是按视口 */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <div>
             {tCommon("tableRange", {
@@ -329,11 +338,11 @@ export function DataTable<TData, TValue = unknown>({
               total: totalItems,
             })}
           </div>
-          {enableRowSelection && table.getFilteredSelectedRowModel().rows.length > 0 && (
+          {enableRowSelection && table.getSelectedRowModel().rows.length > 0 && (
             <div className="flex items-center gap-1">
               <span>
                 {tCommon("tableSelectedRows", {
-                  count: table.getFilteredSelectedRowModel().rows.length,
+                  count: table.getSelectedRowModel().rows.length,
                 })}
               </span>
             </div>
@@ -346,7 +355,7 @@ export function DataTable<TData, TValue = unknown>({
               {tCommon("tablePerPage")}
             </span>
             <Select value={pageSize.toString()} onValueChange={(value) => handlePageSizeChange(Number(value))}>
-              <SelectTrigger className="w-[78px] h-8">
+              <SelectTrigger aria-label={tCommon("tablePerPage")} className="w-20 h-8">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -373,73 +382,34 @@ export function DataTable<TData, TValue = unknown>({
               {tCommon("tablePrevPage")}
             </Button>
 
-            {/* 页码显示 */}
-            <div className="hidden items-center gap-1 @lg/data-table:flex">
-              {totalPages > 0 && (
-                <>
-                  {/* 第一页 */}
-                  {currentPage > 3 && (
-                    <>
-                      <Button
-                        variant={currentPage === 1 ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => handlePageChange(1)}
-                        className={cn(
-                          currentPage === 1 && "border-border bg-table-row-selected text-foreground hover:bg-table-row-selected/90"
-                        )}
-                      >
-                        1
-                      </Button>
-                      {currentPage > 4 && <span className="px-1">...</span>}
-                    </>
+            {totalPages > 1 && (
+              <>
+                <span className="text-xs text-muted-foreground @lg/data-table:hidden">{currentPage} / {totalPages}</span>
+                <div className="hidden items-center gap-0.5 @lg/data-table:flex">
+                  {firstVisible > 1 && (
+                    <Button variant="ghost" size="sm" onClick={() => handlePageChange(1)} aria-label={tCommon("selectPage", { page: 1 })}>1</Button>
                   )}
-
-                  {/* 当前页附近的页码 */}
-                  {Array.from(
-                    { length: Math.min(5, totalPages) },
-                    (_, i) => {
-                      let pageNum = i
-                      if (currentPage > 3) {
-                        pageNum = currentPage - 2 + i
-                      }
-                      if (pageNum < 1) pageNum = 1
-                      if (pageNum > totalPages) pageNum = totalPages
-                      return pageNum
-                    }
-                  ).filter((pageNum, index, arr) => arr.indexOf(pageNum) === index && pageNum > 0 && pageNum <= totalPages)
-                    .map((pageNum) => (
-                      <Button
-                        key={pageNum}
-                        variant={currentPage === pageNum ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => handlePageChange(pageNum)}
-                        className={cn(
-                          currentPage === pageNum && "border-border bg-table-row-selected text-foreground hover:bg-table-row-selected/90"
-                        )}
-                      >
-                        {pageNum}
-                      </Button>
-                    ))}
-
-                  {/* 最后一页 */}
-                  {currentPage < totalPages - 2 && (
-                    <>
-                      {currentPage < totalPages - 3 && <span className="px-1">...</span>}
-                      <Button
-                        variant={currentPage === totalPages ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => handlePageChange(totalPages)}
-                        className={cn(
-                          currentPage === totalPages && "border-border bg-table-row-selected text-foreground hover:bg-table-row-selected/90"
-                        )}
-                      >
-                        {totalPages}
-                      </Button>
-                    </>
+                  {firstVisible > 2 && <span aria-hidden="true" className="text-muted-foreground">…</span>}
+                  {pageWindow.map(page => (
+                    <Button
+                      key={page}
+                      size="sm"
+                      variant={page === currentPage ? "secondary" : "ghost"}
+                      aria-current={page === currentPage ? "page" : undefined}
+                      aria-label={tCommon("selectPage", { page })}
+                      className="min-w-8 px-2"
+                      onClick={() => handlePageChange(page)}
+                    >
+                      {page}
+                    </Button>
+                  ))}
+                  {lastVisible + 1 < totalPages && <span aria-hidden="true" className="text-muted-foreground">…</span>}
+                  {lastVisible < totalPages && (
+                    <Button variant="ghost" size="sm" onClick={() => handlePageChange(totalPages)} aria-label={tCommon("selectPage", { page: totalPages })}>{totalPages}</Button>
                   )}
-                </>
-              )}
-            </div>
+                </div>
+              </>
+            )}
 
             <Button
               variant="outline"
@@ -458,6 +428,7 @@ export function DataTable<TData, TValue = unknown>({
                 {tCommon("tableJumpTo")}
               </span>
               <Input
+                aria-label={tCommon("tableJumpTo")}
                 type="number"
                 min={1}
                 max={totalPages}
@@ -466,7 +437,7 @@ export function DataTable<TData, TValue = unknown>({
                 placeholder={currentPage.toString()}
                 className="w-16 h-8 text-center"
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                     handleJumpToPage()
                   }
                 }}

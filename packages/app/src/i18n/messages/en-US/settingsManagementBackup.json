@@ -90,7 +90,6 @@
   "syncForkSaved": "Saved as a separate conversation. The original conflict remains available for resolution.",
   "syncVersionDesktop": "Desktop version",
   "syncVersionServer": "Server version",
-  "syncToggleLabel": "Enable synchronization",
   "nativeTitle": "Complete instance backup and recovery",
   "instanceDescription": "Create native database snapshots with application data, external files, and the root key. Encrypted archives support full recovery or migration within the same app type; use device sync for personal data across web and desktop.",
   "instanceCreate": "Create full backup",
@@ -227,5 +226,8 @@
   "syncEditScopes": "Edit device scope",
   "syncAffectedShares": "Shares affected by this sync. Review the resources before confirming them.",
   "syncSharedResourceDeleted": "Resource deleted",
-  "syncSharedConnectionChanged": "Connection changed"
+  "syncSharedConnectionChanged": "Connection changed",
+  "instanceRestartInvalid": "This link cannot be used to check the restart status. Sign in again.",
+  "syncDeviceToggleLabel": "Sync this device",
+  "syncAccountToggleLabel": "Allow account sync"
 }

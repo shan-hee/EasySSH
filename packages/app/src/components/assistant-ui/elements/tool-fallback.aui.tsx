@@ -90,7 +90,7 @@ function ToolFallbackArgs({
     >
       <p className="mb-1 text-xs font-medium text-muted-foreground">{t("auiToolRequest")}</p>
       <ToolOutputCopy value={argsText} />
-      <pre className="aui-tool-fallback-args-value bg-muted/50 text-foreground/90 max-h-96 overflow-auto rounded-md p-2.5 pe-9 text-xs whitespace-pre-wrap break-words">
+      <pre className="aui-tool-fallback-args-value bg-muted/50 text-foreground/90 max-h-80 overflow-auto overscroll-contain rounded-md p-2.5 pe-9 text-xs whitespace-pre-wrap break-words">
         {argsText}
       </pre>
     </div>
@@ -126,7 +126,7 @@ function ToolFallbackResult({
         {t("taskResult")}:
       </p>
       <ToolOutputCopy value={text} />
-      <pre className="aui-tool-fallback-result-content bg-muted/50 text-foreground/90 mt-1 max-h-96 overflow-auto rounded-md p-2.5 pe-9 text-xs whitespace-pre-wrap break-words">
+      <pre className="aui-tool-fallback-result-content bg-muted/50 text-foreground/90 mt-1 max-h-80 overflow-auto overscroll-contain rounded-md p-2.5 pe-9 text-xs whitespace-pre-wrap break-words">
         {text}
       </pre>
     </div>
@@ -499,7 +499,7 @@ const ToolFallbackImpl: FC<ToolFallbackProps> = ({
       label={label}
       query={query}
       state={state}
-      open={open}
+      open={isRequiresAction || open}
       onOpenChange={onOpenChange}
       timing={<ToolFallbackDuration />}
     >

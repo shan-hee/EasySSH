@@ -209,10 +209,11 @@ export function ContainerList({
   return (
     <div className="flex flex-col">
       {/* 过滤器 + 刷新按钮 */}
-      <div className="flex items-center gap-1 pb-2 mb-2 border-b border-border">
+      <div className="mb-2 flex flex-wrap items-center gap-1 border-b pb-2">
         {filters.map((f) => (
           <button
             key={f.key}
+            aria-pressed={filter === f.key}
             onClick={() => setFilter(f.key)}
             className={cn(
               'px-2 py-1 text-xs rounded-md transition-colors',
@@ -227,7 +228,8 @@ export function ContainerList({
         <Button
           variant="ghost"
           size="icon"
-          className="h-6 w-6 ml-auto"
+          className="size-7 ml-auto"
+          aria-label={t("common:refresh")}
           onClick={onRefresh}
           disabled={isLoading}
         >
@@ -248,12 +250,12 @@ export function ContainerList({
           <div className="flex flex-col gap-3">
             {groupedContainers.composeGroups.map((group) => (
               <section key={group.project} className="space-y-2">
-                <div className="flex items-center justify-between px-0.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 break-all px-0.5">
                   <span className="text-xs font-medium">
                     {t('dockerContainerGroupComposeProject', { project: group.project })}
                   </span>
                   <div className="flex items-center gap-1">
-                    <span className="text-[11px] text-muted-foreground mr-0.5">
+                    <span className="text-xs text-muted-foreground mr-0.5">
                       {t('dockerContainerGroupContainersCount', { count: group.containers.length })}
                     </span>
                     <Tooltip>
@@ -261,8 +263,9 @@ export function ContainerList({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-6 w-6"
+                          className="size-7"
                           disabled={!can("docker.manage") || !can("terminal.connect") || !terminalAvailable}
+                          aria-label={t('dockerContainerGroupPull')}
                           onClick={() => openGroupActionDialog(group, 'pull')}
                         >
                           <Download className="h-3 w-3" />
@@ -277,8 +280,9 @@ export function ContainerList({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-6 w-6"
+                          className="size-7"
                           disabled={!can("docker.manage") || !can("terminal.connect") || !terminalAvailable}
+                          aria-label={t('dockerContainerGroupPullRestart')}
                           onClick={() => openGroupActionDialog(group, 'pull-restart')}
                         >
                           <RefreshCw className="h-3 w-3" />
@@ -308,11 +312,11 @@ export function ContainerList({
 
             {groupedContainers.unassigned.length > 0 && (
               <section className="space-y-2">
-                <div className="flex items-center justify-between px-0.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 break-all px-0.5">
                   <span className="text-xs font-medium text-muted-foreground">
                     {t('dockerContainerGroupUnassigned')}
                   </span>
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     {t('dockerContainerGroupContainersCount', { count: groupedContainers.unassigned.length })}
                   </span>
                 </div>
@@ -338,6 +342,7 @@ export function ContainerList({
       {/* 日志对话框 */}
       {selectedContainer && (
         <ContainerLogs
+          key={selectedContainer.id}
           open={logsOpen}
           onOpenChange={setLogsOpen}
           serverId={serverId}
@@ -348,7 +353,7 @@ export function ContainerList({
       )}
 
       <Dialog open={groupActionDialogOpen} onOpenChange={setGroupActionDialogOpen}>
-        <DialogContent className="sm:max-w-[500px]">
+        <DialogContent dismissOnEscape className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>
               {groupActionInfo?.mode === 'pull'
@@ -370,12 +375,12 @@ export function ContainerList({
                 <div className="text-sm space-y-1.5">
                   <div className="flex justify-between gap-3">
                     <span className="text-muted-foreground">{t('dockerContainerGroupProjectLabel')}:</span>
-                    <span className="font-mono text-xs">{groupActionInfo.project}</span>
+                    <span className="min-w-0 break-all font-mono text-xs">{groupActionInfo.project}</span>
                   </div>
                   <div className="flex justify-between gap-3">
                     <span className="text-muted-foreground">{t('dockerComposeWorkDir')}:</span>
                     <span
-                      className="font-mono text-xs truncate max-w-[280px]"
+                      className="min-w-0 select-text break-all font-mono text-xs"
                       title={groupActionInfo.workDir}
                     >
                       {groupActionInfo.workDir}
@@ -386,7 +391,7 @@ export function ContainerList({
                 <div>
                   <p className="text-sm text-muted-foreground mb-2">{t('dockerUpdateCommandPreview')}:</p>
                   <div className="rounded-md border bg-muted/50 p-3">
-                    <pre className="text-xs font-mono whitespace-pre-wrap break-all">
+                    <pre tabIndex={0} className="max-h-52 select-text overflow-auto whitespace-pre-wrap break-all font-mono text-xs leading-5">
                       {groupActionInfo.command}
                     </pre>
                   </div>

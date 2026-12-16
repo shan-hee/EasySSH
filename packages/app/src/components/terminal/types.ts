@@ -7,6 +7,8 @@ import type { WorkspaceTerminalSession } from "@/lib/session/workspace"
 
 export type { TerminalConnectionPhase } from '@/lib/websocket-terminal'
 
+export const TERMINAL_WORKSPACE_TAB_ID = "__terminal-workspace__"
+
 export type SessionStatus = "connected" | "disconnected" | "reconnecting"
 
 export interface TerminalSession extends WorkspaceTerminalSession {

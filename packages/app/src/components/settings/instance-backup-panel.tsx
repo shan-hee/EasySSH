@@ -34,7 +34,7 @@ export interface InstanceBackupAdapter {
 const activeStatuses = new Set(["creating", "uploading", "checking", "restoring"])
 
 export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: InstanceBackupAdapter; showHeader?: boolean }) {
-  const { t } = useTranslation("settingsManagementBackup")
+  const { t, i18n } = useTranslation("settingsManagementBackup")
   const navigate = useNavigate()
   const { confirm, confirmDialog } = useConfirmDialog()
   const [data, setData] = useState<InstanceBackupList>({ items: [], restore_available: false, max_upload_bytes: 0 })
@@ -50,12 +50,14 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
   const previous = useRef<Map<string, string>>(new Map())
   const mounted = useRef(true)
   const activating = useRef(false)
+  const request = useRef(0)
 
   const refresh = useCallback(async () => {
     if (activating.current) return
+    const sequence = ++request.current
     try {
       const next = await adapter.list()
-      if (!mounted.current || activating.current) return
+      if (sequence !== request.current || !mounted.current || activating.current) return
       for (const record of next.items) {
         if (activeStatuses.has(previous.current.get(record.id) || "") && !activeStatuses.has(record.status)) {
           if (record.error) toast.error(record.error)
@@ -67,7 +69,7 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
       setLoaded(true)
       setLoadError("")
     } catch (error) {
-      if (mounted.current && !activating.current) setLoadError(error instanceof Error ? error.message : t("instanceLoadFailed"))
+      if (sequence === request.current && mounted.current && !activating.current) setLoadError(error instanceof Error ? error.message : t("instanceLoadFailed"))
     }
   }, [adapter, t])
 
@@ -76,16 +78,16 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
     let cancelled = false
     let timer: ReturnType<typeof setTimeout>
     const poll = async () => {
-      await refresh()
+      if (!document.hidden) await refresh()
       if (!cancelled) timer = setTimeout(poll, 3000)
     }
     void poll()
-    return () => { cancelled = true; mounted.current = false; clearTimeout(timer) }
+    return () => { cancelled = true; request.current += 1; mounted.current = false; clearTimeout(timer) }
   }, [refresh])
 
   const running = data.items.some(record => activeStatuses.has(record.status)) || data.activation?.operation?.status === "switching"
   const disabled = busy || running || !loaded || Boolean(loadError)
-  const filtered = data.items.filter(record => `${record.name} ${record.app_version || ""}`.toLowerCase().includes(query.toLowerCase()))
+  const filtered = data.items.filter(record => `${record.name} ${record.app_version || ""}`.toLowerCase().includes(query.trim().toLowerCase()))
   const maxPage = Math.max(0, Math.ceil(filtered.length / 10) - 1)
   const currentPage = Math.min(page, maxPage)
   const rows = filtered.slice(currentPage * 10, currentPage * 10 + 10)
@@ -122,7 +124,7 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
 
   const activate = async (record?: InstanceBackupRecord) => {
     if (record ? !adapter.activate : !adapter.rollback) return
-    if (!await confirm({ title: t(record ? "instanceActivate" : "instanceRollback"), description: record ? t(adapter.nativeRestart ? "instanceDesktopActivateConfirm" : "instanceActivateConfirm", { name: record.name, date: new Date(record.created_at).toLocaleString() }) : t(adapter.nativeRestart ? "instanceDesktopRollbackConfirm" : "instanceRollbackConfirm"), variant: "destructive" })) return
+    if (!await confirm({ title: t(record ? "instanceActivate" : "instanceRollback"), description: record ? t(adapter.nativeRestart ? "instanceDesktopActivateConfirm" : "instanceActivateConfirm", { name: record.name, date: new Date(record.created_at).toLocaleString(i18n.language) }) : t(adapter.nativeRestart ? "instanceDesktopRollbackConfirm" : "instanceRollbackConfirm"), variant: "destructive" })) return
     activating.current = true
     setBusy(true)
     try {
@@ -140,9 +142,9 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
   return (
     <SettingsSection title={showHeader ? t("nativeTitle") : ""} description={showHeader ? t("instanceDescription") : undefined} icon={showHeader ? <ArchiveRestore className="size-5" /> : undefined}>
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => open("create")} disabled={disabled}><Plus className="mr-2 size-4" />{t("instanceCreate")}</Button>
-        <Button variant="outline" disabled={disabled} onClick={() => adapter.nativeFilePicker ? void upload() : input.current?.click()}><Upload className="mr-2 size-4" />{t("instanceUpload")}</Button>
-        <Button variant="ghost" disabled={busy} onClick={() => void refresh()}><RefreshCw className="mr-2 size-4" />{t("instanceRefresh")}</Button>
+        <Button onClick={() => open("create")} disabled={disabled}><Plus className="size-4" />{t("instanceCreate")}</Button>
+        <Button variant="outline" disabled={disabled} onClick={() => adapter.nativeFilePicker ? void upload() : input.current?.click()}><Upload className="size-4" />{t("instanceUpload")}</Button>
+        <Button variant="ghost" disabled={busy} onClick={() => void refresh()}><RefreshCw className="size-4" />{t("instanceRefresh")}</Button>
         {data.activation?.available && data.activation.can_rollback && adapter.rollback && <Button variant="outline" disabled={disabled} onClick={() => void activate()}>{t("instanceRollback")}</Button>}
         {(busy || running) && <span role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />{t("instanceWorking")}</span>}
         <input ref={input} type="file" accept=".age,.easyssh.age" className="hidden" onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void upload(file) }} />
@@ -156,36 +158,36 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
         <h3 className="text-sm font-medium">{t("instanceHistory", { count: data.items.length })}</h3>
         <Input className="max-w-xs" value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} placeholder={t("instanceSearch")} aria-label={t("instanceSearch")} />
       </div>
-      <div className="overflow-x-auto rounded-md border">
+      <div className="scrollbar-custom overflow-x-auto border-y" tabIndex={0} role="region" aria-label={t("instanceHistory", { count: filtered.length })}>
         <table className="w-full text-left text-sm">
-          <thead className="bg-muted/50"><tr>{["instanceFile", "instanceCreatedAt", "instanceSize", "instanceStatus", "instanceActions"].map(key => <th key={key} className="p-3 font-medium">{t(key as "instanceFile")}</th>)}</tr></thead>
+          <thead className="bg-muted/50"><tr>{["instanceFile", "instanceCreatedAt", "instanceSize", "instanceStatus", "instanceActions"].map(key => <th key={key} scope="col" className="whitespace-nowrap p-3 text-xs font-medium text-muted-foreground">{t(key as "instanceFile")}</th>)}</tr></thead>
           <tbody>
             {rows.map(record => (
-              <tr key={record.id} className="border-t align-top">
+              <tr key={record.id} className="border-t align-top hover:bg-muted/30">
                 <td className="min-w-64 p-3"><div className="break-all font-medium">{record.name}</div><div className="mt-1 text-xs text-muted-foreground">{record.source === "uploaded" ? t("instanceSourceUploaded") : t("instanceSourceCreated")}{record.app_version ? ` · ${record.app_version} · ${record.driver}` : ""}</div>{record.restored_to && <div className="mt-2 max-w-lg break-all text-xs">{t(data.activation?.active_directory === record.restored_to ? "instanceActiveTo" : "instanceRestoredTo", { path: record.restored_to })}</div>}</td>
-                <td className="whitespace-nowrap p-3">{new Date(record.created_at).toLocaleString()}</td>
-                <td className="whitespace-nowrap p-3">{formatSize(record.size)}</td>
-                <td className="min-w-40 p-3"><span>{t(`instanceState_${record.status}` as "instanceState_ready")}</span>{record.verified_at && <div className="mt-1 text-xs text-muted-foreground">{t("instanceVerifiedAt", { date: new Date(record.verified_at).toLocaleString() })}</div>}{record.error && <p className="mt-1 max-w-xs break-words text-xs text-destructive">{record.error}</p>}</td>
-                <td className="p-3"><div className="flex flex-wrap gap-1">
-                  <Button size="sm" variant="ghost" disabled={busy || record.size === 0 || activeStatuses.has(record.status)} onClick={() => void run(() => adapter.download(record))}><Download className="mr-1 size-4" />{t("instanceDownload")}</Button>
-                  <Button size="sm" variant="ghost" disabled={disabled || record.size === 0} onClick={() => open("inspect", record)}><ShieldCheck className="mr-1 size-4" />{t("instanceInspect")}</Button>
-                  <Button size="sm" variant="ghost" disabled={disabled || record.size === 0 || !data.restore_available} onClick={() => open("restore", record)}><ArchiveRestore className="mr-1 size-4" />{t("instanceRestore")}</Button>
-                  {data.activation?.available && adapter.activate && record.restored_to && <Button size="sm" variant="outline" disabled={disabled || record.status !== "ready" || data.activation.active_directory === record.restored_to} onClick={() => void activate(record)}><RefreshCw className="mr-1 size-4" />{t("instanceActivate")}</Button>}
-                  <Button size="sm" variant="ghost" className="text-destructive" disabled={disabled} onClick={() => void (async () => { if (await confirm({ title: t("instanceDelete"), description: t("instanceDeleteConfirm", { name: record.name }), variant: "destructive" })) await run(() => adapter.remove(record.id)) })()}><Trash2 className="mr-1 size-4" />{t("instanceDelete")}</Button>
+                <td className="whitespace-nowrap p-3 text-xs tabular-nums">{new Date(record.created_at).toLocaleString(i18n.language)}</td>
+                <td className="whitespace-nowrap p-3 text-xs tabular-nums">{formatSize(record.size)}</td>
+                <td className="min-w-40 p-3"><span className={record.error ? "text-negative" : record.status === "ready" ? "text-positive" : undefined}>{t(`instanceState_${record.status}` as "instanceState_ready")}</span>{record.verified_at && <div className="mt-1 text-xs text-muted-foreground">{t("instanceVerifiedAt", { date: new Date(record.verified_at).toLocaleString(i18n.language) })}</div>}{record.error && <p className="mt-1 max-w-xs break-words text-xs text-destructive">{record.error}</p>}</td>
+                <td className="min-w-48 p-2"><div className="flex flex-wrap items-start gap-1">
+                  <Button size="sm" variant="ghost" disabled={busy || record.size === 0 || activeStatuses.has(record.status)} onClick={() => void run(() => adapter.download(record))}><Download className="size-4" />{t("instanceDownload")}</Button>
+                  <Button size="sm" variant="ghost" disabled={disabled || record.size === 0} onClick={() => open("inspect", record)}><ShieldCheck className="size-4" />{t("instanceInspect")}</Button>
+                  <Button size="sm" variant="ghost" disabled={disabled || record.size === 0 || !data.restore_available} onClick={() => open("restore", record)}><ArchiveRestore className="size-4" />{t("instanceRestore")}</Button>
+                  {data.activation?.available && adapter.activate && record.restored_to && <Button size="sm" variant="outline" disabled={disabled || record.status !== "ready" || data.activation.active_directory === record.restored_to} onClick={() => void activate(record)}><RefreshCw className="size-4" />{t("instanceActivate")}</Button>}
+                  <Button size="sm" variant="ghost" className="text-destructive" disabled={disabled} onClick={() => void (async () => { if (await confirm({ title: t("instanceDelete"), description: t("instanceDeleteConfirm", { name: record.name }), variant: "destructive" })) await run(() => adapter.remove(record.id)) })()}><Trash2 className="size-4" />{t("instanceDelete")}</Button>
                 </div></td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">{!loaded ? <PageLoading className="min-h-0" /> : query ? t("instanceNoMatch") : t("instanceEmpty")}</td></tr>}
+            {!loadError && !rows.length && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">{!loaded ? <PageLoading className="min-h-0" /> : query ? t("instanceNoMatch") : t("instanceEmpty")}</td></tr>}
           </tbody>
         </table>
       </div>
-      {filtered.length > 10 && <div className="flex items-center justify-end gap-3 text-sm"><Button size="sm" variant="outline" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>{t("instancePrevious")}</Button><span>{currentPage + 1} / {maxPage + 1}</span><Button size="sm" variant="outline" disabled={currentPage >= maxPage} onClick={() => setPage(currentPage + 1)}>{t("instanceNext")}</Button></div>}
+      {filtered.length > 10 && <div className="flex items-center justify-end gap-3 text-sm"><Button size="sm" variant="outline" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>{t("instancePrevious")}</Button><span className="tabular-nums">{currentPage + 1} / {maxPage + 1}</span><Button size="sm" variant="outline" disabled={currentPage >= maxPage} onClick={() => setPage(currentPage + 1)}>{t("instanceNext")}</Button></div>}
       <Dialog open={Boolean(dialog)} onOpenChange={value => { if (!value && !busy) { setDialog(null); setPassword(""); setRepeatPassword("") } }}>
         <DialogContent><DialogHeader><DialogTitle>{dialog?.action === "create" ? t("instanceCreate") : dialog?.action === "restore" ? t("instanceRestore") : t("instanceInspect")}</DialogTitle><DialogDescription>{dialog?.action === "restore" ? t("instanceRestoreConfirm") : t("instancePasswordNote")}</DialogDescription></DialogHeader>
           {dialog?.record && <p className="break-all text-sm">{dialog.record.name}</p>}
           <div className="space-y-2"><Label htmlFor="instance-password">{t("instancePassword")}</Label><Input id="instance-password" autoComplete={dialog?.action === "create" ? "new-password" : "off"} type="password" value={password} maxLength={256} onChange={event => setPassword(event.target.value)} disabled={busy} /></div>
           {dialog?.action === "create" && <div className="space-y-2"><Label htmlFor="instance-password-repeat">{t("instancePasswordRepeat")}</Label><Input id="instance-password-repeat" autoComplete="new-password" type="password" value={repeatPassword} maxLength={256} onChange={event => setRepeatPassword(event.target.value)} disabled={busy} /></div>}
-          <DialogFooter><Button variant="outline" disabled={busy} onClick={() => { setDialog(null); setPassword(""); setRepeatPassword("") }}>{t("instanceCancel")}</Button><Button disabled={busy || !password.trim() || (dialog?.action === "create" && password !== repeatPassword)} onClick={() => void submit()}>{busy && <Loader2 className="mr-2 size-4 animate-spin" />}{t("instanceContinue")}</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" disabled={busy} onClick={() => { setDialog(null); setPassword(""); setRepeatPassword("") }}>{t("instanceCancel")}</Button><Button disabled={busy || !password.trim() || (dialog?.action === "create" && password !== repeatPassword)} onClick={() => void submit()}>{busy && <Loader2 className="size-4 animate-spin" />}{t("instanceContinue")}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
       {confirmDialog}

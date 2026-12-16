@@ -13,7 +13,7 @@ export function AgentReasoningSelector({ value, onValueChange, disabled }: {
   const { t } = useTranslation("aiAssistant")
   return (
     <Select value={value} onValueChange={(value) => onValueChange(value as ReasoningEffort)} disabled={disabled}>
-      <SelectTrigger aria-label={t("reasoningEffort")} title={t("reasoningEffort")} size="sm" className={cn(modelSelectorTriggerVariants({ variant: "ghost", size: "sm" }), "shrink-0 rounded-full text-muted-foreground")}>
+      <SelectTrigger aria-label={t("reasoningEffort")} title={t("reasoningEffort")} size="sm" className={cn(modelSelectorTriggerVariants({ variant: "ghost", size: "sm" }), "shrink-0 rounded-md text-muted-foreground")}>
         <Brain className="size-3.5" />
         <SelectValue>{t(`reasoningEffort_${value}`)}</SelectValue>
       </SelectTrigger>

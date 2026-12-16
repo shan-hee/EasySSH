@@ -1,11 +1,12 @@
 import { Fragment, useEffectEvent, useLayoutEffect, useRef, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import { Files, SquareArrowOutUpRight, Terminal, X } from "lucide-react"
+import { SquareArrowOutUpRight, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import type { SessionDockviewController } from "@/hooks/use-session-split-workspace"
 import type { TerminalSession } from "@/components/terminal/types"
 import { useCrossSessionFileDropTarget } from "@/hooks/use-cross-session-file-drop-target"
 import type { CrossSessionFileDragData } from "@/lib/session/cross-session-file-drag"
+import { SessionTabLabel } from "./session-tab-label"
 import { SessionSplitDropOverlay } from "./session-split-drop-overlay"
 import type { SessionTabDropSide } from "./session-tab-bar"
 import { cn } from "@/lib/utils"
@@ -30,6 +31,7 @@ export function SessionDockview({ controller, sessions, renderLeaf, renderToolba
   const slot = useRef<HTMLDivElement>(null)
   const { t } = useTranslation("terminal")
   const closeFromKeyboard = useEffectEvent((event: KeyboardEvent) => {
+    if (event.isComposing || event.keyCode === 229 || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return
     if (event.key !== "Delete" && event.key !== "Backspace") return
     const target = event.target
     if (!(target instanceof HTMLElement) || target.getAttribute("role") !== "tab") return
@@ -65,7 +67,7 @@ export function SessionDockview({ controller, sessions, renderLeaf, renderToolba
             {!session.pinned && <button
               type="button"
               className="mx-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
-              aria-label={t("ariaCloseSplitPaneSession")}
+              aria-label={`${t("ariaCloseSplitPaneSession")} · ${session.serverName}`}
               title={t("ariaCloseSplitPaneSession")}
               onPointerDown={event => event.stopPropagation()}
               onMouseDown={event => event.stopPropagation()}
@@ -92,17 +94,14 @@ function SessionDockviewTab({ session, onDetach, canAcceptCrossSessionFileDrop, 
   onDetach: (id: string) => void
 }) {
   const { t } = useTranslation("terminal")
-  const Icon = session.type === "sftp" ? Files : Terminal
   const { fileDropRef, isCrossSessionFileDragOver } = useCrossSessionFileDropTarget({
     sessionId: session.id, enabled: canAcceptCrossSessionFileDrop?.(session) ?? false, onDrop: onCrossSessionFileDrop,
   })
   return <div ref={fileDropRef} data-dockview-session-id={session.id}
     className={cn("flex h-full min-w-0 cursor-grab items-center gap-2 px-2 text-xs active:cursor-grabbing", isCrossSessionFileDragOver && "bg-primary/10 ring-1 ring-inset ring-primary/60")}
-    title={`${session.serverName} · ${session.type === "sftp" ? "SFTP" : session.type === "vnc" ? "noVNC" : session.type === "rdp" ? "RDP" : "SSH"} · ${session.username}@${session.host}`}>
-    <span className={cn("size-1.5 shrink-0 rounded-full", session.status === "connected" ? "bg-green-500" : session.status === "reconnecting" ? "bg-yellow-500" : "bg-red-500")} />
-    <Icon className="size-3 shrink-0" />
-    <span className="max-w-40 truncate">{session.serverName}</span>
-    <button type="button" className="rounded p-1 hover:bg-accent" aria-label={t("detachWorkspaceSession")} title={t("detachWorkspaceSession")}
+    >
+    <SessionTabLabel session={session} />
+    <button type="button" className="inline-flex size-6 shrink-0 items-center justify-center rounded hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" aria-label={`${t("detachWorkspaceSession")} · ${session.serverName}`} title={t("detachWorkspaceSession")}
       onPointerDown={event => event.stopPropagation()} onMouseDown={event => event.stopPropagation()}
       onClick={event => { event.stopPropagation(); onDetach(session.id) }}><SquareArrowOutUpRight className="size-3" /></button>
   </div>

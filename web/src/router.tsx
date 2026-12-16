@@ -56,10 +56,10 @@ export const createAppRouter = () => {
     ErrorBoundary: RouteErrorBoundary,
     children: [
       { index: true, Component: HomePage },
-      { path: "setup", lazy: lazyPage(() => import("./pages/setup-page"), ["setup", "auth"]) },
       {
-        lazy: lazyPage(() => import("./layouts/auth-layout"), ["auth"]),
+        lazy: lazyPage(() => import("./layouts/auth-layout"), ["auth", "headerActions"]),
         children: [
+          { path: "setup", lazy: lazyPage(() => import("./pages/setup-page"), ["setup", "auth"], true) },
           { path: "login", lazy: lazyPage(() => import("./pages/auth/login-page"), ["auth"], true) },
         ],
       },

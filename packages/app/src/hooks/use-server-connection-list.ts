@@ -86,6 +86,8 @@ export function useServerConnectionList({ api, ready, search, group, busy }: {
       setHasMore(response.data.length > 0 && offsetRef.current < response.total)
     } catch (error) {
       if (sequence !== sequenceRef.current) return
+      // Never leave the previous filter's rows actionable under a failed new query.
+      if (replace && !background) setServers([])
       failedRequestRef.current = replace ? "reload" : "more"
       setError(error)
     } finally {

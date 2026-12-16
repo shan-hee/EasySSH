@@ -31,9 +31,9 @@ export function SyncContentSettings({ scopes, grants, disabled, paused, onSave, 
 
   return (
     <SettingsSection title={t("syncAdditionalScopes")} description={t("syncContentHint")}
-      className="rounded-xl border border-border bg-card/40 p-5">
-      <div className="divide-y rounded-lg border">
-        <div className="flex items-start gap-3 p-4">
+      className="border-b pb-6">
+      <div className="divide-y border-y">
+        <div className="flex items-start gap-3 py-3">
           <Server className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-sm font-medium">{t("syncBaseTitle")}</p>
@@ -44,7 +44,7 @@ export function SyncContentSettings({ scopes, grants, disabled, paused, onSave, 
           </span>
         </div>
         {options.map(({ key, icon: Icon, hint }) => (
-          <div key={key} className="p-4">
+          <div key={key} className="py-3">
             <div className="flex items-start gap-3">
               <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1 space-y-1">

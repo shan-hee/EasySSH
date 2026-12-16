@@ -1,8 +1,8 @@
 export const formControlBaseClassName =
-  "border-input bg-background dark:bg-input/30 shadow-xs transition-[color,border-color,box-shadow] outline-none disabled:cursor-not-allowed disabled:opacity-50"
+  "border-input bg-background dark:bg-input/30 duration-150 transition-[color,border-color,box-shadow] outline-none disabled:cursor-not-allowed disabled:opacity-50"
 
 export const formControlFocusClassName =
-  "focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/20"
+  "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
 
 export const formControlInvalidClassName =
   "aria-invalid:border-destructive aria-invalid:ring-1 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40"

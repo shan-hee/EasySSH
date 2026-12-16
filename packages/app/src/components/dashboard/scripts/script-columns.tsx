@@ -8,9 +8,10 @@ import { formatTimestamp } from "@/components/ui/data-table"
 import type { DataTableColumnMeta } from "@/components/ui/column-meta"
 
 interface Handlers {
-  onExecute: (id: string) => void
-  onEdit: (id: string) => void
-  onDelete: (id: string) => void
+  locale: string
+  onExecute: (script: Script) => void
+  onEdit: (script: Script) => void
+  onDelete: (script: Script) => void
   t: (key: string) => string
 }
 
@@ -33,15 +34,16 @@ function SortableHeader<TValue>({
       variant="ghost"
       size="sm"
       onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      className="h-7 px-2 text-xs font-medium"
+      className="-mx-1 h-7 gap-1 px-1 text-xs font-medium"
     >
       <span>{label}</span>
-      <Icon className="ml-1.5 h-3.5 w-3.5" />
+      <Icon className="size-3.5 text-muted-foreground" />
     </Button>
   )
 }
 
 export function createScriptColumns({
+  locale,
   onExecute,
   onEdit,
   onDelete,
@@ -63,7 +65,7 @@ export function createScriptColumns({
             (table.getIsSomePageRowsSelected() && "indeterminate")
           }
           onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-          aria-label="select all"
+          aria-label={t("selectPage")}
         />
       ),
       cell: ({ row }) => (
@@ -71,7 +73,7 @@ export function createScriptColumns({
           checked={row.getIsSelected()}
           onClick={(event) => event.stopPropagation()}
           onCheckedChange={(value) => row.toggleSelected(!!value)}
-          aria-label="select row"
+          aria-label={t("selectScript") + ": " + row.original.name}
         />
       ),
       enableSorting: false,
@@ -80,40 +82,19 @@ export function createScriptColumns({
     {
       id: "name",
       accessorKey: "name",
-      size: 360,
-      minSize: 320,
+      size: 248,
+      minSize: 196,
+      enableHiding: false,
       meta: meta({ align: "left" }),
       header: ({ column }) => <SortableHeader column={column} label={t("colName")} />,
-      cell: ({ row }) => {
+      cell: ({ row, table }) => {
         const script = row.original
-        const primaryTag = script.tags?.[0]
+        const showSummary = script.description && !table.getVisibleLeafColumns().some(column => column.id === "description")
         return (
-          <div className="flex w-full min-w-0 items-start gap-2 rounded-md px-1 py-0.5 text-left">
-            <div className="min-w-0 space-y-1">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="truncate font-medium">{script.name}</span>
-                {primaryTag && (
-                  <Badge variant="secondary" className="shrink-0 text-[10px]">
-                    {primaryTag}
-                  </Badge>
-                )}
-              </div>
-              {script.description && (
-                <p className="line-clamp-1 text-xs text-muted-foreground">
-                  {script.description}
-                </p>
-              )}
-            </div>
+          <div className="min-w-0">
+            <div title={script.name} className="truncate font-medium">{script.name}</div>
+            {showSummary && <div title={script.description} className="truncate text-xs text-muted-foreground">{script.description}</div>}
           </div>
-        )
-      },
-      filterFn: (row, id, value) => {
-        const keyword = ((value as string) || "").toLowerCase()
-        if (!keyword) return true
-        const s = row.original
-        return (
-          s.name.toLowerCase().includes(keyword) ||
-          (s.description || "").toLowerCase().includes(keyword)
         )
       },
     },
@@ -139,8 +120,8 @@ export function createScriptColumns({
       meta: meta({ align: "left" }),
       header: t("colContent"),
       cell: ({ row }) => (
-        <div className="max-w-[320px] rounded-md bg-muted px-3 py-2">
-          <pre className="line-clamp-2 whitespace-pre-wrap font-mono text-xs text-muted-foreground">
+        <div className="min-w-0">
+          <pre className="line-clamp-2 whitespace-pre-wrap break-all font-mono text-xs text-muted-foreground">
             {row.original.content}
           </pre>
         </div>
@@ -157,14 +138,14 @@ export function createScriptColumns({
       cell: ({ row }) => {
         const tags = row.original.tags || []
         return (
-          <div className="flex w-full flex-wrap gap-1">
+          <div className="flex w-full min-w-0 gap-1" title={tags.join(", ")}>
             {tags.length === 0 ? (
               <span className="text-sm text-muted-foreground">-</span>
             ) : (
               <>
                 {tags.slice(0, 2).map((tag) => (
-                  <Badge key={tag} variant="secondary" className="text-xs">
-                    {tag}
+                  <Badge key={tag} variant="secondary" className="min-w-0 shrink text-xs">
+                    <span className="truncate">{tag}</span>
                   </Badge>
                 ))}
                 {tags.length > 2 && (
@@ -177,28 +158,17 @@ export function createScriptColumns({
           </div>
         )
       },
-      filterFn: (row, id, value) => {
-        const selected = (value as string[]) || []
-        if (selected.length === 0) return true
-        const tags = (row.getValue(id) as string[]) || []
-        return selected.some((v) => tags.includes(v))
-      },
     },
     {
       id: "author",
       accessorKey: "author",
-      size: 170,
-      minSize: 140,
+      size: 128,
+      minSize: 100,
       meta: meta({ align: "left" }),
       header: ({ column }) => <SortableHeader column={column} label={t("colAuthor")} />,
       cell: ({ row }) => (
         <span className="block truncate text-sm text-muted-foreground">{row.original.author || "-"}</span>
       ),
-      filterFn: (row, id, value) => {
-        const selected = (value as string[]) || []
-        if (selected.length === 0) return true
-        return selected.includes(row.getValue(id) as string)
-      },
     },
     {
       id: "updated_at",
@@ -209,11 +179,11 @@ export function createScriptColumns({
       header: ({ column }) => <SortableHeader column={column} label={t("colUpdatedAt")} />,
       cell: ({ row }) => {
         const ts = row.original.updated_at
-        const { date, time } = formatTimestamp(ts)
+        const { date, time } = formatTimestamp(ts, locale)
         return (
-          <div className="whitespace-nowrap text-sm text-muted-foreground">
-            <div>{time}</div>
-            <div className="text-xs">{date}</div>
+          <div className="whitespace-nowrap tabular-nums text-muted-foreground">
+            <div>{date}</div>
+            <div className="text-xs">{time}</div>
           </div>
         )
       },
@@ -221,16 +191,18 @@ export function createScriptColumns({
     {
       id: "executions",
       accessorKey: "executions",
-      size: 130,
+      size: 110,
       minSize: 110,
       meta: meta({ align: "center" }),
       header: ({ column }) => <SortableHeader column={column} label={t("colExecutions")} />,
-      cell: ({ row }) => (
-        <span className="block tabular-nums">{row.original.executions || 0}</span>
-      ),
+      cell: ({ row }) => {
+        const count = row.original.executions?.toLocaleString(locale) ?? "—"
+        return <span title={count} className="block truncate tabular-nums">{count}</span>
+      },
     },
     {
       id: "actions",
+      meta: meta({ sticky: "right" }),
       size: 132,
       minSize: 120,
       header: () => t("colActions"),
@@ -246,7 +218,7 @@ export function createScriptColumns({
               aria-label={t("actionExecuteTitle")}
               onClick={(event) => {
                 event.stopPropagation()
-                onExecute(script.id)
+                onExecute(script)
               }}
             >
               <Play className="h-4 w-4" />
@@ -259,7 +231,7 @@ export function createScriptColumns({
               aria-label={t("actionEdit")}
               onClick={(event) => {
                 event.stopPropagation()
-                onEdit(script.id)
+                onEdit(script)
               }}
             >
               <Edit className="h-4 w-4" />
@@ -272,7 +244,7 @@ export function createScriptColumns({
               aria-label={t("actionDelete")}
               onClick={(event) => {
                 event.stopPropagation()
-                onDelete(script.id)
+                onDelete(script)
               }}
             >
               <Trash2 className="h-4 w-4" />

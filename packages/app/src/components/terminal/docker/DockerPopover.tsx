@@ -321,6 +321,7 @@ export function DockerPopover({ serverId, sessionId, isConnected, embedded = fal
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        aria-label={t("ariaDocker")}
         className="w-[480px] min-w-0 max-w-[calc(100vw-2rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto p-4 [overflow-wrap:anywhere]"
         align="center"
         sideOffset={8}
@@ -429,26 +430,26 @@ function DockerPopoverContent({
         <TabsList className="w-full justify-start bg-muted/50 p-0.5 h-8">
           <TabsTrigger
             value="containers"
-            className="text-xs px-3 py-1 h-7 data-[state=active]:bg-background"
+            className="text-xs px-2 py-1 h-7 data-[state=active]:bg-background"
           >
             {t('dockerTabContainers')} ({containersData?.containers.length ?? 0})
           </TabsTrigger>
           <TabsTrigger
             value="images"
-            className="text-xs px-3 py-1 h-7 data-[state=active]:bg-background"
+            className="text-xs px-2 py-1 h-7 data-[state=active]:bg-background"
           >
             {t('dockerTabImages')} ({imagesData?.images.length ?? 0})
           </TabsTrigger>
           <TabsTrigger
             value="resources"
-            className="text-xs px-3 py-1 h-7 data-[state=active]:bg-background"
+            className="text-xs px-2 py-1 h-7 data-[state=active]:bg-background"
           >
             {t('dockerTabResources')}
           </TabsTrigger>
         </TabsList>
 
         {/* 容器页签 */}
-        <TabsContent value="containers" className="mt-3 max-h-[320px] overflow-y-auto scrollbar-custom">
+        <TabsContent value="containers" className="mt-3 max-h-[min(55dvh,24rem)] overflow-y-auto overscroll-contain scrollbar-custom">
           {containersLoading && !containersData ? (
             <DockerSkeleton />
           ) : containersError && !containersData ? (
@@ -466,7 +467,7 @@ function DockerPopoverContent({
         </TabsContent>
 
         {/* 镜像页签 */}
-        <TabsContent value="images" className="mt-3 max-h-[320px] overflow-y-auto scrollbar-custom">
+        <TabsContent value="images" className="mt-3 max-h-[min(55dvh,24rem)] overflow-y-auto overscroll-contain scrollbar-custom">
           {imagesLoading && !imagesData ? (
             <DockerSkeleton />
           ) : imagesError && !imagesData ? (
@@ -482,7 +483,7 @@ function DockerPopoverContent({
         </TabsContent>
 
         {/* 资源页签 */}
-        <TabsContent value="resources" className="mt-3 max-h-[320px] overflow-y-auto scrollbar-custom">
+        <TabsContent value="resources" className="mt-3 max-h-[min(55dvh,24rem)] overflow-y-auto overscroll-contain scrollbar-custom">
           {resourcesLoading && !resourcesData ? (
             <DockerSkeleton />
           ) : resourcesError && !resourcesData ? (

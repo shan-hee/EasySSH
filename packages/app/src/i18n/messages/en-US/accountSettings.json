@@ -312,5 +312,8 @@
   "security2faEnableButton": "Enable",
   "security2faPasswordDescription": "Enter your current password to start setting up two-factor authentication.",
   "security2faContinueButton": "Continue",
-  "security2faDisableCodeLabel": "Verification or backup code"
+  "security2faDisableCodeLabel": "Verification or backup code",
+  "avatarUpload": "Upload photo",
+  "hideSecret": "Hide",
+  "showSecret": "Reveal"
 }

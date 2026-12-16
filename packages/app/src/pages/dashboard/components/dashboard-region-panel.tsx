@@ -1,82 +1,51 @@
-import { ArrowUpRight, Server, X } from "lucide-react"
+import { lazy, Suspense } from "react"
 import { useTranslation } from "react-i18next"
-import { Link } from "react-router-dom"
-
-import { FadeIn } from "@/components/motion/fade-in"
 import type { OverviewRegionCount } from "@/lib/api/dashboard"
 
-export function DashboardRegionPanel({
-  region,
-  onClose,
-}: {
-  region: OverviewRegionCount
-  onClose: () => void
+const Globe = lazy(() => import("./dashboard-globe").then(module => ({ default: module.DashboardGlobe })))
+
+export function DashboardRegionPanel({ regions, country, onSelect }: {
+  regions: OverviewRegionCount[]
+  country: string | null
+  onSelect: (code: string | null) => void
 }) {
   const { t } = useTranslation("dashboard")
-
+  const select = (code: string | null) => {
+    onSelect(code)
+    if (window.matchMedia("(max-width: 63.99rem)").matches) {
+      document.getElementById("dashboard-region-servers")?.scrollIntoView({ block: "start" })
+    }
+  }
   return (
-    <FadeIn
-      key={region.country_code}
-      offsetY={8}
-      id="dashboard-region-servers"
-      role="region"
-      aria-labelledby="dashboard-region-title"
-      className="dashboard-region-panel"
-    >
-      <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
-        <div className="min-w-0" aria-live="polite">
-          <p className="text-[0.62rem] font-semibold tracking-[0.16em] text-muted-foreground">
-            {t("orbitRegionServers")}
-          </p>
-          <h3 id="dashboard-region-title" className="mt-1.5 truncate text-base font-semibold text-foreground">
-            {region.region}
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("mapServerCount", { count: region.count })}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t("orbitCloseRegionServers")}
-          className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <X className="size-4" />
-        </button>
+    <section aria-labelledby="console-regions" className="min-w-0">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 id="console-regions" className="workspace-section-heading">{t("distribution")}</h2>
+        <span className="text-xs tabular-nums text-muted-foreground">{t("regionCount", { count: regions.length })}</span>
       </div>
-
-      <ul className="dashboard-region-server-list mt-2 divide-y divide-border">
-        {region.servers.map((server) => {
-          const host = server.host.includes(":") ? `[${server.host}]` : server.host
-          const name = server.name || `${server.username}@${host}`
-
-          return (
-            <li key={server.id}>
-              <Link
-                to={`/dashboard/terminal?serverId=${encodeURIComponent(server.id)}`}
-                aria-label={t("orbitConnectServer", { name })}
-                className="group flex w-full items-center gap-3 rounded-md py-3 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-              >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted/55 text-muted-foreground transition-colors group-hover:border-primary/30 group-hover:text-primary">
-                  <Server className="size-3.5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-medium text-foreground/80" title={name}>
-                    {name}
-                  </span>
-                  <span className="mt-0.5 block truncate text-[0.64rem] text-muted-foreground" title={`${host}:${server.port}`}>
-                    {host}:{server.port}
-                  </span>
-                </span>
-                <span className={server.connected ? "shrink-0 text-[0.66rem] text-status-connected" : "shrink-0 text-[0.66rem] text-muted-foreground"}>
-                  {t(server.connected ? "statusConnected" : "statusDisconnected")}
-                </span>
-                <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-foreground/80" />
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
-    </FadeIn>
+      <div className="console-region-content">
+        <Suspense fallback={<div aria-hidden="true" className="console-globe" />}>
+          <Globe distribution={regions} selectedCountryCode={country} onSelectCountry={select} />
+        </Suspense>
+        {regions.length === 0 ? <p className="text-center text-xs text-muted-foreground">{t("noLocatedHosts")}</p> : (
+          <ul className="max-h-56 divide-y overflow-y-auto overscroll-contain border-t scrollbar-custom">
+            {regions.map(item => (
+              <li key={item.country_code}>
+                <button
+                  type="button"
+                  className="flex min-h-10 w-full items-center gap-3 rounded-md px-2 py-1 text-left hover:bg-muted aria-pressed:bg-accent"
+                  aria-pressed={country === item.country_code}
+                  aria-controls="dashboard-region-servers"
+                  onClick={() => select(country === item.country_code ? null : item.country_code)}
+                >
+                  <span className="w-6 font-mono text-xs text-muted-foreground">{item.country_code}</span>
+                  <span className="min-w-0 flex-1 truncate" title={item.region}>{item.region || item.country_code}</span>
+                  <span className="tabular-nums">{item.count}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   )
 }

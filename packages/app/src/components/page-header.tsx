@@ -45,7 +45,7 @@ export function PageHeaderHost({ children }: React.PropsWithChildren) {
   const { t: tNav } = useTranslation("nav")
   const routeTitle = route ? (ready ? t(route.key) : tNav(route.navKey)) : ""
 
-  return <WorkspaceHeaderHost fallbackTitle={routeTitle}>{children}</WorkspaceHeaderHost>
+  return <WorkspaceHeaderHost compact={route?.path === "/dashboard/terminal"} fallbackTitle={routeTitle}>{children}</WorkspaceHeaderHost>
 }
 
 /** 共用页头布局；独立分享窗口无需路由或账户上下文。 */
@@ -54,10 +54,12 @@ export function WorkspaceHeaderHost({
   fallbackTitle = "",
   actions = <DashboardHeaderActions />,
   showSidebarTrigger = true,
+  compact = false,
 }: React.PropsWithChildren<{
   fallbackTitle?: string
   actions?: React.ReactNode
   showSidebarTrigger?: boolean
+  compact?: boolean
 }>) {
   const { t: tNav } = useTranslation("nav")
   const [titleTarget, setTitleTarget] = React.useState<HTMLDivElement | null>(null)
@@ -80,8 +82,8 @@ export function WorkspaceHeaderHost({
 
   return (
     <PageHeaderContext.Provider value={targets}>
-      <header data-slot="page-header" className="z-30 flex h-16 shrink-0 items-center gap-2 bg-transparent transition-none group-data-[ready=true]/sidebar-wrapper:transition-[height] group-data-[ready=true]/sidebar-wrapper:duration-200 group-data-[ready=true]/sidebar-wrapper:ease-in-out group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-        <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
+      <header data-slot="page-header" className={`workspace-gutters z-30 flex shrink-0 items-center justify-between gap-2 border-b bg-transparent ${compact ? "h-12" : "h-(--header-height)"}`}>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           {showSidebarTrigger && (
             <SidebarTrigger
               className="-ml-1 md:hidden"
@@ -90,13 +92,13 @@ export function WorkspaceHeaderHost({
             />
           )}
           {!hasPageTitle && fallbackTitle ? (
-            <h1 className="truncate text-sm font-semibold text-foreground md:text-base">
+            <h1 className="truncate text-base font-semibold text-foreground md:text-xl">
               {fallbackTitle}
             </h1>
           ) : null}
           <div ref={setTitleTarget} className="contents" />
         </div>
-        <div className="flex min-w-0 max-w-[72vw] items-center justify-end gap-2 px-4 md:max-w-none">
+        <div className="flex min-w-0 max-w-[68%] items-center justify-end gap-1 sm:max-w-[76%] md:gap-3">
           <div ref={setContentTarget} className="contents" />
           {actions}
         </div>
@@ -121,11 +123,11 @@ export function PageHeader({ title, titleActions, children }: PageHeaderProps) {
       {targets.title
         ? createPortal(
             <React.Suspense fallback={null}>
-              <h1 className="truncate text-sm font-semibold text-foreground md:text-base">
+              <h1 className="truncate text-base font-semibold text-foreground md:text-xl">
                 {title}
               </h1>
               {titleActions ? (
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex min-w-0 items-center gap-1">
                   {titleActions}
                 </div>
               ) : null}

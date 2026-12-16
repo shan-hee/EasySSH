@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "re
 import { MotionConfig } from "motion/react"
 import { Outlet, useLocation, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
+import { SettingsDialog } from "../components/settings-dialog"
 import SidebarProviderServer from "../components/sidebar-provider-server"
 import { AppSidebar } from "../shell/app-sidebar"
 import { AISidebarHost } from "@easyssh/app/components/ai-agent/ai-sidebar-host"
@@ -145,6 +146,7 @@ function DashboardLayoutContent() {
         <SidebarProviderServer className="h-svh overflow-hidden">
           <AISidebarHost>
             <MobileSidebarRouteCloser />
+            <SettingsDialog />
             <AppSidebar />
             <SidebarInset className="h-svh overflow-hidden">
               <PageHeaderHost>

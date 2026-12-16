@@ -1,26 +1,29 @@
-
-
 import * as React from "react"
-
 import { Loader2, Upload, X, Paintbrush } from "lucide-react"
-
 import { Button } from "@easyssh/app/components/ui/button"
 import { Input } from "@easyssh/app/components/ui/input"
 import { Label } from "@easyssh/app/components/ui/label"
-
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@easyssh/app/components/ui/select"
-
 import { useClientAuth } from "@easyssh/app/components/client-auth-provider"
 import { useSystemConfig } from "@easyssh/app/contexts/system-config-context"
-
 import { ownerApi } from "../../lib/api/owner"
-
 import { toast } from "sonner"
 import { useTranslation } from "react-i18next"
-
 import { getErrorMessage } from "@easyssh/app/lib/error-utils"
 
+const timezones = [
+  ["Asia/Shanghai", "timezoneOptionAsiaShanghai"],
+  ["Asia/Tokyo", "timezoneOptionAsiaTokyo"],
+  ["Asia/Hong_Kong", "timezoneOptionAsiaHongKong"],
+  ["America/New_York", "timezoneOptionAmericaNewYork"],
+  ["America/Los_Angeles", "timezoneOptionAmericaLosAngeles"],
+  ["Europe/London", "timezoneOptionEuropeLondon"],
+  ["Europe/Paris", "timezoneOptionEuropeParis"],
+  ["UTC", "timezoneOptionUTC"],
+] as const
+
 export function AccountProfile() {
+  const { t: common } = useTranslation("common")
   const { t: tAccount } = useTranslation("accountSettings")
   const { user, refreshUser, updatePreferences } = useClientAuth()
   const { config } = useSystemConfig()
@@ -42,10 +45,33 @@ export function AccountProfile() {
   })
   const [preferencesLoading, setPreferencesLoading] = React.useState(false)
 
-  React.useEffect(() => { if (user) { setProfileForm({ username: user.username || "", email: user.email || "" }); setAvatarFile(null); setAvatarPreview(user.avatar || ""); setPreferencesForm({ timezone: user.timezone || config?.default_timezone || "Asia/Shanghai" }) } }, [user, config?.default_timezone])
+  const [generating, setGenerating] = React.useState(false)
+  const generation = React.useRef<AbortController | null>(null)
+  const timezone = user?.timezone || config?.default_timezone || "Asia/Shanghai"
+  const resetProfile = React.useCallback(() => {
+    generation.current?.abort()
+    setGenerating(false)
+    setProfileForm({ username: user?.username ?? "", email: user?.email ?? "" })
+    setAvatarFile(null)
+    setAvatarPreview(user?.avatar ?? "")
+  }, [user?.username, user?.email, user?.avatar])
+
+  React.useEffect(() => {
+    resetProfile()
+    return () => generation.current?.abort()
+  }, [resetProfile])
+  React.useEffect(() => { setPreferencesForm({ timezone }) }, [timezone])
+  React.useEffect(() => {
+    if (!avatarFile) return
+    const preview = URL.createObjectURL(avatarFile)
+    setAvatarPreview(preview)
+    return () => URL.revokeObjectURL(preview)
+  }, [avatarFile])
+
   // 处理头像文件选择
   const handleAvatarSelect = React.useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
+    e.target.value = ""
     if (!file) return
 
     // 验证文件类型
@@ -61,13 +87,6 @@ export function AccountProfile() {
     }
 
     setAvatarFile(file)
-
-    // 生成预览
-    const reader = new FileReader()
-    reader.onloadend = () => {
-      setAvatarPreview(reader.result as string)
-    }
-    reader.readAsDataURL(file)
   }, [tAccount])
 
   // 清空头像预览（不立即保存）
@@ -77,27 +96,27 @@ export function AccountProfile() {
   }, [])
 
   // 生成 DiceBear 头像
-  const handleGenerateDiceBearAvatar = React.useCallback(() => {
-    // 使用随机种子生成不同的头像
-    const randomSeed = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15)
-    const dicebearUrl = `https://api.dicebear.com/7.x/notionists-neutral/svg?seed=${randomSeed}`
-
-    // 获取 SVG 并转换为 base64
-    fetch(dicebearUrl)
-      .then(response => response.text())
-      .then(svgText => {
-        // 将 SVG 转换为 data URL
-        const base64 = btoa(unescape(encodeURIComponent(svgText)))
-        const dataUrl = `data:image/svg+xml;base64,${base64}`
-        setAvatarPreview(dataUrl)
-        setAvatarFile(null)
-        toast.success(tAccount("avatarGenerateSuccess"))
-      })
-      .catch(error => {
-        console.error("Failed to generate avatar:", error)
-        toast.error(tAccount("avatarGenerateFailed"))
-      })
-  }, [tAccount])
+  const handleGenerateDiceBearAvatar = async () => {
+    const request = new AbortController()
+    generation.current = request
+    setGenerating(true)
+    try {
+      const seed = Math.random().toString(36).slice(2)
+      const response = await fetch(`https://api.dicebear.com/7.x/notionists-neutral/svg?seed=${seed}`, { signal: request.signal })
+      if (!response.ok) throw new Error()
+      const svg = await response.text()
+      if (request.signal.aborted) return
+      const bytes = new TextEncoder().encode(svg)
+      const base64 = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(""))
+      setAvatarPreview(`data:image/svg+xml;base64,${base64}`)
+      setAvatarFile(null)
+      toast.success(tAccount("avatarGenerateSuccess"))
+    } catch {
+      if (!request.signal.aborted) toast.error(tAccount("avatarGenerateFailed"))
+    } finally {
+      if (generation.current === request) setGenerating(false)
+    }
+  }
 
   // 压缩图片
   const compressImage = (file: File, maxWidth: number, maxHeight: number): Promise<string> => {
@@ -160,7 +179,7 @@ export function AccountProfile() {
   // 保存个人信息：资料接口整体替换，语言与时区沿用当前值
   const handleSaveProfile = React.useCallback(async () => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(profileForm.email)) {
+    if (!emailRegex.test(profileForm.email.trim())) {
       toast.error(tAccount("toastInvalidEmail"))
       return
     }
@@ -177,6 +196,7 @@ export function AccountProfile() {
       })
       await refreshUser()
       setAvatarFile(null)
+      setAvatarPreview(avatar)
       toast.success(tAccount("toastProfileSaved"))
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, tAccount("toastSaveFailed")))
@@ -187,6 +207,7 @@ export function AccountProfile() {
 
   // 保存个人偏好（时区）
   const handleSavePreferences = React.useCallback(async () => {
+    if (!updatePreferences || preferencesLoading) return
     if (!preferencesForm.timezone) {
       toast.error(tAccount("toastTimezoneRequired"))
       return
@@ -194,7 +215,7 @@ export function AccountProfile() {
 
     setPreferencesLoading(true)
     try {
-      await updatePreferences?.({ timezone: preferencesForm.timezone })
+      await updatePreferences({ timezone: preferencesForm.timezone })
       toast.success(tAccount("toastPreferencesSaved"))
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, tAccount("toastSaveFailed")))
@@ -202,179 +223,83 @@ export function AccountProfile() {
       setPreferencesLoading(false)
     }
   }, [preferencesForm, tAccount, updatePreferences])
+  const dirty = profileForm.username !== user?.username || profileForm.email !== user?.email || avatarPreview !== (user?.avatar ?? "")
+  const busy = profileLoading || preferencesLoading || generating || !user
+  const changedTimezone = preferencesForm.timezone !== timezone
 
-return (<div className="space-y-4">
-                    <div className="rounded-lg border p-4">
-                      <h4 className="font-medium mb-2">
-                        {tAccount("avatarTitle")}
-                      </h4>
-                      <p className="text-sm text-muted-foreground mb-3">
-                        {tAccount("avatarDescription")}
-                      </p>
-                      <div className="flex items-center gap-4">
-                        {/* 头像显示 - 可点击上传 */}
-                        <div
-                          className="relative h-20 w-20 rounded-full overflow-hidden border-2 border-border cursor-pointer group"
-                          onClick={() => fileInputRef.current?.click()}
-                        >
-                          {avatarPreview ? (
-                            <img
-                              src={avatarPreview}
-                              alt={tAccount("avatarPreviewAlt")}
-                              width={80}
-                              height={80}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <div className="h-full w-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white text-2xl font-semibold">
-                              {user?.username?.charAt(0)?.toUpperCase() || "U"}
-                            </div>
-                          )}
-                          {/* 悬浮时显示上传图标 */}
-                          <div className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                            <Upload className="h-6 w-6 text-white" />
-                          </div>
-                        </div>
-
-                        {/* 操作按钮 */}
-                        <div className="flex flex-col gap-2">
-                          <div className="flex gap-2">
-                            <input
-                              ref={fileInputRef}
-                              type="file"
-                              accept="image/*"
-                              onChange={handleAvatarSelect}
-                              className="hidden"
-                            />
-                            {avatarPreview && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={handleRemoveAvatar}
-                              >
-                                <X className="h-4 w-4 mr-1" />
-                                {tAccount("avatarRemove")}
-                              </Button>
-                            )}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={handleGenerateDiceBearAvatar}
-                            >
-                              <Paintbrush className="h-4 w-4 mr-1" />
-                              {tAccount("avatarGenerate")}
-                            </Button>
-                          </div>
-                          <p className="text-xs text-muted-foreground">
-                            {tAccount("avatarSupportHint")}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="rounded-lg border p-4">
-                      <h4 className="font-medium mb-2">
-                        {tAccount("basicInfoTitle")}
-                      </h4>
-                      <p className="text-sm text-muted-foreground mb-3">
-                        {tAccount("basicInfoDescription")}
-                      </p>
-                      <div className="space-y-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="username">
-                            {tAccount("usernameLabel")}
-                          </Label>
-                          <Input
-                            id="username"
-                            placeholder={tAccount("usernamePlaceholder")}
-                            value={profileForm.username}
-                            onChange={(e) => setProfileForm(prev => ({ ...prev, username: e.target.value }))}
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="email">
-                            {tAccount("emailLabel")}
-                          </Label>
-                          <Input
-                            id="email"
-                            type="email"
-                            placeholder={tAccount("emailPlaceholder")}
-                            value={profileForm.email}
-                            onChange={(e) => setProfileForm(prev => ({ ...prev, email: e.target.value }))}
-                          />
-                        </div>
-                        <Button
-                          className="mt-4"
-                          onClick={handleSaveProfile}
-                          disabled={profileLoading}
-                        >
-                          {profileLoading && (
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          )}
-                          {tAccount("saveProfileButton")}
-                        </Button>
-                      </div>
-                    </div>
-                    <div className="rounded-lg border p-4">
-                      <h4 className="font-medium mb-2">
-                        {tAccount("preferencesTitle")}
-                      </h4>
-                      <p className="text-sm text-muted-foreground mb-3">
-                        {tAccount("preferencesDescription")}
-                      </p>
-                      <div className="space-y-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="timezone">
-                            {tAccount("timezoneLabel")}
-                          </Label>
-                          <Select
-                            value={preferencesForm.timezone}
-                            onValueChange={(value) =>
-                              setPreferencesForm((prev) => ({ ...prev, timezone: value }))
-                            }
-                          >
-                            <SelectTrigger id="timezone" className="w-full">
-                              <SelectValue placeholder={tAccount("timezonePlaceholder")} />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="Asia/Shanghai">
-                                {tAccount("timezoneOptionAsiaShanghai")}
-                              </SelectItem>
-                              <SelectItem value="Asia/Tokyo">
-                                {tAccount("timezoneOptionAsiaTokyo")}
-                              </SelectItem>
-                              <SelectItem value="Asia/Hong_Kong">
-                                {tAccount("timezoneOptionAsiaHongKong")}
-                              </SelectItem>
-                              <SelectItem value="America/New_York">
-                                {tAccount("timezoneOptionAmericaNewYork")}
-                              </SelectItem>
-                              <SelectItem value="America/Los_Angeles">
-                                {tAccount("timezoneOptionAmericaLosAngeles")}
-                              </SelectItem>
-                              <SelectItem value="Europe/London">
-                                {tAccount("timezoneOptionEuropeLondon")}
-                              </SelectItem>
-                              <SelectItem value="Europe/Paris">
-                                {tAccount("timezoneOptionEuropeParis")}
-                              </SelectItem>
-                              <SelectItem value="UTC">
-                                {tAccount("timezoneOptionUTC")}
-                              </SelectItem>
-                            </SelectContent>
-                          </Select>
-
-                        </div>
-                        <Button
-                          className="mt-2"
-                          onClick={handleSavePreferences}
-                          disabled={preferencesLoading}
-                        >
-                          {preferencesLoading && (
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                          )}
-                          {tAccount("savePreferencesButton")}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>)
+  return (
+    <div className="space-y-6">
+      <form className="space-y-5" onSubmit={event => {
+        event.preventDefault()
+        if (!busy && dirty) void handleSaveProfile()
+      }}>
+        <div className="flex flex-wrap items-center gap-4">
+          <button
+            type="button"
+            disabled={busy}
+            aria-label={tAccount("avatarUpload")}
+            onClick={() => fileInputRef.current?.click()}
+            className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full border bg-muted text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {avatarPreview
+              ? <img src={avatarPreview} alt={tAccount("avatarPreviewAlt")} className="size-full object-cover" />
+              : profileForm.username.trim().slice(0, 1).toUpperCase() || "?"}
+          </button>
+          <input ref={fileInputRef} type="file" accept="image/*" onChange={handleAvatarSelect} hidden />
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => fileInputRef.current?.click()}>
+                <Upload />{tAccount("avatarUpload")}
+              </Button>
+              <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void handleGenerateDiceBearAvatar()}>
+                {generating ? <Loader2 className="animate-spin" /> : <Paintbrush />}{tAccount("avatarGenerate")}
+              </Button>
+              {avatarPreview && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={handleRemoveAvatar}>
+                <X />{tAccount("avatarRemove")}
+              </Button>}
+            </div>
+            <p className="text-xs text-muted-foreground">{tAccount("avatarSupportHint")}</p>
+          </div>
+        </div>
+        <div className="grid gap-4 @xl/account:grid-cols-2">
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor="username">{tAccount("usernameLabel")}</Label>
+            <Input id="username" required autoComplete="username" disabled={busy} value={profileForm.username}
+              placeholder={tAccount("usernamePlaceholder")} onChange={e => setProfileForm({ ...profileForm, username: e.target.value })} />
+          </div>
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor="email">{tAccount("emailLabel")}</Label>
+            <Input id="email" type="email" required autoComplete="email" disabled={busy} value={profileForm.email}
+              placeholder={tAccount("emailPlaceholder")} onChange={e => setProfileForm({ ...profileForm, email: e.target.value })} />
+          </div>
+        </div>
+        <div className="flex flex-wrap justify-end gap-2">
+          {dirty && <Button type="button" variant="ghost" disabled={busy} onClick={resetProfile}>{common("cancel")}</Button>}
+          <Button type="submit" disabled={busy || !dirty || !profileForm.username.trim()}>
+            {profileLoading && <Loader2 className="animate-spin" />}{tAccount("saveProfileButton")}
+          </Button>
+        </div>
+      </form>
+      <section className="space-y-4 border-t pt-6">
+        <h4 className="text-sm font-semibold">{tAccount("preferencesTitle")}</h4>
+        <div className="space-y-2">
+          <Label htmlFor="timezone">{tAccount("timezoneLabel")}</Label>
+          <Select value={preferencesForm.timezone} disabled={busy || !updatePreferences} onValueChange={timezone => setPreferencesForm({ timezone })}>
+            <SelectTrigger id="timezone" className="w-full"><SelectValue placeholder={tAccount("timezonePlaceholder")} /></SelectTrigger>
+            <SelectContent>
+              {!timezones.some(([zone]) => zone === timezone) && <SelectItem value={timezone}>{timezone}</SelectItem>}
+              {timezones.map(([zone, key]) => <SelectItem key={zone} value={zone}>{tAccount(key)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">{tAccount("timezoneHint")}</p>
+        </div>
+        <div className="flex flex-wrap justify-end gap-2">
+          {changedTimezone && <Button variant="ghost" disabled={busy} onClick={() => setPreferencesForm({ timezone })}>{common("cancel")}</Button>}
+          <Button disabled={busy || !changedTimezone || !updatePreferences} onClick={() => void handleSavePreferences()}>
+            {preferencesLoading && <Loader2 className="animate-spin" />}{tAccount("savePreferencesButton")}
+          </Button>
+        </div>
+      </section>
+    </div>
+  )
 }

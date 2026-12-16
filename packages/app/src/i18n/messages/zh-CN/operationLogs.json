@@ -1,6 +1,5 @@
 {
   "pageTitle": "操作日志",
-  "dashboardDescription": "集中查看连接、传输与执行任务的全过程记录。",
   "lastUpdated": "最后更新于 {time}",
   "refresh": "刷新",
   "loadFailed": "无法加载操作日志",
@@ -24,13 +23,11 @@
   "filterTypeTitle": "类型筛选",
   "filterCategoryTitle": "类别筛选",
   "filterStatusTitle": "状态筛选",
-  "filterKeywordPlaceholder": "搜索用户、服务器、IP、动作、结果...",
+  "filterKeywordPlaceholder": "搜索服务器、操作或结果",
   "filterSourcePlaceholder": "来源",
   "filterIpPlaceholder": "IP 地址",
   "filterDateRange": "日期范围",
   "filterToday": "今天",
-  "filterSelectedCount": "{count} 项已选择",
-  "filterEmpty": "未找到结果",
   "applyFilters": "查询",
   "clearServerFilters": "清除筛选",
   "filterAll": "全部",
@@ -116,5 +113,7 @@
   "columnFiles": "文件",
   "filterServerTitle": "服务器",
   "retryCount": "重试 {count} 次",
-  "filesFailed": "{count} 个失败"
+  "filesFailed": "{count} 个失败",
+  "moreFilters": "更多筛选",
+  "serverOptionsFailed": "服务器筛选项加载失败，仍可浏览日志。"
 }

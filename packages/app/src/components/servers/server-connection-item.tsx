@@ -1,17 +1,18 @@
 import type { ReactNode } from "react"
 import { Server as ServerIcon } from "lucide-react"
 import type { Server } from "@/lib/server-types"
+import { formatHostPort } from "@/lib/server-utils"
 import { cn } from "@/lib/utils"
 
 export const SERVER_GRID_CLASSNAME = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-2.5"
 
 export function getServerItemClassName(viewMode: "grid" | "list", sortable = true) {
   return cn(
-    "server-connection-item relative rounded-lg border border-border bg-card text-card-foreground outline-none transition-[background-color,border-color,box-shadow] duration-200 focus-visible:border-primary/50 focus-visible:ring-[3px] focus-visible:ring-primary/20",
+    "server-connection-item relative min-w-0 text-card-foreground outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring",
     sortable && "cursor-grab active:cursor-grabbing",
     viewMode === "grid"
-      ? "grid min-h-[72px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-3 hover:bg-accent/60 hover:border-primary/40"
-      : "grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 p-4 hover:bg-accent/60 hover:border-primary/40 sm:flex sm:items-center",
+      ? "grid min-h-[72px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border bg-card p-3 hover:bg-accent/60"
+      : "grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 px-2 py-2.5 hover:bg-accent/60 sm:flex sm:items-center sm:gap-4",
   )
 }
 
@@ -26,20 +27,20 @@ export function ServerConnectionSummary({
   return (
     <>
       {icon}
-      <div className="min-w-0 space-y-1">
-        <h3
-          className={cn("truncate text-sm font-medium", server.status === "offline" ? "text-muted-foreground" : "text-card-foreground")}
+      <span className="block min-w-0 space-y-0.5">
+        <span
+          className="block truncate text-sm font-medium"
           title={server.name || server.host}
         >
           {server.name || server.host}
-        </h3>
-        <p
-          className="truncate font-mono text-xs text-muted-foreground"
-          title={`${server.username}@${server.host}:${server.port}`}
+        </span>
+        <span
+          className="block truncate font-mono text-xs text-muted-foreground"
+          title={`${server.username}@${formatHostPort(server.host, server.port)}`}
         >
-          {server.username}@{server.host}:{server.port}
-        </p>
-      </div>
+          {server.username}@{formatHostPort(server.host, server.port)}
+        </span>
+      </span>
     </>
   )
 }

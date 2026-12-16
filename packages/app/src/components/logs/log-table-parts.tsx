@@ -1,9 +1,11 @@
 import type * as React from "react"
+import { useTranslation } from "react-i18next"
 import { ArrowDown, ArrowUp, ArrowUpDown, RotateCw } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import { InlineStatusBadge, type DashboardTone } from "./log-dashboard-widgets"
+import { formatBytesString } from "@/lib/format-utils"
+import { InlineStatusBadge } from "./log-dashboard-widgets"
 
 export interface LogSortState {
   sort_by: string
@@ -21,31 +23,39 @@ export function nextLogSort(current: LogSortState, field: string): LogSortState 
     : { sort_by: field, sort_order: "desc" }
 }
 
-export function formatLogTime(value?: string) {
-  if (!value) return "-"
+export function formatLogTime(value?: string, locale?: string) {
+  if (!value) return "—"
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })
+  if (!Number.isFinite(date.getTime())) return "—"
+  return date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
+}
+
+export function LogTimestamp({ value, inline }: { value?: string; inline?: boolean }) {
+  const { i18n } = useTranslation("common")
+  const date = value ? new Date(value) : undefined
+  if (!date || !Number.isFinite(date.getTime())) return <>—</>
+  const day = date.toLocaleDateString(i18n.language, { year: "numeric", month: "2-digit", day: "2-digit" })
+  return (
+    <time dateTime={value} title={date.toLocaleString(i18n.language)} className="whitespace-nowrap text-xs tabular-nums">
+      <span className={inline ? "mr-1" : "block text-muted-foreground"}>{day}</span>
+      {formatLogTime(value, i18n.language)}
+    </time>
+  )
 }
 
 export function formatLogDuration(milliseconds?: number) {
-  if (!milliseconds) return "-"
+  if (milliseconds == null || !Number.isFinite(milliseconds) || milliseconds < 0) return "—"
   if (milliseconds < 1000) return `${milliseconds}ms`
-  const seconds = Math.round(milliseconds / 1000)
-  if (seconds < 60) return `${seconds}s`
-  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+  const seconds = Math.floor(milliseconds / 1000)
+  if (seconds < 60) return `${(milliseconds / 1000).toFixed(1)}s`
+  const minutes = Math.floor(seconds / 60)
+  return minutes >= 60
+    ? `${Math.floor(minutes / 60)}h ${minutes % 60}m`
+    : `${minutes}m ${seconds % 60}s`
 }
 
 export function formatLogBytes(bytes: number) {
-  if (!bytes) return "0 B"
-  const units = ["B", "KB", "MB", "GB", "TB"]
-  let value = bytes
-  let unit = 0
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024
-    unit += 1
-  }
-  return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${units[unit]}`
+  return formatBytesString(bytes, 1)
 }
 
 export function downloadLogsJson(rows: unknown[], filePrefix: string) {
@@ -56,16 +66,6 @@ export function downloadLogsJson(rows: unknown[], filePrefix: string) {
   a.download = `${filePrefix}-${Date.now()}.json`
   a.click()
   URL.revokeObjectURL(url)
-}
-
-/** 日志表格的说明行：说明文字与最后更新时间，按内容自然换行。 */
-export function LogTableSummary({ description, updatedAt }: { description: string; updatedAt: string }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
-      <p className="min-w-0">{description}</p>
-      <span className="shrink-0 tabular-nums">{updatedAt}</span>
-    </div>
-  )
 }
 
 export function LogSortHeader({
@@ -87,11 +87,11 @@ export function LogSortHeader({
       type="button"
       variant="ghost"
       size="sm"
-      className="h-7 max-w-full -translate-x-2 px-2 text-xs font-medium"
+      className="-mx-1 h-7 max-w-full gap-1 px-1 text-xs font-medium"
       onClick={() => onSort(field)}
     >
       <span className="truncate">{label}</span>
-      <Icon className="ml-1.5 h-3.5 w-3.5" />
+      <Icon className="size-3.5 text-muted-foreground" />
     </Button>
   )
 }
@@ -100,7 +100,7 @@ export function LogDetailItem({ label, value }: { label: string; value: React.Re
   return (
     <div className="min-w-0">
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 break-words font-medium">{value}</div>
+      <div className="mt-1 [overflow-wrap:anywhere]">{value}</div>
     </div>
   )
 }
@@ -108,18 +108,18 @@ export function LogDetailItem({ label, value }: { label: string; value: React.Re
 /** 状态列：状态徽标，重试过的记录在右侧标出重试次数。 */
 export function LogStatusCell({
   label,
-  tone,
+  status,
   retries = 0,
   retryLabel,
 }: {
   label: string
-  tone: DashboardTone
+  status: string
   retries?: number
   retryLabel?: string
 }) {
   return (
     <div className="flex min-w-0 items-center gap-1.5">
-      <InlineStatusBadge label={label} tone={tone} />
+      <InlineStatusBadge label={label} status={status} />
       {retries > 0 ? (
         <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground tabular-nums" title={retryLabel}>
           <RotateCw className="size-3" />
@@ -154,9 +154,10 @@ export function LogProgressCell({
     <div className="flex h-5 w-full min-w-0 flex-col justify-center" title={`${progress}%`}>
       <span className="truncate text-xs leading-3.5 tabular-nums">{label}</span>
       <Progress
-        value={progress}
+        aria-label={label}
+        value={Math.max(0, Math.min(100, progress))}
         className="mt-0.5 h-1"
-        indicatorClassName={failed ? "bg-rose-500" : undefined}
+        indicatorClassName={failed ? "bg-negative" : undefined}
       />
     </div>
   )
@@ -179,7 +180,7 @@ export function LogFilesCell({
     <span className="whitespace-nowrap font-mono text-xs tabular-nums">
       {success}/{total}
       {failed > 0 ? (
-        <span className="ml-1 text-rose-600 dark:text-rose-400" title={failedLabel}>✕{failed}</span>
+        <span className="ml-1 text-negative" title={failedLabel}>✕{failed}</span>
       ) : null}
     </span>
   )

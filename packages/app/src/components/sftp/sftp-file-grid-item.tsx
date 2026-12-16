@@ -4,11 +4,12 @@ import type { FocusEvent, KeyboardEvent, MouseEvent, RefObject } from "react"
 import { useEffect, useRef } from "react"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
-import Folder from "@/components/Folder"
-import FileIcon from "@/components/File"
+import { Checkbox } from "@/components/ui/checkbox"
+import { SftpFileActionDropdown } from "./sftp-file-action-dropdown"
+import { useWorkspaceSftpTranslator } from "@/components/ssh-workspace/use-workspace-translator"
 import { SftpFileContextMenu } from "@/components/sftp/sftp-context-menu"
 import type { FileAction } from "@/components/sftp/file-action-menu"
-import { getSftpFileTypeInfo } from "@/components/sftp/sftp-file-icons"
+import { renderSftpFileListIcon } from "@/components/sftp/sftp-file-icons"
 import type { SftpFileItem } from "@/lib/sftp-file-utils"
 
 export type SftpFileGridItemFile = Pick<SftpFileItem, "name" | "type" | "size" | "modified" | "permissions">
@@ -27,6 +28,8 @@ export interface SftpFileGridItemProps {
   onFinishRename: () => void
   onCancelRename: () => void
   onRenameBlur: (event: FocusEvent<HTMLInputElement>) => void
+  onToggle: () => void
+  onAction: (action: FileAction) => void
   onSelect: (fileName: string, event: MouseEvent<HTMLDivElement>) => void
   onDoubleClick: (fileName: string, fileType: "file" | "directory") => void
   onOpenContextMenu: (fileName: string, fileType: "file" | "directory") => void
@@ -50,26 +53,29 @@ export function SftpFileGridItem({
   onCancelRename,
   onRenameBlur,
   onSelect,
+  onToggle,
+  onAction,
   onDoubleClick,
   onOpenContextMenu,
   onCloseContextMenu,
   selectedFilesCount,
   onContextAction,
 }: SftpFileGridItemProps) {
+  const t = useWorkspaceSftpTranslator()
   const dragRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (dragRef.current && !isEditing) return registerDragItem(dragRef.current, file.name)
   }, [registerDragItem, file.name, isEditing])
 
   const handleRenameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    event.stopPropagation()
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     if (event.key === "Enter") {
       onFinishRename()
     } else if (event.key === "Escape") {
       onCancelRename()
     }
   }
-
-  const fileTypeInfo = file.type === "file" ? getSftpFileTypeInfo(file.name) : null
 
   const gridItem = (
     <div
@@ -92,27 +98,26 @@ export function SftpFileGridItem({
       className={cn(
         "group relative rounded-lg p-3 cursor-pointer select-none transition-none hover:bg-table-row-hover",
         (isSelected || (isDraggedOver && file.type === "directory")) && "bg-table-row-selected hover:bg-table-row-selected",
+        isDraggedOver && "ring-2 ring-inset ring-primary",
         isDragged && "opacity-50",
       )}
       title={file.name}
     >
-      <div className="flex flex-col items-center gap-2">
-        <div className="flex items-center justify-center h-16 w-16">
-          {file.type === "directory" ? (
-            <Folder color="var(--chart-1)" size={0.6} isFocused={isSelected} />
-          ) : (
-            <FileIcon
-              color={fileTypeInfo?.color ?? "var(--muted-foreground)"}
-              size={0.6}
-              fileType={fileTypeInfo?.label ?? "FILE"}
-              isFocused={isSelected}
-            />
-          )}
+      {!isEditing && <div className="absolute inset-x-1 top-0.5 flex items-center justify-between"
+        onMouseDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>
+        <Checkbox className="ml-1 pointer-coarse:size-5" aria-label={t("toggleFile", { name: file.name })}
+          checked={isSelected} onCheckedChange={onToggle} />
+        <SftpFileActionDropdown file={file} onAction={onAction} />
+      </div>}
+      <div className="flex flex-col items-center gap-2 pt-3">
+        <div className="flex h-11 items-center justify-center [&_svg]:size-9 [&_svg]:stroke-[1.4]">
+          {renderSftpFileListIcon(file)}
         </div>
-        <div className="text-center w-full">
+        <div className="min-w-0 w-full text-center">
           {isEditing ? (
             <Input
               ref={editInputRef}
+              aria-label={t("actionRename")}
               value={editingFileName}
               onChange={(event) => onEditingFileNameChange(event.target.value)}
               onKeyDown={handleRenameKeyDown}
@@ -122,13 +127,13 @@ export function SftpFileGridItem({
               )}
             />
           ) : (
-            <div className={cn(
-              "text-xs font-medium truncate text-foreground",
-            )}>
+            <button type="button" className="block w-full truncate rounded text-center text-xs font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              onClick={event => { if (event.detail === 0 || window.matchMedia("(pointer: coarse)").matches) onDoubleClick(file.name, file.type) }}
+              onDoubleClick={event => { if (window.matchMedia("(pointer: coarse)").matches) event.stopPropagation() }}>
               {file.name}
-            </div>
+            </button>
           )}
-          <div className="text-[10px] text-muted-foreground truncate">
+          <div className="truncate text-xs tabular-nums text-muted-foreground">
             {file.type === "directory" ? folderLabel : file.size}
           </div>
         </div>

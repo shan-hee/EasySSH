@@ -1,3 +1,4 @@
+import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -17,6 +18,7 @@ import type { components } from "@/generated/openapi"
 type Script = components["schemas"]["AvailableScript"]
 export function ApprovedScripts({ serverId, compact = false }: { serverId: string; compact?: boolean }) {
   const { t } = useTranslation("sharing")
+  const { confirm, confirmDialog } = useConfirmDialog()
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState<Script | null>(null)
   const [parameters, setParameters] = useState<Record<string, string>>({})
@@ -42,13 +44,22 @@ export function ApprovedScripts({ serverId, compact = false }: { serverId: strin
       return items
     },
   })
+  const available = selected && query.data?.some(item => item.id === selected.id && item.version === selected.version)
+  const close = () => {
+    setOpen(false)
+    setSelected(null)
+    setParameters({})
+    setTask("")
+    setError("")
+  }
   return (
     <>
+      {confirmDialog}
       <Button variant={compact ? "ghost" : "outline"} size={compact ? "icon-sm" : "default"} title={t("approvedScripts")} aria-label={t("approvedScripts")} onClick={() => setOpen(true)}>
         {compact ? <ScrollText className="size-3.5" /> : t("approvedScripts")}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+      <Dialog open={open} onOpenChange={value => { if (!value && !busy) close() }}>
+        <DialogContent showCloseButton={!busy}>
           <DialogHeader>
             <DialogTitle>{t("approvedScripts")}</DialogTitle>
           </DialogHeader>
@@ -59,7 +70,7 @@ export function ApprovedScripts({ serverId, compact = false }: { serverId: strin
           )}
           <Button
             variant="ghost"
-            disabled={query.isFetching}
+            disabled={busy || query.isFetching}
             onClick={() => void query.refetch()}
           >
             {t("refresh")}
@@ -69,12 +80,14 @@ export function ApprovedScripts({ serverId, compact = false }: { serverId: strin
           ) : (
             <select
               aria-label={t("approvedScripts")}
-              className="rounded border bg-background p-2"
+              disabled={busy || query.isError}
+              className="w-full rounded-md border bg-background p-2 text-sm"
               value={selected?.id ?? ""}
               onChange={(e) => {
                 setSelected(
                   query.data?.find((s) => s.id === e.target.value) ?? null,
                 )
+                setError("")
                 setParameters({})
                 setTask("")
               }}
@@ -87,11 +100,14 @@ export function ApprovedScripts({ serverId, compact = false }: { serverId: strin
               ))}
             </select>
           )}
-          {selected && (
+          {query.isSuccess && selected && !available && <p role="alert" className="text-sm text-caution">{t("scriptChanged")}</p>}
+          {selected && available && (
             <form
               className="space-y-3"
+              inert={busy}
               onSubmit={(e) => {
                 e.preventDefault()
+                if (busy || !query.isSuccess || query.isFetching) return
                 setBusy(true)
                 setError("")
                 void (async () => {
@@ -104,6 +120,7 @@ export function ApprovedScripts({ serverId, compact = false }: { serverId: strin
                         t("parameterTooLong", { name, max: rule.max_bytes }),
                       )
                   }
+                  if (!await confirm({ title: t("execute"), description: t("confirmScript", { name: selected.name }), confirmText: t("execute") })) return
                   const result = await apiFetch<
                     components["schemas"]["ScriptAccepted"]
                   >(`/scripts/${selected.id}/execute`, {
@@ -152,7 +169,7 @@ export function ApprovedScripts({ serverId, compact = false }: { serverId: strin
                   )}
                 </label>
               ))}
-              <Button type="submit" disabled={busy}>
+              <Button type="submit" disabled={busy || !query.isSuccess || query.isFetching}>
                 {t("execute")}
               </Button>
             </form>
@@ -161,7 +178,7 @@ export function ApprovedScripts({ serverId, compact = false }: { serverId: strin
             <Button
               variant="outline"
               onClick={() => {
-                setOpen(false)
+                close()
                 openWorkspaceTask(task)
               }}
             >

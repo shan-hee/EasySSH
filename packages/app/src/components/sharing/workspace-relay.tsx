@@ -33,14 +33,15 @@ export function WorkspaceRelay({
   const targets = resources.filter(
     (r) => !r.paused && r.actions.includes("files.upload"),
   )
+  const valid = source !== target && sources.some(r => r.id === source) && targets.some(r => r.id === target)
   if (!sources.some((s) => targets.some((d) => d.id !== s.id))) return null
   return (
     <>
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
         {t("relay")}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+      <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value) }}>
+        <DialogContent showCloseButton={!busy}>
           <DialogHeader>
             <DialogTitle>{t("relay")}</DialogTitle>
           </DialogHeader>
@@ -51,9 +52,12 @@ export function WorkspaceRelay({
             </p>
           )}
           <form
-            className="space-y-3"
+            className="space-y-4"
+            inert={busy}
+            onChange={() => { setTask(""); setError("") }}
             onSubmit={(e) => {
               e.preventDefault()
+              if (busy || !valid) return
               setBusy(true)
               setError("")
               void transferJobsApi
@@ -72,7 +76,7 @@ export function WorkspaceRelay({
               {t("sourceServer")}
               <select
                 required
-                className="block w-full rounded border bg-background p-2"
+                className="mt-1 block w-full rounded-md border bg-background p-2"
                 value={source}
                 onChange={(e) => {
                   setSource(e.target.value)
@@ -91,6 +95,8 @@ export function WorkspaceRelay({
               required
               aria-label={t("sourcePath")}
               placeholder={t("sourcePath")}
+              className="font-mono text-sm"
+              autoComplete="off"
               pattern="/.*"
               value={sourcePath}
               onChange={(e) => setSourcePath(e.target.value)}
@@ -99,7 +105,7 @@ export function WorkspaceRelay({
               {t("targetServer")}
               <select
                 required
-                className="block w-full rounded border bg-background p-2"
+                className="mt-1 block w-full rounded-md border bg-background p-2"
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
               >
@@ -117,11 +123,13 @@ export function WorkspaceRelay({
               required
               aria-label={t("targetPath")}
               placeholder={t("targetPath")}
+              className="font-mono text-sm"
+              autoComplete="off"
               pattern="/.*"
               value={targetPath}
               onChange={(e) => setTargetPath(e.target.value)}
             />
-            <Button disabled={busy} type="submit">
+            <Button disabled={busy || !valid || !sourcePath || !targetPath} type="submit">
               {t("startRelay")}
             </Button>
           </form>

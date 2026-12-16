@@ -1,17 +1,10 @@
 import React from "react"
 import { createRoot } from "react-dom/client"
-import { RouterProvider } from "react-router-dom"
-import { installPlatformTransport } from "@easyssh/app/contracts/platform-transport"
-import { accessTransport, isSharePage } from "./platform/access-session"
-import { browserTransport } from "./platform/http-transport"
-import { createAppRouter } from "./router"
 import { ResourceBoundary } from "@easyssh/app/components/resource-boundary"
 import { AppLoadingScreen } from "@easyssh/app/components/app-loading"
 import "@easyssh/app/i18n"
 import "@easyssh/app/styles/vendor-styles"
 import "./styles/app.css"
-
-installPlatformTransport(isSharePage() ? accessTransport : browserTransport)
 
 const rootElement = document.getElementById("root")
 
@@ -19,13 +12,17 @@ if (!rootElement) {
   throw new Error("Root element #root was not found")
 }
 
-const router = createAppRouter()
+// Neither the owner router nor its transport is imported by the isolated specimen.
+// Production builds cannot select the preview based on a URL or query parameter.
+const Entry = import.meta.env.DEV && window.location.pathname === "/_preview/console"
+  ? React.lazy(() => import("@easyssh/app/pages/dashboard/console-preview"))
+  : React.lazy(() => import("./web-entry"))
 
 createRoot(rootElement).render(
   <React.StrictMode>
     <ResourceBoundary listenForResourceErrors>
       <React.Suspense fallback={<AppLoadingScreen />}>
-        <RouterProvider router={router} />
+        <Entry />
       </React.Suspense>
     </ResourceBoundary>
   </React.StrictMode>,

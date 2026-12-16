@@ -25,16 +25,14 @@ export function DesktopActivityLogsView({
 
   return (
     <DesktopWebViewShell locale={locale}>
-      <div className="flex min-h-0 flex-1 flex-col">
-        <DesktopPageContent className="pt-4">
-          <LogsClient
-            api={logsApi}
-            servers={serverApi}
-            desktopMode
-            overview={({ server }) => <ActivityOverview load={overview} scope="desktop" server={server} />}
-          />
-        </DesktopPageContent>
-      </div>
+      <DesktopPageContent>
+        <LogsClient
+          api={logsApi}
+          servers={serverApi}
+          desktopMode
+          overview={({ server }) => <ActivityOverview load={overview} scope="desktop" server={server} />}
+        />
+      </DesktopPageContent>
     </DesktopWebViewShell>
   )
 }

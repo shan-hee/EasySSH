@@ -84,22 +84,22 @@ export type ContainerFilter = 'all' | 'running' | 'stopped'
 
 // 状态颜色映射
 export const STATE_COLORS: Record<ContainerState, string> = {
-  running: 'bg-green-500',
-  paused: 'bg-yellow-500',
-  exited: 'bg-zinc-400',
-  created: 'bg-purple-500',
-  restarting: 'bg-blue-500',
-  dead: 'bg-red-500',
+  running: 'bg-positive',
+  paused: 'bg-caution',
+  exited: 'bg-muted-foreground',
+  created: 'bg-muted-foreground',
+  restarting: 'bg-caution',
+  dead: 'bg-negative',
 }
 
 // 状态文本颜色映射
 export const STATE_TEXT_COLORS: Record<ContainerState, string> = {
-  running: 'text-green-600 dark:text-green-400',
-  paused: 'text-yellow-600 dark:text-yellow-400',
+  running: 'text-positive',
+  paused: 'text-caution',
   exited: 'text-muted-foreground',
-  created: 'text-purple-600 dark:text-purple-400',
-  restarting: 'text-blue-600 dark:text-blue-400',
-  dead: 'text-red-600 dark:text-red-400',
+  created: 'text-muted-foreground',
+  restarting: 'text-caution',
+  dead: 'text-negative',
 }
 
 // Compose 容器信息

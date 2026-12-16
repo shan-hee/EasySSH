@@ -64,6 +64,7 @@ export function SftpFileTreePane({ source, currentPath, editorPath, showHidden, 
     onScroll={(event) => { if (visible) savedScroll.current = event.currentTarget.scrollTop }}
     onKeyDown={(event) => {
       event.stopPropagation()
+      if (event.nativeEvent.isComposing || event.keyCode === 229) return
       const node = tree.nodes[focusIndex]
       if (!node || event.altKey || event.ctrlKey || event.metaKey) return
       switch (event.key) {

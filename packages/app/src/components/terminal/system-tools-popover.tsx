@@ -135,6 +135,7 @@ export function SystemToolsPopover({ kind, serverId, sessionLabel, canExecute, o
           className="flex w-[860px] max-w-[calc(100vw-24px)] max-h-[var(--radix-popover-content-available-height)] flex-col overflow-hidden p-0"
           aria-label={t(`systemTool_${kind}`)}
           onInteractOutside={(event) => { if (confirmDialog) event.preventDefault() }}
+          onEscapeKeyDown={event => { if (event.isComposing || event.keyCode === 229) event.preventDefault() }}
           onOpenAutoFocus={(event) => { event.preventDefault(); searchRef.current?.focus() }}
           onCloseAutoFocus={(event) => {
             if (!focusTerminal.current) return
@@ -159,13 +160,13 @@ export function SystemToolsPopover({ kind, serverId, sessionLabel, canExecute, o
           </div>
           {!canExecute ? <p className="p-6 text-sm text-muted-foreground">{t("systemDisconnected")}</p>
             : query.isPending ? <PageLoading className="min-h-0 py-8" />
-            : query.isError ? <div className="space-y-2 p-4 text-sm" role="alert"><p className="text-destructive">{t("systemLoadFailed")}</p><p className="text-muted-foreground">{t(`systemRequirement_${kind}`)}</p><pre className="whitespace-pre-wrap break-all text-xs">{String(query.error.message)}</pre></div>
-            : <div className="min-h-0 max-h-[420px] overflow-auto border-t">
-              <table className="w-full text-left text-xs">
-                <thead className="sticky top-0 z-10 bg-popover"><tr>{columns.map((column) => <th key={column} className="whitespace-nowrap border-b px-3 py-2 font-medium">{t(`systemColumn_${column}`)}</th>)}<th className="border-b px-3 py-2">{t("systemActions")}</th></tr></thead>
+            : query.isError ? <div className="min-h-0 space-y-2 overflow-auto p-4 text-sm" role="alert"><p className="text-destructive">{t("systemLoadFailed")}</p><p className="text-muted-foreground">{t(`systemRequirement_${kind}`)}</p><pre className="whitespace-pre-wrap break-all text-xs">{String(query.error.message)}</pre></div>
+            : <div tabIndex={0} className="min-h-0 max-h-[420px] overflow-auto overscroll-contain border-t">
+              <table aria-label={t(`systemTool_${kind}`)} className="w-full text-left text-[13px] tabular-nums">
+                <thead className="sticky top-0 z-10 bg-popover"><tr>{columns.map((column) => <th key={column} className="whitespace-nowrap border-b px-3 py-2 font-medium">{t(`systemColumn_${column}`)}</th>)}<th className="sticky right-0 border-b bg-popover px-3 py-2 font-medium">{t("systemActions")}</th></tr></thead>
                 <tbody>{filtered.map((row, index) => <tr key={kind === "processes" ? row.pid : kind === "services" ? row.name : index} className="border-b border-border/40 hover:bg-accent/50">
                   {columns.map((column) => <td key={column} className="max-w-[360px] truncate whitespace-nowrap px-3 py-2 font-mono" title={row[column]}>{row[column] || "—"}</td>)}
-                  <td className="px-2 py-1">{kind === "ports" ? (
+                  <td className="sticky right-0 bg-popover px-2 py-1">{kind === "ports" ? (
                     <PortProcessAction row={row} disabled={!canExecute} onTerminate={(pid) => void runAction(row, "terminate", pid)} />
                   ) : <div className="flex items-center gap-1">
                     {(kind === "processes" ? ["terminate"] as const : ["start", "stop", "restart"] as const).map((action) => {
@@ -178,7 +179,7 @@ export function SystemToolsPopover({ kind, serverId, sessionLabel, canExecute, o
               {filtered.length === 0 && <p className="p-8 text-center text-sm text-muted-foreground">{t("systemEmpty")}</p>}
             </div>}
           <div className="shrink-0 space-y-1 border-t px-3 py-2 text-xs text-muted-foreground">
-            <p className="truncate" title={sessionLabel}>{t("scriptLibraryTarget", { name: sessionLabel })}</p>
+            <p className="line-clamp-2 break-all" title={sessionLabel}>{t("scriptLibraryTarget", { name: sessionLabel })}</p>
             <p>{t(kind === "ports" ? "systemPortsHint" : "systemRefreshHint")}</p>
             {query.data?.truncated && <p>{t("systemTruncated")}</p>}
           </div>

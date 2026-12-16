@@ -34,13 +34,14 @@ export function SyncDataPicker({ candidates, spaceID, sessionsEnabled, disabled,
     `${item.name} ${item.account_name} ${item.server_url}`.toLowerCase().includes(query.trim().toLowerCase()),
   )
   const scopeDisabled = kind === "ai_session" && !sessionsEnabled
-  const selectedKeys = scopeDisabled ? [] : items.filter((item) => selected.includes(item.key)).map((item) => item.key)
+  const selection = new Set(selected)
+  const selectedKeys = scopeDisabled ? [] : items.filter(item => selection.has(item.key)).map(item => item.key)
   const allSelected = items.length > 0 && selectedKeys.length === items.length
   const inSpace = candidates.filter((item) => item.space_id === spaceID).length
 
   return (
     <SettingsSection title={t("syncEnrollTitle")} description={t("syncEnrollHint")}
-      className="rounded-xl border border-border bg-card/40 p-5"
+      className="border-b pb-6"
       actions={<span className="text-xs text-muted-foreground">{t("syncEnrolledCount", { count: inSpace })}</span>}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1" role="group" aria-label={t("syncDataType")}>
@@ -78,7 +79,7 @@ export function SyncDataPicker({ candidates, spaceID, sessionsEnabled, disabled,
             {t("syncSelectVisible", { count: items.length })}
           </Label>
         )}
-        <div className="max-h-72 divide-y overflow-y-auto">
+        <div className="scrollbar-custom max-h-72 divide-y overflow-y-auto">
           {items.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">
               {query ? t("syncNoMatch") : view === "enrolled" ? t("syncNoEnrolled") : t("syncNoLocalRecords")}
@@ -86,7 +87,7 @@ export function SyncDataPicker({ candidates, spaceID, sessionsEnabled, disabled,
           ) : items.map((item) => (
             <div key={item.key} className="flex items-start gap-3 px-4 py-3">
               {view === "available" ? (
-                <Checkbox id={`sync-data-${item.key}`} className="mt-0.5" checked={selectedKeys.includes(item.key)}
+                <Checkbox id={`sync-data-${item.key}`} className="mt-0.5" checked={!scopeDisabled && selection.has(item.key)}
                   disabled={disabled || scopeDisabled}
                   onCheckedChange={(checked) => setSelected((current) => checked === true
                     ? [...current, item.key] : current.filter((key) => key !== item.key))} />
@@ -104,7 +105,7 @@ export function SyncDataPicker({ candidates, spaceID, sessionsEnabled, disabled,
           ))}
         </div>
       </div>
-      {view === "available" && (
+      {view === "available" && selectedKeys.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">{t(paused ? "syncEnrollPausedHint" : "syncEnrollScheduleHint")}</p>
           <Button disabled={disabled || selectedKeys.length === 0} onClick={() => {

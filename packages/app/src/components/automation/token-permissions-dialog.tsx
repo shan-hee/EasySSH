@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { useActionLabel } from "./token-permission-fields"
 import type { AccessToken } from "@/lib/api/automation"
+import { formatHostPort } from "@/lib/server-utils"
 import { grantsApi, reviewGrantTarget, type AccessResource } from "@/lib/api/grants"
 import { getErrorMessage } from "@/lib/error-utils"
 import { queryKeys } from "@/lib/query-keys"
@@ -80,7 +81,7 @@ function TokenPermissions({ token, onEdit }: { token: AccessToken; onEdit?: () =
     <>
       <DialogHeader className="shrink-0 border-b px-6 py-4 pr-12">
         <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <span className="mt-0.5 shrink-0 text-muted-foreground">
             <Shield className="size-4" />
           </span>
           <div className="min-w-0 flex-1 text-left">
@@ -88,7 +89,7 @@ function TokenPermissions({ token, onEdit }: { token: AccessToken; onEdit?: () =
               <DialogTitle className="truncate text-base">{token.name}</DialogTitle>
               <span
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium",
                   token.active
                     ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
                     : "border-border bg-muted text-muted-foreground",
@@ -107,14 +108,16 @@ function TokenPermissions({ token, onEdit }: { token: AccessToken; onEdit?: () =
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-4">
         {detail.isPending && <PageLoading className="min-h-0 py-10" />}
-        {detail.isError && <p role="alert" className="text-sm text-destructive">{t("loadFailed")}</p>}
+        {detail.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-negative">
+          {t("loadFailed")}<Button variant="outline" size="sm" disabled={detail.isFetching} onClick={() => void detail.refetch()}>{t("retry")}</Button>
+        </div>}
         {grant?.resources.map((resource) => {
           const scripts = grant.scripts.filter((script) => script.server_id === resource.id).length
           return (
             <div
               key={resource.id}
               className={cn(
-                "space-y-2.5 rounded-xl border bg-muted/20 p-3.5 text-sm",
+                "space-y-2.5 border-b py-3 text-sm",
                 resource.paused && "border-amber-500/35 bg-amber-500/[0.05]",
               )}
             >
@@ -125,8 +128,8 @@ function TokenPermissions({ token, onEdit }: { token: AccessToken; onEdit?: () =
                   </span>
                   <div className="min-w-0">
                     <p className="truncate font-medium text-foreground">{resource.name}</p>
-                    <p className="truncate font-mono text-[11px] text-muted-foreground">
-                      {resource.username}@{resource.host}:{resource.port}
+                    <p className="truncate font-mono text-xs text-muted-foreground">
+                      {resource.username}@{formatHostPort(resource.host, resource.port)}
                     </p>
                   </div>
                 </div>

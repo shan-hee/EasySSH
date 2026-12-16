@@ -7,6 +7,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
+import { formatHostPort } from "@/lib/server-utils"
 import type { Server } from "@/lib/server-types"
 
 /**
@@ -79,7 +80,7 @@ export function ServerScopePicker({ servers, value, loading = false, disabled = 
                 <Mark state={selected.has(server.id) ? "all" : "none"} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{server.name || server.host}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{server.username}@{server.host}:{server.port}{server.group ? ` · ${server.group}` : ""}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{server.username}@{formatHostPort(server.host, server.port)}{server.group ? ` · ${server.group}` : ""}</span>
                 </span>
               </CommandItem>)}
             </CommandGroup>

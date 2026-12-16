@@ -6,7 +6,7 @@ import { ComposerTriggerPopover, TriggerHighlight } from "@/components/assistant
 import { Kbd } from "@/components/ui/kbd"
 import type { Server as ManagedServer } from "@/lib/api"
 import type { AgentServerReference } from "@/lib/ai-agent-types"
-import { getServerDisplayName } from "@/lib/server-utils"
+import { formatHostPort, getServerDisplayName } from "@/lib/server-utils"
 import { cn } from "@/lib/utils"
 import {
   matchServerMentionTrigger,
@@ -40,7 +40,7 @@ export function ServerReferencePicker({ servers, references, onChange, loading =
         id: server.id,
         type: "server",
         label: getServerDisplayName(server),
-        description: `${server.username}@${server.host}:${server.port}`,
+        description: `${server.username}@${formatHostPort(server.host, server.port)}`,
         metadata: {
           ...(section ? { section: sectionLabel(section) } : {}),
           // 分组标题已经说明分组时，条目不再重复显示。

@@ -24,7 +24,7 @@ export function KeyboardShortcutInput({
   const { t: tTerminalSettings } = useTranslation("terminalSettings")
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!isFocused) return
+    if (!isFocused || e.nativeEvent.isComposing || e.keyCode === 229) return
 
     if (e.key === "Tab" || e.key === "Escape") return
     e.preventDefault()

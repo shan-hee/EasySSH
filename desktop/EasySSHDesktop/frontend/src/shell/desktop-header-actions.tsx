@@ -62,7 +62,7 @@ export function DesktopHeaderActions({
           <DropdownMenuLabel>{t("languageTitle")}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {localeOptions.map((option) => (
-            <DropdownMenuItem key={option.value} onSelect={() => onLocaleChange(option.value)}>
+            <DropdownMenuItem key={option.value} role="menuitemradio" aria-checked={locale === option.value} onSelect={() => onLocaleChange(option.value)}>
               <span className="flex-1">{t(option.labelKey)}</span>
               {locale === option.value ? <Check className="size-4" /> : null}
             </DropdownMenuItem>

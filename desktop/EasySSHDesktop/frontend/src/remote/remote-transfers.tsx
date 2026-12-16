@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { ChevronLeft, ChevronRight, ListChecks, RefreshCw, X } from "lucide-react"
 import { Button } from "@easyssh/app/components/ui/button"
@@ -54,28 +54,47 @@ export function useRemoteTransfers() {
   // 同名文件夹已存在、等待确认合并的上传；本机选择在确认或取消前保持有效。
   const pendingMerge = useRef<{ connection: string; selection: string; target: string } | null>(null)
   const [mergeName, setMergeName] = useState<string | null>(null)
+  const pageRef = useRef(page)
+  const request = useRef(0)
+  const [loading, setLoading] = useState(true)
+  const [listError, setListError] = useState("")
   const refresh = useCallback(async () => {
-    const result = await Remote.ListFileTransfers(
-      new DesktopRemoteTransferListInput({ page, page_size: PAGE_SIZE }),
-    )
-    setItems(result.items)
-    setTotal(result.total)
-    setError("")
-  }, [page])
-  useEffect(() => {
-    void refresh().catch((e) => setError(String(e)))
-  }, [refresh])
+    const current = ++request.current
+    try {
+      const page = pageRef.current
+      const result = await Remote.ListFileTransfers(
+        new DesktopRemoteTransferListInput({ page, page_size: PAGE_SIZE }),
+      )
+      if (current !== request.current) return
+      const last = Math.max(1, Math.ceil(result.total / PAGE_SIZE))
+      setTotal(result.total)
+      setListError("")
+      if (last < page) setPage(last)
+      else setItems(result.items)
+    } catch (error) {
+      if (current === request.current) setListError(String(error))
+    } finally {
+      if (current === request.current) setLoading(false)
+    }
+  }, [])
+  // Keep workspace adapters stable when the transfer inspector changes page.
+  useLayoutEffect(() => {
+    pageRef.current = page
+    setItems([])
+    setLoading(true)
+    void refresh()
+    return () => { request.current++ }
+  }, [page, refresh])
   // 进行中时持续刷新，面板关闭时角标也保持准确。
   useEffect(() => {
-    if (!items.some((item) => active(item.status))) return
-    const timer = setTimeout(() => {
-      void refresh().catch((e) => setError(String(e)))
-    }, 1500)
+    if (listError || !items.some((item) => active(item.status))) return
+    const timer = setTimeout(() => { void refresh() }, 1500)
     return () => clearTimeout(timer)
-  }, [items, refresh])
+  }, [listError, items, refresh])
   const act = useCallback(
     async (fn: () => Promise<void>) => {
       setBusy(true)
+      setError("")
       try {
         await fn()
         setOpen(true)
@@ -213,14 +232,22 @@ export function useRemoteTransfers() {
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        if (next) void refresh().catch((e) => setError(String(e)))
+        setError("")
+        if (next) void refresh()
       }}
-      notice={error && <p role="alert" className="border-b px-3 py-2 text-xs text-destructive">{error}</p>}
-      empty={t("nativeTransfersEmpty")}
+      notice={(error || listError) && (
+        <div role="alert" className="flex items-center gap-2 border-b px-3 py-2 text-xs text-negative">
+          <span className="min-w-0 flex-1 break-all">{error || listError}</span>
+          <TransferRowAction label={t("refresh")} disabled={busy || loading} onClick={() => { setError(""); void refresh() }}>
+            <RefreshCw className="size-3.5" />
+          </TransferRowAction>
+        </div>
+      )}
+      empty={loading ? t("common:loading") : listError ? "" : t("nativeTransfersEmpty")}
       items={items.map((item) => {
         const running = active(item.status)
         const known = item.total > 0
-        const progress = known ? Math.min(100, Math.round((item.transferred / item.total) * 100)) : 0
+        const progress = known ? Math.max(0, Math.min(100, Math.round((item.transferred / item.total) * 100))) : 0
         return (
           <TransferListRow
             key={item.id}
@@ -277,10 +304,10 @@ export function useRemoteTransfers() {
       footer={pages > 1 && (
         <div className="flex items-center justify-end gap-1 border-t px-1.5 py-1 text-xs text-muted-foreground">
           <span className="mr-1 tabular-nums">{page} / {pages}</span>
-          <TransferRowAction label={t("previous")} disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
+          <TransferRowAction label={t("previous")} disabled={loading || page === 1} onClick={() => setPage((p) => p - 1)}>
             <ChevronLeft className="size-3.5" />
           </TransferRowAction>
-          <TransferRowAction label={t("next")} disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
+          <TransferRowAction label={t("next")} disabled={loading || page >= pages} onClick={() => setPage((p) => p + 1)}>
             <ChevronRight className="size-3.5" />
           </TransferRowAction>
         </div>

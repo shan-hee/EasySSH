@@ -320,5 +320,21 @@
   "rdpIgnoreCertificate": "Allow an unverified RDP certificate (confirmed trusted targets only)",
   "rdpDomain": "Domain (optional)",
   "monitorConnectionFailed": "Monitoring connection failed, retrying",
-  "monitorConnectionInterrupted": "Monitoring connection interrupted. Check the network or sharing permissions."
+  "monitorConnectionInterrupted": "Monitoring connection interrupted. Check the network or sharing permissions.",
+  "tabPinned": "Pinned",
+  "pinTab": "Pin tab",
+  "unpinTab": "Unpin tab",
+  "sessionConnected": "Connected",
+  "sessionConnecting": "Connecting",
+  "sessionDisconnected": "Disconnected",
+  "splitWorkspaceTab": "Split workspace",
+  "dockerTailCount": "{lines} lines",
+  "desktopSaved": "Remote desktop settings saved for {name}.",
+  "desktopSwitch": "Change server",
+  "desktopDiscard": "Unsaved remote desktop settings will be lost.",
+  "desktopSaveTitle": "Change settings for {name}?",
+  "desktopConnectFailed": "Could not open a session. Check the target and your access.",
+  "dockerRemoveConfirm": "Remove container “{name}”? Any data not stored outside it will be lost.",
+  "dockerPauseConfirm": "Services on “{name}” will temporarily be unavailable.",
+  "dockerLogsStale": "Could not refresh logs. Showing the previous result. Try refreshing again."
 }

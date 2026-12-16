@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 // Official StreamingText presentation; Streamdown supplies real incremental Markdown spans.
 export const streamingTextAnimation = {
   animation: "aui-stream-word",
-  duration: 500,
+  duration: 150,
   sep: "word" as const
 }
 

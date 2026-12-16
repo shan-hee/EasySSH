@@ -44,6 +44,7 @@ export default function TaskCenterPage() {
     setDefinitionName(undefined)
     const next = new URLSearchParams(searchParams)
     next.delete("definition")
+    next.delete("run")
     setSearchParams(next, { replace: true })
   }, [searchParams, setSearchParams])
 
@@ -51,6 +52,7 @@ export default function TaskCenterPage() {
     setDefinitionName(task.task_name)
     const next = new URLSearchParams(searchParams)
     next.delete("tab")
+    next.delete("run")
     next.set("definition", task.id)
     setSearchParams(next, { replace: true })
   }, [searchParams, setSearchParams])

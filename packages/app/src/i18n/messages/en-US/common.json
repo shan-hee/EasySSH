@@ -44,5 +44,12 @@
     "selected": "Selected servers",
     "remove": "Remove {name}",
     "tooMany": "Select at most {count} servers. This selection was not applied."
-  }
+  },
+  "close": "Close",
+  "clearSearch": "Clear search",
+  "selectPage": "Page {page}",
+  "loadingFailed": "Could not load. Please retry.",
+  "sidebarTitle": "Navigation",
+  "toggleSidebar": "Toggle sidebar",
+  "filterChecked": "{name}, selected"
 }

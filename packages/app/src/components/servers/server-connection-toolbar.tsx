@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { LayoutGrid, List, Search } from "lucide-react"
+import { LayoutGrid, List, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -25,20 +25,22 @@ export function ServerConnectionToolbar({
 }) {
   const { t } = useTranslation("servers")
   return (
-    <div className="shrink-0 space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-md sm:flex-1">
+    <div className="max-h-[50%] min-h-0 shrink-0 space-y-3 overflow-auto px-0.5 py-1">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="relative min-w-0 grow basis-64 sm:max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label={t("searchPlaceholder")}
             placeholder={t("searchPlaceholder")}
-            className="bg-card border-border pl-10 text-foreground placeholder:text-muted-foreground"
+            className="bg-card px-9 text-foreground"
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
             disabled={disabled}
           />
+          {search && <Button disabled={disabled} type="button" variant="ghost" size="icon-sm" className="absolute top-1/2 right-0.5 -translate-y-1/2"
+            aria-label={t("clearSearch")} onClick={() => onSearchChange("")}><X /></Button>}
         </div>
-        <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           <div className="flex items-center rounded-md border bg-card p-0.5">
             {(["grid", "list"] as const).map((mode) => (
               <Tooltip key={mode}>
@@ -47,7 +49,8 @@ export function ServerConnectionToolbar({
                     type="button"
                     variant={viewMode === mode ? "secondary" : "ghost"}
                     size="icon-sm"
-                    className="h-8 w-8"
+                    className="size-7"
+                    disabled={disabled}
                     onClick={() => onViewModeChange(mode)}
                     aria-label={t(mode === "grid" ? "viewGridTooltip" : "viewListTooltip")}
                     aria-pressed={viewMode === mode}
@@ -62,20 +65,21 @@ export function ServerConnectionToolbar({
           {actions}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2 py-1">
+      <div className="flex items-center gap-1 overflow-x-auto scrollbar-custom">
         {[["all", t("tabAll"), total] as const, ...groups].map(([id, label, count]) => (
           <Button
             key={id}
             type="button"
-            variant={activeGroup === id ? "default" : "outline"}
+            variant={activeGroup === id ? "secondary" : "ghost"}
             data-server-group-selected={activeGroup === id}
             aria-pressed={activeGroup === id}
             size="sm"
-            className="h-8"
+            className="h-8 max-w-56 shrink-0"
+            title={label}
             onClick={() => onGroupChange?.(id)}
             disabled={disabled}
           >
-            {label} ({count})
+            <span className="truncate">{label}</span><span className="text-xs tabular-nums text-muted-foreground">{count}</span>
           </Button>
         ))}
       </div>

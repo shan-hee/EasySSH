@@ -27,19 +27,19 @@ export function AgentCommandCard({ task, part, disabled }: { task: TaskView; par
     <Collapsible
       data-slot="agent-command"
       data-status={task.status}
-      open={open}
+      open={waiting || open}
       onOpenChange={onOpenChange}
-      className={cn("my-1 w-full min-w-0 overflow-hidden rounded-xl border bg-background", waiting && "border-status-warning/60")}
+      className={cn("my-1 w-full min-w-0 overflow-hidden rounded-lg border bg-background", waiting && "border-caution/60")}
     >
-      <CollapsibleTrigger className="group/command flex w-full min-w-0 items-center gap-2.5 px-3 py-2 text-start transition-colors hover:bg-accent/50 focus-visible:outline-ring">
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+      <CollapsibleTrigger disabled={waiting} className="group/command flex w-full min-w-0 items-center gap-2.5 px-3 py-2 text-start transition-colors hover:bg-accent/50 focus-visible:outline-ring">
+        <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
           <SquareTerminal className="size-3.5" />
         </span>
         <code title={command} className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">{command}</code>
         {server && <span title={server} className="hidden max-w-36 shrink-0 truncate text-xs text-muted-foreground @min-[28rem]:inline">{server}</span>}
         {duration !== undefined && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatToolDuration(duration)}</span>}
         <TaskStatusBadge task={task} />
-        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/command:rotate-90 motion-reduce:transition-none" />
+        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/command:rotate-90 group-disabled/command:invisible motion-reduce:transition-none" />
       </CollapsibleTrigger>
       <CollapsibleContent className="overflow-hidden data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up motion-reduce:animate-none">
         <div className="flex items-start gap-2 border-t px-3 py-2">
@@ -49,8 +49,8 @@ export function AgentCommandCard({ task, part, disabled }: { task: TaskView; par
         {!waiting && <CommandOutput task={task} className="border-t" viewportClassName="max-h-72" />}
         {result.note && <p role="alert" className="break-words border-t px-3 py-2 text-xs text-destructive">{result.note}</p>}
         {waiting ? (
-          <div className="space-y-2 border-t bg-status-warning/5 px-3 py-2.5">
-            <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+          <div className="space-y-2 border-t bg-caution/5 px-3 py-3 [overflow-wrap:anywhere]">
+            <p role="status" className="flex items-start gap-1.5 text-sm font-medium text-caution">
               <TriangleAlert className="mt-px size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>{server ? t("commandApprovalTarget", { server }) : t("commandApprovalHint")}</span>
             </p>

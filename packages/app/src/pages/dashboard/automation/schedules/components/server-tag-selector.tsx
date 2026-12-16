@@ -111,7 +111,7 @@ export function ServerTagSelector({
               <Badge
                 key={id}
                 variant={server ? (server.status === "online" ? "secondary" : "outline") : "destructive"}
-                className="pl-2 pr-1 py-1 text-xs gap-1 cursor-pointer hover:bg-secondary/80"
+                className="max-w-full gap-1 py-1 pr-1 pl-2 text-xs"
               >
                 <span className="max-w-[160px] truncate">
                   {server
@@ -120,8 +120,9 @@ export function ServerTagSelector({
                 </span>
                 <button
                   type="button"
+                  aria-label={t("removeTarget") + ": " + (server?.name || server?.host || id)}
                   onClick={() => handleRemove(id)}
-                  className="ml-1 rounded-full hover:bg-background/50 p-0.5"
+                  className="grid size-6 shrink-0 place-items-center rounded hover:bg-background/50"
                 >
                   <X className="h-3 w-3" />
                 </button>

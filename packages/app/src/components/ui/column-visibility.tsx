@@ -30,13 +30,13 @@ export function ColumnVisibility({ columns }: ColumnVisibilityProps) {
           {tCommon("tableColumns")}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-[150px]">
+      <DropdownMenuContent align="end" className="min-w-44">
         <DropdownMenuLabel>{tCommon("tableColumnsLabel")}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {columns.map((column) => (
           <DropdownMenuCheckboxItem
             key={column.id}
-            className="capitalize cursor-pointer"
+            onSelect={(event) => event.preventDefault()}
             checked={column.visible}
             onCheckedChange={column.onToggle}
           >

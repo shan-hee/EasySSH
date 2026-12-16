@@ -30,7 +30,7 @@
   "proxyClearCredentialsLabel": "Clear saved credentials",
   "proxyScopeDescription": "Applies to AI, updates and data sync. SSH / SFTP are unaffected. Loopback addresses always connect directly. Saved changes apply to new requests; ongoing requests keep their current connection.",
   "proxyLoadingLabel": "Loading proxy settings…",
-  "proxyLoadFailedMessage": "Could not load proxy settings. Close this dialog and try again.",
+  "proxyLoadFailedMessage": "Could not load the proxy settings.",
   "proxySaveFailedMessage": "Could not save proxy settings. Check the proxy configuration, system credential store and data directory permissions, then try again.",
   "proxySavedMessage": "Network proxy settings saved",
   "proxyCancelLabel": "Cancel",

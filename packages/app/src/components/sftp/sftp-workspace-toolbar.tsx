@@ -7,8 +7,9 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react"
-import { ChevronLeft, ChevronRight, Clipboard, CornerDownRight, FolderInput, Home, LoaderCircle, Maximize2, Minimize2, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Clipboard, CornerDownRight, FolderInput, Home, LoaderCircle, Maximize2, Minimize2, MoreHorizontal, Pencil, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 import { TransferTaskPanel } from "@/components/sftp/transfer-task-panel"
@@ -99,6 +100,7 @@ export function SftpWorkspaceToolbar({
     }
 
     updateOverflowState()
+    pathElement.scrollLeft = pathElement.scrollWidth
     const resizeObserver = new ResizeObserver(updateOverflowState)
     resizeObserver.observe(pathElement)
 
@@ -215,34 +217,46 @@ export function SftpWorkspaceToolbar({
     }
   }
 
+  const editPath = () => {
+    onPathInputValueChange(failedPath ?? displayPath)
+    onEditingPathChange(true)
+  }
+  const pathActions = terminalPathActions && [
+    { label: tSftp("terminalCopyPath"), Icon: Clipboard, action: terminalPathActions.onCopy },
+    { label: tSftp("terminalInsertPath"), Icon: CornerDownRight, action: terminalPathActions.onInsert },
+    { label: tSftp("terminalChangeDirectory"), Icon: FolderInput, action: terminalPathActions.onEnter },
+  ]
+
   return (
-    <div data-sftp-toolbar="workspace" className="border-b text-sm flex items-center justify-between px-3 py-1.5">
-      <div className="flex items-center gap-2 flex-1 min-w-0">
+    <div data-sftp-toolbar="workspace" className="@container/path flex shrink-0 items-center justify-between gap-1 overflow-x-auto border-b px-2 py-1.5 text-sm scrollbar-custom">
+      <div className="flex min-w-52 flex-1 items-center gap-1">
         {leadingAction}
         <div className="flex items-center gap-1 shrink-0">
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 rounded-md transition-all duration-200 text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40"
+            className="h-7 w-7 rounded-md transition-colors text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40"
             onClick={navigateBack}
             disabled={!canNavigateBack || !onNavigateBack}
             title={tSftp("historyBackTooltip")}
+            aria-label={tSftp("historyBackTooltip")}
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </Button>
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 rounded-md transition-all duration-200 text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40"
+            className="h-7 w-7 rounded-md transition-colors text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40"
             onClick={navigateForward}
             disabled={!canNavigateForward || !onNavigateForward}
             title={tSftp("historyForwardTooltip")}
+            aria-label={tSftp("historyForwardTooltip")}
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </Button>
         </div>
 
-        <div className="flex items-center gap-2 flex-1 min-w-0">
+        <div className="flex min-w-28 flex-1 items-center gap-1">
           <div className="relative flex-1 min-w-0">
             {pendingPath && (
               <span className="pointer-events-none absolute right-2 top-1/2 z-10 -translate-y-1/2" role="status" aria-label={tSftp("openingPath", { path: pendingPath })}>
@@ -256,9 +270,10 @@ export function SftpWorkspaceToolbar({
                   className={cn(
                     "absolute left-2 top-1/2 -translate-y-1/2 z-10 p-0.5 rounded-md",
                     "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                    "transition-all duration-200",
+                    "transition-colors",
                   )}
                   title={tSftp("pathRootTooltip")}
+                  aria-label={tSftp("pathRootTooltip")}
                 >
                   <Home className="h-3.5 w-3.5" />
                 </button>
@@ -268,9 +283,10 @@ export function SftpWorkspaceToolbar({
                   onChange={(event) => onPathInputValueChange(event.target.value)}
                   aria-label={tSftp("pathInputPlaceholder")}
                   aria-busy={!!pendingPath}
+                  autoComplete="off" autoCapitalize="none" spellCheck={false}
                   onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing || event.keyCode === 229) return
                     if (event.key === "Enter") {
-                      if (event.nativeEvent.isComposing) return
                       event.preventDefault()
                       event.stopPropagation()
                       finishPathEdit(event.currentTarget.value)
@@ -308,10 +324,7 @@ export function SftpWorkspaceToolbar({
                   event.preventDefault()
                   event.stopPropagation()
                 }}
-                onClick={() => {
-                  onPathInputValueChange(failedPath ?? displayPath)
-                  onEditingPathChange(true)
-                }}
+                onClick={editPath}
                 className={cn(
                   "flex h-7 items-center gap-0.5 overflow-x-auto overflow-y-hidden rounded-md border-0 bg-muted py-0.5 pl-7 pr-7",
                   "scrollbar-none font-mono text-xs leading-4 select-none",
@@ -319,7 +332,7 @@ export function SftpWorkspaceToolbar({
                   isDraggingPath && "cursor-grabbing",
                   "hover:bg-accent transition-colors",
                 )}
-                title={tSftp("pathClickToEdit")}
+                title={`${displayPath} · ${tSftp("pathClickToEdit")}`}
               >
                 <button
                   onClick={(event) => {
@@ -329,9 +342,10 @@ export function SftpWorkspaceToolbar({
                   className={cn(
                     "absolute left-2 top-1/2 -translate-y-1/2 p-0.5 rounded-md",
                     "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                    "transition-all duration-200",
+                    "transition-colors",
                   )}
                   title={tSftp("pathRootTooltip")}
+                  aria-label={tSftp("pathRootTooltip")}
                 >
                   <Home className="h-3.5 w-3.5" />
                 </button>
@@ -340,7 +354,8 @@ export function SftpWorkspaceToolbar({
                     event.stopPropagation()
                     navigateHome()
                   }}
-                  className="shrink-0 whitespace-nowrap rounded-md px-1 py-0.5 leading-4 text-muted-foreground transition-all duration-200 hover:bg-accent hover:text-accent-foreground"
+                  aria-label={tSftp("pathRootTooltip")}
+                  className="shrink-0 whitespace-nowrap rounded-md px-1 py-0.5 leading-4 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
                 >
                   /
                 </button>
@@ -350,8 +365,11 @@ export function SftpWorkspaceToolbar({
                   const isFileName = isEditorOpen && isLastSegment
 
                   return (
-                    <div key={index} className="flex shrink-0 items-center gap-0.5">
+                    <div key={segmentPath} className="flex shrink-0 items-center gap-0.5">
                       <button
+                        title={segmentPath}
+                        aria-current={isLastSegment ? "location" : undefined}
+                        disabled={isFileName}
                         onClick={(event) => {
                           event.stopPropagation()
                           if (isFileName) {
@@ -360,9 +378,9 @@ export function SftpWorkspaceToolbar({
                           onNavigate(segmentPath)
                         }}
                         className={cn(
-                          "shrink-0 whitespace-nowrap rounded-md px-1 py-0.5 leading-4 transition-all duration-200",
-                          isFileName
-                            ? "font-semibold text-primary cursor-default"
+                          "max-w-56 shrink-0 truncate rounded-md px-1 py-0.5 leading-4 transition-colors",
+                          isLastSegment
+                            ? "font-medium text-foreground disabled:cursor-default"
                             : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                         )}
                       >
@@ -377,40 +395,29 @@ export function SftpWorkspaceToolbar({
           </div>
         </div>
 
-        {terminalPathActions && (
-          <div className="flex shrink-0 items-center gap-0.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-              onClick={() => void terminalPathActions.onCopy()}
-              title={tSftp("terminalCopyPath")}
-            >
-              <Clipboard className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-              onClick={terminalPathActions.onInsert}
-              title={tSftp("terminalInsertPath")}
-            >
-              <CornerDownRight className="h-3.5 w-3.5" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-              onClick={terminalPathActions.onEnter}
-              title={tSftp("terminalChangeDirectory")}
-            >
-              <FolderInput className="h-3.5 w-3.5" />
-            </Button>
+        {!isEditingPath && !pathActions && <Button variant="ghost" size="icon-sm" onClick={editPath}
+          title={tSftp("pathEdit")} aria-label={tSftp("pathEdit")}><Pencil /></Button>}
+        {pathActions && <>
+          <div className="hidden shrink-0 items-center gap-0.5 @xl/path:flex">
+            {!isEditingPath && <Button variant="ghost" size="icon-sm" onClick={editPath}
+              title={tSftp("pathEdit")} aria-label={tSftp("pathEdit")}><Pencil /></Button>}
+            {pathActions.map(({ label, Icon, action }) => (
+              <Button key={label} variant="ghost" size="icon-sm" className="text-muted-foreground"
+                title={label} aria-label={label} onClick={() => void action()}><Icon /></Button>
+            ))}
           </div>
-        )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="icon-sm" variant="ghost" className="@xl/path:hidden" title={tSftp("pathActions")} aria-label={tSftp("pathActions")}><MoreHorizontal /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={editPath}><Pencil />{tSftp("pathEdit")}</DropdownMenuItem>
+              {pathActions.map(({ label, Icon, action }) => (
+                <DropdownMenuItem key={label} onSelect={() => void action()}><Icon />{label}</DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>}
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
@@ -422,9 +429,10 @@ export function SftpWorkspaceToolbar({
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 rounded-md transition-all duration-200 text-muted-foreground hover:scale-105 hover:bg-accent hover:text-accent-foreground"
+            className="h-7 w-7 rounded-md transition-colors text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             onClick={onToggleFullscreen}
             title={isFullscreen ? tSftp("fullscreenExit") : tSftp("fullscreen")}
+            aria-label={isFullscreen ? tSftp("fullscreenExit") : tSftp("fullscreen")}
           >
             {isFullscreen ? (
               <Minimize2 className="h-3.5 w-3.5" />
@@ -439,9 +447,10 @@ export function SftpWorkspaceToolbar({
         {workspaceToolbar?.kind !== "sftp" && <Button
           variant="ghost"
           size="icon"
-          className="h-7 w-7 rounded-md transition-all duration-200 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          className="h-7 w-7 rounded-md transition-colors text-muted-foreground hover:bg-accent hover:text-accent-foreground"
           onClick={onDisconnect}
           title={tSftp("close")}
+          aria-label={tSftp("close")}
         >
           <X className="h-3.5 w-3.5" />
         </Button>}

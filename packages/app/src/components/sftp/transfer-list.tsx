@@ -18,10 +18,10 @@ const typeIcons = {
 const toneClassNames: Record<TransferRowTone, string> = {
   running: "text-primary",
   pending: "text-muted-foreground",
-  completed: "text-status-connected",
-  failed: "text-destructive",
+  completed: "text-positive",
+  failed: "text-negative",
   cancelled: "text-muted-foreground",
-  unknown: "text-status-warning",
+  unknown: "text-caution",
 }
 
 interface TransferListPopoverProps {
@@ -69,14 +69,14 @@ export function TransferListPopover({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={6} className="w-[min(400px,calc(100vw-24px))] p-0 [--wails-draggable:no-drag]">
-        <div className="flex h-10 items-center justify-between gap-2 border-b pl-3 pr-1.5">
+      <PopoverContent align="end" sideOffset={6} className="flex max-h-(--radix-popover-content-available-height) w-[min(26rem,calc(100vw-24px))] flex-col overflow-y-auto p-0 [--wails-draggable:no-drag]">
+        <div className="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b pl-3 pr-1.5">
           <span className="text-sm font-semibold">{title}</span>
           {headerAction}
         </div>
         {notice}
         {items.length > 0 ? (
-          <div className="max-h-[min(420px,60vh)] divide-y overflow-y-auto scrollbar-custom">{items}</div>
+          <div className="min-h-20 max-h-[min(26rem,60dvh)] divide-y overflow-y-auto overscroll-contain scrollbar-custom">{items}</div>
         ) : (
           <div className="px-3 py-10 text-center text-sm text-muted-foreground">{empty}</div>
         )}
@@ -110,13 +110,13 @@ export function TransferListRow({ type, typeLabel, name, location, tone, progres
         <span className="min-w-0 flex-1 truncate text-sm font-medium" title={name}>{name}</span>
         {actions && <div className="-my-1 flex shrink-0 items-center">{actions}</div>}
       </div>
-      {location && <p className="mt-0.5 truncate pl-6.5 text-xs text-muted-foreground" title={location}>{location}</p>}
-      {progress !== undefined && <Progress value={progress} className="mt-2 ml-6.5 h-1 w-auto" />}
-      <div className="mt-1 flex items-center justify-between gap-3 pl-6.5 text-xs">
-        <span className={cn("min-w-0 truncate", tone === "running" ? "tabular-nums text-muted-foreground" : toneClassNames[tone])}>{status}</span>
-        {meta && <span className="shrink-0 tabular-nums text-muted-foreground">{meta}</span>}
+      {location && <p className="mt-0.5 truncate pl-6.5 font-mono text-xs text-muted-foreground" title={location}>{location}</p>}
+      {progress !== undefined && Number.isFinite(progress) && <Progress aria-label={`${typeLabel} · ${name}`} value={Math.min(100, Math.max(0, progress))} className="mt-2 ml-6.5 h-1 w-auto" />}
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pl-6.5 text-xs [overflow-wrap:anywhere]">
+        <span className={cn("min-w-0 tabular-nums", toneClassNames[tone])}>{status}</span>
+        {meta && <span className="min-w-0 tabular-nums text-muted-foreground">{meta}</span>}
       </div>
-      {error && <p className="mt-1 line-clamp-2 break-all pl-6.5 text-xs text-destructive" title={error}>{error}</p>}
+      {error && <p className="mt-1 max-h-28 overflow-auto pl-6.5 text-xs whitespace-pre-wrap text-negative [overflow-wrap:anywhere]">{error}</p>}
     </div>
   )
 }

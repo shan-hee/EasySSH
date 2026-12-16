@@ -1,13 +1,8 @@
-
 import {
-  Dialog as AlertDialog,
-  DialogContent as AlertDialogContent,
-  DialogDescription as AlertDialogDescription,
-  DialogFooter as AlertDialogFooter,
-  DialogHeader as AlertDialogHeader,
-  DialogTitle as AlertDialogTitle,
-} from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { buttonVariants } from "@/components/ui/button"
 import { useTranslation } from "react-i18next"
 
 interface ConfirmDialogProps {
@@ -38,11 +33,6 @@ export function ConfirmDialog({
   const effectiveCancelText = cancelText ?? tCommon("cancel")
   const effectiveConfirmText = confirmText ?? tCommon("confirm")
 
-  const handleConfirm = () => {
-    onConfirm()
-    onOpenChange(false)
-  }
-
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent onExitComplete={onExitComplete}>
@@ -51,15 +41,10 @@ export function ConfirmDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {effectiveCancelText}
-          </Button>
-          <Button
-            variant={variant === "destructive" ? "destructive" : "default"}
-            onClick={handleConfirm}
-          >
+          <AlertDialogCancel>{effectiveCancelText}</AlertDialogCancel>
+          <AlertDialogAction className={buttonVariants({ variant })} onClick={() => onConfirm()}>
             {effectiveConfirmText}
-          </Button>
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

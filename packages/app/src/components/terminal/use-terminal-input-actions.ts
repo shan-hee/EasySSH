@@ -53,7 +53,7 @@ export function useTerminalInputActions(options: UseTerminalInputActionsOptions)
     setPendingPaste(null)
     const current = currentOptions.current
     if (approved && text && current.canSendInput && current.isActive) current.terminal?.paste(text)
-    current.terminal?.focus()
+    if (current.isActive && text !== null) current.terminal?.focus()
   }, [])
 
   useEffect(() => {
@@ -147,7 +147,7 @@ export function useTerminalInputActions(options: UseTerminalInputActionsOptions)
     if (!terminal || !terminalReady) return
     terminal.attachCustomKeyEventHandler((event) => {
       const current = currentOptions.current
-      if (!current.isActive) return true
+      if (!current.isActive || event.isComposing || event.keyCode === 229) return true
       const actions = {
         copyShortcut: () => {
           void copySelection()

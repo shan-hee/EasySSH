@@ -1,146 +1,67 @@
-
-import * as React from "react"
-import { CheckIcon, PlusCircledIcon } from "@radix-ui/react-icons"
+import { useState } from "react"
+import { Check, CirclePlus } from "lucide-react"
 import { useTranslation } from "react-i18next"
-
-import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from "@/components/ui/command"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import { Separator } from "@/components/ui/separator"
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
-interface DataTableFacetedFilterProps {
-  title?: string
+export function DataTableFacetedFilter({ title, values, onValuesChange, options, single = false }: {
+  title: string
   values: string[]
   onValuesChange: (values: string[]) => void
-  counts?: ReadonlyMap<string, number>
-  options: {
-    label: string
-    value: string
-    icon?: React.ComponentType<{ className?: string }>
-  }[]
-}
-
-export function DataTableFacetedFilter({
-  title,
-  values,
-  onValuesChange,
-  counts,
-  options,
-}: DataTableFacetedFilterProps) {
+  options: { label: string; value: string }[]
+  single?: boolean
+}) {
   const { t } = useTranslation("common")
-  const selectedValues = new Set(values)
+  const [open, setOpen] = useState(false)
+  const selected = new Set(values)
+  const summary = values.length > 2
+    ? t("tableFilterSelected", { count: values.length })
+    : values.map(value => options.find(item => item.value === value)?.label || value).join(" · ")
+
+  function toggle(value: string) {
+    if (single) {
+      onValuesChange(selected.has(value) ? [] : [value])
+      setOpen(false)
+    } else {
+      onValuesChange(selected.has(value) ? values.filter(item => item !== value) : [...values, value])
+    }
+  }
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 border-dashed">
-          <PlusCircledIcon className="mr-2 h-4 w-4" />
-          {title}
-          {selectedValues?.size > 0 && (
-            <>
-              <Separator orientation="vertical" className="mx-2 h-4" />
-              <Badge
-                variant="secondary"
-                className="rounded-sm px-1 font-normal lg:hidden"
-              >
-                {selectedValues.size}
-              </Badge>
-              <div className="hidden space-x-1 lg:flex">
-                {selectedValues.size > 2 ? (
-                  <Badge
-                    variant="secondary"
-                    className="rounded-sm px-1 font-normal"
-                  >
-                    {t("tableFilterSelected", { count: selectedValues.size })}
-                  </Badge>
-                ) : (
-                  options
-                    .filter((option) => selectedValues.has(option.value))
-                    .map((option) => (
-                      <Badge
-                        variant="secondary"
-                        key={option.value}
-                        className="rounded-sm px-1 font-normal"
-                      >
-                        {option.label}
-                      </Badge>
-                    ))
-                )}
-              </div>
-            </>
-          )}
+        <Button variant="outline" size="sm" className="max-w-full">
+          <CirclePlus />{title}
+          {summary && <Badge variant="secondary" className="max-w-44 min-w-0 shrink" title={summary}>
+            <span className="truncate">{summary}</span>
+          </Badge>}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[200px] p-0" align="start">
+      <PopoverContent className="w-64 max-w-[calc(100vw-2rem)] p-0" align="start">
         <Command>
-          <CommandInput placeholder={title} />
+          <CommandInput aria-label={title} placeholder={title} />
           <CommandList>
             <CommandEmpty>{t("tableFilterEmpty")}</CommandEmpty>
             <CommandGroup>
-              {options.map((option) => {
-                const isSelected = selectedValues.has(option.value)
-                return (
-                  <CommandItem
-                    key={option.value}
-                    onSelect={() => {
-                      if (isSelected) {
-                        selectedValues.delete(option.value)
-                      } else {
-                        selectedValues.add(option.value)
-                      }
-                      onValuesChange(Array.from(selectedValues))
-                    }}
-                  >
-                    <div
-                      className={cn(
-                        "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary",
-                        isSelected
-                          ? "bg-primary text-primary-foreground"
-                          : "opacity-50 [&_svg]:invisible"
-                      )}
-                    >
-                      <CheckIcon className={cn("h-4 w-4")} />
-                    </div>
-                    {option.icon && (
-                      <option.icon className="mr-2 h-4 w-4 text-muted-foreground" />
-                    )}
-                    <span>{option.label}</span>
-                    {counts?.get(option.value) && (
-                      <span className="ml-auto flex h-4 w-4 items-center justify-center font-mono text-xs">
-                        {counts.get(option.value)}
-                      </span>
-                    )}
-                  </CommandItem>
-                )
-              })}
+              {options.map(option => (
+                <CommandItem key={option.value} value={option.value} keywords={[option.label]}
+                  aria-label={selected.has(option.value) ? t("filterChecked", { name: option.label }) : option.label}
+                  onSelect={() => toggle(option.value)}>
+                  <Check className={selected.has(option.value) ? "shrink-0" : "invisible shrink-0"} />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{option.label}</span>
+                </CommandItem>
+              ))}
             </CommandGroup>
-            {selectedValues.size > 0 && (
-              <>
-                <CommandSeparator />
-                <CommandGroup>
-                  <CommandItem
-                    onSelect={() => onValuesChange([])}
-                    className="justify-center text-center"
-                  >
-                    {t("tableClearFilters")}
-                  </CommandItem>
-                </CommandGroup>
-              </>
-            )}
+            {values.length > 0 && <>
+              <CommandSeparator />
+              <CommandGroup>
+                <CommandItem onSelect={() => { onValuesChange([]); setOpen(false) }} className="justify-center">
+                  {t("tableClearFilters")}
+                </CommandItem>
+              </CommandGroup>
+            </>}
           </CommandList>
         </Command>
       </PopoverContent>

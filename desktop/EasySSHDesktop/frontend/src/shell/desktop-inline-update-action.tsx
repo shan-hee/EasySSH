@@ -147,10 +147,10 @@ export function DesktopInlineUpdateAction({
   const disabled = busy || status === "downloading" || status === "verifying"
 
   const className = cn(
-    "inline-flex max-w-[132px] shrink-0 appearance-none items-center gap-[3px] whitespace-nowrap rounded-full border border-[color-mix(in_oklab,var(--primary)_50%,transparent)] bg-[color-mix(in_oklab,var(--primary)_18%,transparent)] px-2 py-0.5 font-sans text-xs font-semibold leading-[1.3] text-[color-mix(in_oklab,var(--primary)_78%,var(--foreground))] transition-colors duration-150 [--wails-draggable:no-drag] [&:not(:disabled):hover]:border-[color-mix(in_oklab,var(--primary)_68%,transparent)] [&:not(:disabled):hover]:bg-[color-mix(in_oklab,var(--primary)_24%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color-mix(in_oklab,var(--ring)_70%,transparent)] disabled:cursor-default disabled:opacity-[0.82]",
-    (status === "downloading" || status === "verifying") && "min-w-[58px] justify-center border-[color-mix(in_oklab,var(--primary)_40%,transparent)] bg-[linear-gradient(90deg,color-mix(in_oklab,var(--primary)_28%,transparent)_0%,color-mix(in_oklab,var(--primary)_14%,transparent)_100%)]",
-    status === "ready" && "border-[color-mix(in_oklab,var(--primary)_62%,transparent)] bg-primary text-primary-foreground [&:not(:disabled):hover]:border-[color-mix(in_oklab,var(--primary)_75%,var(--foreground))] [&:not(:disabled):hover]:bg-[color-mix(in_oklab,var(--primary)_86%,var(--foreground))]",
-    status === "error" && "border-[color-mix(in_oklab,var(--destructive)_55%,transparent)] bg-[color-mix(in_oklab,var(--destructive)_14%,transparent)] text-[color-mix(in_oklab,var(--destructive)_84%,var(--foreground))]"
+    "inline-flex min-h-7 min-w-0 max-w-44 items-center gap-1 rounded-md border bg-background px-2 text-xs font-medium tabular-nums transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default [--wails-draggable:no-drag]",
+    disabled && "bg-muted text-muted-foreground",
+    status === "ready" && "border-primary bg-primary text-primary-foreground hover:bg-primary/90",
+    status === "error" && "border-destructive/40 text-negative",
   )
 
   return (
@@ -164,7 +164,7 @@ export function DesktopInlineUpdateAction({
       onClick={handleClick}
     >
       {status === "available" ? <span aria-hidden="true">↑</span> : null}
-      <span>{label}</span>
+      <span className="truncate">{label}</span>
     </button>
   )
 }

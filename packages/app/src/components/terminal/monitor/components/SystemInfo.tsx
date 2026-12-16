@@ -83,7 +83,7 @@ const InfoRow = React.memo(function InfoRow({
           <Check className="size-3 shrink-0 text-status-connected" aria-hidden="true" />
         ) : (
           <Copy
-            className="size-3 shrink-0 text-muted-foreground/35 transition-colors group-hover:text-muted-foreground"
+            className="size-3 shrink-0 text-muted-foreground/75 transition-colors group-hover:text-foreground"
             aria-hidden="true"
           />
         )}

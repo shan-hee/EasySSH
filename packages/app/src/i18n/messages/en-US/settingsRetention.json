@@ -32,5 +32,6 @@
   "restoreSuccess": "Restored \"{name}\"",
   "discardSuccess": "Permanently deleted \"{name}\"",
   "restoreFailed": "Restore failed",
-  "discardFailed": "Delete failed"
+  "discardFailed": "Delete failed",
+  "permanentWarning": "Permanently delete “{name}”? This cannot be undone."
 }

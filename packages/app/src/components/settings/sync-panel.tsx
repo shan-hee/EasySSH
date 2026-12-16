@@ -58,7 +58,7 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
   useEffect(() => {
     const update = () => { void refresh() }
     update()
-    const timer = window.setInterval(update, 15000)
+    const timer = window.setInterval(() => { if (!document.hidden) update() }, 15000)
     window.addEventListener("easyssh:sync-status-changed", update)
     window.addEventListener("easyssh:sync-applied", update)
     return () => {
@@ -139,15 +139,15 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
   }
 
   return (
-    <div className="space-y-5">
+    <div className="@container/sync space-y-6">
       {confirmDialog}
       <SettingsSection title={desktopMode ? t("syncDesktopTitle") : t("syncServerTitle")}
         description={desktopMode ? t("syncDesktopDescription") : t("syncServerDescription")}
         icon={<Cloud className="size-5" />}
-        className="rounded-xl border border-border bg-card/40 p-5"
+        className="border-b pb-6"
         actions={status?.connected && adapter.setEnabled && (
           <div className="flex items-center gap-2">
-            <Label htmlFor="sync-enabled" className="text-xs text-muted-foreground">{t("syncToggleLabel")}</Label>
+            <Label htmlFor="sync-enabled" className="text-xs text-muted-foreground">{t(desktopMode ? "syncDeviceToggleLabel" : "syncAccountToggleLabel")}</Label>
             <Switch id="sync-enabled" checked={status.enabled && status.can_sync !== false}
               disabled={disabled || status.can_sync === false}
               onCheckedChange={(enabled) => void action(() => adapter.setEnabled!(enabled))} />
@@ -155,15 +155,15 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
         )}>
         {desktopMode && status?.connected && (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-muted/30 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-y py-3">
               <div className="flex min-w-0 items-start gap-3" role="status" aria-live="polite">
                 <StatusIcon className={`mt-0.5 size-5 shrink-0 ${syncing ? "animate-spin" : "text-muted-foreground"}`} />
                 <div className="space-y-1">
-                  <p className="text-sm font-medium">{stateLabel}</p>
+                  <p className={error ? "text-sm font-medium text-negative" : "text-sm font-medium"}>{stateLabel}</p>
                   <p className="text-xs text-muted-foreground">{t("syncLastCompletedTime")}: {status.last_sync ? new Date(status.last_sync).toLocaleString() : t("syncNever")}</p>
                 </div>
               </div>
-              <Button disabled={disabled || status.can_sync === false} onClick={() => {
+              <Button disabled={disabled || status.can_sync === false || (!status.enabled && !adapter.setEnabled)} onClick={() => {
                 if (status.enabled) void syncNow()
                 else void action(() => adapter.setEnabled!(true))
               }}>
@@ -171,7 +171,7 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
                 {t(syncing ? "syncRunning" : status.enabled ? "syncNow" : "syncResume")}
               </Button>
             </div>
-            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <dl className="grid gap-3 text-sm @xl/sync:grid-cols-2">
               <div><dt className="text-xs text-muted-foreground">{t("syncAccount")}</dt><dd className="mt-1 break-all font-medium">{status.account_name}</dd></div>
               <div><dt className="text-xs text-muted-foreground">{t("syncServerURL")}</dt><dd className="mt-1 break-all">{status.server_url}</dd></div>
             </dl>
@@ -180,7 +180,8 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
         )}
         {!status && !error && <PageLoading className="min-h-0 py-6" />}
         {error && (
-          <div className="flex flex-wrap gap-2">
+          <div className="space-y-2" role="alert">
+            <p className="break-words text-sm text-negative">{error}</p>
             {loadError ? <Button size="sm" variant="outline" disabled={busy} onClick={() => void refresh()}>{t("syncRefreshStatus")}</Button>
               : status?.auth_expired && adapter.disconnect ? (
                 // The old token is already invalid, so a failed remote revocation is expected.
@@ -201,7 +202,7 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
             event.preventDefault()
             void action(async () => setLogin(await adapter.beginLogin!(url.trim(), name.trim())))
           }}>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 @xl/sync:grid-cols-2">
               <div className="space-y-2"><Label htmlFor="sync-url">{t("syncServerURL")}</Label>
                 <Input id="sync-url" type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://ssh.example.com" required disabled={busy} />
               </div>
@@ -218,7 +219,7 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
         {login && (
           <div className="space-y-3 rounded-lg border p-4">
             <p className="text-sm">{t("syncLoginWaiting")}</p>
-            <p className="font-mono text-lg tracking-widest">{login.code}</p>
+            <p className="select-all break-all font-mono text-lg tabular-nums">{login.code}</p>
             <p className="text-xs text-muted-foreground">{t("syncLoginCodeHint")}</p>
             <Button variant="outline" disabled={busy} onClick={() => void action(async () => {
               setLogin(null)
@@ -251,7 +252,7 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
 
       <Dialog open={!!editingDevice} onOpenChange={open => { if (!open) setEditingDevice(null) }}><DialogContent><DialogHeader><DialogTitle>{t("syncEditScopes")} · {editingDevice?.name}</DialogTitle></DialogHeader>{editingDevice && <><SyncScopeOptions value={editingDevice.scopes} disabled={disabled} onChange={scopes => setEditingDevice({ ...editingDevice, scopes })} /><Button disabled={disabled} onClick={() => void action(async () => { await adapter.updateDeviceScopes!(editingDevice.id, editingDevice.scopes); setEditingDevice(null) })}>{t("syncSaveScopes")}</Button></>}</DialogContent></Dialog>
       {!desktopMode && status && (
-        <SettingsSection title={t("syncDevices")} icon={<Laptop className="size-5" />} className="rounded-xl border border-border bg-card/40 p-5">
+        <SettingsSection title={t("syncDevices")} icon={<Laptop className="size-5" />} className="border-b pb-6">
           {!authorizedDevices.length ? <p className="text-sm text-muted-foreground">{t("syncNoDevices")}</p> : (
             <ul className="divide-y">
               {authorizedDevices.map((device) => (

@@ -1,9 +1,9 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Check, Copy, TerminalSquare } from "lucide-react"
+import { Check, Copy } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
 import { getApiUrl } from "@/lib/api-client"
 import { cn } from "@/lib/utils"
@@ -36,96 +36,39 @@ export function CopyButton({ value, label, className }: { value: string; label: 
       title={label}
       onClick={() => { void copyToClipboard(value).catch(() => toast.error(t("copyFailed"))) }}
     >
-      {isCopied ? <Check className="size-4 text-emerald-500" /> : <Copy className="size-4" />}
+      {isCopied ? <Check className="size-4 text-positive" /> : <Copy className="size-4" />}
     </Button>
   )
 }
 
-/** Without a token the snippet keeps a placeholder; right after creation it carries the real secret. */
-export function MCPConnection({ token, variant = "default" }: { token?: string; variant?: "default" | "hero" }) {
+/** Never render a secret in either the value or the client snippet until explicitly revealed. */
+export function MCPConnection({ token, revealed }: { token?: string; revealed?: boolean }) {
   const { t } = useTranslation("automation")
   const [client, setClient] = useState<Client>("codex")
-  const { isCopied, copyToClipboard } = useCopyToClipboard({ copiedDuration: 2000 })
   const endpoint = new URL(getApiUrl("/mcp"), window.location.href).href
   const snippet = clients[client](endpoint, token ?? "<ACCESS_TOKEN>")
-
-  if (variant === "hero") {
-    return (
-      <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-950 text-zinc-100 shadow-sm dark:border-white/10">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-zinc-900/70 px-3 py-2">
-          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t("connectionTitle")}>
-            {(Object.keys(clients) as Client[]).map((id) => {
-              const active = client === id
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setClient(id)}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
-                    active
-                      ? "bg-white/14 text-white"
-                      : "text-zinc-400 hover:bg-white/6 hover:text-zinc-200",
-                  )}
-                >
-                  {t(`clients.${id}`)}
-                </button>
-              )
-            })}
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 gap-1.5 px-2 text-xs text-zinc-300 hover:bg-white/10 hover:text-white"
-            onClick={() => { void copyToClipboard(snippet).catch(() => toast.error(t("copyFailed"))) }}
-          >
-            {isCopied ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
-            <span>{t("copyConfig")}</span>
-          </Button>
-        </div>
-
-        <pre className="min-h-[124px] overflow-x-auto whitespace-pre-wrap break-all px-4 py-3.5 font-mono text-xs leading-6 text-zinc-200">
-          {snippet}
-        </pre>
-
-        <div className="flex items-start gap-2 border-t border-white/10 bg-zinc-900/45 px-3.5 py-2 text-[11px] leading-5 text-zinc-400">
-          <TerminalSquare className="mt-0.5 size-3.5 shrink-0 text-zinc-500" />
-          <p>
-            {t(`clientHints.${client}`)}
-            {token ? "" : ` ${t("replaceToken")}`}
-          </p>
-        </div>
-      </div>
-    )
-  }
-
+  const visible = token && !revealed ? clients[client](endpoint, "••••••••••••••••") : snippet
+  const ids: Client[] = ["codex", "claude-code", "cursor", "vscode", "generic"]
   return (
-    <div className="min-w-0 space-y-3">
-      {!token && (
-        <div className="flex items-center gap-2 rounded-md border bg-muted/40 py-1 pl-3 pr-1">
-          <code className="min-w-0 flex-1 truncate text-sm">{endpoint}</code>
-          <CopyButton value={endpoint} label={t("copyEndpoint")} />
+    <div className="min-w-0 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Select value={client} onValueChange={value => {
+          const next = ids.find(id => id === value)
+          if (next) setClient(next)
+        }}>
+          <SelectTrigger aria-label={t("connectionTitle")} className="min-w-36"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {ids.map(id => <SelectItem key={id} value={id}>{t(`clients.${id}`)}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+          {token && t("copyIncludesSecret")}
+          <CopyButton key={client} value={snippet} label={t("copyConfig")} />
         </div>
-      )}
-      <Tabs value={client} onValueChange={(value) => setClient(value as Client)}>
-        <TabsList className="h-auto max-w-full flex-wrap justify-start">
-          {(Object.keys(clients) as Client[]).map((id) => (
-            <TabsTrigger key={id} value={id} className="h-8">
-              {t(`clients.${id}`)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-      <div className="relative">
-        <pre className="whitespace-pre-wrap break-all rounded-md bg-muted p-3 pr-11 font-mono text-xs">{snippet}</pre>
-        <CopyButton value={snippet} label={t("copyConfig")} className="absolute right-1.5 top-1.5" />
       </div>
-      <p className="text-xs text-muted-foreground">
-        {t(`clientHints.${client}`)}
-        {token ? "" : ` ${t("replaceToken")}`}
+      <pre tabIndex={0} className="scrollbar-custom max-h-60 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 font-mono text-xs leading-5">{visible}</pre>
+      <p className="text-xs leading-5 text-muted-foreground">
+        {t(`clientHints.${client}`)}{token ? "" : ` ${t("replaceToken")}`}
       </p>
     </div>
   )

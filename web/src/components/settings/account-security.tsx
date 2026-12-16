@@ -1,3 +1,4 @@
+import { toast } from "sonner"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { QRCodeSVG } from "qrcode.react"
@@ -25,8 +26,17 @@ function TwoStepVerification() {
   const [backup, setBackup] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const [revealed, setRevealed] = useState(false)
+  const copyBackup = async () => {
+    try {
+      await navigator.clipboard.writeText(backup.join("\n"))
+      toast.success(t("copyToastSuccess", { label: t("security2faBackupAllCodesLabel") }))
+    } catch {
+      toast.error(t("copyToastFailed"))
+    }
+  }
   const start = () => {
-    setError(""); setCode(""); setPassword("")
+    setError(""); setCode(""); setPassword(""); setRevealed(false)
     setStage(user?.two_factor_enabled ? "disable" : "password")
   }
   // 启用分三步：验证当前密码取得密钥，验证器验证码确认后返回一次性恢复码。
@@ -40,10 +50,11 @@ function TwoStepVerification() {
         setPassword(""); setSecret(setup.secret); setOtpauthURI(setup.otpauth_uri); setStage("setup")
       } else if (stage === "setup") {
         setBackup(await ownerApi.enableTwoFactor(code.trim()))
-        setStage("backup"); setCode(""); setSecret(""); setOtpauthURI("")
+        setStage("backup"); setRevealed(false); setCode(""); setSecret(""); setOtpauthURI("")
         await refreshUser()
       } else {
         await ownerApi.disableTwoFactor(code.trim())
+        toast.success(t("security2faDisabledToast"))
         setStage(undefined); setCode("")
         await refreshUser()
       }
@@ -51,21 +62,42 @@ function TwoStepVerification() {
       setError(getErrorMessage(error, t(stage === "password" ? "security2faGenerateFailed" : stage === "setup" ? "security2faEnableFailed" : "security2faDisableFailed")))
     } finally { setBusy(false) }
   }
-  const close = () => { setStage(undefined); setPassword(""); setCode(""); setSecret(""); setOtpauthURI(""); setBackup([]); setError("") }
+  const close = () => { setStage(undefined); setPassword(""); setCode(""); setSecret(""); setOtpauthURI(""); setBackup([]); setError(""); setRevealed(false) }
   return <SettingsSection title={t("security2faTitle")} description={t("security2faDescription")}>
-    <div className="flex items-center justify-between gap-4"><span className="text-sm text-muted-foreground">{t(user?.two_factor_enabled ? "security2faStatusEnabled" : "security2faStatusDisabled")}</span><Button variant="outline" disabled={busy || !user} onClick={start}>{t(user?.two_factor_enabled ? "security2faDisableDialogConfirm" : "security2faEnableButton")}</Button></div>
+    <div className="flex flex-wrap items-center justify-between gap-4"><span className={user?.two_factor_enabled ? "text-sm text-positive" : "text-sm text-muted-foreground"}>{t(user?.two_factor_enabled ? "security2faStatusEnabled" : "security2faStatusDisabled")}</span><Button variant="outline" disabled={busy || !user} onClick={start}>{t(user?.two_factor_enabled ? "security2faDisableDialogConfirm" : "security2faEnableButton")}</Button></div>
     <Dialog open={!!stage} onOpenChange={(open) => { if (!open && !busy && stage !== "backup") close() }}>
-      <DialogContent className="sm:max-w-md"><DialogTitle>{t(stage === "backup" ? "security2faBackupDialogTitle" : stage === "disable" ? "security2faDisableDialogTitle" : "security2faTitle")}</DialogTitle><DialogDescription>{t(stage === "backup" ? "security2faBackupDialogDescription" : stage === "disable" ? "security2faDisableDialogDescription" : stage === "password" ? "security2faPasswordDescription" : "security2faQrDialogDescription")}</DialogDescription>
-        {stage === "backup" ? <div className="space-y-4"><div className="grid grid-cols-2 gap-2">{backup.map((value) => <code className="rounded border p-2 text-center text-sm" key={value}>{value}</code>)}</div><Button className="w-full" variant="outline" onClick={() => navigator.clipboard.writeText(backup.join("\n")).catch(() => {})}>{t("security2faBackupCopyAllButton")}</Button><Button className="w-full" onClick={close}>{t("security2faBackupSavedButton")}</Button></div> :
+      <DialogContent className="sm:max-w-md" showCloseButton={!busy && stage !== "backup"}><DialogTitle>{t(stage === "backup" ? "security2faBackupDialogTitle" : stage === "disable" ? "security2faDisableDialogTitle" : "security2faTitle")}</DialogTitle><DialogDescription>{t(stage === "backup" ? "security2faBackupDialogDescription" : stage === "disable" ? "security2faDisableDialogDescription" : stage === "password" ? "security2faPasswordDescription" : "security2faQrDialogDescription")}</DialogDescription>
+        {stage === "backup" ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-2">
+              {backup.map((value, index) => (
+                <code className="break-all rounded-md bg-muted p-2 text-center text-sm" key={index}>
+                  {revealed ? value : "••••••••"}
+                </code>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" aria-pressed={revealed} onClick={() => setRevealed(!revealed)}>
+                {t(revealed ? "hideSecret" : "showSecret")}
+              </Button>
+              <Button variant="outline" onClick={() => void copyBackup()}>{t("security2faBackupCopyAllButton")}</Button>
+            </div>
+            <p className="text-xs leading-5 text-muted-foreground">{t("security2faBackupCopyHint")}</p>
+            {error && <p role="alert" className="text-sm text-negative">{error}</p>}
+            <Button className="w-full" disabled={busy} onClick={close}>{t("security2faBackupSavedButton")}</Button>
+          </div>
+        ) :
           <form onSubmit={submit} className="space-y-4">
             {stage === "password" ? <>
-              <Label htmlFor="account-two-step-password">{t("securityCurrentPasswordLabel")}</Label><Input id="account-two-step-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
+              <Label htmlFor="account-two-step-password">{t("securityCurrentPasswordLabel")}</Label><Input id="account-two-step-password" disabled={busy} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
             </> : <>
-              {stage === "setup" && <><div className="mx-auto w-fit rounded-lg bg-white p-3"><QRCodeSVG value={otpauthURI} size={160} /></div><code className="block break-all text-center text-xs">{secret}</code></>}
-              <Label htmlFor="account-two-step">{t(stage === "disable" ? "security2faDisableCodeLabel" : "security2faCodeInputLabel")}</Label><Input id="account-two-step" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
+              {stage === "setup" && <><div className="mx-auto w-fit rounded-lg bg-white p-3"><QRCodeSVG value={otpauthURI} size={160} /></div><details className="text-center text-sm"><summary className="cursor-pointer">{t("security2faQrDialogOrManual")}</summary>
+                <code className="mt-1 block select-all break-all">{secret}</code>
+              </details></>}
+              <Label htmlFor="account-two-step">{t(stage === "disable" ? "security2faDisableCodeLabel" : "security2faCodeInputLabel")}</Label><Input id="account-two-step" disabled={busy} inputMode={stage === "setup" ? "numeric" : "text"} autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
             </>}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button className="w-full" disabled={busy || (stage === "password" ? !password : !code.trim())}>{busy && <Loader2 className="animate-spin" />}{t(stage === "disable" ? "security2faDisableDialogConfirm" : stage === "password" ? "security2faContinueButton" : "security2faEnableButton")}</Button>
+            <Button variant={stage === "disable" ? "destructive" : "default"} className="w-full" disabled={busy || (stage === "password" ? !password : !code.trim())}>{busy && <Loader2 className="animate-spin" />}{t(stage === "disable" ? "security2faDisableDialogConfirm" : stage === "password" ? "security2faContinueButton" : "security2faEnableButton")}</Button>
           </form>}
       </DialogContent>
     </Dialog>
@@ -73,5 +105,5 @@ function TwoStepVerification() {
 }
 
 export function AccountSecurity() {
-  return <div className="space-y-8"><AccountPassword /><TwoStepVerification /></div>
+  return <div className="space-y-6"><AccountPassword /><div className="border-t pt-6"><TwoStepVerification /></div></div>
 }

@@ -60,7 +60,7 @@ export function NetworkSecurityTab() {
   const allowedOrigins = form.watch("allowed_origins") ?? []
 
   return (
-    <div className="space-y-6 p-4">
+    <div className="space-y-6">
       <SettingsSection title={t("proxyTitle")} description={t("proxyDescription")}>
         <FormTextarea form={form} name="trusted_proxies" label={t("trustedProxies")} description={`${t("trustedProxiesDescription")} ${t("restartRequired")}`} rows={4} placeholder={"127.0.0.1\n::1\n10.0.0.0/8"} required />
       </SettingsSection>
@@ -68,7 +68,7 @@ export function NetworkSecurityTab() {
       <div className="border-t" />
 
       <SettingsSection title={t("cookieTitle")} description={t("cookieDescription")}>
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid gap-4 @2xl/settings:grid-cols-3">
           <FormSelect
             form={form}
             name="cookie_secure_mode"
@@ -100,12 +100,12 @@ export function NetworkSecurityTab() {
         <div className="space-y-1.5">
           <Label htmlFor="cors-origin">{t("corsOrigins")}</Label>
           <div className="flex gap-2">
-            <Input id="cors-origin" value={originInput} onChange={(event) => setOriginInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addOrigin() } }} placeholder="https://admin.example.com" />
+            <Input id="cors-origin" value={originInput} onChange={(event) => setOriginInput(event.target.value)} onKeyDown={(event) => { if (!event.nativeEvent.isComposing && event.key === "Enter") { event.preventDefault(); addOrigin() } }} placeholder="https://admin.example.com" />
             <Button type="button" variant="outline" size="icon" aria-label={t("addOrigin")} onClick={addOrigin}><Plus className="size-4" /></Button>
           </div>
           {allowedOrigins.length > 0 && <div className="flex flex-wrap gap-1.5 pt-1">
             {allowedOrigins.map((origin) => (
-              <Badge key={origin} variant="secondary" className="gap-1 pr-1 font-normal">{origin}<button type="button" className="rounded-sm opacity-60 hover:opacity-100" aria-label={t("removeOrigin", { origin })} onClick={() => removeOrigin(origin)}><X className="size-3" /></button></Badge>
+              <Badge key={origin} variant="secondary" className="max-w-full gap-1 pr-1 font-normal"><span className="truncate" title={origin}>{origin}</span><button type="button" className="shrink-0 rounded-sm p-1 text-muted-foreground hover:text-foreground" aria-label={t("removeOrigin", { origin })} onClick={() => removeOrigin(origin)}><X className="size-3" /></button></Badge>
             ))}
           </div>}
           <p className="text-xs text-muted-foreground">{t("corsOriginsDescription")}</p>

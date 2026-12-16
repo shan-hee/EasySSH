@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils'
 import { useTabUIStore } from '@/stores/tab-ui-store'
 import { useSshWorkspace } from '@/components/ssh-workspace/ssh-workspace'
 import { assertCompleteSftpSessionApi } from '@/lib/session/sftp-session-api'
+import { formatHostPort } from "@/lib/server-utils"
 import type { TerminalConnectionPhase, TerminalSession } from './types'
 import {
   buildTerminalCompletionConfig,
@@ -81,9 +82,8 @@ const formatConnectionTarget = (session: TerminalSession) => {
     return undefined
   }
 
-  const hasCustomPort = !!session.port && session.port !== 22
-  const host = hasCustomPort && session.host.includes(":") ? `[${session.host}]` : session.host
-  return `${session.username ? `${session.username}@` : ""}${host}${hasCustomPort ? `:${session.port}` : ""}`
+  const host = session.port && session.port !== 22 ? formatHostPort(session.host, session.port) : session.host
+  return `${session.username ? `${session.username}@` : ""}${host}`
 }
 
 const getConnectionExitPhase = (
@@ -157,9 +157,10 @@ function TabTerminalContentComponent({
       setConnectionRun((run) => run + 1)
       setConnectionExit(null)
     } else {
-      setConnectionExit(getConnectionExitPhase(session.connectionPhase))
+      setConnectionExit(isActive ? getConnectionExitPhase(session.connectionPhase) : null)
     }
   }
+  if (!isActive && connectionExit) setConnectionExit(null)
   const connectionParticlesPhase = effectiveIsLoading ? "connecting" : connectionExit
   const handleConnectionParticlesFinished = React.useCallback(() => setConnectionExit(null), [])
   const [sftpSessionInitialPath, setSftpSessionInitialPath] = useState(initialSftpPath)
@@ -586,7 +587,7 @@ function TabTerminalContentComponent({
         )}
 
         {/* 只有本次挂载期间经历过加载才播退场，首次挂载即已就绪的页签不会出现；终端始终独立挂载。 */}
-        {shouldRenderBody && connectionParticlesPhase && isTerminalSession && (
+        {shouldRenderBody && isActive && connectionParticlesPhase && isTerminalSession && (
           <div className="pointer-events-none absolute inset-0 z-[60]">
             <ConnectionParticles
               key={connectionRun}

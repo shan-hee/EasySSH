@@ -11,8 +11,7 @@ export function DesktopScriptsView({
 }) {
   return (
     <DesktopWebViewShell locale={locale}>
-
-      <DesktopPageContent className="pt-4">
+      <DesktopPageContent>
         <ScriptsPage
           adapters={adapters}
           hidePageHeader

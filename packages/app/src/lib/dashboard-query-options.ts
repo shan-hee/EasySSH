@@ -1,4 +1,5 @@
-import { keepPreviousData, queryOptions } from "@tanstack/react-query"
+import { readCatalog } from "@/lib/paged-catalog"
+import { keepPreviousData, queryOptions, type QueryClient } from "@tanstack/react-query"
 
 import type { scriptsApi } from "@/lib/api"
 import { dashboardApi } from "@/lib/api/dashboard"
@@ -34,6 +35,19 @@ export function scriptsListQueryOptions(
     queryFn: () => client.list({ page, limit: pageSize }),
     staleTime: 60_000,
     placeholderData: keepPreviousData,
+  })
+}
+
+export function scriptsCatalogQueryOptions(queryClient: QueryClient, scripts: Pick<typeof scriptsApi, "list">) {
+  return queryOptions({
+    queryKey: queryKeys.scripts.catalog,
+    staleTime: 60_000,
+    queryFn: ({ signal }) => readCatalog(
+      page => page === 1
+        ? queryClient.fetchQuery(scriptsListQueryOptions(1, DEFAULT_TABLE_PAGE_SIZE, scripts))
+        : scripts.list({ page, limit: DEFAULT_TABLE_PAGE_SIZE }),
+      signal,
+    ),
   })
 }
 

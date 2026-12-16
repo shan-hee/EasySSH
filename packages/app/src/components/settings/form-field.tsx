@@ -74,15 +74,15 @@ function Field({ id, label, required, description, error, className, children }:
   children: React.ReactNode
 }) {
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("min-w-0 space-y-1.5", className)}>
       {label && <Label htmlFor={id}>
         {label}
         {required && <span className="ml-1 text-destructive">*</span>}
       </Label>}
       {children}
       {error
-        ? <p className="text-xs text-destructive">{error}</p>
-        : description && <p className="text-xs text-muted-foreground">{description}</p>}
+        ? <p role="alert" id={`${id}-hint`} className="break-words text-xs text-negative">{error}</p>
+        : description && <p id={`${id}-hint`} className="break-words text-xs leading-5 text-muted-foreground">{description}</p>}
     </div>
   )
 }
@@ -118,6 +118,8 @@ export function FormInput<TFieldValues extends FieldValues>({
         // Stops browsers from filling saved sign-in passwords into service credentials.
         autoComplete={type === "password" ? "new-password" : undefined}
         aria-invalid={!!error}
+        aria-required={required}
+        aria-describedby={description || error ? `${name}-hint` : undefined}
         {...form.register(name, { valueAsNumber: type === "number" })}
       />
     </Field>
@@ -138,13 +140,14 @@ export function FormSwitch<TFieldValues extends FieldValues>({
   const value = form.watch(name)
 
   return (
-    <div className={cn("flex items-center justify-between gap-4 rounded-lg border px-4 py-3", className)}>
-      <div className="space-y-0.5">
+    <div className={cn("flex min-w-0 items-center justify-between gap-4 py-1.5", className)}>
+      <div className="min-w-0 space-y-1">
         <Label htmlFor={name}>{label}</Label>
-        {description && <p className="text-xs text-muted-foreground">{description}</p>}
+        {description && <p id={`${name}-hint`} className="break-words text-xs leading-5 text-muted-foreground">{description}</p>}
       </div>
       <Switch
         id={name}
+        aria-describedby={description ? `${name}-hint` : undefined}
         checked={!!value}
         disabled={disabled}
         onCheckedChange={(checked) => form.setValue(
@@ -185,7 +188,13 @@ export function FormSelect<TFieldValues extends FieldValues>({
           { shouldDirty: true, shouldValidate: true },
         )}
       >
-        <SelectTrigger id={name} className="w-full" aria-invalid={!!error}>
+        <SelectTrigger
+          id={name}
+          className="w-full"
+          aria-invalid={!!error}
+          aria-required={required}
+          aria-describedby={description || error ? `${name}-hint` : undefined}
+        >
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
@@ -223,6 +232,8 @@ export function FormTextarea<TFieldValues extends FieldValues>({
         rows={rows}
         disabled={disabled}
         aria-invalid={!!error}
+        aria-required={required}
+        aria-describedby={description || error ? `${name}-hint` : undefined}
         {...form.register(name)}
       />
     </Field>

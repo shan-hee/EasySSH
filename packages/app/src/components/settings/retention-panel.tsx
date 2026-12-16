@@ -1,3 +1,4 @@
+import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -45,6 +46,8 @@ const recycleQueryKey = ["settings", "recycle-bin"] as const
 export function RetentionPanel({ adapter }: { adapter: RetentionAdapter }) {
   const { t } = useTranslation("settingsRetention")
   const queryClient = useQueryClient()
+  const { confirm, confirmDialog } = useConfirmDialog()
+  const { t: common } = useTranslation("common")
   const query = useQuery({
     queryKey: retentionQueryKey,
     queryFn: () => adapter.load(),
@@ -61,7 +64,12 @@ export function RetentionPanel({ adapter }: { adapter: RetentionAdapter }) {
   const [pendingEntry, setPendingEntry] = useState<string | null>(null)
 
   if (query.isError) {
-    return <p className="p-4 text-sm text-destructive">{getErrorMessage(query.error, t("loadFailed"))}</p>
+    return (
+      <div role="alert" className="space-y-2">
+        <p className="break-words text-sm text-negative">{getErrorMessage(query.error, t("loadFailed"))}</p>
+        <Button size="sm" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>{common("retry")}</Button>
+      </div>
+    )
   }
   if (!query.isFetchedAfterMount || !query.data) {
     return <SettingsLoading />
@@ -83,6 +91,9 @@ export function RetentionPanel({ adapter }: { adapter: RetentionAdapter }) {
   }
 
   const run = async () => {
+    if (!await confirm({
+      title: t("runTitle"), description: t("runDescription"), variant: "destructive", confirmText: t("runButton"),
+    })) return
     try {
       setRunning(true)
       const result = await adapter.run()
@@ -104,6 +115,10 @@ export function RetentionPanel({ adapter }: { adapter: RetentionAdapter }) {
   }
 
   const actOnEntry = async (entry: RecycleBinEntry, action: "restore" | "discard") => {
+    if (action === "discard" && !await confirm({
+      title: t("discardButton"), description: t("permanentWarning", { name: entry.name || entry.resource_id }),
+      variant: "destructive", confirmText: t("discardButton"),
+    })) return
     try {
       setPendingEntry(entry.id)
       if (action === "restore") {
@@ -129,13 +144,14 @@ export function RetentionPanel({ adapter }: { adapter: RetentionAdapter }) {
   ] as const
 
   return (
-    <div className="space-y-6 p-4">
+    <div className="@container/retention space-y-6">
+      {confirmDialog}
       <SettingsSection title={t("title")} description={t("description")}>
-        <div className="grid gap-6 sm:grid-cols-3">
+        <div className="grid gap-5 @2xl/retention:grid-cols-3">
           {fields.map(({ field, label, description }) => (
             <div key={field} className="grid max-w-sm gap-2">
               <Label htmlFor={`retention-${field}`}>{label}</Label>
-              <Select value={String(config[field])} disabled={saving || running} onValueChange={(value) => void change(field, value)}>
+              <Select value={String(config[field])} disabled={saving || running || pendingEntry !== null} onValueChange={(value) => void change(field, value)}>
                 <SelectTrigger id={`retention-${field}`} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
@@ -157,25 +173,28 @@ export function RetentionPanel({ adapter }: { adapter: RetentionAdapter }) {
 
       <SettingsSection title={t("recycleTitle")} description={t("recycleDescription")}>
         {deleted.isError ? (
-          <p className="text-sm text-destructive">{getErrorMessage(deleted.error, t("recycleLoadFailed"))}</p>
+          <div role="alert" className="space-y-2">
+            <p className="break-words text-sm text-negative">{getErrorMessage(deleted.error, t("recycleLoadFailed"))}</p>
+            <Button size="sm" variant="outline" disabled={deleted.isFetching} onClick={() => void deleted.refetch()}>{common("retry")}</Button>
+          </div>
         ) : !deleted.data?.length ? (
           <p className="text-sm text-muted-foreground">{deleted.isFetching || !deleted.data ? t("recycleLoading") : t("recycleEmpty")}</p>
         ) : (
-          <ul className="divide-y rounded-lg border">
+          <ul className="divide-y border-y">
             {deleted.data.map((entry) => (
-              <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
+              <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{entry.name || entry.resource_id}</p>
+                  <p className="break-all text-sm font-medium">{entry.name || entry.resource_id}</p>
                   <p className="text-xs text-muted-foreground">
                     {t(`kind_${entry.kind}`)} · {new Date(entry.removed_at).toLocaleString()}
                   </p>
                 </div>
                 <div className="flex shrink-0 gap-2">
-                  <Button variant="outline" size="sm" disabled={pendingEntry !== null} onClick={() => void actOnEntry(entry, "restore")}>
+                  <Button variant="outline" size="sm" disabled={running || pendingEntry !== null} onClick={() => void actOnEntry(entry, "restore")}>
                     {pendingEntry === entry.id ? <Loader2 className="size-4 animate-spin" /> : <RotateCcw className="size-4" />}
                     {t("restoreButton")}
                   </Button>
-                  <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={pendingEntry !== null} onClick={() => void actOnEntry(entry, "discard")}>
+                  <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={running || pendingEntry !== null} onClick={() => void actOnEntry(entry, "discard")}>
                     <Trash2 className="size-4" />
                     {t("discardButton")}
                   </Button>
@@ -189,7 +208,7 @@ export function RetentionPanel({ adapter }: { adapter: RetentionAdapter }) {
       <div className="border-t" />
 
       <SettingsSection title={t("runTitle")} description={t("runDescription")}>
-        <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" disabled={saving || running} onClick={() => void run()}>
+        <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" disabled={saving || running || pendingEntry !== null} onClick={() => void run()}>
           {running ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
           {running ? t("running") : t("runButton")}
         </Button>

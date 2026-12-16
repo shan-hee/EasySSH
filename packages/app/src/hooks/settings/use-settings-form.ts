@@ -61,6 +61,7 @@ export function useSettingsForm<T extends FieldValues>({
   const { ready } = useAuthReady()
   const { t } = useTranslation("settingsCommon")
   const [isSaving, setIsSaving] = useState(false)
+  const saveLock = useRef(false)
   const settingsQuery = useQuery({
     queryKey: queryKeys.settings.form(cacheKey),
     queryFn: loadFn,
@@ -81,49 +82,51 @@ export function useSettingsForm<T extends FieldValues>({
   })
 
   useEffect(() => {
-    if (!settingsQuery.isFetchedAfterMount) return
-    if (settingsQuery.data && !form.formState.isDirty) {
+    if (!settingsQuery.isFetchedAfterMount || !settingsQuery.isSuccess) return
+    if (settingsQuery.data && (!isFormInitialized || !form.formState.isDirty)) {
       form.reset(settingsQuery.data)
     }
     if (settingsQuery.data !== undefined) {
       setIsFormInitialized(true)
     }
-  }, [form, form.formState.isDirty, settingsQuery.data, settingsQuery.isFetchedAfterMount])
+  }, [form, form.formState.isDirty, isFormInitialized, settingsQuery.data, settingsQuery.isFetchedAfterMount, settingsQuery.isSuccess])
 
   useEffect(() => {
     if (!settingsQuery.error) return
     const error = settingsQuery.error instanceof Error
       ? settingsQuery.error
       : new Error(t("errorUnknown"))
-    toast.error(
-      t("toastLoadFailed", {
-        message: error.message || t("errorUnknown"),
-      }),
-    )
+    if (isFormInitialized) toast.error(t("toastLoadFailed", { message: error.message || t("errorUnknown") }))
     onError?.(error)
-  }, [onError, settingsQuery.error, t])
+  }, [isFormInitialized, onError, settingsQuery.error, t])
 
   // 保存配置；成功提示由调用方决定，便于多个表单合并为一次提示
   const save = async () => {
-    const isValid = await form.trigger()
-    if (!isValid) {
-      toast.error(t("toastFormInvalid"))
-      return false
-    }
-
-    const data = form.getValues()
-    setIsSaving(true)
-
+    if (saveLock.current || !isFormInitialized) return false
+    saveLock.current = true
     try {
-      await saveFn(data)
+      const isValid = await form.trigger(undefined, { shouldFocus: true })
+      if (!isValid) {
+        toast.error(t("toastFormInvalid"))
+        return false
+      }
+      setIsSaving(true)
+      await saveFn(form.getValues())
       const refreshed = await settingsQuery.refetch()
+      if (refreshed.isError) {
+        // A completed write must not be repeated against a stale cached form.
+        setIsFormInitialized(false)
+        toast.warning(t("savedRefreshFailed"))
+        onSuccess?.()
+        return false
+      }
       if (refreshed.data) {
         form.reset(refreshed.data)
       }
       onSuccess?.()
       return true
     } catch (error) {
-      const err = error as Error
+      const err = error instanceof Error ? error : new Error(t("errorUnknown"))
       toast.error(
         t("toastSaveFailed", {
           message: err.message || t("errorUnknown"),
@@ -132,6 +135,7 @@ export function useSettingsForm<T extends FieldValues>({
       onError?.(err)
       return false
     } finally {
+      saveLock.current = false
       setIsSaving(false)
     }
   }
@@ -147,17 +151,25 @@ export function useSettingsForm<T extends FieldValues>({
   // Inside the settings page every form reports to the shared header actions.
   const register = useSettingsActionsRegister()
   const id = useId()
-  const isDirty = form.formState.isDirty
+  const isDirty = isFormInitialized && form.formState.isDirty
+  const loadError = !isFormInitialized && settingsQuery.error
+    ? t("toastLoadFailed", { message: settingsQuery.error.message || t("errorUnknown") }) : undefined
+  const retry = settingsQuery.refetch
   const latest = useRef({ save, reset })
   latest.current = { save, reset }
   useEffect(() => {
-    register?.(id, { dirty: isDirty, saving: isSaving, save: () => latest.current.save(), reset: () => latest.current.reset() })
-  }, [register, id, isDirty, isSaving])
+    register?.(id, {
+      dirty: isDirty, saving: isSaving, loadError,
+      retry: () => { void retry() },
+      save: () => latest.current.save(),
+      reset: () => latest.current.reset(),
+    })
+  }, [register, id, isDirty, isSaving, loadError, retry])
   useEffect(() => () => register?.(id, null), [register, id])
 
   return {
     form,
-    isLoading: !isFormInitialized && !settingsQuery.error,
+    isLoading: !isFormInitialized,
     isSaving,
     isDirty,
     handleSave,

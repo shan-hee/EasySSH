@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { readSftpConnectionHistory } from "@/lib/sftp-connection-history"
-import { Loader2, Server as ServerIcon } from "lucide-react"
+import { Server as ServerIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -14,7 +14,8 @@ import {
   CommandList,
 } from "@/components/ui/command"
 import type { Server, ServerListResponse } from "@/lib/server-types"
-import { getServerDisplayName } from "@/lib/server-utils"
+import { formatHostPort, getServerDisplayName } from "@/lib/server-utils"
+import { readCatalog } from "@/lib/paged-catalog"
 
 const SFTP_SERVER_SEARCH_DEBOUNCE_MS = 180
 
@@ -38,12 +39,8 @@ export interface SftpServerPickerDialogProps {
 }
 
 const getServerTarget = (server: Server) => (
-  `${server.username}@${server.host}:${server.port}`
+  `${server.username}@${formatHostPort(server.host, server.port)}`
 )
-
-function normalizeServerList(response: ServerListResponse | Server[]) {
-  return Array.isArray(response) ? response : response.data
-}
 
 export function SftpServerPickerDialog({
   open,
@@ -79,33 +76,26 @@ export function SftpServerPickerDialog({
 
     setLoading(true)
     setFailed(false)
-    let cancelled = false
+    const controller = new AbortController()
     const timer = window.setTimeout(async () => {
-      setLoading(true)
       try {
-        const response = await serverApi.list({
-          page: 1,
-          limit: 100,
-          search: query.trim() || undefined,
-        })
-        if (!cancelled) {
-          setServers(normalizeServerList(response))
-        }
-      } catch (error) {
-        if (!cancelled) {
-          console.error("Failed to load SFTP server picker list:", error)
+        const catalog = await readCatalog<Server>(async page => {
+          const response = await serverApi.list({ page, limit: 100, search: query.trim() || undefined })
+          return Array.isArray(response) ? { data: response, total: response.length } : response
+        }, controller.signal)
+        if (!controller.signal.aborted) setServers(catalog)
+      } catch {
+        if (!controller.signal.aborted) {
           setServers([])
           setFailed(true)
         }
       } finally {
-        if (!cancelled) {
-          setLoading(false)
-        }
+        if (!controller.signal.aborted) setLoading(false)
       }
     }, query.trim() ? SFTP_SERVER_SEARCH_DEBOUNCE_MS : 0)
 
     return () => {
-      cancelled = true
+      controller.abort()
       window.clearTimeout(timer)
     }
   }, [open, query, ready, serverApi, retry])
@@ -131,36 +121,38 @@ export function SftpServerPickerDialog({
     <CommandDialog open={open} onOpenChange={handleOpenChange} title={t("sftpPickerTitle")} dismissOnEscape showTitle shouldFilter={false}>
       <CommandInput
         autoFocus
+        aria-label={t("sftpPickerPlaceholder")}
         value={query}
         onValueChange={setQuery}
         placeholder={t("sftpPickerPlaceholder")}
       />
       <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs">
         <label htmlFor="sftp-start-directory">{t("sftpStartDirectory")}</label>
-        <select id="sftp-start-directory" className="rounded border bg-popover px-2 py-1" value={directoryMode} onChange={event => setDirectoryMode(event.target.value)}>
+        <select id="sftp-start-directory" className="h-8 max-w-full rounded-md border bg-popover px-2 text-sm" onKeyDown={event => event.stopPropagation()} value={directoryMode} onChange={event => setDirectoryMode(event.target.value)}>
           <option value="last">{t("sftpLastDirectory")}</option>
           <option value="home">{t("sftpHomeDirectory")}</option>
           <option value="custom">{t("sftpCustomDirectory")}</option>
         </select>
-        {directoryMode === "custom" && <Input aria-label={t("sftpCustomDirectory")} className="h-7 min-w-0 flex-1 font-mono" value={customPath} onChange={event => setCustomPath(event.target.value)} />}
+        {directoryMode === "custom" && <Input aria-label={t("sftpCustomDirectory")} onKeyDown={event => { if (event.key !== "Escape") event.stopPropagation() }} autoComplete="off" spellCheck={false} className="h-8 min-w-36 flex-1 font-mono" value={customPath} onChange={event => setCustomPath(event.target.value)} />}
         {directoryMode === "custom" && !customPath.trim().startsWith("/") && <span role="alert" className="text-destructive">{t("sftpAbsolutePathRequired")}</span>}
       </div>
       {failed && <div role="alert" className="flex items-center justify-between gap-2 p-4 text-sm"><span>{t("sftpPickerFailed")}</span><Button variant="outline" size="sm" onClick={() => setRetry(value => value + 1)}>{t("sftpPickerRetry")}</Button></div>}
-      <CommandList>
-        {!failed && <CommandEmpty>{loading ? t("sftpPickerLoading") : t("sftpPickerEmpty")}</CommandEmpty>}
+      <CommandList aria-busy={loading}>
+        {loading && <div role="status" className="px-4 py-2 text-sm text-muted-foreground">{t("sftpPickerLoading")}</div>}
+        {!failed && !loading && <CommandEmpty>{t("sftpPickerEmpty")}</CommandEmpty>}
 
         <CommandGroup heading={t("sftpPickerServers")}>
           {orderedServers.map((server) => (
             <CommandItem
               key={server.id}
-              value={`${getServerDisplayName(server)} ${getServerTarget(server)} ${server.group ?? ""}`}
-              disabled={loading || (directoryMode === "custom" && !customPath.trim().startsWith("/"))}
+              value={server.id}
+              disabled={!ready || loading || (directoryMode === "custom" && !customPath.trim().startsWith("/"))}
               onSelect={() => handleSelect(server)}
               className="gap-2"
             >
               <ServerIcon className="h-4 w-4 text-muted-foreground" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate">{getServerDisplayName(server)}</span>
+                <span className="block truncate" title={getServerDisplayName(server)}>{getServerDisplayName(server)}</span>
                 <span className="block truncate font-mono text-xs text-muted-foreground">
                   {getServerTarget(server)}{server.group ? ` · ${server.group}` : ""}
                 </span>
@@ -168,12 +160,6 @@ export function SftpServerPickerDialog({
               <span className="shrink-0 text-xs text-muted-foreground">{String(server.id) === currentServerId ? t("sftpCurrentServer") : openedServerIds.includes(String(server.id)) ? t("sftpAlreadyOpen") : history.some(item => item.serverId === String(server.id)) ? t("sftpRecentlyUsed") : ""}</span>
             </CommandItem>
           ))}
-          {loading && servers.length === 0 ? (
-            <div className="flex items-center gap-2 px-2 py-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>{t("sftpPickerLoading")}</span>
-            </div>
-          ) : null}
         </CommandGroup>
       </CommandList>
     </CommandDialog>

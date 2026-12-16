@@ -48,12 +48,12 @@ export function ScheduledTasksTab() {
   ]
 
   return (
-    <div className="space-y-6 p-4">
+    <div className="space-y-6">
       <SettingsSection title={t("runtimeTitle")} description={t("runtimeDescription")}>
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4">
-          {metrics.map(metric => <div key={metric.label} className="bg-card p-3">
+        <dl className="grid grid-cols-2 gap-4 @2xl/settings:grid-cols-4">
+          {metrics.map(metric => <div key={metric.label} className="min-w-0">
             <dt className="text-xs text-muted-foreground">{metric.label}</dt>
-            <dd className="mt-1 text-lg font-semibold tabular-nums">{metric.value}</dd>
+            <dd className="mt-1 break-words text-lg font-semibold tabular-nums">{metric.value}</dd>
           </div>)}
         </dl>
       </SettingsSection>
@@ -74,7 +74,7 @@ export function ScheduledTasksTab() {
           className="max-w-sm"
         />
         <p className="text-xs text-muted-foreground">{t("concurrencyHint")}</p>
-        {status?.scaling_down && <p className="text-xs text-amber-700 dark:text-amber-400">{t("scalingDownHint", { active: status.active, max: status.max_concurrency })}</p>}
+        {status?.scaling_down && <p className="text-xs text-caution">{t("scalingDownHint", { active: status.active, max: status.max_concurrency })}</p>}
       </SettingsSection>
     </div>
   )

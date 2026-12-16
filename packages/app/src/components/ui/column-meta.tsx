@@ -31,17 +31,13 @@ export function resolveStickyClass(
   position: "head" | "cell"
 ): string {
   if (!sticky) return ""
-  // sticky 列需配合 box-shadow 边线，避免滚动时和后续列重叠
-  const side = sticky === "left" ? "left-0" : "right-0"
-  const shadow =
-    sticky === "left"
-      ? "shadow-[2px_0_0_0_var(--table-sticky-shadow,transparent)]"
-      : "shadow-[-2px_0_0_0_var(--table-sticky-shadow,transparent)]"
+  // Leave room for the resource name at very narrow widths.
   return cn(
-    "sticky z-[2] bg-inherit",
-    side,
-    shadow,
-    position === "head" && "bg-table-header"
+    "@xs/data-table:sticky",
+    sticky === "left"
+      ? "@xs/data-table:left-0 @xs/data-table:shadow-[1px_0_var(--border)]"
+      : "@xs/data-table:right-0 @xs/data-table:shadow-[-1px_0_var(--border)]",
+    position === "head" ? "z-[3] bg-table-header" : "z-[1] bg-inherit",
   )
 }
 

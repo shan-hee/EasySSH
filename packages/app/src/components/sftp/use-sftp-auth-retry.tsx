@@ -1,6 +1,7 @@
 import { useOptionalSshWorkspace } from "@/components/ssh-workspace/ssh-workspace"
 import { useCallback, useRef, useState } from "react"
 import { isApiError } from "@/lib/api-client"
+import { formatHostPort } from "@/lib/server-utils"
 import type { Server } from "@/lib/server-types"
 import type { SftpSessionApi } from "@/lib/session/sftp-session-api"
 import type { DirectTransferOptions, SftpTransferCredential } from "@/lib/sftp-types"
@@ -879,7 +880,7 @@ export function useSftpAuthRetry({
           title: tTerminal("hostKeyChangedTitle"),
           description: tTerminal("hostKeyChangedDescription", {
             server: hostKeyWarning
-              ? `${hostKeyWarning.prompt.host}:${hostKeyWarning.prompt.port}`
+              ? formatHostPort(hostKeyWarning.prompt.host, hostKeyWarning.prompt.port)
               : "",
           }),
           expected: tTerminal("hostKeyChangedExpected"),

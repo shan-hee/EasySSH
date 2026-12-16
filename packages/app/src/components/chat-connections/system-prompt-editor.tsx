@@ -1,10 +1,10 @@
-import { useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { Textarea } from "@/components/ui/textarea"
 import type { AgentServerReference } from "@/lib/ai-agent-types"
 import type { Server } from "@/lib/server-types"
 import { matchServerMentionTrigger, parseServerReferenceText, rankServerMentionCandidates, serializeServerReferenceText, splitServerReferenceText } from "@/lib/ai-agent/server-mentions"
-import { getServerDisplayName } from "@/lib/server-utils"
+import { formatHostPort, getServerDisplayName } from "@/lib/server-utils"
 import { cn } from "@/lib/utils"
 
 const MAX_LENGTH = 4000
@@ -44,6 +44,10 @@ export function SystemPromptEditor({ id, value, servers, disabled, onChange }: {
   const [active, setActive] = useState(0)
   const candidates = trigger ? rankServerMentionCandidates(servers, trigger.query, []).slice(0, MAX_CANDIDATES) : []
   const linked = relink(content, references)
+  const optionId = trigger && candidates[active] ? `${id}-option-${active}` : undefined
+  useEffect(() => {
+    if (optionId) document.getElementById(optionId)?.scrollIntoView({ block: "nearest" })
+  }, [optionId])
 
   const update = (text: string, refs: AgentServerReference[], caret: number) => {
     setContent(text)
@@ -66,7 +70,7 @@ export function SystemPromptEditor({ id, value, servers, disabled, onChange }: {
     requestAnimationFrame(() => { textarea.current?.focus(); textarea.current?.setSelectionRange(caret, caret) })
   }
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!trigger) return
+    if (event.nativeEvent.isComposing || !trigger) return
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setTrigger(null); return }
     if (!candidates.length) return
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -91,18 +95,18 @@ export function SystemPromptEditor({ id, value, servers, disabled, onChange }: {
       </div>
       <Textarea ref={textarea} id={id} value={content} disabled={disabled} placeholder={t("systemPromptPlaceholder")}
         className={cn(metrics, "resize-none bg-transparent dark:bg-transparent [grid-area:1/1]")}
-        role="combobox" aria-expanded={!!trigger} aria-autocomplete="list" aria-controls={`${id}-servers`}
+        role="combobox" aria-activedescendant={optionId} aria-expanded={!!trigger} aria-autocomplete="list" aria-controls={`${id}-servers`}
         onChange={event => update(event.target.value, references, event.target.selectionStart)}
         onKeyDown={onKeyDown} onClick={caretMoved} onKeyUp={event => { if (event.key.startsWith("Arrow") && !trigger) caretMoved() }}
         onBlur={() => setTrigger(null)} />
     </div>
-    {trigger && <ul id={`${id}-servers`} role="listbox" className="absolute inset-x-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
+    {trigger && <ul id={`${id}-servers`} role="listbox" className="relative z-10 mt-1 max-h-56 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
       {candidates.length === 0 && <li className="px-2 py-1.5 text-sm text-muted-foreground">{t(servers.length ? "mentionNoMatch" : "mentionEmpty")}</li>}
-      {candidates.map(({ server }, index) => <li key={server.id} role="option" aria-selected={index === active}
+      {candidates.map(({ server }, index) => <li key={server.id} id={`${id}-option-${index}`} role="option" aria-selected={index === active}
         className={cn("flex cursor-pointer items-baseline gap-2 rounded-sm px-2 py-1.5 text-sm", index === active && "bg-accent text-accent-foreground")}
         onMouseDown={event => { event.preventDefault(); pick(server) }} onMouseEnter={() => setActive(index)}>
         <span className="truncate font-medium">{getServerDisplayName(server)}</span>
-        <span className="truncate font-mono text-xs text-muted-foreground">{server.username}@{server.host}:{server.port}</span>
+        <span className="truncate font-mono text-xs text-muted-foreground">{server.username}@{formatHostPort(server.host, server.port)}</span>
       </li>)}
     </ul>}
     <p className="mt-1.5 flex justify-between gap-3 text-xs text-muted-foreground">

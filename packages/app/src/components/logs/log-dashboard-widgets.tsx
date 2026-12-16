@@ -1,136 +1,87 @@
-import type { LucideIcon } from "lucide-react"
-import { Card } from "@/components/ui/card"
+import type { Table } from "@tanstack/react-table"
+import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
+import { CopyCheckIcon } from "@/components/animate-ui/icons/copy-check"
+import { PageLoading } from "@/components/page-loading"
+import { Button } from "@/components/ui/button"
+import { ColumnVisibility } from "@/components/ui/column-visibility"
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
 import { cn } from "@/lib/utils"
 
-export type DashboardTone = "emerald" | "blue" | "violet" | "amber" | "rose" | "cyan" | "slate"
-
-const TONE_STYLES: Record<
-  DashboardTone,
-  {
-    icon: string
-    spark: string
-    soft: string
-  }
-> = {
-  emerald: {
-    icon: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-    spark: "text-emerald-500",
-    soft: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-  },
-  blue: {
-    icon: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-    spark: "text-blue-500",
-    soft: "bg-blue-500/10 text-blue-700 dark:text-blue-300",
-  },
-  violet: {
-    icon: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
-    spark: "text-violet-500",
-    soft: "bg-violet-500/10 text-violet-700 dark:text-violet-300",
-  },
-  amber: {
-    icon: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-    spark: "text-amber-500",
-    soft: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
-  },
-  rose: {
-    icon: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
-    spark: "text-rose-500",
-    soft: "bg-rose-500/10 text-rose-700 dark:text-rose-300",
-  },
-  cyan: {
-    icon: "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400",
-    spark: "text-cyan-500",
-    soft: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300",
-  },
-  slate: {
-    icon: "bg-muted text-muted-foreground",
-    spark: "text-muted-foreground",
-    soft: "bg-muted text-muted-foreground",
-  },
-}
-
-function buildSparkPath(data: number[], width: number, height: number) {
-  if (data.length === 0) return ""
-  const max = Math.max(...data)
-  const min = Math.min(...data)
-  const range = max - min || 1
-  const step = data.length > 1 ? width / (data.length - 1) : width
-
-  return data
-    .map((value, index) => {
-      const x = index * step
-      const y = height - ((value - min) / range) * (height - 4) - 2
-      return `${index === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`
-    })
-    .join(" ")
-}
-
-export function DashboardMetricCard({
-  title,
-  value,
-  icon: Icon,
-  tone = "blue",
-  spark = [],
-  loading,
-}: {
-  title: string
-  value: string | number
-  icon: LucideIcon
-  tone?: DashboardTone
-  spark?: number[]
-  loading?: boolean
-}) {
-  const toneStyle = TONE_STYLES[tone]
-  const linePath = buildSparkPath(spark, 96, 30)
-
+export function InlineStatusBadge({ label, status }: { label: string; status?: string }) {
+  if (!status) return <span className="block truncate text-sm" title={label}>{label}</span>
   return (
-    <Card className="gap-0 p-5 transition-shadow hover:shadow-md">
-      {loading ? (
-        <div className="space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 animate-pulse rounded-lg bg-primary/10" />
-            <div className="space-y-2">
-              <div className="h-3 w-20 animate-pulse rounded bg-primary/10" />
-              <div className="h-7 w-16 animate-pulse rounded bg-primary/10" />
-            </div>
-          </div>
-          <div className="h-8 w-full animate-pulse rounded bg-primary/10" />
-        </div>
-      ) : (
-        <>
-          <div className="flex items-start gap-3">
-            <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-lg", toneStyle.icon)}>
-              <Icon className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-sm text-muted-foreground">{title}</p>
-              <p className="text-2xl font-bold leading-tight tabular-nums">{value}</p>
-            </div>
-          </div>
-          {/* 固定高度，加载前后与有无走势数据时卡片高度一致 */}
-          <div className="mt-4 flex h-8 items-end justify-end">
-            {linePath && (
-              <svg viewBox="0 0 96 30" className={cn("h-8 w-24", toneStyle.spark)} aria-hidden="true">
-                <path d={linePath} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
-            )}
-          </div>
-        </>
-      )}
-    </Card>
+    <span className={cn(
+      "inline-flex min-w-0 items-center gap-1.5 text-xs font-medium",
+      status === "success" && "text-positive",
+      (status === "failure" || status === "timeout") && "text-negative",
+      (status === "warning" || status === "partial" || status === "unknown") && "text-caution",
+      (status === "pending" || status === "canceled") && "text-muted-foreground",
+    )} title={label}>
+      <span className="size-1.5 shrink-0 rounded-full bg-current" />
+      <span className="truncate">{label}</span>
+    </span>
   )
 }
 
-export function InlineStatusBadge({
-  label,
-  tone = "slate",
-}: {
-  label: string
-  tone?: DashboardTone
-}) {
+// Keep the time, action and outcome visible. Do not surface web-only fields on desktop.
+const optionalColumns: Record<string, string> = {
+  server_name: "columnServer", resource: "columnResource", username: "columnUser",
+  duration: "columnDuration", duration_ms: "columnDuration", type: "columnType",
+  category: "columnCategory", ip: "columnIp", source: "columnSource", files: "columnFiles",
+  progress: "columnProgress", result: "columnResult", details: "columnDetails",
+}
+
+export function LogColumns<T>({ table, t }: { table: Table<T>; t: (key: string) => string }) {
   return (
-    <span className={cn("inline-flex max-w-full items-center whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium", TONE_STYLES[tone].soft)} title={label}>
-      <span className="truncate">{label}</span>
-    </span>
+    <ColumnVisibility columns={table.getAllLeafColumns().flatMap(column => {
+      const label = optionalColumns[column.id]
+      if (!label) return []
+      return [{
+        id: column.id,
+        label: t(label),
+        visible: column.getIsVisible(),
+        onToggle: () => column.toggleVisibility(),
+      }]
+    })} />
+  )
+}
+
+export function LogPayload({
+  title, value, loading, copyLabel, copyFailed,
+}: {
+  title: string
+  value: string
+  loading: boolean
+  copyLabel: string
+  copyFailed: string
+}) {
+  const { isCopied, copyToClipboard } = useCopyToClipboard()
+  return (
+    <section className="border-t pt-3">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <Button variant="ghost" size="icon-sm" disabled={!value || value === "-" || loading}
+          aria-label={copyLabel} title={copyLabel}
+          onClick={() => void copyToClipboard(value).catch(() => toast.error(copyFailed))}>
+          <CopyCheckIcon copied={isCopied} size={16} />
+        </Button>
+      </div>
+      {loading ? <PageLoading className="min-h-24" /> : (
+        <pre tabIndex={0} className="scrollbar-custom max-h-[42dvh] overflow-auto overscroll-contain rounded-lg bg-muted/50 p-3 font-mono text-xs leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {value || "—"}
+        </pre>
+      )}
+    </section>
+  )
+}
+
+export function LogLoadError({ message, retry, pending }: { message: string; retry: () => void; pending: boolean }) {
+  const { t } = useTranslation("common")
+  return (
+    <div role="alert" className="flex min-w-0 items-center justify-between gap-2 text-sm text-negative">
+      <span className="min-w-0 [overflow-wrap:anywhere]">{message}</span>
+      <Button size="sm" variant="outline" disabled={pending} onClick={retry}>{t("retry")}</Button>
+    </div>
   )
 }

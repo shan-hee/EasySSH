@@ -4,7 +4,6 @@ import {
   useDeferredValue,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type Dispatch,
   type MouseEvent,
@@ -14,7 +13,7 @@ import { parseFileSize } from "@/lib/format-utils"
 import type { SftpFileItem } from "@/lib/sftp-file-utils"
 import type { SshWorkspacePreferenceAdapter } from "@/lib/session/workspace"
 
-export type SftpFileBrowserItem = Pick<SftpFileItem, "name" | "type" | "size" | "modified" | "permissions"> & {
+export type SftpFileBrowserItem = Pick<SftpFileItem, "name" | "type" | "size" | "modified" | "modifiedAt" | "permissions"> & {
   sizeBytes?: number
 }
 
@@ -49,6 +48,7 @@ export interface UseSftpFileBrowserControllerResult {
   handleSort: (key: SftpFileSortKey) => void
   handleFileMouseDown: (fileName: string, event: MouseEvent<HTMLElement>) => void
   handleSelectAll: () => void
+  toggleFile: (name: string) => void
 }
 
 export function useSftpFileBrowserController({
@@ -63,7 +63,7 @@ export function useSftpFileBrowserController({
   const [sortBy, setSortBy] = useState<SftpFileSortKey>("name")
   const [sortOrder, setSortOrder] = useState<SftpFileSortOrder>("asc")
   const [showHidden, setShowHidden] = useState(false)
-  const filteredFilesRef = useRef<EnhancedSftpFileBrowserItem[]>([])
+  const collator = useMemo(() => new Intl.Collator(undefined, { numeric: true }), [])
   const [viewMode, setViewMode] = useState<SftpFileViewMode>(() => {
     if (viewModeStorageKey && preferences) {
       const stored = preferences.getString(viewModeStorageKey)
@@ -105,31 +105,34 @@ export function useSftpFileBrowserController({
           return sortOrder === "asc" ? comparison : -comparison
         }
 
-        const aValue = a[sortBy] as string
-        const bValue = b[sortBy] as string
-        const comparison = aValue.localeCompare(bValue)
+        if (sortBy === "modified" && a.modifiedAt != null && b.modifiedAt != null) {
+          const aValid = Number.isFinite(a.modifiedAt)
+          const bValid = Number.isFinite(b.modifiedAt)
+          if (aValid !== bValid) return aValid ? -1 : 1
+          if (aValid && bValid) return sortOrder === "asc" ? a.modifiedAt - b.modifiedAt : b.modifiedAt - a.modifiedAt
+        }
+        const comparison = collator.compare(a[sortBy], b[sortBy])
         return sortOrder === "asc" ? comparison : -comparison
       })
 
-    filteredFilesRef.current = result
     return result
-  }, [enhancedFiles, showHidden, deferredSearchTerm, sortBy, sortOrder])
+  }, [collator, enhancedFiles, showHidden, deferredSearchTerm, sortBy, sortOrder])
 
-  const handleFileSelect = useCallback((fileName: string, event: MouseEvent<HTMLElement>) => {
+  const handleFileSelect = useCallback((fileName: string, event: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey">) => {
     const isShift = event.shiftKey
     const isModifier = event.ctrlKey || event.metaKey
 
     setSelectedFiles((prev) => {
       if (isShift && prev.length > 0) {
-        const lastIndex = filteredFilesRef.current.findIndex((file) => file.name === prev[prev.length - 1])
-        const currentIndex = filteredFilesRef.current.findIndex((file) => file.name === fileName)
+        const lastIndex = filteredFiles.findIndex((file) => file.name === prev[prev.length - 1])
+        const currentIndex = filteredFiles.findIndex((file) => file.name === fileName)
         if (lastIndex === -1 || currentIndex === -1) {
           return prev
         }
 
         const start = Math.min(lastIndex, currentIndex)
         const end = Math.max(lastIndex, currentIndex)
-        const range = filteredFilesRef.current.slice(start, end + 1).map((file) => file.name)
+        const range = filteredFiles.slice(start, end + 1).map((file) => file.name)
         return Array.from(new Set([...prev, ...range]))
       }
 
@@ -145,7 +148,11 @@ export function useSftpFileBrowserController({
 
       return [fileName]
     })
-  }, [])
+  }, [filteredFiles])
+
+  const toggleFile = useCallback((name: string) => {
+    handleFileSelect(name, { ctrlKey: true, shiftKey: false, metaKey: false })
+  }, [handleFileSelect])
 
   const handleFileMouseDown = useCallback((fileName: string, event: MouseEvent<HTMLElement>) => {
     event.stopPropagation()
@@ -165,13 +172,9 @@ export function useSftpFileBrowserController({
   }, [filteredFiles])
 
   const handleSort = useCallback((key: SftpFileSortKey) => {
-    setSortBy((previousKey) => {
-      setSortOrder((previousOrder) => (
-        previousKey === key && previousOrder === "asc" ? "desc" : "asc"
-      ))
-      return key
-    })
-  }, [])
+    setSortOrder(previous => sortBy === key && previous === "asc" ? "desc" : "asc")
+    setSortBy(key)
+  }, [sortBy])
 
   const clearSelectedFiles = useCallback(() => {
     setSelectedFiles([])
@@ -205,5 +208,6 @@ export function useSftpFileBrowserController({
     handleSort,
     handleFileMouseDown,
     handleSelectAll,
+    toggleFile,
   }
 }

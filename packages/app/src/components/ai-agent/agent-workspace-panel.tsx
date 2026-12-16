@@ -1,4 +1,4 @@
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Check, ChevronDown, CircleAlert, CircleCheck, CirclePause, CircleSlash, CircleX, Clock3, Copy, Download, FileCode2, PanelRight, Server, SquareTerminal, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Streamdown } from "streamdown"
@@ -120,9 +120,9 @@ export function TaskStatusBadge({ task, className }: { task: TaskView; className
   return <span data-status={task.status} className={cn(
     "inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground",
     task.status === "running" && "text-primary",
-    task.status === "succeeded" && "text-status-connected",
+    task.status === "succeeded" && "text-positive",
     task.status === "failed" && "text-destructive",
-    (task.status === "waiting_confirm" || task.status === "unknown") && "text-amber-700 dark:text-amber-400",
+    (task.status === "waiting_confirm" || task.status === "unknown") && "text-caution",
     className,
   )}>
     <Icon aria-hidden className="size-3.5" />{label}
@@ -144,15 +144,23 @@ export function CommandOutput({ task, className, viewportClassName }: { task: Ta
   const viewport = useRef<HTMLDivElement>(null)
   const [follow, setFollow] = useState(true)
   const { output } = commandResult(task)
-  useEffect(() => { if (follow && viewport.current) viewport.current.scrollTop = viewport.current.scrollHeight }, [follow, output])
+  useLayoutEffect(() => {
+    const element = viewport.current
+    if (follow && element && element.clientHeight) element.scrollTop = element.scrollHeight
+  }, [follow, output])
   return <div className={cn("relative min-w-0", className)}>
-    <div ref={viewport} onScroll={(event) => { const element = event.currentTarget; setFollow(element.scrollHeight - element.scrollTop - element.clientHeight < 40) }}
-      className={cn("overflow-auto bg-muted/40 px-3 py-2.5 font-mono text-xs leading-5", viewportClassName)}>
+    <div ref={viewport} tabIndex={0} role="region" aria-label={t("commandOutputRegion")}
+      onScroll={event => {
+        const element = event.currentTarget
+        // A small upward scroll is deliberate; do not pull a reader back to the tail.
+        setFollow(element.scrollHeight - element.scrollTop - element.clientHeight <= 3)
+      }}
+      className={cn("scrollbar-custom overflow-auto overscroll-contain bg-muted/40 px-3 py-2.5 font-mono text-xs leading-5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring", viewportClassName)}>
       {output
-        ? <pre className="whitespace-pre-wrap break-words">{output}</pre>
+        ? <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">{output}</pre>
         : <p className="text-muted-foreground">{t(task.status === "queued" ? "workspaceQueuedOutput" : task.status === "running" ? "workspaceWaitingOutput" : "workspaceNoOutput")}</p>}
     </div>
-    {!follow && <Button type="button" variant="secondary" size="sm" className="absolute bottom-2 end-3 h-6 gap-1 px-2 text-xs" onClick={() => setFollow(true)}><ChevronDown className="size-3" />{t("workspaceFollowOutput")}</Button>}
+    {!follow && <Button type="button" variant="secondary" size="sm" className="absolute bottom-2 end-3 h-8 gap-1 border px-2 text-xs shadow-sm" onClick={() => setFollow(true)}><ChevronDown className="size-3" />{t("workspaceFollowOutput")}</Button>}
   </div>
 }
 
@@ -227,12 +235,12 @@ function WorkspaceContent() {
       <span className="text-xs tabular-nums text-muted-foreground">{tasks.length}</span>
       <TooltipIconButton type="button" className="ms-auto size-7" tooltip={t("workspaceClose")} onClick={workspace.close}><X className="size-4" /></TooltipIconButton>
     </div>
-    <ul className="max-h-48 shrink-0 space-y-0.5 overflow-y-auto border-b p-2">
+    <ul className="scrollbar-custom max-h-[min(30dvh,12rem)] shrink-0 space-y-0.5 overflow-y-auto border-b p-2">
       {tasks.map((task) => {
         const server = workspace.serverName(taskServerId(task))
         const durationMs = task.file ? undefined : commandResult(task).durationMs
         return <li key={task.id}>
-          <button type="button" onClick={() => workspace.select(task.id)} className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-accent", selected?.id === task.id && "bg-accent")}>
+          <button type="button" aria-current={selected?.id === task.id ? "true" : undefined} onClick={() => workspace.select(task.id)} className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-accent", selected?.id === task.id && "bg-accent")}>
             {task.file ? <FileCode2 className="size-3.5 shrink-0 text-muted-foreground" /> : <SquareTerminal className="size-3.5 shrink-0 text-muted-foreground" />}
             <span className={cn("min-w-0 flex-1 truncate", !task.file && "font-mono")} title={task.file?.path ?? String(task.arguments?.command ?? "")}>{task.file?.name ?? String(task.arguments?.command ?? task.tool_name)}</span>
             {server && <span className="hidden max-w-28 shrink-0 truncate text-muted-foreground @min-[26rem]:inline">{server}</span>}
@@ -257,7 +265,7 @@ function CommandDetail({ task }: { task: TaskView }) {
   return <div className="flex min-h-0 flex-1 flex-col">
     <div className="shrink-0 space-y-2 border-b px-4 py-3">
       <div className="flex items-start gap-2">
-        <pre className="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-xs leading-5"><span className="select-none text-muted-foreground">$ </span>{command}</pre>
+        <pre tabIndex={0} className="scrollbar-custom max-h-[25dvh] min-w-0 flex-1 overflow-auto whitespace-pre-wrap break-all font-mono text-xs leading-5"><span className="select-none text-muted-foreground">$ </span>{command}</pre>
         <CopyIconButton value={command} tooltip={t("commandCopy")} className="-my-1" />
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -352,7 +360,7 @@ function FilePreview({ task }: { task: TaskView }) {
         {tab === "diff" && file.before !== undefined ? <DiffEditor original={file.before} modified={file.content} language={language} theme={resolvedTheme === "dark" ? "vs-dark" : "light"} options={{ ...options, renderSideBySide: true, useInlineViewWhenSpaceIsLimited: true, originalEditable: false }} />
           : image ? <div className="flex h-full items-center justify-center overflow-auto p-4"><img src={`data:${file.media_type};base64,${file.content}`} alt={file.name} className="max-h-full max-w-full object-contain" /></div>
           : tab === "preview" && html ? <iframe title={file.name} sandbox="" referrerPolicy="no-referrer" srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">${file.content}`} className="h-full w-full border-0 bg-white" />
-          : tab === "preview" && markdown ? <div className="h-full overflow-auto p-5 text-sm"><Streamdown plugins={markdownPlugins} mode="static">{file.content}</Streamdown></div>
+          : tab === "preview" && markdown ? <div className="assistant-prose h-full overflow-auto p-5 text-sm [overflow-wrap:anywhere]"><Streamdown plugins={markdownPlugins} mode="static">{file.content}</Streamdown></div>
           : <Editor value={file.content} language={language} theme={resolvedTheme === "dark" ? "vs-dark" : "light"} options={options} />}
       </Suspense>
     </div>
