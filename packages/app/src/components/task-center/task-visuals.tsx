@@ -1,19 +1,15 @@
 import type { TFunction } from "i18next"
 import {
   ArrowLeftRight,
-  Clock3,
   Container,
-  Cpu,
   Download,
   FileCode2,
   FolderCog,
   Layers,
   Loader2,
-  Settings2,
   Terminal,
   Trash2,
   Upload,
-  User,
 } from "lucide-react"
 import type { TaskRun, TaskRunStatus } from "@/components/task-center/task-center-contracts"
 import { formatInTimezone } from "@/utils/datetime"
@@ -49,7 +45,22 @@ export function triggerTypeLabel(type: TaskRun["trigger_type"], t: TFunction): s
     scheduled: "triggerScheduled",
     system: "triggerSystem",
     api: "triggerApi",
-  } as const)[type])
+  } as const)[type] ?? "statusUnknown")
+}
+
+/** A stage adds detail only to a live status; historic payloads may retain
+ * an earlier stage even after a successful or failed run has finished. */
+export function taskStageLabel(run: Pick<TaskRun, "status" | "stage">, t: TFunction) {
+  const { status, stage } = run
+  if (status === "queued" && stage === "awaiting_input") return t("stageAwaitingInput")
+  if ((status === "queued" || status === "running") && stage === "staging") return t("stageStaging")
+  if (status !== "running") return undefined
+  switch (stage) {
+    case "transfer_to_remote": return t("stageUploading")
+    case "download_from_remote": return t("stageDownloading")
+    case "cleanup": return t("stageCleanup")
+    default: return undefined // Generic, finished or unknown stage. Status already describes it.
+  }
 }
 
 export function formatTaskResourcePreview(run: Pick<TaskRun, "resource" | "server_name">, t: TFunction): string {
@@ -181,26 +192,6 @@ export function TaskStatusPill({
     )}>
       {busy ? <Loader2 className="size-3 animate-spin" /> : <span className="size-1.5 rounded-full bg-current" />}
       <span>{t(statusLabelKeys[status] ?? statusLabelKeys.unknown)}</span>
-    </span>
-  )
-}
-
-export function TaskTriggerChip({
-  trigger,
-  t,
-  subtleManual = false,
-}: {
-  trigger: TaskRun["trigger_type"]
-  t: TFunction
-  subtleManual?: boolean
-}) {
-  if (subtleManual && trigger === "manual") return null
-  const icons = { manual: User, scheduled: Clock3, api: Cpu, system: Settings2 }
-  const Icon = icons[trigger] ?? Settings2
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-      <Icon className="size-3" />
-      <span>{triggerTypeLabel(trigger, t)}</span>
     </span>
   )
 }

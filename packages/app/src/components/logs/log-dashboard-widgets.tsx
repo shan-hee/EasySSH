@@ -58,7 +58,7 @@ export function LogPayload({
 }) {
   const { isCopied, copyToClipboard } = useCopyToClipboard()
   return (
-    <section className="border-t pt-3">
+    <section className="pt-1">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">{title}</h3>
         <Button variant="ghost" size="icon-sm" disabled={!value || value === "-" || loading}
@@ -68,7 +68,7 @@ export function LogPayload({
         </Button>
       </div>
       {loading ? <PageLoading className="min-h-24" /> : (
-        <pre tabIndex={0} className="scrollbar-custom max-h-[42dvh] overflow-auto overscroll-contain rounded-lg bg-muted/50 p-3 font-mono text-xs leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">
+        <pre tabIndex={0} className="scrollbar-custom max-h-[42dvh] overflow-auto overscroll-contain rounded-md bg-surface-hover p-3 font-mono text-xs leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">
           {value || "—"}
         </pre>
       )}

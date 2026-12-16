@@ -173,7 +173,7 @@ const Items: FC<ItemsProps> = ({ iconMap, fallbackIcon, backLabel, emptyLabel, l
               {!isLoading && <span className="tabular-nums">{items.length}</span>}
             </div>
           )}
-          <ComposerPrimitive.Unstable_TriggerPopoverBack className="text-muted-foreground hover:bg-accent flex cursor-pointer items-center gap-1.5 border-b px-3 py-2 text-xs tracking-wide uppercase transition-colors">
+          <ComposerPrimitive.Unstable_TriggerPopoverBack className="text-muted-foreground hover:bg-accent flex cursor-pointer items-center gap-1.5 border-b border-divider px-3 py-2 text-xs font-medium transition-colors">
             <ChevronLeftIcon className="size-3.5" />
             {backLabel}
           </ComposerPrimitive.Unstable_TriggerPopoverBack>
@@ -216,7 +216,7 @@ const Items: FC<ItemsProps> = ({ iconMap, fallbackIcon, backLabel, emptyLabel, l
             )}
           </div>
           {navigationHint && items.length > 0 && (
-            <div className="border-t border-border px-3 py-1.5 text-xs text-muted-foreground">{navigationHint}</div>
+            <div className="border-t border-divider px-3 py-1.5 text-xs text-muted-foreground">{navigationHint}</div>
           )}
         </div>
       )}

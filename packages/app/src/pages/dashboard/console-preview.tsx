@@ -34,7 +34,7 @@ function sampleInventory(kind: string): SampleHost[] {
       : `${["edge", "cache", "api", "batch"][index % 4]}-${places[index % places.length][0].toLowerCase()}-${index + 1}`,
     host: index % 4 === 1 ? `2001:db8:f00d:101::${index + 1}` : `192.0.2.${index + 1}`,
     username: "operator", port: index % 3 ? 22 : 2222,
-    region: places[index % places.length][1], group: index % 2 ? "Staging" : "Production",
+    region: index % 6 === 5 ? undefined : places[index % (kind === "dense" ? places.length : 4)][1], group: index % 2 ? "Staging" : "Production",
     reachability: index % 7 === 5 ? "unreachable" : index % 4 === 3 ? undefined : "reachable",
     lastConnected: index % 3 ? new Date(Date.now() - (index + 1) * 1_800_000).toISOString() : undefined,
   }))
@@ -133,9 +133,9 @@ export default function ConsolePreview() {
   const matches = inventory.filter(item => matchesDirectorySearch(item, filter.query))
   const start = (filter.page - 1) * DIRECTORY_PAGE_SIZE
   return (
-    <div className="h-dvh overflow-y-auto bg-background text-foreground">
-      <header className="workspace-gutters flex h-14 items-center justify-between gap-2 border-b">
-        <span className="min-w-0 truncate text-sm font-semibold">{t("reviewTitle")}</span>
+    <main className="h-dvh overflow-y-auto bg-background text-foreground">
+      <header className="workspace-gutters flex h-(--header-height) items-center justify-between gap-2">
+        <span className="workspace-page-title min-w-0 truncate">{t("reviewTitle")}</span>
         <div className="workspace-toolbar">
           <Button variant="ghost" size="sm" onClick={() => void i18n.changeLanguage(i18n.language === "zh-CN" ? "en-US" : "zh-CN")}>
             {i18n.language === "zh-CN" ? "English" : "中文"}
@@ -176,7 +176,7 @@ export default function ConsolePreview() {
       />
       {editor && <SampleEditor host={editor === "new" ? undefined : editor} onSave={save} onCancel={() => setEditor(null)} />}
       {confirmDialog}
-    </div>
+    </main>
   )
 }
 

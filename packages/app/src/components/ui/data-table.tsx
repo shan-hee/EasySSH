@@ -200,7 +200,7 @@ export function DataTable<TData, TValue = unknown>({
     // 作为纵向 flex 子项占满父容器剩余高度。只有行区域是弹性的：工具栏与分页始终完整显示，
     // 表格主体保留最小可读高度，行区域内滚动。
     <div className={cn("@container/data-table flex min-h-auto flex-1 flex-col gap-4", className)}>
-      <div className="flex min-h-80 flex-1 flex-col overflow-hidden rounded-lg border">
+      <div className="flex min-h-80 flex-1 flex-col overflow-hidden">
         {toolbar && toolbar(table)}
 
         {/* 可滚动内容区域（单表 + 吸顶表头，避免对不齐） */}
@@ -242,7 +242,7 @@ export function DataTable<TData, TValue = unknown>({
                       scope="col"
                       aria-sort={header.column.getIsSorted() === "asc" ? "ascending" : header.column.getIsSorted() === "desc" ? "descending" : undefined}
                       className={cn(
-                        "sticky top-0 z-[2] whitespace-nowrap bg-table-header",
+                        "sticky top-0 z-[2] whitespace-nowrap bg-table-header shadow-[inset_0_-1px_var(--border)]",
                         densityClasses.header,
                         resolveColumnClass(header.column.columnDef, "head")
                       )}
@@ -374,7 +374,7 @@ export function DataTable<TData, TValue = unknown>({
           {/* 分页导航 */}
           <div className="flex items-center gap-2">
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               onClick={() => handlePageChange(currentPage - 1)}
               disabled={currentPage === 1}
@@ -412,7 +412,7 @@ export function DataTable<TData, TValue = unknown>({
             )}
 
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               onClick={() => handlePageChange(currentPage + 1)}
               disabled={currentPage === totalPages || totalPages === 0}

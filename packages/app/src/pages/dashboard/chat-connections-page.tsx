@@ -104,7 +104,7 @@ export default function ChatConnectionsPage() {
         {connections.isPending && <PageLoading />}
 
         {connections.isError && (
-          <div role="alert" className="flex items-center gap-3 border-b pb-4 text-sm text-negative">
+          <div role="alert" className="flex items-center gap-3 text-sm text-negative">
             {t("loadFailed")}
             <Button variant="outline" size="sm" onClick={() => void connections.refetch()}>
               {t("retry")}
@@ -116,7 +116,7 @@ export default function ChatConnectionsPage() {
           <section className="mx-auto w-full max-w-[var(--reading-width)] space-y-5 py-5">
             <h2 className="text-base font-semibold">{t("empty")}</h2>
             <p className="text-sm text-muted-foreground">{t("emptyHelp")}</p>
-            <div className="divide-y border-y">
+            <div className="divide-y divide-divider">
               {(["telegram", "feishu"] as const).map(provider => (
                 <div key={provider} className="flex flex-wrap items-center gap-4 py-5">
                   <ChannelIcon provider={provider} size="lg" />
@@ -152,12 +152,12 @@ export default function ChatConnectionsPage() {
               <Button className="ml-auto" onClick={() => setEditor({ mode: "new" })}><Plus />{t("create")}</Button>
             </div>
             {visible.length === 0 ? (
-              <div className="flex flex-wrap items-center justify-center gap-3 border-t py-10 text-sm text-muted-foreground">
+              <div className="flex flex-wrap items-center justify-center gap-3 py-10 text-sm text-muted-foreground">
                 {t("noMatch")}
                 <Button variant="outline" size="sm" onClick={() => { setQuery(""); setFilter("all") }}>{t("clearFilters")}</Button>
               </div>
             ) : (
-              <div className="divide-y border-y">
+              <div className="divide-y divide-divider">
                 {visible.map(item => (
                   <ChannelRow
                     key={item.id}
@@ -175,7 +175,7 @@ export default function ChatConnectionsPage() {
         {activeConnection && (
           <div className="flex min-h-0 flex-1 flex-col gap-3">
             {/* 顶部返回与渠道上下文栏 */}
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b pb-3">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-1">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <Button
                   type="button"
@@ -191,7 +191,6 @@ export default function ChatConnectionsPage() {
                   <ArrowLeft className="size-3.5" />
                   <span>{t("backToChannels")}</span>
                 </Button>
-                <span className="h-4 w-px bg-border" aria-hidden="true" />
                 <ChannelIcon provider={activeConnection.provider} size="sm" />
                 <Select
                   value={activeConnection.id}
@@ -247,7 +246,7 @@ export default function ChatConnectionsPage() {
             </div>
 
             {activeConnection.last_error ? (
-              <div role="alert" className="flex shrink-0 items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/[0.06] px-3.5 py-2 text-xs text-destructive">
+              <div role="alert" className="flex shrink-0 items-start gap-2 rounded-md bg-destructive/[0.06] px-3.5 py-2 text-xs text-destructive">
                 <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
                 <span className="break-words">{activeConnection.last_error}</span>
               </div>
@@ -256,7 +255,7 @@ export default function ChatConnectionsPage() {
             {/* 原生聊天气泡双栏舞台 */}
             <div
               ref={sidebar.container}
-              className="@container/chat flex min-h-0 flex-1 overflow-hidden border-y"
+              className="@container/chat flex min-h-0 flex-1 overflow-hidden"
               style={{ "--chat-sidebar": `${sidebar.width}px` } as CSSProperties}
             >
               <aside className={cn("relative w-full shrink-0 flex-col @2xl/chat:flex @2xl/chat:w-[min(var(--chat-sidebar),calc(100%-20rem))] @2xl/chat:border-r", mobileChat ? "hidden" : "flex")}>
@@ -276,8 +275,8 @@ export default function ChatConnectionsPage() {
                         setMobileChat(true)
                       }}
                       className={cn(
-                        "flex w-full items-center gap-3 border-b border-border/50 px-3.5 py-2.5 text-left transition-colors last:border-b-0 hover:bg-muted/50",
-                        item.id === session?.id && "bg-muted/80",
+                        "flex w-full items-center gap-3 rounded-md px-3.5 py-2.5 text-left transition-colors hover:bg-surface-hover",
+                        item.id === session?.id && "bg-surface-selected hover:bg-surface-selected",
                       )}
                     >
                       <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-muted-foreground">
@@ -331,7 +330,7 @@ export default function ChatConnectionsPage() {
       {/* 右侧滑出管理抽屉：启停、绑定账号解绑、编辑与删除 */}
       <Sheet open={managed !== null} onOpenChange={(open) => { if (!open) setManaging(null) }}>
         <SheetContent side="right" className="flex w-[min(520px,95vw)] flex-col gap-0 p-0 sm:max-w-lg">
-          <SheetHeader className="shrink-0 border-b px-5 py-4 pr-12 text-left">
+          <SheetHeader className="shrink-0 border-b border-divider px-5 py-4 pr-12 text-left">
             <div className="flex items-center gap-2.5">
               {managed ? <ChannelIcon provider={managed.provider} size="sm" /> : null}
               <SheetTitle className="truncate">{managed?.name ?? t("title")}</SheetTitle>
@@ -462,13 +461,13 @@ function ChannelRow({
       {detail.isError && <RetryRow onRetry={() => void detail.refetch()} />}
       {requests.length > 0 && <BindRequests connection={connection} requests={requests} />}
       {expanded && (
-        <div className="divide-y border-t text-sm">
+        <div className="space-y-0.5 pt-1 text-sm">
           <p className="pb-2 pt-3 text-xs text-muted-foreground">{t("latestSession")}</p>
           {sessions.isPending && <PageLoading className="min-h-0 py-4" />}
           {sessions.isError && <RetryRow onRetry={() => void sessions.refetch()} />}
           {sessions.data?.length === 0 && <Invite connection={connection} />}
           {sessions.data?.slice(0, 3).map(item => (
-            <button type="button" key={item.id} className="flex w-full min-w-0 items-center gap-3 py-2 text-left hover:bg-muted" onClick={() => onOpenChat(item.id)}>
+            <button type="button" key={item.id} className="flex w-full min-w-0 items-center gap-3 rounded-md px-1.5 py-2 text-left hover:bg-surface-hover" onClick={() => onOpenChat(item.id)}>
               <span className="max-w-48 truncate font-medium">{item.display_name || t("unnamed")}</span>
               <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{busyStatuses.has(item.status) ? t(`sessionStatus.${item.status}`) : item.preview}</span>
               <time className="shrink-0 text-xs tabular-nums text-muted-foreground">{shortTime(item.updated_at)}</time>
@@ -589,7 +588,7 @@ function BindRequests({ connection, requests }: { connection: ChatConnection; re
     {confirmDialog}
     <h3 className="text-xs font-medium text-caution">{t("requests")} · {requests.length}</h3>
     <p className="text-xs leading-5 text-muted-foreground">{t("requestHint")}</p>
-    {requests.map(request => <div key={request.id} className="space-y-2 border-t py-2">
+    {requests.map(request => <div key={request.id} className="space-y-2 border-t border-divider py-2">
       <div className="flex items-start gap-2">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-muted-foreground">{request.is_group ? <Users className="size-4" /> : initial(request.display_name)}</span>
         <div className="min-w-0 flex-1">
@@ -644,7 +643,7 @@ function ChatTranscript({ connection, session, onBack }: { connection: ChatConne
   }, [following, transcript.data])
 
   return <section className="relative flex min-w-0 flex-1 flex-col">
-    <header className="flex items-center gap-3 border-b px-4 py-2.5">
+    <header className="flex items-center gap-3 border-b border-divider px-4 py-2.5">
       <Button variant="ghost" size="icon-sm" className="-ml-2 @2xl/chat:hidden" aria-label={t("back")} onClick={onBack}><ArrowLeft className="size-4" /></Button>
       <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-muted-foreground">{initial(session.display_name)}</span>
       <div className="min-w-0 flex-1">
@@ -704,13 +703,13 @@ function ConnectionDetail({ id, onEdit, onDeleted }: { id: string; onEdit: (conn
   if (detail.isError) return <div role="alert" className="rounded-lg border p-4 text-sm text-destructive">{t("loadFailed")}<Button variant="outline" size="sm" onClick={() => void detail.refetch()}>{t("retry")}</Button></div>
   const { connection, bindings } = detail.data
   return <div className="min-w-0 space-y-4">
-    <section className="space-y-3 border-b pb-5">
+    <section className="space-y-3 pb-2">
       <div className="flex flex-wrap items-center gap-2">
         <label className="mr-auto flex items-center gap-2 text-sm font-medium"><Switch checked={connection.enabled} disabled={busy} onCheckedChange={enabled => void run(() => chatConnectionsApi.setEnabled(id, enabled))} />{t("enabled")}</label>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => onEdit(connection)}><Settings2 className="size-3.5" />{t("edit")}</Button>
         <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={busy} onClick={() => void run(async () => { if (await confirm({ description: t("deleteConfirm"), variant: "destructive" })) { await chatConnectionsApi.remove(id); onDeleted() } })}><Trash2 className="size-3.5" />{t("delete")}</Button>
       </div>
-      {connection.last_error && <p role="alert" className="rounded-lg border border-destructive/25 bg-destructive/[0.06] px-3 py-2 text-xs text-destructive [overflow-wrap:anywhere]">{connection.last_error}</p>}
+      {connection.last_error && <p role="alert" className="rounded-md bg-destructive/[0.06] px-3 py-2 text-xs text-destructive [overflow-wrap:anywhere]">{connection.last_error}</p>}
     </section>
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -718,7 +717,7 @@ function ConnectionDetail({ id, onEdit, onDeleted }: { id: string; onEdit: (conn
         <span className="text-xs tabular-nums text-muted-foreground">{bindings.length}</span>
       </div>
       {bindings.length === 0 && <p className="text-xs text-muted-foreground">{t("noBindings")}</p>}
-      <div className="divide-y">
+      <div className="divide-y divide-divider">
         {bindings.map(binding => <div key={binding.id} className="flex flex-col gap-2.5 py-3 first:pt-1 last:pb-0 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div className="min-w-0 [overflow-wrap:anywhere]"><p className="text-sm font-medium">{binding.display_name || binding.user_id}</p><p className="text-xs text-muted-foreground">ID: {binding.external_user_id || binding.user_id} · {binding.revoked_at ? t("revoked") : t("bound")}</p></div>
           <div className="flex flex-wrap gap-1.5">

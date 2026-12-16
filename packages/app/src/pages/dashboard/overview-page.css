@@ -3,30 +3,23 @@
   width: 100%;
   max-width: var(--dashboard-width);
   margin-inline: auto;
-  padding-block: 1.25rem 2rem;
-  gap: 1.25rem;
+  padding-block: 1rem 2.5rem;
   font-size: .875rem;
 }
 
 .console-stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
-  padding-block: 1rem;
-  border-block: 1px solid var(--border);
+  gap: 1rem clamp(.75rem, 2vw, 2rem);
+  margin-block-start: clamp(1.5rem, 2.8vw, 2rem);
 }
 
-.console-stats > div {
-  min-width: 0;
-  padding-inline-start: clamp(1rem, 2.4vw, 2rem);
-  border-inline-start: 1px solid var(--border);
-}
-
-.console-stats > div:first-child { padding-inline-start: 0; border: 0; }
+.console-stats > div { min-width: 0; }
 .console-stats dt { font-size: .8125rem; color: var(--muted-foreground); }
 .console-stats dd {
   margin-top: .25rem;
-  font-size: clamp(1.125rem, 1.5vw, 1.375rem);
+  font-size: clamp(1.25rem, 1.65vw, 1.5rem);
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -36,13 +29,20 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(17rem, 27vw, 23rem);
   align-items: start;
-  gap: clamp(1.5rem, 3vw, 3rem);
+  gap: clamp(1.75rem, 3.1vw, 3rem);
+  margin-block-start: clamp(2rem, 3.5vw, 2.5rem);
 }
 
 .console-inventory {
   container-type: inline-size;
-  border-block: 1px solid var(--border);
 }
+
+.console-host-row + .console-host-row {
+  border-block-start: 1px solid var(--divider);
+}
+
+.console-host-row > .console-host { border-radius: calc(var(--radius) - 2px); }
+.console-host-row > .console-host:is(:hover, :focus-within) { background: var(--surface-hover); }
 
 .console-host {
   display: grid;
@@ -80,7 +80,7 @@
 .console-globe {
   position: relative;
   isolation: isolate;
-  width: min(100%, 21rem);
+  width: min(100%, 20rem);
   aspect-ratio: 1;
   margin-inline: auto;
   contain: layout paint;
@@ -92,7 +92,7 @@
   min-width: 2.75rem;
   max-width: 3.75rem;
   padding-inline: .25rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--divider);
   border-radius: .375rem;
   color: var(--foreground);
   background: color-mix(in oklab, var(--card) 92%, transparent);
@@ -123,11 +123,9 @@
 
 @media (max-width: 63.99rem) {
   .console-columns { grid-template-columns: minmax(0, 1fr); }
-  .console-region-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1rem; }
+  .console-region-content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 1.25rem; }
 }
 @media (max-width: 39.99rem) {
-  .console-home { padding-block-start: 1rem; }
   .console-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .console-stats > div:nth-child(odd) { padding-inline-start: 0; border: 0; }
   .console-region-content { grid-template-columns: minmax(0, 1fr); }
 }

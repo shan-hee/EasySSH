@@ -224,7 +224,7 @@ export function AIAssistantConfigPopover({
         sideOffset={8}
         className="flex w-[26rem] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border-border bg-popover p-0 shadow-lg"
       >
-        <div className="border-b border-border/60 px-4 py-3">
+        <div className="border-b border-divider px-4 py-3">
           <div className="flex items-center gap-2">
             <Settings2 className="size-4 text-muted-foreground" />
             <h3 className="text-sm font-semibold">{t("aiConfigPanelTitle")}</h3>
@@ -240,7 +240,7 @@ export function AIAssistantConfigPopover({
           <PageLoading className="min-h-0 py-12" />
         ) : (
           <SettingsPanel className="min-h-0 max-h-[70dvh] overflow-y-auto rounded-none border-0 scrollbar-custom">
-            <div className="border-b border-border/60 pb-4">
+            <div className="pb-4">
               <SettingsPanelToggle
                 label={t("aiConfigEnabled")}
                 checked={form.enabled}
@@ -334,7 +334,7 @@ export function AIAssistantConfigPopover({
               />
             </div>
 
-            <div className="mt-3 flex justify-end gap-2 border-t border-border/60 pt-3">
+            <div className="mt-3 flex justify-end gap-2 border-t border-divider pt-3">
               <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
               <Button type="button" size="sm" onClick={() => void saveConfig()} disabled={saving || probingModels}>
                 {saving && <Loader2 className="mr-2 size-3.5 animate-spin" />}

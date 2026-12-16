@@ -40,7 +40,6 @@ import {
   isTaskActive,
   statusLabelKeys,
   TaskStatusPill,
-  TaskTriggerChip,
   TaskTypeAvatar,
   triggerTypeLabel,
 } from "@/components/task-center/task-visuals"
@@ -461,7 +460,7 @@ export function TaskCenterView({
     if (!effectiveSelectedRunId) {
       return (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-          <div className="flex size-12 items-center justify-center rounded-2xl bg-muted/70 text-muted-foreground">
+          <div className="flex size-8 items-center justify-center text-muted-foreground">
             <Inbox className="size-5" />
           </div>
           <div className="max-w-xs space-y-1">
@@ -605,7 +604,7 @@ export function TaskCenterView({
       {/* 主工作区：宽屏左右 Master-Detail 分栏，窄屏单列列表 + 右侧滑出 Sheet */}
       <div
         ref={split.container}
-        className="flex min-h-72 flex-1 overflow-hidden rounded-lg border bg-card"
+        className="flex min-h-72 flex-1 overflow-hidden"
         style={{ "--task-list-width": `${split.width}px` } as CSSProperties}
       >
         {/* 左栏：筛选头 + 高密度任务流 + 底部分页 */}
@@ -623,7 +622,7 @@ export function TaskCenterView({
               <PageLoading className="min-h-56" />
             ) : runs.length === 0 ? (
               <div className="flex h-full min-h-56 flex-col items-center justify-center gap-3 p-8 text-center">
-                <div className="flex size-11 items-center justify-center rounded-2xl bg-muted/70 text-muted-foreground">
+                <div className="flex size-8 items-center justify-center text-muted-foreground">
                   <Inbox className="size-5" />
                 </div>
                 <p className="text-sm text-muted-foreground">{runsQuery.error ? t("loadFailed") : t("empty")}</p>
@@ -634,12 +633,14 @@ export function TaskCenterView({
                 ) : null}
               </div>
             ) : (
-              <div className="divide-y divide-border/70">
+              <div className="divide-y divide-divider">
                 {runs.map((run) => {
                   const active = isTaskActive(run.status)
                   const isSelected = effectiveSelectedRunId === run.id && (!isWideSplit || !inspectorCollapsed)
                   const duration = formatRunDuration(run.started_at, run.finished_at)
                   const hasBytes = run.bytes_total > 0 || run.bytes_processed > 0
+                  const typeLabel = formatTaskTypeLabel(run.task_type, t)
+                  const resource = formatTaskResourcePreview(run, t)
                   const pendingAction = pendingActions[run.id]
                   const canCancel = run.cancelable && (run.status === "queued" || run.status === "running")
                   const canRetry = run.retryable && ["failed", "partial_success", "canceled", "timeout"].includes(run.status)
@@ -648,8 +649,8 @@ export function TaskCenterView({
                     <div
                       key={run.id}
                       className={cn(
-                        "relative flex items-start gap-2 px-3 py-2.5 text-left transition-colors hover:bg-muted/45 focus-within:bg-muted/50",
-                        isSelected && "bg-primary/[0.055] before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary",
+                        "relative flex items-start gap-2.5 px-2.5 py-3 text-left transition-colors hover:bg-surface-hover focus-within:bg-surface-hover",
+                        isSelected && "bg-surface-selected hover:bg-surface-selected focus-within:bg-surface-selected before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-r-md before:bg-muted-foreground/60",
                       )}
                     >
                       <TaskTypeAvatar taskType={run.task_type} active={active} size="md" />
@@ -659,36 +660,23 @@ export function TaskCenterView({
                           <button type="button" title={run.title} aria-current={isSelected ? "true" : undefined}
                             className="min-w-0 cursor-pointer truncate text-left text-sm font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
                             onClick={() => { clearRequestedRun(); openDetails(run.id) }}>
-                            {run.title || formatTaskTypeLabel(run.task_type, t)}
+                            {run.title || typeLabel}
                           </button>
-                          <TaskTriggerChip trigger={run.trigger_type} t={t} subtleManual />
                         </div>
 
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-                          <span className="max-w-full truncate" title={formatTaskResourcePreview(run, t)}>{formatTaskResourcePreview(run, t)}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{formatTaskTypeLabel(run.task_type, t)}</span>
-                          {duration ? (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="tabular-nums">{duration}</span>
-                            </>
-                          ) : null}
-                          {hasBytes ? (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="tabular-nums">
-                                {formatBytesString(run.bytes_total > 0 ? run.bytes_total : run.bytes_processed)}
-                              </span>
-                            </>
-                          ) : run.total_count > 1 ? (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="tabular-nums">
-                                {t("targetsProgress", { success: run.success_count, total: run.total_count })}
-                              </span>
-                            </>
-                          ) : null}
+                          {[
+                            resource !== "—" ? resource : "",
+                            run.title && run.title.trim().toLowerCase() !== typeLabel.toLowerCase() ? typeLabel : "",
+                            duration,
+                            hasBytes ? formatBytesString(run.bytes_total > 0 ? run.bytes_total : run.bytes_processed)
+                              : run.total_count > 1 ? t("targetsProgress", { success: run.success_count, total: run.total_count }) : "",
+                          ].filter(Boolean).map((value, index) => (
+                            <span key={index} className="flex max-w-full min-w-0 items-baseline gap-1.5">
+                              {index > 0 && <span aria-hidden="true" className="shrink-0">·</span>}
+                              <span className="truncate tabular-nums" title={value}>{value}</span>
+                            </span>
+                          ))}
                         </div>
 
                         {active ? (
@@ -698,7 +686,7 @@ export function TaskCenterView({
                               {run.progress}%
                             </span>
                           </div>
-                        ) : run.error_message ? (
+                        ) : run.status !== "succeeded" && run.error_message ? (
                           <p className="mt-1 truncate text-xs text-destructive/90" title={run.error_message}>
                             {run.error_message}
                           </p>
@@ -758,7 +746,7 @@ export function TaskCenterView({
           </div>
 
           {/* 底部分页条 */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t bg-muted/15 px-3 py-2 text-xs text-muted-foreground">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-divider px-2.5 pt-2 pb-1 text-xs text-muted-foreground">
             <span className="tabular-nums">{t("paginationTotal", { count: totalRuns })}</span>
             <div className="flex items-center gap-2">
               <Select
@@ -768,7 +756,7 @@ export function TaskCenterView({
                   setPageSize(Number(value))
                 }}
               >
-                <SelectTrigger size="sm" aria-label={t("perPage")} className="h-8 w-[72px] bg-background text-xs">
+                <SelectTrigger size="sm" aria-label={t("perPage")} className="h-8 w-[72px] text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent align="end">
@@ -785,7 +773,7 @@ export function TaskCenterView({
               <div className="flex items-center gap-0.5">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   size="icon-sm"
                   className="size-7"
                   disabled={page <= 1}
@@ -797,7 +785,7 @@ export function TaskCenterView({
                 </Button>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="ghost"
                   size="icon-sm"
                   className="size-7"
                   disabled={page >= totalPages}

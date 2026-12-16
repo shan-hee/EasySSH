@@ -64,7 +64,7 @@ export function ExecutionResult({ raw }: { raw?: string }) {
   if (parsedResult.empty) return null
   if ("text" in parsedResult) {
     return (
-      <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded border bg-muted/40 p-3 font-mono text-xs">
+      <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface-hover p-3 font-mono text-xs">
         {parsedResult.text}
       </pre>
     )
@@ -89,7 +89,7 @@ export function ExecutionResult({ raw }: { raw?: string }) {
             </span>
           </div>
           {failedTargets.length > 0 && (
-            <div className="inline-flex items-center rounded-lg bg-muted/70 p-0.5">
+            <div className="inline-flex items-center gap-0.5">
               <Button
                 type="button"
                 size="sm"
@@ -120,7 +120,7 @@ export function ExecutionResult({ raw }: { raw?: string }) {
               <details
                 key={`${target.ServerID ?? index}`}
                 open={visibleTargets.length <= 2 || (!isSuccess && visibleTargets.length <= 8)}
-                className="overflow-hidden rounded-lg border bg-muted/15"
+                className="overflow-hidden rounded-md bg-surface-hover/65"
               >
                 <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-xs select-none">
                   {isSuccess ? (
@@ -150,7 +150,7 @@ export function ExecutionResult({ raw }: { raw?: string }) {
                     </span>
                   )}
                 </summary>
-                <div className="space-y-2 border-t px-3 py-2.5 [overflow-wrap:anywhere]">
+                <div className="space-y-2 px-3 pt-1 pb-2.5 [overflow-wrap:anywhere]">
                   {target.ServerHost && <code className="block text-xs text-muted-foreground">{target.ServerHost}</code>}
                   {target.ErrorMessage && (
                     <div className="rounded border-l-2 border-destructive bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive">

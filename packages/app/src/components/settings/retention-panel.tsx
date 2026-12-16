@@ -144,7 +144,7 @@ export function RetentionPanel({ adapter }: { adapter: RetentionAdapter }) {
   ] as const
 
   return (
-    <div className="@container/retention space-y-6">
+    <div className="@container/retention space-y-8">
       {confirmDialog}
       <SettingsSection title={t("title")} description={t("description")}>
         <div className="grid gap-5 @2xl/retention:grid-cols-3">
@@ -169,7 +169,6 @@ export function RetentionPanel({ adapter }: { adapter: RetentionAdapter }) {
         </div>
       </SettingsSection>
 
-      <div className="border-t" />
 
       <SettingsSection title={t("recycleTitle")} description={t("recycleDescription")}>
         {deleted.isError ? (
@@ -180,7 +179,7 @@ export function RetentionPanel({ adapter }: { adapter: RetentionAdapter }) {
         ) : !deleted.data?.length ? (
           <p className="text-sm text-muted-foreground">{deleted.isFetching || !deleted.data ? t("recycleLoading") : t("recycleEmpty")}</p>
         ) : (
-          <ul className="divide-y border-y">
+          <ul className="divide-y divide-divider">
             {deleted.data.map((entry) => (
               <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
                 <div className="min-w-0">
@@ -205,7 +204,6 @@ export function RetentionPanel({ adapter }: { adapter: RetentionAdapter }) {
         )}
       </SettingsSection>
 
-      <div className="border-t" />
 
       <SettingsSection title={t("runTitle")} description={t("runDescription")}>
         <Button variant="outline" size="sm" className="text-destructive hover:text-destructive" disabled={saving || running || pendingEntry !== null} onClick={() => void run()}>

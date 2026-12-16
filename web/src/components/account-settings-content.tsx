@@ -34,21 +34,21 @@ export default function AccountSettingsContent({ active, onSelect }: {
   const selected = items.find(item => item.id === active) ?? items[0]
   return (
     <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-      <nav aria-label={t("selectPlaceholder")} className="scrollbar-custom hidden w-44 shrink-0 space-y-1 overflow-y-auto border-r p-3 md:block lg:w-48">
+      <nav aria-label={t("selectPlaceholder")} className="scrollbar-custom hidden w-44 shrink-0 space-y-1 overflow-y-auto border-r border-divider p-3 md:block lg:w-48">
         {items.map(item => (
           <button
             key={item.id}
             type="button"
             onClick={() => onSelect(item.id)}
             aria-current={active === item.id ? "page" : undefined}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-surface-selected aria-[current=page]:font-medium aria-[current=page]:text-foreground"
           >
             <item.icon className="size-4 shrink-0" />
             {t(item.label)}
           </button>
         ))}
       </nav>
-      <div className="shrink-0 border-b px-4 py-3 md:hidden">
+      <div className="shrink-0 px-4 pt-3 md:hidden">
         <Select value={active} onValueChange={id => {
           const item = items.find(candidate => candidate.id === id)
           if (item) onSelect(item.id)
@@ -60,7 +60,7 @@ export default function AccountSettingsContent({ active, onSelect }: {
         </Select>
       </div>
       <section key={active} aria-label={t(selected.label)} className="scrollbar-custom @container/account min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
-        <h3 className="hidden text-base font-semibold md:block">{t(selected.label)}</h3>
+        <h3 className="workspace-section-heading hidden md:block">{t(selected.label)}</h3>
         <Suspense fallback={<SettingsLoading />}>
           {active === "profile" && <AccountProfile />}
           {active === "security" && <Security />}

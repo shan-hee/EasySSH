@@ -40,7 +40,7 @@ export function AccountNotifications() {
       {error && <p role="alert" className="text-sm text-negative">{error}</p>}
       {groups.map(group => (
         <SettingsSection key={group.title} title={group.title}>
-          <div className="divide-y border-y">
+          <div className="divide-y divide-divider">
             {group.items.map(({ field, label, description }) => (
               <div className="flex items-center justify-between gap-4 py-3" key={field}>
                 <label className="min-w-0 space-y-1" htmlFor={`notification-${field}`}>

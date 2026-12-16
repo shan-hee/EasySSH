@@ -41,13 +41,14 @@ function initialDraft(target: ServerEditorTarget, duplicateName: string) {
 
 export type ServerDraft = ReturnType<typeof initialDraft>
 
-export function ServerEditor({ target, api, groups, tags, onSave, onClose }: {
+export function ServerEditor({ target, api, groups, tags, onSave, onClose, restoreFocus }: {
   target: ServerEditorTarget
   api: JumpServerApi & { sshKeys: SSHKeyApi }
   groups: string[]
   tags: string[]
   onSave: (draft: ServerDraft) => Promise<void>
   onClose: () => void
+  restoreFocus?: () => void
 }) {
   const { t } = useTranslation("servers")
   const id = useId()
@@ -117,8 +118,9 @@ export function ServerEditor({ target, api, groups, tags, onSave, onClose }: {
   return <>
     <Dialog open onOpenChange={open => { if (!open) requestClose() }}>
       <DialogContent showCloseButton={!busy} dismissOnEscape={!busy} className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
-        onEscapeKeyDown={event => { if (event.isComposing || event.keyCode === 229) event.preventDefault() }}>
-        <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12">
+        onEscapeKeyDown={event => { if (event.isComposing || event.keyCode === 229) event.preventDefault() }}
+        onCloseAutoFocus={restoreFocus ? event => { event.preventDefault(); restoreFocus() } : undefined}>
+        <DialogHeader className="shrink-0 border-b border-divider px-5 py-4 pr-12">
           <DialogTitle>{t(editing ? "editDialogTitle" : target.kind === "duplicate" ? "duplicateDialogTitle" : "quickFormDialogTitle")}</DialogTitle>
           <DialogDescription className={target.kind === "duplicate" ? "text-sm" : "sr-only"}>
             {t(editing ? "editDialogDescription" : target.kind === "duplicate" ? "duplicateDialogDescription" : "quickFormDialogDescription")}

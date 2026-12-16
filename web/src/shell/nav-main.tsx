@@ -21,7 +21,7 @@ function NavigationLink({ item, active }: { item: NavigationItem; active: boolea
   const preloadHandlers = useIntentPreload((intent) => { void preloadDashboardRoute(item.url, queryClient, intent) })
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild tooltip={item.title} isActive={active}>
+      <SidebarMenuButton asChild tooltip={item.title} isActive={active} className="font-medium text-sidebar-foreground/80">
         <NavLink to={item.url} end={item.url === DASHBOARD_PATH} {...preloadHandlers}>
           {({ isPending }) => <>
             {item.icon && <item.icon className={isPending ? "animate-pulse motion-reduce:animate-none" : undefined} />}
@@ -34,11 +34,11 @@ function NavigationLink({ item, active }: { item: NavigationItem; active: boolea
 }
 
 /** 侧边栏中的一组导航。 */
-export function NavMain({ items, label }: { label: string; items: readonly NavigationItem[] }) {
+export function NavMain({ items, label, hideLabel = false }: { label: string; items: readonly NavigationItem[]; hideLabel?: boolean }) {
   const { pathname } = useLocation()
   return (
-    <SidebarGroup>
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+    <SidebarGroup role="group" aria-label={label} className="py-0 group-data-[collapsible=icon]:py-0">
+      {!hideLabel && <SidebarGroupLabel className="mb-0.5 group-data-[collapsible=icon]:mb-0">{label}</SidebarGroupLabel>}
       <SidebarMenu>
         {items.map((item) => (
           <NavigationLink key={item.url} item={item} active={isActivePath(pathname, item.url)} />

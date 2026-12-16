@@ -160,11 +160,11 @@ export function ActiveTasksPopover({
         <TooltipContent side="bottom">{tooltipText}</TooltipContent>
       </Tooltip>
       <PopoverContent align="end" sideOffset={8} className="w-[min(380px,calc(100vw-24px))] p-0 [--wails-draggable:no-drag]">
-        <div className="flex h-11 items-center justify-between gap-2 border-b px-3">
+        <div className="flex h-11 items-center justify-between gap-2 border-b border-divider px-3">
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold">{t("activeTasksTitle", { defaultValue: "运行中的任务" })}</span>
             {activeCount > 0 && (
-              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-primary">
+              <span className="text-xs font-medium tabular-nums text-muted-foreground">
                 {activeCount}
               </span>
             )}
@@ -192,7 +192,7 @@ export function ActiveTasksPopover({
             </div>
           )}
           {runs.length > 0 ? (
-            <div className="divide-y">
+            <div className="divide-y divide-divider">
               {runs.map((run) => {
                 const isCanceling = Boolean(cancelingIds[run.id]) || run.status === "canceling"
                 const canCancel = run.cancelable && (run.status === "queued" || run.status === "running")

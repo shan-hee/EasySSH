@@ -204,7 +204,7 @@ export default function ScriptsPage({
                   <Button size="sm" onClick={() => setEditor("create")}><Plus />{t("btnNew")}</Button>
                 </DataTableToolbar>
                 {selected.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 border-b bg-muted/50 px-3 py-1">
+                  <div className="mx-0.5 mb-2 flex flex-wrap items-center gap-2 rounded-md bg-surface-hover px-2 py-1">
                     <Button variant="ghost" size="sm" onClick={async () => {
                       try {
                         await writeClipboardText(selected.map(row => row.original.name).join("\n"))

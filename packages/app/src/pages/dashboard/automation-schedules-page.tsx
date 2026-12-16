@@ -356,7 +356,7 @@ export default function AutomationSchedulesPage({
             <Input type="search" aria-label={t("scriptLibrarySearchPlaceholder")} placeholder={t("scriptLibrarySearchPlaceholder")}
               className="pl-10" value={scriptSearch} onChange={event => setScriptSearch(event.target.value)} />
           </div>
-          <div className="scrollbar-custom min-h-0 max-h-[52dvh] divide-y overflow-y-auto">
+          <div className="scrollbar-custom min-h-0 max-h-[52dvh] divide-y divide-divider overflow-y-auto">
             {scripts.isPending ? <p role="status">{t("loading")}</p> : scripts.error ? (
               <Button variant="outline" onClick={() => void scripts.refetch()}>{common("retry")}</Button>
             ) : !pickerItems.length ? (

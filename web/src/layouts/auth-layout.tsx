@@ -19,7 +19,7 @@ function Entry() {
 
   return (
     <main className="flex min-h-dvh flex-col bg-background px-[var(--workspace-gutter)]">
-      <header className="flex min-h-[var(--header-height)] items-center gap-2 border-b">
+      <header className="flex min-h-[var(--header-height)] items-center gap-2">
         <img className="size-7 object-contain" src={config?.system_logo || DEFAULT_BRAND_LOGO} alt="" />
         <span className="min-w-0 flex-1 truncate font-semibold">{config?.system_name || DEFAULT_BRAND_NAME}</span>
         <Button variant="ghost" size="sm" onClick={changeLocale} title={labels("languageTooltip")}>

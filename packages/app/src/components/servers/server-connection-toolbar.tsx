@@ -32,7 +32,7 @@ export function ServerConnectionToolbar({
           <Input
             aria-label={t("searchPlaceholder")}
             placeholder={t("searchPlaceholder")}
-            className="bg-card px-9 text-foreground"
+            className="px-9 text-foreground"
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
             disabled={disabled}
@@ -41,7 +41,7 @@ export function ServerConnectionToolbar({
             aria-label={t("clearSearch")} onClick={() => onSearchChange("")}><X /></Button>}
         </div>
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-          <div className="flex items-center rounded-md border bg-card p-0.5">
+          <div className="flex items-center gap-0.5">
             {(["grid", "list"] as const).map((mode) => (
               <Tooltip key={mode}>
                 <TooltipTrigger asChild>
@@ -49,7 +49,7 @@ export function ServerConnectionToolbar({
                     type="button"
                     variant={viewMode === mode ? "secondary" : "ghost"}
                     size="icon-sm"
-                    className="size-7"
+                    className="size-8 pointer-coarse:size-10"
                     disabled={disabled}
                     onClick={() => onViewModeChange(mode)}
                     aria-label={t(mode === "grid" ? "viewGridTooltip" : "viewListTooltip")}
@@ -74,7 +74,7 @@ export function ServerConnectionToolbar({
             data-server-group-selected={activeGroup === id}
             aria-pressed={activeGroup === id}
             size="sm"
-            className="h-8 max-w-56 shrink-0"
+            className="h-8 max-w-56 shrink-0 pointer-coarse:min-h-10"
             title={label}
             onClick={() => onGroupChange?.(id)}
             disabled={disabled}

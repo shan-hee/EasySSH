@@ -63,7 +63,7 @@ function NavigationButton({ item, active, onClick }: { item: SettingsItem; activ
       onClick={() => { preloadHandlers.onClick(); onClick() }}
       className={cn(
         "flex min-h-9 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring",
-        active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+        active ? "bg-surface-selected font-medium text-foreground" : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
       )}
     >
       <item.icon className="h-4 w-4 shrink-0" />
@@ -153,7 +153,7 @@ function SettingsContent() {
           </Select>
         </div>
 
-        <nav aria-label={t("navigationTitle")} className="scrollbar-custom hidden max-h-full w-52 shrink-0 space-y-5 overflow-y-auto border-r pr-4 lg:block">
+        <nav aria-label={t("navigationTitle")} className="scrollbar-custom hidden max-h-full w-52 shrink-0 space-y-5 overflow-y-auto pr-2 lg:block">
           {groups.map(group => (
             <section key={group.id} className="space-y-0.5">
               <h2 className="px-2 pb-1 text-xs font-medium text-muted-foreground">{t(group.nameKey)}</h2>
@@ -166,12 +166,12 @@ function SettingsContent() {
         <section key={activeItem.id} aria-label={t(activeItem.nameKey)}
           className="scrollbar-custom @container/settings min-h-0 w-full min-w-0 flex-1 overflow-y-auto scroll-pt-24 lg:h-full">
           <div className={cn("w-full px-1 pb-8", activeItem.id !== "backup" && "max-w-[var(--reading-width)]")}>
-            <div className={cn("sticky top-0 z-10 mb-5 min-h-12 flex-wrap items-center justify-between gap-2 border-b bg-background py-2", dirty || saving ? "flex" : "hidden lg:flex")}>
-              <h2 className="hidden text-base font-semibold lg:block">{t(activeItem.nameKey)}</h2>
+            <div className={cn("sticky top-0 z-10 mb-4 min-h-12 flex-wrap items-center justify-between gap-2 bg-background py-2", dirty || saving ? "flex border-b border-divider" : "hidden lg:flex")}>
+              <h2 className="workspace-section-heading hidden lg:block">{t(activeItem.nameKey)}</h2>
               <p className="text-xs text-muted-foreground lg:hidden">{dirty && t("unsaved")}</p>
               {failed.length === 0 && <SettingsHeaderActions />}
             </div>
-            {["access-control", "workspace", "notification-config", "backup"].includes(activeItem.id) && (
+            {["access-control", "notification-config", "backup"].includes(activeItem.id) && (
               <p className="mb-5 text-sm leading-6 text-muted-foreground">{t(`${activeItem.nameKey}Description`)}</p>
             )}
             {failed.length > 0 && (

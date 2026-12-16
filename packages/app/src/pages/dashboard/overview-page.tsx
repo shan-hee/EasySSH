@@ -89,7 +89,7 @@ export default function DashboardPage() {
         onConnect={terminalAllowed ? id => navigate(`/dashboard/terminal?serverId=${encodeURIComponent(id)}`) : undefined}
         actions={<>
           {terminalAllowed && <Button asChild><Link to="/dashboard/terminal"><Terminal />{t("orbitNewSession")}</Link></Button>}
-          {canOpen("/dashboard/sftp") && <Button asChild variant="outline"><Link to="/dashboard/terminal?sftpPicker=1"><FolderOpen />{t("orbitOpenFiles")}</Link></Button>}
+          {canOpen("/dashboard/sftp") && <Button asChild variant="ghost"><Link to="/dashboard/terminal?sftpPicker=1"><FolderOpen />{t("orbitOpenFiles")}</Link></Button>}
           {canOpen("/dashboard/scripts") && <Button asChild variant="ghost"><Link to="/dashboard/scripts"><ScrollText />{nav("scripts")}</Link></Button>}
           {canOpen("/dashboard/tasks") && <Button asChild variant="ghost"><Link to="/dashboard/tasks"><ListChecks />{nav("tasks")}</Link></Button>}
         </>}

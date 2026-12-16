@@ -187,7 +187,7 @@ export function ScriptExecutionDialog({
         {error && <div role="alert" className="max-h-28 shrink-0 overflow-auto text-sm text-negative [overflow-wrap:anywhere]">
           {unconfirmed && <p className="mb-1 font-medium">{t("startUnconfirmed", { id: unconfirmed })}</p>}
           {error}
-        </div>
+        </div>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={executing}>{unconfirmed ? common("close") : t("dialogCancel")}</Button>
           <Button onClick={submit} disabled={locked || !chosen.length || chosen.length !== selected.size}>

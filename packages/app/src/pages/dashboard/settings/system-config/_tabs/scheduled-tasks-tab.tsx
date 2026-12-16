@@ -48,7 +48,7 @@ export function ScheduledTasksTab() {
   ]
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <SettingsSection title={t("runtimeTitle")} description={t("runtimeDescription")}>
         <dl className="grid grid-cols-2 gap-4 @2xl/settings:grid-cols-4">
           {metrics.map(metric => <div key={metric.label} className="min-w-0">
@@ -58,7 +58,6 @@ export function ScheduledTasksTab() {
         </dl>
       </SettingsSection>
 
-      <div className="border-t" />
 
       <SettingsSection title={t("concurrencyTitle")} description={t("concurrencyDescription")}>
         <FormInput

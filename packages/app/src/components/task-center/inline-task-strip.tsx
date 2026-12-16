@@ -25,7 +25,7 @@ export function InlineTaskStrip({
 
   return (
     <div
-      className={cn("shrink-0 divide-y border-b bg-muted/35 text-xs", className)}
+      className={cn("shrink-0 divide-y divide-divider border-b border-divider text-xs", className)}
       role="status"
       aria-live="polite"
     >

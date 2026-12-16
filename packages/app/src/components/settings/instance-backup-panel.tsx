@@ -154,16 +154,16 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
       {data.activation?.operation && <p role="status" className="text-sm text-muted-foreground">{t(data.activation.operation.status === "rolled_back" ? (adapter.nativeRestart ? "instanceDesktopRestartRolledBack" : "instanceRestartRolledBack") : data.activation.operation.status === "switching" ? (adapter.nativeRestart ? "instanceDesktopRestartWaiting" : "instanceRestartWaiting") : (adapter.nativeRestart ? "instanceDesktopRestartSucceeded" : "instanceRestartSucceeded"))}{data.activation.operation.status === "switching" && !adapter.nativeRestart && <Button variant="link" onClick={() => navigate(`/instance-restart?operation=${encodeURIComponent(data.activation!.operation!.id)}`, { replace: true })}>{t("instanceRestartView")}</Button>}</p>}
       {!data.restore_available && loaded && <p className="text-sm text-muted-foreground">{t("instanceRestoreUnavailable")}</p>}
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
         <h3 className="text-sm font-medium">{t("instanceHistory", { count: data.items.length })}</h3>
         <Input className="max-w-xs" value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} placeholder={t("instanceSearch")} aria-label={t("instanceSearch")} />
       </div>
-      <div className="scrollbar-custom overflow-x-auto border-y" tabIndex={0} role="region" aria-label={t("instanceHistory", { count: filtered.length })}>
+      <div className="scrollbar-custom overflow-x-auto" tabIndex={0} role="region" aria-label={t("instanceHistory", { count: filtered.length })}>
         <table className="w-full text-left text-sm">
-          <thead className="bg-muted/50"><tr>{["instanceFile", "instanceCreatedAt", "instanceSize", "instanceStatus", "instanceActions"].map(key => <th key={key} scope="col" className="whitespace-nowrap p-3 text-xs font-medium text-muted-foreground">{t(key as "instanceFile")}</th>)}</tr></thead>
-          <tbody>
+          <thead className="border-b"><tr>{["instanceFile", "instanceCreatedAt", "instanceSize", "instanceStatus", "instanceActions"].map(key => <th key={key} scope="col" className="whitespace-nowrap p-3 text-xs font-medium text-muted-foreground">{t(key as "instanceFile")}</th>)}</tr></thead>
+          <tbody className="divide-y divide-divider">
             {rows.map(record => (
-              <tr key={record.id} className="border-t align-top hover:bg-muted/30">
+              <tr key={record.id} className="align-top hover:bg-surface-hover">
                 <td className="min-w-64 p-3"><div className="break-all font-medium">{record.name}</div><div className="mt-1 text-xs text-muted-foreground">{record.source === "uploaded" ? t("instanceSourceUploaded") : t("instanceSourceCreated")}{record.app_version ? ` · ${record.app_version} · ${record.driver}` : ""}</div>{record.restored_to && <div className="mt-2 max-w-lg break-all text-xs">{t(data.activation?.active_directory === record.restored_to ? "instanceActiveTo" : "instanceRestoredTo", { path: record.restored_to })}</div>}</td>
                 <td className="whitespace-nowrap p-3 text-xs tabular-nums">{new Date(record.created_at).toLocaleString(i18n.language)}</td>
                 <td className="whitespace-nowrap p-3 text-xs tabular-nums">{formatSize(record.size)}</td>

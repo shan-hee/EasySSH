@@ -122,12 +122,12 @@ export function TokenTable({
         </Select>
       </div>
       {rows.length === 0 && (
-        <div className="flex flex-wrap items-center justify-center gap-2 border-t py-10 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
           {t("noMatch")}
           <Button size="sm" variant="outline" onClick={() => { setFilter("all"); setQuery("") }}>{t("clearFilters")}</Button>
         </div>
       )}
-      <div className="divide-y border-y">
+      <div className="divide-y divide-divider">
         {rows.map(token => {
           const soon = isExpiringSoon(token)
           const editable = token.active && token.editable

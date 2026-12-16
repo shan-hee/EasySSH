@@ -4,7 +4,6 @@ import { CalendarIcon, Search, SlidersHorizontal, X } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 
 import { useTranslation } from "react-i18next"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { DataTableFacetedFilter } from "@/components/ui/data-table-faceted-filter"
@@ -14,7 +13,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Input } from "@/components/ui/input"
-import { Separator } from "@/components/ui/separator"
 import type { serversApi } from "@/lib/api/servers"
 import { queryKeys } from "@/lib/query-keys"
 import { getServerDisplayName, loadAllServers } from "@/lib/server-utils"
@@ -143,12 +141,7 @@ export function LogDateRangeFilterButton({
           <CalendarIcon />
           {title}
           {rangeLabel ? (
-            <>
-              <Separator orientation="vertical" className="h-4" />
-              <Badge variant="secondary" className="min-w-0 shrink px-1 font-normal" title={rangeLabel}>
-                <span className="truncate">{rangeLabel}</span>
-              </Badge>
-            </>
+            <span className="min-w-0 truncate text-xs font-normal text-muted-foreground" title={rangeLabel}>{rangeLabel}</span>
           ) : null}
         </Button>
       </PopoverTrigger>
@@ -162,7 +155,7 @@ export function LogDateRangeFilterButton({
           defaultMonth={anchorDate}
           numberOfMonths={1}
         />
-        <div className="flex items-center justify-between border-t px-3 pb-3 pt-3">
+        <div className="flex items-center justify-between border-t border-divider px-3 pb-3 pt-3">
           <Button type="button" variant="ghost" size="sm" className="h-8" onClick={selectToday}>
             {todayLabel}
           </Button>

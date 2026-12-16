@@ -62,7 +62,7 @@ export const NavUser = React.memo(function NavUser() {
             >
               {avatar}
               {identity}
-              <ChevronsUpDown className="ml-auto size-4" />
+              <ChevronsUpDown className="ml-auto size-3.5 opacity-70" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent

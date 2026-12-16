@@ -54,7 +54,7 @@ export function AccessServerList({ resources, defaultContent, mode, opening, onC
               const primary = modes[0]
               const Icon = primary ? modeIcons[primary] : Terminal
               return (
-                <article key={resource.id} className={getServerItemClassName(viewMode, false)}>
+                <article key={resource.id} data-server-view={viewMode} className={getServerItemClassName(viewMode, false)}>
                   <button
                     type="button"
                     className="col-span-2 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 sm:flex-1"

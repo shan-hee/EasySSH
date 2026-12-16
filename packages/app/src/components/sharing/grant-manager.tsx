@@ -65,7 +65,6 @@ export function GrantManager({
 }) {
   const { t } = useTranslation("sharing")
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [reviewServer, setReviewServer] = useState("")
   useEffect(() => {
     if (server || grantId) return
@@ -94,23 +93,46 @@ export function GrantManager({
       >
         <Share2 className="h-4 w-4" />
       </Button>
-      <Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value) }}>
-        <DialogContent showCloseButton={!busy} className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden p-0 sm:max-w-[var(--reading-width)]">
-          <DialogHeader className="shrink-0 border-b px-6 py-4">
-            <DialogTitle>{t("manage")}</DialogTitle>
-          </DialogHeader>
-          {open && (
-            <GrantManagerContent
-              busy={busy}
-              setBusy={setBusy}
-              initialServer={server}
-              initialGrantId={grantId}
-              reviewServer={reviewServer}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <GrantManagerDialog open={open} onOpenChange={setOpen} server={server} grantId={grantId} reviewServer={reviewServer} />
     </>
+  )
+}
+
+/** The row menu outlives its items, so open the same dialog outside the menu. */
+export function GrantManagerDialog({ open, onOpenChange, server, grantId, reviewServer, restoreFocus }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  server?: Server
+  grantId?: string
+  reviewServer?: string
+  restoreFocus?: () => void
+}) {
+  const { t } = useTranslation("sharing")
+  const [busy, setBusy] = useState(false)
+  return (
+    <Dialog open={open} onOpenChange={value => { if (!busy) onOpenChange(value) }}>
+      <DialogContent
+        showCloseButton={!busy}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden p-0 sm:max-w-[var(--reading-width)]"
+        onCloseAutoFocus={restoreFocus ? event => {
+          event.preventDefault()
+          restoreFocus()
+        } : undefined}
+      >
+        <DialogHeader className="shrink-0 border-b border-divider px-6 py-4">
+          <DialogTitle>{t("manage")}</DialogTitle>
+        </DialogHeader>
+        {open && (
+          <GrantManagerContent
+            busy={busy}
+            setBusy={setBusy}
+            initialServer={server}
+            initialGrantId={grantId}
+            reviewServer={reviewServer}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -327,14 +349,14 @@ function GrantManagerContent({
           </div>
         )}
         {!form && !detail && (
-          <div className="divide-y border-y" aria-busy={listLoading}>
+          <div className="divide-y divide-divider" aria-busy={listLoading}>
             {listLoading && <p role="status" className="py-5 text-sm text-muted-foreground">{t("opening")}</p>}
             {listError && <p role="alert" className="break-words py-3 text-sm text-negative">{listError}</p>}
             {!listLoading && !listError && items.map((g) => (
               <button
                 key={g.id}
                 disabled={busy}
-                className="flex min-h-12 w-full flex-wrap items-center justify-between gap-2 py-2 text-left text-sm hover:bg-muted"
+                className="flex min-h-12 w-full flex-wrap items-center justify-between gap-2 py-2 text-left text-sm hover:bg-surface-hover"
                 onClick={() => void inspect(g.id)}
               >
                 <span className="min-w-0 break-all font-medium">{g.name}</span>

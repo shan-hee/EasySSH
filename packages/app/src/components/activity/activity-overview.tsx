@@ -77,7 +77,7 @@ export function ActivityOverview({
   }
 
   return (
-    <section className="@container shrink-0 space-y-3 border-b pb-4">
+    <section className="@container shrink-0 space-y-3 pb-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className="shrink-0 text-sm font-semibold">{t("title")}</h2>
@@ -112,11 +112,11 @@ export function ActivityOverview({
           {query.error.message}
         </p>
       )}
-      <dl className="grid grid-cols-2 gap-y-3 @md:grid-cols-3 @4xl:grid-cols-6">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @md:grid-cols-3 @4xl:grid-cols-6">
         {STAT_KEYS.map((key) => {
           const alert = key === "unresolved_failures" && Boolean(value && statValue(value, key) > 0)
           return (
-            <div key={key} className="min-w-0 pr-3 @4xl:not-first:border-l @4xl:not-first:pl-4">
+            <div key={key} className="min-w-0">
               <dt className="text-xs text-muted-foreground">{t(key)}</dt>
               <dd className={cn("mt-1 text-base font-semibold tabular-nums [overflow-wrap:anywhere] @4xl:text-lg", alert && "text-negative")}>
                 {display(key)}

@@ -81,10 +81,10 @@ function DirectoryRow({ server, onConnect, hostActions }: { server: DirectorySer
   const status = server.connected === true ? "statusConnected" : server.connected === false ? "statusDisconnected" : "unknown"
   const reachability = server.reachability ?? "unmeasured"
   return (
-    <li className="min-w-0 border-b last:border-b-0">
+    <li className="console-host-row min-w-0">
       <div className="console-host">
         <button
-          className="flex min-w-0 items-center gap-2 rounded-md py-2 text-left"
+          className="flex min-w-0 items-center gap-2 rounded-md py-2.5 text-left"
           onClick={() => setExpanded(value => !value)}
           aria-expanded={expanded}
           type="button"
@@ -110,7 +110,7 @@ function DirectoryRow({ server, onConnect, hostActions }: { server: DirectorySer
         )}
       </div>
       {expanded && (
-        <div className="space-y-3 bg-muted/50 p-3">
+        <div className="my-1.5 space-y-3 rounded-md bg-surface-hover p-3">
           <dl className="grid gap-3 text-xs sm:grid-cols-2">
             {[[t("address"), target], [t("group"), server.group], [t("region"), server.region], [t("lastConnected"), lastSeen]].map(([label, value]) => (
               <div key={label} className="min-w-0">
@@ -134,7 +134,8 @@ export function DashboardDirectory({
   const { t: common } = useTranslation("common")
   const { query, page, country, search, selectRegion, setPage } = filter
   const number = (value?: number) => value == null ? "—" : value.toLocaleString(i18n.language)
-  const regions = useMemo(() => [...(overview?.distribution ?? [])]
+  const regions = useMemo(() => (overview?.distribution ?? [])
+    .filter(item => item.country_code.trim() && item.country_code.trim().toUpperCase() !== "LAN" && item.count > 0)
     .sort((a, b) => b.count - a.count || a.country_code.localeCompare(b.country_code)), [overview])
   const region = regions.find(item => item.country_code === country)
   const regionalHosts = useMemo(() => !country ? undefined : (region?.servers ?? [])
@@ -152,7 +153,7 @@ export function DashboardDirectory({
   const stats = overview?.stats
   const pending = loading && !region
   return (
-    <main className="workspace-page workspace-gutters console-home">
+    <div className="workspace-page workspace-gutters console-home">
       <div className="workspace-toolbar justify-between gap-y-3">
         <div className="workspace-toolbar">{actions}</div>
         <Button size="icon-sm" variant="ghost" onClick={onRefresh} disabled={refreshing} aria-label={common("refresh")} title={common("refresh")}>
@@ -160,7 +161,7 @@ export function DashboardDirectory({
         </Button>
       </div>
       {failed && (
-        <div role="alert" className="workspace-toolbar justify-between rounded-md border border-negative/25 px-3 py-2 text-sm text-negative">
+        <div role="alert" className="workspace-toolbar mt-3 justify-between rounded-md bg-negative/5 px-3 py-2 text-sm text-negative">
           <span>{t("orbitDataUnavailable")}</span>
           <Button variant="outline" size="sm" disabled={refreshing} onClick={onRefresh}>{common("retry")}</Button>
         </div>
@@ -180,14 +181,14 @@ export function DashboardDirectory({
       </dl>
 
       <div className="console-columns">
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-7">
           {sessions.length > 0 && (
             <section aria-label={t("continueSession")}>
               <h2 className="workspace-section-heading">{t("continueSession")}</h2>
-              <ul className="mt-2 max-h-40 divide-y overflow-y-auto overscroll-contain scrollbar-custom">
+              <ul className="mt-3 max-h-44 space-y-0.5 overflow-y-auto overscroll-contain scrollbar-custom">
                 {sessions.map(session => (
                   <li key={session.id}>
-                    <button type="button" onClick={() => onResume(session.id)} className="flex min-h-10 w-full items-center gap-2 rounded-md px-1.5 py-2 text-left hover:bg-muted">
+                    <button type="button" onClick={() => onResume(session.id)} className="flex min-h-10 w-full items-center gap-2 rounded-md px-1.5 py-2 text-left hover:bg-surface-hover">
                       <Terminal className="size-4 shrink-0 text-muted-foreground" />
                       <span title={session.name} className="min-w-0 flex-1 truncate font-medium">{session.name}</span>
                       <span className={`shrink-0 text-xs ${session.failed ? "text-negative" : session.phase === "connected" ? "text-positive" : "text-muted-foreground"}`}>
@@ -202,10 +203,10 @@ export function DashboardDirectory({
           )}
 
           <section aria-labelledby="console-hosts" id="dashboard-region-servers">
-            <div className="workspace-toolbar mb-3 justify-between">
+            <div className="workspace-toolbar mb-3.5 justify-between">
               <h2 id="console-hosts" className="workspace-section-heading">{t("servers")}</h2>
               {country && (
-                <Button variant="secondary" size="sm" onClick={() => selectRegion(null)} aria-label={t("orbitCloseRegionServers")}>
+                <Button variant="ghost" size="sm" className="bg-surface-hover" onClick={() => selectRegion(null)} aria-label={t("orbitCloseRegionServers")}>
                   <span className="max-w-40 truncate">{region?.region || country}</span><X />
                 </Button>
               )}
@@ -253,7 +254,7 @@ export function DashboardDirectory({
                 ))}
               </ul>
               {count > DIRECTORY_PAGE_SIZE && !pending && (
-                <div className="flex items-center justify-end gap-2 border-t px-2 py-1 text-xs tabular-nums">
+                <div className="mt-2 flex items-center justify-end gap-2 px-1 py-1 text-xs tabular-nums">
                   <span aria-live="polite" className="mr-auto text-muted-foreground">{common("tableRange", { from: first + 1, to: Math.min(first + rows.length, count), total: count })}</span>
                   <Button size="icon-sm" variant="ghost" disabled={visiblePage <= 1} onClick={() => setPage(visiblePage - 1)} aria-label={common("tablePrevPage")}><ChevronLeft /></Button>
                   {visiblePage} / {pageCount}
@@ -263,8 +264,8 @@ export function DashboardDirectory({
             </div>
           </section>
         </div>
-        <DashboardRegionPanel regions={regions} country={country} onSelect={selectRegion} />
+        <DashboardRegionPanel regions={regions} totalServers={stats?.total_servers} country={country} onSelect={selectRegion} />
       </div>
-    </main>
+    </div>
   )
 }

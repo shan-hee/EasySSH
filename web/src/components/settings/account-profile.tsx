@@ -280,7 +280,7 @@ export function AccountProfile() {
           </Button>
         </div>
       </form>
-      <section className="space-y-4 border-t pt-6">
+      <section className="space-y-4 pt-2">
         <h4 className="text-sm font-semibold">{tAccount("preferencesTitle")}</h4>
         <div className="space-y-2">
           <Label htmlFor="timezone">{tAccount("timezoneLabel")}</Label>

@@ -8,11 +8,11 @@ export const SERVER_GRID_CLASSNAME = "grid grid-cols-[repeat(auto-fill,minmax(mi
 
 export function getServerItemClassName(viewMode: "grid" | "list", sortable = true) {
   return cn(
-    "server-connection-item relative min-w-0 text-card-foreground outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring",
+    "server-connection-item relative min-w-0 text-foreground outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring",
     sortable && "cursor-grab active:cursor-grabbing",
     viewMode === "grid"
-      ? "grid min-h-[72px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border bg-card p-3 hover:bg-accent/60"
-      : "grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 px-2 py-2.5 hover:bg-accent/60 sm:flex sm:items-center sm:gap-4",
+      ? "grid min-h-[72px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-divider p-3 hover:bg-surface-hover focus-within:bg-surface-hover"
+      : "grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 rounded-md px-2 py-2.5 hover:bg-surface-hover focus-within:bg-surface-hover sm:flex sm:items-center sm:gap-4",
   )
 }
 

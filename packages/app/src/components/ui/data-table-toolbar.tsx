@@ -12,11 +12,11 @@ export function DataTableToolbar({ filterSlot, onRefresh, isRefreshing, children
 }) {
   const { t } = useTranslation("common")
   return (
-    <div className="scrollbar-custom flex min-h-0 flex-wrap items-center gap-2 overflow-y-auto overscroll-contain border-b bg-background p-3">
+    <div className="scrollbar-custom flex min-h-0 flex-wrap items-center gap-2 overflow-y-auto overscroll-contain px-0.5 pt-1 pb-3">
       <div className="flex min-w-0 flex-auto flex-wrap items-center gap-2">{filterSlot}</div>
       <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
         {children}
-        <Button variant="outline" size="icon-sm" aria-label={t("tableRefresh")} title={t("tableRefresh")}
+        <Button variant="ghost" size="icon-sm" aria-label={t("tableRefresh")} title={t("tableRefresh")}
           onClick={onRefresh} disabled={isRefreshing}>
           <RefreshCw className={isRefreshing ? "motion-safe:animate-spin" : undefined} />
         </Button>

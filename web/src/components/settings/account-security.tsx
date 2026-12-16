@@ -105,5 +105,5 @@ function TwoStepVerification() {
 }
 
 export function AccountSecurity() {
-  return <div className="space-y-6"><AccountPassword /><div className="border-t pt-6"><TwoStepVerification /></div></div>
+  return <div className="space-y-8"><AccountPassword /><TwoStepVerification /></div>
 }

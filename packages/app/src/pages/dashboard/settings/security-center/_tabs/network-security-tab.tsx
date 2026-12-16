@@ -60,12 +60,11 @@ export function NetworkSecurityTab() {
   const allowedOrigins = form.watch("allowed_origins") ?? []
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <SettingsSection title={t("proxyTitle")} description={t("proxyDescription")}>
         <FormTextarea form={form} name="trusted_proxies" label={t("trustedProxies")} description={`${t("trustedProxiesDescription")} ${t("restartRequired")}`} rows={4} placeholder={"127.0.0.1\n::1\n10.0.0.0/8"} required />
       </SettingsSection>
 
-      <div className="border-t" />
 
       <SettingsSection title={t("cookieTitle")} description={t("cookieDescription")}>
         <div className="grid gap-4 @2xl/settings:grid-cols-3">
@@ -94,9 +93,8 @@ export function NetworkSecurityTab() {
         </div>
       </SettingsSection>
 
-      <div className="border-t" />
 
-      <SettingsSection title={t("originTitle")} description={t("originDescription")}>
+      <SettingsSection title={t("originTitle")}>
         <div className="space-y-1.5">
           <Label htmlFor="cors-origin">{t("corsOrigins")}</Label>
           <div className="flex gap-2">
@@ -112,7 +110,6 @@ export function NetworkSecurityTab() {
         </div>
       </SettingsSection>
 
-      <div className="border-t" />
 
       <SettingsSection title={t("browserPolicyTitle")} description={t("browserPolicyDescription")}>
         <FormTextarea form={form} name="content_security_policy" label="Content-Security-Policy" description={t("cspDescription")} rows={6} placeholder={t("cspPlaceholder")} />

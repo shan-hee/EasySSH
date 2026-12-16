@@ -675,7 +675,7 @@ export function AIAssistantWorkspaceView({
               )}
 
               <EmptyState className={cn(conversationColumnClass, "block")}>
-                {!hasTimeline && <EmptyStateGreeting className="mb-5 text-xl font-semibold sm:text-2xl">{t("auiWelcomeGreeting")}</EmptyStateGreeting>}
+                {!hasTimeline && <EmptyStateGreeting className="mb-5 text-xl font-semibold">{t("auiWelcomeGreeting")}</EmptyStateGreeting>}
                 <input
                   ref={fileInputRef}
                   type="file"

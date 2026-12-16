@@ -116,11 +116,11 @@ export default function MCPPage() {
     <>
       {confirmDialog}
       <PageHeader title={t("mcpTitle")} />
-      <DashboardPageContent className="mx-auto min-h-0 w-full max-w-6xl gap-5 overflow-y-auto">
-        <section className="shrink-0 space-y-3 border-b pb-5">
+      <DashboardPageContent className="mx-auto min-h-0 w-full max-w-6xl gap-7 overflow-y-auto">
+        <section className="shrink-0 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-medium">{t("endpointLabel")}</h2>
-            <div className="flex min-w-0 flex-1 basis-60 items-center gap-2 rounded-md bg-muted pl-3 pr-1">
+            <div className="flex min-w-0 flex-1 basis-60 items-center gap-2 rounded-md bg-surface-hover pl-3 pr-1">
               <code className="min-w-0 flex-1 select-all break-all font-mono text-xs">{endpoint}</code>
               <CopyButton value={endpoint} label={t("copyEndpoint")} />
             </div>
@@ -160,7 +160,7 @@ export default function MCPPage() {
           <TabsContent value="tokens" className="mt-0">
             {tokens.isPending && <PageLoading className="min-h-0 py-10" />}
             {tokens.isError && (
-              <div role="alert" className="flex items-center gap-3 rounded-xl border p-4 text-sm text-destructive">
+              <div role="alert" className="flex flex-wrap items-center gap-3 py-2 text-sm text-destructive">
                 {t("loadFailed")}
                 <Button variant="outline" size="sm" onClick={() => void tokens.refetch()}>
                   {t("retry")}
@@ -176,7 +176,7 @@ export default function MCPPage() {
                   onShowToken={(token, value) => setShown({ token, value })}
                 />
               ) : (
-                <p className="border-t py-10 text-center text-sm text-muted-foreground">{t("empty")}</p>
+                <p className="py-10 text-center text-sm text-muted-foreground">{t("empty")}</p>
               ))}
           </TabsContent>
 
@@ -193,7 +193,7 @@ export default function MCPPage() {
                 {t("loadFailed")}<Button size="sm" variant="outline" disabled={recentTasks.isFetching} onClick={() => void recentTasks.refetch()}>{t("retry")}</Button>
               </div>
             ) : mcpRuns.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 border-t px-6 py-10 text-center">
+              <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
                 <div className="text-muted-foreground">
                   <Activity className="size-5" />
                 </div>
@@ -201,7 +201,7 @@ export default function MCPPage() {
                 <p className="max-w-md text-xs text-muted-foreground">{t("recentTasksEmptyHint")}</p>
               </div>
             ) : (
-              <div className="divide-y border-y">
+              <div className="divide-y divide-divider">
                 {mcpRuns.map((run) => {
                   const active = isTaskActive(run.status)
                   const canCancel = run.cancelable && (run.status === "queued" || run.status === "running")
@@ -209,7 +209,7 @@ export default function MCPPage() {
                   return (
                     <div
                       key={run.id}
-                      className="flex items-center gap-3.5 px-4 py-3 text-xs transition-colors hover:bg-muted/35"
+                      className="flex items-center gap-3.5 rounded-md px-2 py-3 text-xs transition-colors hover:bg-surface-hover"
                     >
                       <TaskTypeAvatar taskType={run.task_type} active={active} size="md" />
                       <button
@@ -245,7 +245,7 @@ export default function MCPPage() {
                               {run.progress}%
                             </span>
                           </div>
-                        ) : run.error_message ? (
+                        ) : run.status !== "succeeded" && run.error_message ? (
                           <p className="mt-1 truncate text-xs text-destructive" title={run.error_message}>
                             {run.error_message}
                           </p>

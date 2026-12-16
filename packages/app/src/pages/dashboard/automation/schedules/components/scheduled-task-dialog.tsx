@@ -190,7 +190,7 @@ export function ScheduledTaskDialog({
                 {t("fieldTaskType")} <span className="text-destructive">*</span>
               </Label>
               {mode === "edit" ? (
-                <div className="p-3 rounded-md border bg-muted/30">
+                <div className="p-3 rounded-md bg-surface-hover">
                   <Badge variant="outline">{getTaskTypeLabel(task.task_type, t)}</Badge>
                   <p className="text-xs text-muted-foreground mt-2">{t("dialogTaskTypeReadonly")}</p>
                 </div>
@@ -258,7 +258,7 @@ export function ScheduledTaskDialog({
                 </div>
 
                 {selectedScript ? (
-                  <div className="rounded-md border bg-muted/30 p-3 space-y-2">
+                  <div className="rounded-md bg-surface-hover p-3 space-y-2">
                     <div className="flex items-center gap-2 text-sm font-medium">
                       <FileText className="size-4 text-muted-foreground" />
                       <span className="min-w-0 break-all">{selectedScript.name}</span>
@@ -271,11 +271,11 @@ export function ScheduledTaskDialog({
                     </pre>
                   </div>
                 ) : task.script_id ? (
-                  <div className="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
+                  <div className="rounded-md bg-surface-hover p-3 text-xs text-muted-foreground">
                     ID: <code className="font-mono">{task.script_id}</code>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed bg-muted/20 p-6 text-center text-sm text-muted-foreground">
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
                     <FileText className="size-6 opacity-50" />
                     <p>{t("scriptChoosePlaceholder")}</p>
                   </div>

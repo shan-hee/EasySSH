@@ -23,7 +23,7 @@ export function SettingsSection({
       {(title || description || actions) && (
         <header className="space-y-1.5">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold">{icon}{title}</h3>
+            <h3 className="workspace-section-heading flex min-w-0 items-center gap-2">{icon}{title}</h3>
             {actions && <div className="shrink-0 empty:hidden">{actions}</div>}
           </div>
           {description && <p className="text-sm leading-6 text-muted-foreground">{description}</p>}

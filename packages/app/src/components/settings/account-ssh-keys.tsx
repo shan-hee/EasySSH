@@ -222,7 +222,7 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
               </p>
             </div>
           ) : (
-            <div className="divide-y border-y">
+            <div className="divide-y divide-divider">
               {sshKeys.map((key) => (
                 <div key={key.id} className="py-3">
                   <div className="flex flex-wrap justify-between items-start gap-2">

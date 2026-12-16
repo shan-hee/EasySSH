@@ -359,7 +359,7 @@ function DesktopContent({ activeView, setActiveView }: {
     return (
       <>
         <main className="flex h-full w-full min-h-0 min-w-0 isolate flex-col overflow-hidden bg-background text-foreground">
-          <header className="flex h-10 shrink-0 items-stretch border-b border-border/60 bg-transparent [--wails-draggable:drag]">
+          <header className="flex h-10 shrink-0 items-stretch bg-background [--wails-draggable:drag]">
             <div className="min-w-0 flex-1 [--wails-draggable:drag]" />
             {windowActions}
           </header>

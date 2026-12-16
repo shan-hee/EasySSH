@@ -138,13 +138,13 @@ export function QuickAccessSearch() {
         aria-keyshortcuts={inTerminal ? undefined : "Control+k Meta+k"}
         onClick={() => handleOpenChange(true)}
         className={cn(
-          "flex h-9 w-full items-center gap-2 rounded-md border border-input bg-background px-2 text-left text-sm text-muted-foreground outline-none transition-colors group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent",
-          "hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          "flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground/80 outline-none transition-colors pointer-coarse:min-h-10 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center",
+          "hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         )}
       >
         <Search className="h-4 w-4 shrink-0" />
         <span className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:hidden">{t("quickAccessSearchPlaceholder")}</span>
-        {!inTerminal && <kbd className="hidden text-xs md:inline group-data-[collapsible=icon]:hidden">Ctrl K</kbd>}
+        {!inTerminal && <kbd className="hidden text-[11px] font-sans tabular-nums md:inline group-data-[collapsible=icon]:hidden">Ctrl K</kbd>}
       </button>
 
       <CommandDialog dismissOnEscape open={open} onOpenChange={handleOpenChange} title={t("quickAccessLabel")}>

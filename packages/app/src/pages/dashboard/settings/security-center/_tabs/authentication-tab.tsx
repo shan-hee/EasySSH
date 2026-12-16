@@ -27,7 +27,6 @@ function LoginSessionSection() {
   return (
     <SettingsSection
       title={t("loginSessionTitle")}
-      description={t("loginSessionDescription")}
     >
       {isLoading ? <SectionLoading /> : <>
         <FormInput form={form} name="session_timeout" label={t("sessionTimeout")} description={t("sessionTimeoutDescription")} type="number" min={5} max={1440} className="max-w-sm" />
@@ -64,9 +63,9 @@ function LoginSecuritySection() {
 
 export function AuthenticationTab() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <LoginSessionSection />
-      <div className="border-t" />
+
       <LoginSecuritySection />
     </div>
   )

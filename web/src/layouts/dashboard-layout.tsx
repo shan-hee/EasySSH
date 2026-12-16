@@ -143,7 +143,7 @@ function DashboardLayoutContent() {
   return (
     <MotionConfig reducedMotion="user"><ClientAuthProvider>
       <DashboardI18nProvider>
-        <SidebarProviderServer className="h-svh overflow-hidden">
+        <SidebarProviderServer className="h-svh overflow-hidden bg-background">
           <AISidebarHost>
             <MobileSidebarRouteCloser />
             <SettingsDialog />

@@ -31,9 +31,9 @@ function FeishuSteps() {
     ["events", <span key="events" className="flex flex-wrap gap-1.5"><CopyChip value="im.message.receive_v1" label="im.message.receive_v1" /><CopyChip value="card.action.trigger" label="card.action.trigger" /></span>],
     ["publish", null],
   ]
-  return <ol className="space-y-2.5 rounded-lg border bg-muted/30 p-3">
+  return <ol className="space-y-3 rounded-md bg-surface-hover p-3">
     {steps.map(([key, action], index) => <li key={key} className="flex gap-2.5 text-sm">
-      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-medium text-primary">{index + 1}</span>
+      <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-surface-selected text-xs font-medium tabular-nums text-foreground">{index + 1}</span>
       <div className="min-w-0 flex-1 space-y-1.5"><p>{t(`feishuSteps.${key}`)}</p>{action}</div>
     </li>)}
   </ol>
@@ -136,7 +136,7 @@ export function ConnectionForm({
   return (
     <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => void submit(event)}>
       {confirmDialog}
-      <DialogHeader className="shrink-0 border-b px-6 py-4 pr-12">
+      <DialogHeader className="shrink-0 border-b border-divider px-6 py-4 pr-12">
         <div className="flex items-start gap-3">
           <ChannelIcon provider={provider} size="md" />
           <div className="min-w-0 flex-1 text-left">
@@ -218,7 +218,7 @@ export function ConnectionForm({
 
           {provider === "feishu" && !connection && <FeishuSteps />}
 
-          <div className="space-y-4 border-t pt-4">
+          <div className="space-y-4 pt-2">
             <div className="space-y-1.5">
               <Label htmlFor="chat-name" className="text-xs">{t("name")}</Label>
               <Input
@@ -377,14 +377,14 @@ export function ConnectionForm({
             <Label htmlFor="chat-prompt" className="text-xs font-medium">{t("systemPrompt")}</Label>
             <SystemPromptEditor id="chat-prompt" value={systemPrompt} servers={selectedServers} disabled={busy} onChange={setSystemPrompt} />
           </div>
-          <label className="flex items-center justify-between gap-3 border-t pt-4 text-sm">
+          <label className="flex items-center justify-between gap-3 pt-3 text-sm">
             <span className="font-medium">{t("enabled")}</span>
             <Switch checked={enabled} onCheckedChange={setEnabled} />
           </label>
         </FormTab>
       </Tabs>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-4 py-3 sm:px-6">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-divider px-4 py-3 sm:px-6">
         {hint && (
           <p role={error ? "alert" : "status"} className={cn("max-h-24 min-w-0 flex-1 basis-52 overflow-y-auto break-words text-xs leading-5",
             error ? "text-negative" : valid && connection ? "text-caution" : "text-muted-foreground")}>

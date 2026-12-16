@@ -76,7 +76,7 @@ export function ToolCall({
         </span>
       </CollapsibleTrigger>
       <CollapsibleContent className="overflow-hidden data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up motion-reduce:animate-none">
-        <div className="mt-1 flex min-w-0 flex-col gap-3 border-l-2 border-border pl-3 text-sm [overflow-wrap:anywhere]">
+        <div className="mt-1 flex min-w-0 flex-col gap-3 border-l border-divider pl-3 text-sm [overflow-wrap:anywhere]">
           {children}
         </div>
       </CollapsibleContent>

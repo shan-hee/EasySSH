@@ -72,11 +72,11 @@ export const AppSidebar = React.memo(function AppSidebar({
           {/* inert 同时禁用焦点和辅助技术访问，避免 aria-hidden 隐藏仍持有焦点的导航。 */}
           <div
             inert={showAI}
-            className="absolute inset-0 flex flex-col gap-2 overflow-y-auto overflow-x-hidden scrollbar-custom group-data-[collapsible=icon]:scrollbar-none"
+            className="absolute inset-0 flex flex-col gap-3.5 group-data-[collapsible=icon]:gap-2 overflow-y-auto overflow-x-hidden scrollbar-custom group-data-[collapsible=icon]:scrollbar-none"
           >
             <QuickAccess />
             {navigationGroups.workbench.length > 0 && (
-              <NavMain label={tNav("workbench")} items={navigationGroups.workbench} />
+              <NavMain label={tNav("workbench")} items={navigationGroups.workbench} hideLabel />
             )}
             {navigationGroups.automation.length > 0 && (
               <NavMain label={tNav("automation")} items={navigationGroups.automation} />
@@ -116,7 +116,7 @@ export const AppSidebar = React.memo(function AppSidebar({
           </div>
         </motion.div>
       </SidebarContent>
-      <SidebarFooter className="border-t border-sidebar-border">
+      <SidebarFooter className="pt-3">
         {/* 用户信息区域：加载时显示占位，加载完成后显示真实内容 */}
         {user ? (
           <NavUser />

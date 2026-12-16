@@ -43,7 +43,7 @@ function AIContextSettings() {
     },
   })
   if (isLoading) return null
-  return <section className="space-y-4 border-t pt-4">
+  return <section className="space-y-4 pt-3">
     <FormSwitch form={form} name="compaction_enabled" label={t("compactionLabel")} description={t("compactionDesc")} />
     {form.watch("compaction_enabled") && <div className="grid gap-4 @2xl/settings:grid-cols-3">
       <FormInput form={form} name="context_window_k" label={t("contextWindowLabel")} description={t("contextWindowDesc")} type="number" min={4} max={10000} />

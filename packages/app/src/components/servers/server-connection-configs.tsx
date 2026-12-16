@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
-import { ArrowDown, ArrowUp, Copy, Edit, MoreHorizontal, Plus, Search, Server as ServerIcon, Terminal, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowUp, Copy, Edit, MoreHorizontal, Plus, Search, Server as ServerIcon, Share2, Terminal, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors, type DragStartEvent } from "@dnd-kit/core"
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
@@ -9,7 +9,7 @@ import { CSS } from "@dnd-kit/utilities"
 import { Button } from "@/components/ui/button"
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { GrantManager } from "@/components/sharing/grant-manager"
+import { GrantManager, GrantManagerDialog } from "@/components/sharing/grant-manager"
 import { PageLoading } from "@/components/page-loading"
 import { Spinner } from "@/components/ui/spinner"
 import { serverGroupsApi, serversApi } from "@/lib/api/servers"
@@ -60,25 +60,33 @@ function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, la
   first: boolean
   last: boolean
   onConnect?: (server: Server) => void
-  onEdit: (target: ServerEditorTarget) => void
-  onDelete: (server: Server) => void
+  onEdit: (target: ServerEditorTarget, opener: HTMLButtonElement | null) => void
+  onDelete: (server: Server, opener: HTMLButtonElement | null) => void
   onMove: (direction: number) => void
 }) {
   const { t } = useTranslation("servers")
+  const { t: tSharing } = useTranslation("sharing")
+  const [shareOpen, setShareOpen] = useState(false)
+  const openingDialog = useRef(false)
+  const actionTrigger = useRef<HTMLButtonElement>(null)
   const drag = useSortable({ id: server.id, disabled: !canSort, transition: { duration: 140, easing: "ease-out" } })
   const name = server.name || server.host
   const grid = viewMode === "grid"
   const tags = server.tags ?? []
   const connect = () => { if (!disabled) onConnect?.(server) }
+  const edit = (kind: "edit" | "duplicate") => {
+    openingDialog.current = true
+    onEdit({ kind, server }, actionTrigger.current)
+  }
 
   return (
-    <article ref={drag.setNodeRef} className={cn(getServerItemClassName(viewMode, false), "@container/row",
+    <article ref={drag.setNodeRef} data-server-view={viewMode} className={cn(getServerItemClassName(viewMode, false), "@container/row",
       grid ? "grid-cols-1 gap-2" : "grid-cols-1 sm:flex-row")}
       style={{ transform: CSS.Transform.toString(drag.transform), transition: drag.transition, opacity: drag.isDragging ? 0.35 : 1 }}>
       <button ref={drag.setActivatorNodeRef} {...drag.attributes} {...drag.listeners}
         type="button" disabled={disabled || !onConnect} aria-disabled={disabled || !onConnect}
         title={t("connectHint", { name })} aria-label={`${t("connect")} · ${name} · ${server.username}@${formatHostPort(server.host, server.port)}`}
-        className={cn("flex w-full min-w-0 flex-1 touch-pan-y items-center gap-3 rounded text-left focus-visible:outline-2 focus-visible:outline-ring", canSort && "cursor-grab active:cursor-grabbing")}
+        className={cn("flex w-full min-w-0 flex-1 touch-pan-y items-center gap-3 rounded text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", canSort && "cursor-grab active:cursor-grabbing")}
         onClick={event => { if (event.detail === 0 || window.matchMedia("(pointer: coarse)").matches) connect() }}
         onDoubleClick={() => { if (!window.matchMedia("(pointer: coarse)").matches) connect() }}>
         <span className={cn("grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3", grid ? "w-full" : "w-full sm:w-60 sm:shrink-0")}>
@@ -90,25 +98,37 @@ function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, la
         </>}
       </button>
       <div className="flex shrink-0 items-center justify-end gap-1">
-        {onConnect && <Button size="sm" variant="secondary" onClick={connect} disabled={disabled}>
+        {onConnect && <Button size="sm" variant="ghost" className="pointer-coarse:min-h-10" onClick={connect} disabled={disabled}>
           <Terminal className="size-3.5" />{t("connect")}
         </Button>}
-        <Button variant="ghost" size="icon-sm" disabled={disabled} onClick={() => onEdit({ kind: "edit", server })}
-          aria-label={`${t("tooltipEdit")} · ${name}`} title={t("tooltipEdit")}><Edit /></Button>
-        {sharing && <GrantManager server={server} compact />}
-        <DropdownMenu>
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" disabled={disabled} aria-label={`${t("connectionActions")} · ${name}`} title={t("connectionActions")}><MoreHorizontal /></Button>
+            <Button ref={actionTrigger} variant="ghost" size="icon-sm" disabled={disabled} className="text-muted-foreground pointer-coarse:size-10" aria-label={`${t("connectionActions")} · ${name}`} title={t("connectionActions")}><MoreHorizontal /></Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => onEdit({ kind: "duplicate", server })}><Copy />{t("tooltipDuplicate")}</DropdownMenuItem>
+          <DropdownMenuContent align="end" onCloseAutoFocus={event => {
+            if (openingDialog.current) {
+              event.preventDefault()
+              openingDialog.current = false
+            }
+          }}>
+            <DropdownMenuItem onSelect={() => edit("edit")}><Edit />{t("tooltipEdit")}</DropdownMenuItem>
+            {sharing && <DropdownMenuItem onSelect={() => { openingDialog.current = true; setShareOpen(true) }}>
+              <Share2 />{tSharing("share")}
+            </DropdownMenuItem>}
+            <DropdownMenuItem onSelect={() => edit("duplicate")}><Copy />{t("tooltipDuplicate")}</DropdownMenuItem>
             <DropdownMenuItem disabled={!canSort || first} onSelect={() => onMove(-1)}><ArrowUp />{t("moveEarlier")}</DropdownMenuItem>
             <DropdownMenuItem disabled={!canSort || last} onSelect={() => onMove(1)}><ArrowDown />{t("moveLater")}</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={() => onDelete(server)}><Trash2 />{t("tooltipDelete")}</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onSelect={() => { openingDialog.current = true; onDelete(server, actionTrigger.current) }}><Trash2 />{t("tooltipDelete")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {sharing && <GrantManagerDialog
+        server={server}
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        restoreFocus={() => actionTrigger.current?.focus({ preventScroll: true })}
+      />}
     </article>
   )
 }
@@ -136,6 +156,14 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
   const [saving, setSaving] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const loadMoreRef = useRef<HTMLDivElement>(null)
+  const newServerButton = useRef<HTMLButtonElement>(null)
+  const dialogOpener = useRef<HTMLButtonElement | null>(null)
+  const restoreFocus = () => {
+    const opener = dialogOpener.current
+    const target = opener?.isConnected && !opener.disabled ? opener : newServerButton.current
+    target?.focus({ preventScroll: true })
+    dialogOpener.current = null
+  }
   const busy = saving || !!drag || !!editor || !!removing
   const list = useServerConnectionList({ api: serverApi, ready, search, group, busy })
   const { servers, statistics, loading, loadingMore, hasMore, error, loadMore, searchPending } = list
@@ -289,7 +317,10 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
           onGroupChange={setGroup} disabled={saving || !!drag} actions={<>
             {toolbarActions}
             {serverApi.sharing && <GrantManager />}
-            <Button disabled={saving} onClick={() => setEditor({ kind: "create" })}><Plus />{t("addServer")}</Button>
+            <Button ref={newServerButton} disabled={saving} onClick={() => {
+              dialogOpener.current = newServerButton.current
+              setEditor({ kind: "create" })
+            }}><Plus />{t("addServer")}</Button>
           </>} />
         {groupError && <div role="alert" className="flex items-center gap-2 text-sm text-negative">
           {t("groupFailed")}<Button size="sm" variant="link" onClick={() => setGroupRevision(value => value + 1)}>{t("retryLoad")}</Button>
@@ -303,10 +334,12 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
                 if (over) void move(servers.findIndex(item => item.id === active.id), servers.findIndex(item => item.id === over.id))
               }}>
               <SortableContext items={servers.map(item => item.id)} strategy={view === "grid" ? rectSortingStrategy : verticalListSortingStrategy}>
-                <div className={view === "grid" ? SERVER_GRID_CLASSNAME : "divide-y border-y"}>
+                <div className={view === "grid" ? SERVER_GRID_CLASSNAME : "divide-y divide-divider"}>
                   {servers.map((server, index) => <ConnectionRow key={server.id} server={server} viewMode={view} sharing={serverApi.sharing}
                     first={index === 0} last={index === servers.length - 1} onMove={direction => void move(index, index + direction)}
-                    disabled={disabled} canSort={canSort} onConnect={onConnect} onEdit={setEditor} onDelete={setRemoving} />)}
+                    disabled={disabled} canSort={canSort} onConnect={onConnect}
+                    onEdit={(target, opener) => { dialogOpener.current = opener; setEditor(target) }}
+                    onDelete={(target, opener) => { dialogOpener.current = opener; setRemoving(target) }} />)}
                 </div>
               </SortableContext>
               {typeof document !== "undefined" && createPortal(<DragOverlay adjustScale={false} dropAnimation={null}>
@@ -331,11 +364,11 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
         </div>}
       </div>
     </div>
-    {editor && <ServerEditor target={editor} api={serverApi} onSave={saveServer} onClose={() => setEditor(null)}
+    {editor && <ServerEditor target={editor} api={serverApi} onSave={saveServer} onClose={() => setEditor(null)} restoreFocus={restoreFocus}
       groups={groups.map(item => item.name).sort((a, b) => a.localeCompare(b, i18n.language))}
       tags={Object.keys(statistics?.by_tag ?? {}).sort((a, b) => a.localeCompare(b, i18n.language))} />}
     <AlertDialog open={!!removing} onOpenChange={open => { if (!open && !saving) setRemoving(null) }}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={event => { event.preventDefault(); restoreFocus() }}>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("tooltipDelete")}</AlertDialogTitle>
           <AlertDialogDescription>{t("confirmDelete")}</AlertDialogDescription>

@@ -48,7 +48,7 @@ function SheetOverlay({
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/50",
+        "fixed inset-0 z-50 bg-black/35 dark:bg-black/55",
         className
       )}
       {...props}
@@ -100,7 +100,7 @@ function SheetContent({
             <motion.div {...animation}>
               {children}
               {showCloseButton && (
-                <SheetPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-secondary absolute top-2 right-2 inline-flex size-8 items-center justify-center rounded-md opacity-75 hover:bg-accent transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none">
+                <SheetPrimitive.Close className="ring-offset-background focus:ring-ring text-muted-foreground absolute top-2 right-2 inline-flex size-8 items-center justify-center rounded-md opacity-75 hover:bg-accent transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none">
                   <XIcon className="size-4" />
                   <span className="sr-only">{t("close")}</span>
                 </SheetPrimitive.Close>

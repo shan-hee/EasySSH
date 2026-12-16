@@ -31,7 +31,7 @@ export const SidebarBrand = React.memo(function SidebarBrand() {
         <div className="flex w-full items-center">
           <SidebarMenuButton
             size="lg"
-            className="group relative flex-1 group-data-[collapsible=icon]:cursor-ew-resize group-data-[collapsible=icon]:hover:bg-sidebar-accent group-data-[state=expanded]:cursor-pointer group-data-[state=expanded]:hover:bg-sidebar-accent"
+            className="group relative flex-1 group-data-[collapsible=icon]:cursor-ew-resize group-data-[collapsible=icon]:hover:bg-sidebar-accent/60 group-data-[state=expanded]:cursor-pointer group-data-[state=expanded]:hover:bg-sidebar-accent/60"
             aria-label={state === "expanded" ? t("console") : t("toggleSidebar")}
             onClick={handleBrandClick}
           >
@@ -47,13 +47,13 @@ export const SidebarBrand = React.memo(function SidebarBrand() {
               <PanelLeft className="absolute inset-0 m-auto size-4 opacity-0 transition-opacity group-data-[collapsible=icon]:group-hover:opacity-100" />
             </div>
             <div className="grid flex-1 text-left text-sm leading-tight">
-              <span className="truncate text-base font-semibold">{name}</span>
+              <span className="truncate font-semibold">{name}</span>
             </div>
           </SidebarMenuButton>
           <button
             type="button"
             onClick={toggleSidebar}
-            className="ml-1 flex size-8 cursor-ew-resize items-center justify-center rounded hover:bg-sidebar-accent group-data-[collapsible=icon]:hidden"
+            className="ml-1 flex size-8 cursor-ew-resize items-center justify-center rounded text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground group-data-[collapsible=icon]:hidden"
             aria-label={t("toggleSidebar")}
             title={t("toggleSidebar")}
           >

@@ -82,7 +82,7 @@ export function WorkspaceHeaderHost({
 
   return (
     <PageHeaderContext.Provider value={targets}>
-      <header data-slot="page-header" className={`workspace-gutters z-30 flex shrink-0 items-center justify-between gap-2 border-b bg-transparent ${compact ? "h-12" : "h-(--header-height)"}`}>
+      <header data-slot="page-header" className={`workspace-gutters z-30 flex shrink-0 items-center justify-between gap-2 bg-background ${compact ? "h-12" : "h-(--header-height)"}`}>
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {showSidebarTrigger && (
             <SidebarTrigger
@@ -92,7 +92,7 @@ export function WorkspaceHeaderHost({
             />
           )}
           {!hasPageTitle && fallbackTitle ? (
-            <h1 className="truncate text-base font-semibold text-foreground md:text-xl">
+            <h1 className="workspace-page-title truncate">
               {fallbackTitle}
             </h1>
           ) : null}
@@ -123,7 +123,7 @@ export function PageHeader({ title, titleActions, children }: PageHeaderProps) {
       {targets.title
         ? createPortal(
             <React.Suspense fallback={null}>
-              <h1 className="truncate text-base font-semibold text-foreground md:text-xl">
+              <h1 className="workspace-page-title truncate">
                 {title}
               </h1>
               {titleActions ? (

@@ -16,7 +16,7 @@ export function DesktopPageHeader({ view, onReturnToTerminal, actions }: {
   const expanded = isMobile ? openMobile : open
 
   return (
-    <header className="flex h-10 shrink-0 items-center gap-1 border-b bg-transparent pl-1 sm:gap-2 sm:pl-3 [--wails-draggable:drag]">
+    <header className="flex h-10 shrink-0 items-center gap-1 bg-background pl-1 sm:gap-2 sm:pl-3 [--wails-draggable:drag]">
       <Button variant="ghost" size="sm" aria-label={t("returnToTerminalLabel")} title={t("returnToTerminalLabel")} className="h-8 px-2 [--wails-draggable:no-drag]" onClick={() => {
         setOpenMobile(false)
         onReturnToTerminal()
@@ -30,7 +30,7 @@ export function DesktopPageHeader({ view, onReturnToTerminal, actions }: {
         aria-expanded={expanded}
         title={t(expanded ? "collapseSidebarLabel" : "expandSidebarLabel")}
       />}
-      <h1 className="min-w-0 truncate text-sm font-semibold" title={t(desktopViews[view].titleKey)}>{t(desktopViews[view].titleKey)}</h1>
+      <h1 className="min-w-0 workspace-page-title truncate" title={t(desktopViews[view].titleKey)}>{t(desktopViews[view].titleKey)}</h1>
       <div className="min-w-0 flex-1 [--wails-draggable:drag]" />
       {actions}
     </header>

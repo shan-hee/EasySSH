@@ -29,9 +29,9 @@ export function AgentCommandCard({ task, part, disabled }: { task: TaskView; par
       data-status={task.status}
       open={waiting || open}
       onOpenChange={onOpenChange}
-      className={cn("my-1 w-full min-w-0 overflow-hidden rounded-lg border bg-background", waiting && "border-caution/60")}
+      className={cn("my-1 w-full min-w-0 overflow-hidden rounded-md", waiting ? "border border-caution/60" : "bg-surface-hover/60")}
     >
-      <CollapsibleTrigger disabled={waiting} className="group/command flex w-full min-w-0 items-center gap-2.5 px-3 py-2 text-start transition-colors hover:bg-accent/50 focus-visible:outline-ring">
+      <CollapsibleTrigger disabled={waiting} className="group/command flex w-full min-w-0 items-center gap-2.5 px-3 py-2 text-start transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
         <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
           <SquareTerminal className="size-3.5" />
         </span>
@@ -42,14 +42,14 @@ export function AgentCommandCard({ task, part, disabled }: { task: TaskView; par
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]/command:rotate-90 group-disabled/command:invisible motion-reduce:transition-none" />
       </CollapsibleTrigger>
       <CollapsibleContent className="overflow-hidden data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up motion-reduce:animate-none">
-        <div className="flex items-start gap-2 border-t px-3 py-2">
+        <div className="flex items-start gap-2 px-3 py-2">
           <pre className="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-xs leading-5"><span className="select-none text-muted-foreground">$ </span>{command}</pre>
           <CopyIconButton value={command} tooltip={t("commandCopy")} className="-my-1" />
         </div>
-        {!waiting && <CommandOutput task={task} className="border-t" viewportClassName="max-h-72" />}
-        {result.note && <p role="alert" className="break-words border-t px-3 py-2 text-xs text-destructive">{result.note}</p>}
+        {!waiting && <CommandOutput task={task} className="border-t border-divider" viewportClassName="max-h-72" />}
+        {result.note && <p role="alert" className="break-words px-3 py-2 text-xs text-destructive">{result.note}</p>}
         {waiting ? (
-          <div className="space-y-2 border-t bg-caution/5 px-3 py-3 [overflow-wrap:anywhere]">
+          <div className="space-y-2 border-t border-caution/25 bg-caution/5 px-3 py-3 [overflow-wrap:anywhere]">
             <p role="status" className="flex items-start gap-1.5 text-sm font-medium text-caution">
               <TriangleAlert className="mt-px size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>{server ? t("commandApprovalTarget", { server }) : t("commandApprovalHint")}</span>
@@ -65,7 +65,7 @@ export function AgentCommandCard({ task, part, disabled }: { task: TaskView; par
             />
           </div>
         ) : (
-          <div className="flex min-w-0 items-center gap-1 border-t ps-3 pe-1.5 py-1 text-xs text-muted-foreground">
+          <div className="flex min-w-0 items-center gap-1 ps-3 pe-1.5 py-1 text-xs text-muted-foreground">
             {server && <span className="inline-flex min-w-0 items-center gap-1"><Server className="size-3 shrink-0" /><span className="truncate">{server}</span></span>}
             <span className="flex-1" />
             {result.output && <CopyIconButton value={result.output} tooltip={t("commandCopyOutput")} />}

@@ -95,21 +95,24 @@ export function MCPToolCatalog() {
           <h3 className="text-sm font-semibold">{key === "other" ? t("otherTools") : t(`toolCategories.${key}`)}
             <span className="ml-2 text-xs font-normal tabular-nums text-muted-foreground">{items.length}</span>
           </h3>
-          <ul className="divide-y border-y">
-            {items.map(({ tool, safety }) => (
-              <li key={tool.name} className="flex min-w-0 items-start gap-3 py-3">
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <p className="break-words text-sm font-medium">{t(`toolNames.${tool.name}`, { defaultValue: tool.name })}</p>
-                    <code className="break-all font-mono text-xs text-muted-foreground">{tool.name}</code>
+          <ul className="divide-y divide-divider">
+            {items.map(({ tool, safety }) => {
+              const label = t(`toolNames.${tool.name}`, { defaultValue: tool.name })
+              return (
+                <li key={tool.name} className="flex min-w-0 items-start gap-3 py-3">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <p className="break-words text-sm font-medium">{label}</p>
+                      {label !== tool.name && <code className="break-all font-mono text-xs text-muted-foreground">{tool.name}</code>}
+                    </div>
+                    <p className="break-words text-xs leading-5 text-muted-foreground">{t(`toolDescriptions.${tool.name}`, { defaultValue: tool.description })}</p>
                   </div>
-                  <p className="break-words text-xs leading-5 text-muted-foreground">{t(`toolDescriptions.${tool.name}`, { defaultValue: tool.description })}</p>
-                </div>
-                <span className={cn("shrink-0 text-xs font-medium", SAFETY_STYLES[safety])}>
-                  {safety === "unknown" ? t("unknownSafety") : t(`toolSafety.${safety}`)}
-                </span>
-              </li>
-            ))}
+                  <span className={cn("shrink-0 text-xs font-medium", SAFETY_STYLES[safety])}>
+                    {safety === "unknown" ? t("unknownSafety") : t(`toolSafety.${safety}`)}
+                  </span>
+                </li>
+              )
+            })}
           </ul>
         </section>
       ))}

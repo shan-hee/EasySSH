@@ -212,7 +212,7 @@ function SessionTab({
       onAuxClick={(event) => onAuxClick(event, session.id, session.pinned)}
       className={cn(
         "flex h-8 shrink-0 select-none items-center rounded-md text-xs font-medium",
-        isActive ? "bg-accent text-foreground ring-1 ring-inset ring-border" : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+        isActive ? "bg-surface-selected text-foreground" : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
         isDetached && "italic",
         isCrossSessionFileDragOver && "bg-primary/10 text-primary ring-2 ring-inset ring-primary",
       )}
@@ -499,7 +499,7 @@ export function SessionTabBar(props: SessionTabBarProps) {
     : availableProtocols[0] ?? "SFTP"
 
   const connectionActions = (
-    <div role="group" aria-label={tTerminal("connectionActions")} className="ml-1 flex shrink-0 items-center rounded-lg transition-colors hover:bg-accent/70 focus-within:bg-accent/70">
+    <div role="group" aria-label={tTerminal("connectionActions")} className="ml-1 flex shrink-0 items-center rounded-lg transition-colors hover:bg-surface-hover focus-within:bg-surface-hover">
       <Button
         variant="ghost"
         size="icon"
@@ -556,7 +556,7 @@ export function SessionTabBar(props: SessionTabBarProps) {
     <>
       {/* 面包屑导航（可隐藏） */}
       {!hideBreadcrumb && (
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b transition-none">
+        <header className="flex h-12 shrink-0 items-center gap-2 transition-none">
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden px-4 [&_[data-slot=breadcrumb-page]]:max-w-48 [&_[data-slot=breadcrumb-page]]:truncate">
             <Breadcrumb>
               <BreadcrumbList>

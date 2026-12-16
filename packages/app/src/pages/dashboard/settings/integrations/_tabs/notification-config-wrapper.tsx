@@ -182,7 +182,7 @@ function ChannelCard({ channel, icon, form, onTest, help, children }: {
   const title = t(`${channel}.title`)
 
   return (
-    <section aria-busy={testing} className="border-b pb-5 last:border-b-0">
+    <section aria-busy={testing} className="border-b border-divider pb-5 last:border-b-0">
       <div className="flex items-start gap-3 py-1">
         <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
         <div className="min-w-0 flex-1">

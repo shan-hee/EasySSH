@@ -44,7 +44,7 @@ export function SettingsDialog() {
         aria-describedby={undefined}
         className="flex h-[42rem] max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl lg:max-w-4xl"
       >
-        <DialogTitle className="shrink-0 border-b px-5 py-4 pr-12 text-base font-semibold">{t("accountSettings")}</DialogTitle>
+        <DialogTitle className="shrink-0 border-b border-divider px-5 py-4 pr-12 text-base font-semibold">{t("accountSettings")}</DialogTitle>
         <ResourceBoundary renderError={(recovery) => (
           <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto">{recovery}</div>
         )}>
