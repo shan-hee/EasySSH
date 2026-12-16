@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/easyssh/shared/protocol"
 	"log"
 	"math"
 	"os"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/easyssh/server/internal/access"
+	"github.com/easyssh/shared/protocol"
 	"github.com/google/uuid"
 )
 
@@ -62,10 +62,10 @@ type queue struct {
 	active         int
 	wakeCh         chan struct{}
 
-	ctx    context.Context
-	cancel context.CancelFunc
-	wg     sync.WaitGroup
-	once   sync.Once
+	ctx         context.Context
+	cancel      context.CancelFunc
+	wg          sync.WaitGroup
+	lifecycleMu sync.Mutex
 }
 
 func New(repo Repository, options Options) Queue {
@@ -179,37 +179,40 @@ func (q *queue) CancelBySource(ctx context.Context, sourceType, sourceID string)
 }
 
 func (q *queue) Start(ctx context.Context) error {
+	q.lifecycleMu.Lock()
+	defer q.lifecycleMu.Unlock()
 	if q.ctx != nil {
-		return nil
+		return q.ctx.Err()
 	}
-	q.ctx, q.cancel = context.WithCancel(ctx)
-	recovered, err := q.repo.RecoverExpiredLeases(q.ctx, time.Now())
+	// Publish a running queue only after recovery succeeds. A transient failure
+	// must not turn the next Start into a no-op.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	recovered, err := q.repo.RecoverExpiredLeases(ctx, time.Now())
 	if err != nil {
 		return fmt.Errorf("recover expired job leases: %w", err)
 	}
 	if recovered > 0 {
 		log.Printf("[JobQueue] recovered %d expired job leases", recovered)
 	}
-	q.wg.Add(1)
+	q.ctx, q.cancel = context.WithCancel(ctx)
+	q.wg.Add(2)
 	go q.dispatch()
-	q.wg.Add(1)
 	go q.recoverExpiredLeases()
 	q.wake()
 	return nil
 }
 
 func (q *queue) Stop() {
-	q.once.Do(func() {
-		if q.cancel != nil {
-			q.cancel()
-		}
-		q.runningMu.Lock()
-		for _, cancel := range q.running {
-			cancel()
-		}
-		q.runningMu.Unlock()
+	q.lifecycleMu.Lock()
+	cancel := q.cancel
+	q.lifecycleMu.Unlock()
+	if cancel != nil {
+		// Both workers and all running handlers inherit the queue context.
+		cancel()
 		q.wg.Wait()
-	})
+	}
 }
 
 func (q *queue) awaitStart() bool {
