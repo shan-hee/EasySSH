@@ -3,11 +3,13 @@ package transferjob
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/easyssh/server/internal/access"
@@ -104,7 +106,8 @@ func (s *service) UploadJobContent(ctx context.Context, id uuid.UUID, reader io.
 	if reader == nil {
 		return nil, ErrInvalidJobRequest
 	}
-	defer reader.Close()
+	closeReader := sync.OnceFunc(func() { _ = reader.Close() })
+	defer closeReader()
 	ctx, done, err := s.beginOperation(ctx)
 	if err != nil {
 		return nil, err
@@ -117,16 +120,11 @@ func (s *service) UploadJobContent(ctx context.Context, id uuid.UUID, reader io.
 		return nil, err
 	}
 	defer release()
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	s.stagingMu.Lock()
-	if s.staging[id] != nil {
-		s.stagingMu.Unlock()
-		return nil, ErrArtifactInUse
+	ctx, releaseJob, err := s.beginJob(ctx, id)
+	if err != nil {
+		return nil, err
 	}
-	s.staging[id] = cancel
-	s.stagingMu.Unlock()
-	defer func() { s.stagingMu.Lock(); delete(s.staging, id); s.stagingMu.Unlock() }()
+	defer releaseJob()
 	job, err := s.GetJob(ctx, id)
 	if err != nil {
 		return nil, err
@@ -175,9 +173,9 @@ func (s *service) UploadJobContent(ctx context.Context, id uuid.UUID, reader io.
 		return nil, ErrArtifactInUse
 	}
 	job.Status, job.Stage, job.StartedAt = JobStatusStaging, JobStageStaging, &started
-	stop := context.AfterFunc(ctx, func() { _ = reader.Close() })
+	stop := context.AfterFunc(ctx, closeReader)
 	defer stop()
-	localPath, err := s.artifactPath(ctx, cfg, job, "upload", job.FileName)
+	localPath, err := s.artifactPath(cfg, job, "upload", job.FileName)
 	if err != nil {
 		return s.savePreparationFailure(ctx, job, err)
 	}
@@ -198,4 +196,94 @@ func (s *service) UploadJobContent(ctx context.Context, id uuid.UUID, reader io.
 		job.Status, job.Stage, job.Progress, job.BytesProcessed = JobStatusQueued, JobStageTransferToRemote, 0, 0
 	}
 	return s.saveStaged(ctx, job)
+}
+
+func (s *service) stageReader(ctx context.Context, job *TransferJob, reader io.Reader, localPath string, reservation *storageReservation) (err error) {
+	file, err := os.OpenFile(localPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, file.Close()) }()
+	report := s.progressReporter(context.WithoutCancel(ctx), job, JobStageStaging)
+	writer := &stagingProgressWriter{writer: reservation.Writer(file), report: report}
+	input := &ctxReader{ctx: ctx, reader: reader}
+	_, err = io.CopyN(writer, input, job.BytesTotal)
+	if job.BytesTotal == 0 {
+		report(0)
+	}
+	if err != nil {
+		return err
+	}
+	var extra [1]byte
+	if n, err := io.ReadFull(input, extra[:]); n != 0 || err != io.EOF {
+		return fmt.Errorf("%w: upload does not match declared file_size", ErrInvalidJobRequest)
+	}
+	return file.Sync()
+}
+
+type stagingProgressWriter struct {
+	writer io.Writer
+	loaded int64
+	report func(int64)
+}
+
+func (w *stagingProgressWriter) Write(p []byte) (int, error) {
+	n, err := w.writer.Write(p)
+	w.loaded += int64(n)
+	w.report(w.loaded)
+	return n, err
+}
+
+type ctxReader struct {
+	ctx    context.Context
+	reader io.Reader
+}
+
+func (r *ctxReader) Read(p []byte) (int, error) {
+	select {
+	case <-r.ctx.Done():
+		return 0, r.ctx.Err()
+	default:
+	}
+	return r.reader.Read(p)
+}
+
+func (s *service) executeUpload(ctx context.Context, job *TransferJob) error {
+	finish := func(err error) error { return s.finishExecution(ctx, job, err, JobStageTransferToRemote) }
+	if err := s.repo.CheckScheduledStage(ctx, job); err != nil {
+		return finish(err)
+	}
+	if err := ctx.Err(); err != nil {
+		return finish(err)
+	}
+	if job.TargetServerID == nil {
+		return finish(errors.New("target server is required"))
+	}
+	if err := access.Current(ctx).CheckBytes(ctx, access.Requirement{Action: protocol.FilesUpload, ServerID: job.TargetServerID.String()}, job.ArtifactSize); err != nil {
+		return finish(err)
+	}
+	var input uploadInput
+	if err := json.Unmarshal([]byte(job.DetailJSON), &input); err != nil {
+		return finish(err)
+	}
+	if input.Folder {
+		return s.executeFolderUpload(ctx, job, input.Merge)
+	}
+	file, err := os.Open(job.ArtifactPath)
+	if err != nil {
+		return finish(err)
+	}
+	defer file.Close()
+	client, err := s.pool.Get(ctx, *job.TargetServerID, protocol.FilesUpload)
+	if err != nil {
+		return finish(err)
+	}
+	defer client.Release()
+	if job.BytesTotal <= 0 {
+		job.BytesTotal = job.ArtifactSize
+	}
+	err = client.UploadFileWithProgressWithContext(ctx, file, job.TargetPath, s.progressReporter(ctx, job, JobStageTransferToRemote))
+	// A successful commit wins a late cancellation; a lost commit reply is
+	// unknown even when the local context was cancelled at the same time.
+	return finish(err)
 }

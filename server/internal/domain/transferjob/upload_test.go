@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -185,4 +186,61 @@ func TestUploadRestartPreservesIntentAndFailsIncompleteInput(t *testing.T) {
 		}
 		assertUploadQueue(t, db, id, 0)
 	}
+}
+
+type blockedUpload struct {
+	entered, closed chan struct{}
+	closes          atomic.Int32
+}
+
+func (r *blockedUpload) Read([]byte) (int, error) {
+	close(r.entered)
+	<-r.closed
+	return 0, io.ErrClosedPipe
+}
+
+func (r *blockedUpload) Close() error {
+	if r.closes.Add(1) == 1 {
+		close(r.closed)
+	}
+	return nil
+}
+
+func TestCancellingBlockedInputClosesOnceAndNeverDispatches(t *testing.T) {
+	ctx, svc, db, req := uploadFixture(t)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	job, err := svc.CreateUploadJob(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := &blockedUpload{entered: make(chan struct{}), closed: make(chan struct{})}
+	result := make(chan error, 1)
+	go func() {
+		_, err := svc.UploadJobContent(ctx, job.ID, input)
+		result <- err
+	}()
+	select {
+	case <-input.entered:
+	case err := <-result:
+		t.Fatalf("upload ended before read: %v", err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	if err := svc.CancelJob(ctx, job.ID); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-result:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	current, err := svc.GetJob(ctx, job.ID)
+	if err != nil || current.Status != JobStatusCancelled || current.FinishedAt == nil || input.closes.Load() != 1 {
+		t.Fatalf("job=%+v closes=%d err=%v", current, input.closes.Load(), err)
+	}
+	assertUploadQueue(t, db, job.ID, 0)
 }

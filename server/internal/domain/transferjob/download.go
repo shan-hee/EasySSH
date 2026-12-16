@@ -17,7 +17,109 @@ import (
 	"github.com/easyssh/server/internal/domain/sftp"
 	"github.com/easyssh/server/internal/domain/systemconfig"
 	"github.com/easyssh/shared/protocol"
+	"github.com/google/uuid"
 )
+
+func (s *service) CreateDownloadJob(ctx context.Context, req *CreateDownloadRequest) (*TransferJob, error) {
+	ctx, finishOperation, err := s.beginOperation(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer finishOperation()
+
+	if req == nil {
+		return nil, ErrInvalidJobRequest
+	}
+	sourceServerID, err := uuid.Parse(strings.TrimSpace(req.ServerID))
+	if err != nil {
+		return nil, fmt.Errorf("%w: invalid server_id", ErrInvalidJobRequest)
+	}
+	lease, err := access.Current(ctx).OpenWork(ctx, access.Task, access.Requirement{Action: protocol.FilesDownload, ServerID: sourceServerID.String()})
+	if err != nil {
+		return nil, err
+	}
+	defer lease.Close(nil)
+	ctx = lease.Context()
+	if err := access.Current(ctx).CheckBytes(ctx, access.Requirement{Action: protocol.FilesDownload, ServerID: sourceServerID.String()}, 1); err != nil {
+		return nil, err
+	}
+	if _, err := s.serverService.GetByID(ctx, access.Current(ctx), sourceServerID); err != nil {
+		return nil, err
+	}
+	cfg, err := s.config(ctx)
+	if err != nil {
+		return nil, err
+	}
+	selection, err := normalizeDownloadSelection(req, cfg)
+	if err != nil {
+		return nil, err
+	}
+	detail, err := json.Marshal(selection)
+	if err != nil {
+		return nil, err
+	}
+	sourcePath := selection.Paths[0]
+	fileName := sanitizeFileName(path.Base(sourcePath))
+	if selection.Archive {
+		fileName = "files.zip"
+	}
+
+	if !access.Current(ctx).IsOwner() {
+		req.RetentionDays = cfg.TransferRetentionDays
+	}
+	now := time.Now()
+	expiresAt := now.AddDate(0, 0, retentionDays(req.RetentionDays, cfg))
+	name := strings.TrimSpace(req.Name)
+	if name == "" {
+		name = fmt.Sprintf("下载 %s", fileName)
+	}
+	job := &TransferJob{
+		Actor:             access.Current(ctx).Actor(),
+		Name:              name,
+		Kind:              JobKindSFTPDownload,
+		Runner:            "server",
+		Status:            JobStatusQueued,
+		Stage:             JobStageDownloadFromRemote,
+		SourceServerID:    &sourceServerID,
+		SourcePath:        sourcePath,
+		TargetPath:        fileName,
+		FileName:          fileName,
+		ArtifactName:      fileName,
+		ArtifactManaged:   true,
+		ArtifactExpiresAt: &expiresAt,
+		Description:       req.Description,
+		ScheduledTaskID:   req.ScheduledTaskID,
+		TaskRunID:         req.TaskRunID,
+	}
+	job.DetailJSON = string(detail)
+
+	return s.saveAdmission(ctx, job)
+}
+
+func (s *service) executeDownload(ctx context.Context, job *TransferJob) error {
+	finish := func(err error) error {
+		stage := JobStageDownloadFromRemote
+		if err == nil {
+			stage = JobStageReadyForDownload
+		}
+		return s.finishExecution(ctx, job, err, stage)
+	}
+	if err := ctx.Err(); err != nil {
+		return finish(err)
+	}
+	if err := s.repo.CheckScheduledStage(ctx, job); err != nil {
+		return finish(err)
+	}
+	if job.SourceServerID == nil {
+		return finish(errors.New("source server is required"))
+	}
+	client, err := s.pool.Get(ctx, *job.SourceServerID, protocol.FilesDownload)
+	if err != nil {
+		return finish(err)
+	}
+	defer client.Release()
+	return s.downloadToArtifact(ctx, job, client.Client, finish)
+}
 
 // Selection is immutable execution input in transfer_jobs.detail_json. It does
 // not contain a directory snapshot or the archive body.
@@ -224,7 +326,7 @@ func (s *service) downloadToArtifact(ctx context.Context, job *TransferJob, sour
 			}
 		}
 	}
-	localPath, err := s.artifactPath(ctx, cfg, job, "download", artifactName)
+	localPath, err := s.artifactPath(cfg, job, "download", artifactName)
 	if err != nil {
 		return finish(err)
 	}
@@ -234,7 +336,9 @@ func (s *service) downloadToArtifact(ctx context.Context, job *TransferJob, sour
 	}
 	keep := false
 	defer func() {
-		_ = file.Close()
+		if file != nil {
+			_ = file.Close()
+		}
 		if !keep {
 			if err := os.Remove(localPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 				log.Printf("[TransferJob] remove partial artifact: job=%s error=%v", job.ID, err)
@@ -247,16 +351,7 @@ func (s *service) downloadToArtifact(ctx context.Context, job *TransferJob, sour
 			job.FilesTotal++
 		}
 	}
-	startTime, lastProgress := time.Now(), time.Time{}
-	err = writeDownload(ctx, source, plan, reservation.Writer(file), func(loaded int64) {
-		job.BytesProcessed = loaded
-		job.Progress = transferProgress(loaded, job.BytesTotal)
-		now := time.Now()
-		if now.Sub(lastProgress) >= 500*time.Millisecond {
-			s.updateProgress(ctx, job.ID, JobStageDownloadFromRemote, loaded, job.BytesTotal, startTime)
-			lastProgress = now
-		}
-	})
+	err = writeDownload(ctx, source, plan, reservation.Writer(file), s.progressReporter(ctx, job, JobStageDownloadFromRemote))
 	if err != nil {
 		return finish(err)
 	}
@@ -267,7 +362,9 @@ func (s *service) downloadToArtifact(ctx context.Context, job *TransferJob, sour
 	if err := file.Sync(); err != nil {
 		return finish(err)
 	}
-	if err := file.Close(); err != nil {
+	err = file.Close()
+	file = nil
+	if err != nil {
 		return finish(err)
 	}
 	job.ArtifactPath, job.ArtifactName, job.ArtifactSize = localPath, artifactName, written.Size()

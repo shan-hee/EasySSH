@@ -29,7 +29,7 @@ type Repository interface {
 	GetVisible(ctx context.Context, id uuid.UUID) (*TransferJob, error)
 	List(ctx context.Context, req *ListRequest) (*ListResponse, error)
 	GetStatistics(ctx context.Context) (*protocol.TransferStatistics, error)
-	FindExpired(ctx context.Context, before time.Time, limit int) ([]*TransferJob, error)
+	FindExpired(ctx context.Context, before time.Time, limit int, cleanupEnabled bool) ([]*TransferJob, error)
 	HasActiveArtifactReference(ctx context.Context, artifactPath string, excludeID uuid.UUID) (bool, error)
 	RecoverInterrupted(ctx context.Context) ([]*TransferJob, error)
 	ReconcileDispatch(context.Context) ([]*TransferJob, error)
@@ -265,22 +265,19 @@ func (r *repository) ClaimUploadInput(ctx context.Context, id uuid.UUID, started
 }
 
 func (r *repository) GetByID(ctx context.Context, id uuid.UUID) (*TransferJob, error) {
-	var job TransferJob
-	if err := r.db.WithContext(ctx).Where("id = ?", id).First(&job).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, ErrJobNotFound
-		}
-		return nil, err
-	}
-	return &job, nil
+	return findJob(r.db.WithContext(ctx), id)
 }
 
 func (r *repository) GetVisible(ctx context.Context, id uuid.UUID) (*TransferJob, error) {
-	var job TransferJob
 	query, err := accessquery.Visible(ctx, r.db.WithContext(ctx))
 	if err != nil {
 		return nil, err
 	}
+	return findJob(query, id)
+}
+
+func findJob(query *gorm.DB, id uuid.UUID) (*TransferJob, error) {
+	var job TransferJob
 	if err := query.Where("id = ?", id).First(&job).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrJobNotFound
@@ -403,22 +400,21 @@ func (r *repository) GetStatistics(ctx context.Context) (*protocol.TransferStati
 	return stats, nil
 }
 
-func (r *repository) FindExpired(ctx context.Context, before time.Time, limit int) ([]*TransferJob, error) {
+func expirableStatuses() []JobStatus {
+	return []JobStatus{JobStatusCreated, JobStatusCompleted, JobStatusFailed, JobStatusCancelled, JobStatusUnknown}
+}
+
+func (r *repository) FindExpired(ctx context.Context, before time.Time, limit int, cleanupEnabled bool) ([]*TransferJob, error) {
 	if limit <= 0 {
 		limit = 100
 	}
+	query := r.db.WithContext(ctx).Where("artifact_cleaned_at IS NULL AND artifact_expires_at IS NOT NULL AND artifact_expires_at < ? AND status IN ?", before, expirableStatuses())
+	if !cleanupEnabled {
+		// Deferred managed artifacts must not fill the batch ahead of new expiries.
+		query = query.Where("status = ? OR artifact_managed = ?", JobStatusCreated, false)
+	}
 	var jobs []*TransferJob
-	err := r.db.WithContext(ctx).
-		Where("artifact_cleaned_at IS NULL AND artifact_expires_at IS NOT NULL AND artifact_expires_at < ? AND status IN ?", before, []JobStatus{
-			JobStatusCreated,
-			JobStatusCompleted,
-			JobStatusFailed,
-			JobStatusCancelled,
-			JobStatusUnknown,
-		}).
-		Order("artifact_expires_at ASC").
-		Limit(limit).
-		Find(&jobs).Error
+	err := query.Order("artifact_expires_at ASC").Limit(limit).Find(&jobs).Error
 	return jobs, err
 }
 
