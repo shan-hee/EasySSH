@@ -93,8 +93,8 @@ export function SftpFileTableRow({
         if (measureElement) measureElement.current = element
       }}
       className={cn(
-        "cursor-pointer border-b-0 transition-none hover:bg-table-row-hover",
-        (isSelected || (isDraggedOver && file.type === "directory")) && "bg-table-row-selected hover:bg-table-row-selected",
+        "cursor-pointer border-b-0 transition-none hover:bg-table-row-hover focus-within:bg-table-row-hover",
+        (isSelected || (isDraggedOver && file.type === "directory")) && "bg-table-row-selected hover:bg-table-row-selected focus-within:bg-table-row-selected",
         isDraggedOver && "outline-2 -outline-offset-2 outline-primary",
         isDragged && "opacity-50",
       )}
@@ -123,12 +123,10 @@ export function SftpFileTableRow({
               onKeyDown={handleRenameKeyDown}
               onBlur={onRenameBlur}
               onClick={(event) => event.stopPropagation()}
-              className={cn(
-                "h-7 text-sm px-2 flex-1 bg-background text-foreground",
-              )}
+              className="h-7 min-w-0 flex-1 bg-background px-2 text-sm text-foreground"
             />
           ) : (
-            <button type="button" className="min-w-0 truncate rounded text-left text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            <button type="button" className="min-w-0 truncate rounded text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
               title={file.name}
               onClick={event => { if (event.detail === 0 || window.matchMedia("(pointer: coarse)").matches) onDoubleClick(file.name, file.type) }}
               onDoubleClick={event => { if (window.matchMedia("(pointer: coarse)").matches) event.stopPropagation() }}>
@@ -140,19 +138,19 @@ export function SftpFileTableRow({
 
       <TableCell className="text-right" title={file.size}>
         <span className="block truncate text-xs tabular-nums text-muted-foreground">
-          {file.type === "directory" ? "—" : file.size}
+          {file.type === "directory" ? "—" : file.size || "—"}
         </span>
       </TableCell>
 
       <TableCell>
-        <span title={file.modified} className="block truncate text-xs tabular-nums text-muted-foreground">
-          {file.modified}
+        <span title={file.modified || undefined} className="block truncate text-xs tabular-nums text-muted-foreground">
+          {file.modified || "—"}
         </span>
       </TableCell>
 
       <TableCell>
-        <span title={file.permissions} className="block truncate font-mono text-xs text-muted-foreground">
-          {file.permissions}
+        <span title={file.permissions || undefined} className="block truncate font-mono text-xs text-muted-foreground">
+          {file.permissions || "—"}
         </span>
       </TableCell>
 

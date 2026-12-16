@@ -100,7 +100,7 @@ export default function ChatConnectionsPage() {
   return (
     <>
       <PageHeader title={t("title")} />
-      <DashboardPageContent className={cn("min-h-0", !activeConnection && "overflow-y-auto")}>
+      <DashboardPageContent className={cn("min-h-0", !activeConnection && "overflow-y-auto [scrollbar-gutter:stable]")}>
         {connections.isPending && <PageLoading />}
 
         {connections.isError && (
@@ -226,12 +226,12 @@ export default function ChatConnectionsPage() {
               </div>
 
               <div className="flex items-center gap-1.5">
-                <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" asChild>
+                {botLink(activeConnection) && <Button type="button" variant="ghost" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" asChild>
                   <a href={botLink(activeConnection)} target="_blank" rel="noreferrer">
                     <span>{t("openBotShort")}</span>
                     <ExternalLink className="size-3" />
                   </a>
-                </Button>
+                </Button>}
                 <Button
                   type="button"
                   variant="outline"
@@ -408,6 +408,10 @@ function ChannelRow({
     enabled: expanded,
   })
   const bindings = detail.data?.bindings.filter(binding => !binding.revoked_at)
+  const account = botLabel(connection)
+  const link = botLink(connection)
+  const provider = t(`providers.${connection.provider}`)
+  const platform = [provider, account !== connection.name && account !== provider ? account : ""].filter(Boolean).join(" · ")
   const requests = detail.data?.requests ?? []
   const toggle = async (enabled: boolean) => {
     if (toggling) return
@@ -430,15 +434,17 @@ function ChannelRow({
         <div className="min-w-0 space-y-1.5">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <ChannelIcon provider={connection.provider} />
-            <button type="button" className="max-w-full truncate text-sm font-semibold hover:underline" title={connection.name} onClick={() => onOpenChat()}>
+            <button type="button" className="max-w-full truncate rounded-sm text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring" title={connection.name} onClick={() => onOpenChat()}>
               {connection.name}
             </button>
             <ConnectionStatus status={connection.status} />
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <a className="inline-flex max-w-full items-center gap-1 hover:text-foreground hover:underline" target="_blank" rel="noreferrer" href={botLink(connection)}>
-              <span className="truncate">{t(`providers.${connection.provider}`)} · {botLabel(connection)}</span><ExternalLink className="size-3 shrink-0" />
-            </a>
+            {link ? (
+              <a className="inline-flex max-w-full items-center gap-1 rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring" target="_blank" rel="noreferrer" href={link} title={platform}>
+                <span className="truncate">{platform}</span><ExternalLink className="size-3 shrink-0" />
+              </a>
+            ) : <span className="max-w-full truncate">{platform}</span>}
             <span className={connection.permission_mode === "balanced" ? "text-caution" : undefined}>{t(`modes.${connection.permission_mode}`)}</span>
             <span className="tabular-nums">{t("serverCount", { count: connection.server_ids.length })}</span>
             {bindings && <span className="tabular-nums">{t("bindingCount", { count: bindings.length })}</span>}
@@ -555,10 +561,19 @@ function useSidebarWidth() {
 }
 
 // Feishu reports the application name; Telegram reports the bot's @username.
-const botLabel = (connection: ChatConnection) => connection.provider === "feishu" ? connection.bot_username : `@${connection.bot_username}`
-const botLink = (connection: ChatConnection) => connection.provider === "feishu"
-  ? `https://applink.feishu.cn/client/bot/open?appId=${encodeURIComponent(connection.app_id ?? "")}`
-  : `https://t.me/${encodeURIComponent(connection.bot_username)}`
+const botLabel = (connection: ChatConnection) => {
+  const name = connection.bot_username?.trim()
+  return name ? connection.provider === "feishu" || name.startsWith("@") ? name : "@" + name : ""
+}
+const botLink = (connection: ChatConnection) => {
+  const identity = connection.provider === "feishu"
+    ? connection.app_id?.trim()
+    : connection.bot_username?.trim().replace(/^@/, "")
+  if (!identity) return undefined
+  return connection.provider === "feishu"
+    ? "https://applink.feishu.cn/client/bot/open?appId=" + encodeURIComponent(identity)
+    : "https://t.me/" + encodeURIComponent(identity)
+}
 
 // Anyone who messages the bot shows up here; only the owner's click binds them.
 function BindRequests({ connection, requests }: { connection: ChatConnection; requests: ChatBindRequest[] }) {
@@ -607,13 +622,14 @@ function BindRequests({ connection, requests }: { connection: ChatConnection; re
 
 function Invite({ connection }: { connection: ChatConnection }) {
   const { t } = useTranslation("chatConnections")
+  const link = botLink(connection)
   return <div className="space-y-3 p-4">
     <p className="text-sm font-medium">{t("inviteTitle")}</p>
     <p className="text-xs text-muted-foreground">{t(`inviteHelp.${connection.provider}`)}</p>
-    <Button size="sm" className="w-full" asChild>
-      <a href={botLink(connection)} target="_blank" rel="noreferrer">{t(connection.provider === "feishu" ? "openFeishu" : "openTelegram")}<ExternalLink className="size-3.5" /></a>
-    </Button>
-    <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground"><span className="size-1.5 animate-pulse rounded-full bg-primary" />{t("waitingRequest")}</p>
+    {link ? <Button size="sm" className="w-full" asChild>
+      <a href={link} target="_blank" rel="noreferrer">{t(connection.provider === "feishu" ? "openFeishu" : "openTelegram")}<ExternalLink className="size-3.5" /></a>
+    </Button> : <p className="text-xs text-muted-foreground">{t("botAddressUnavailable")}</p>}
+    <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground"><span className="size-1.5 rounded-full bg-primary" />{t("waitingRequest")}</p>
   </div>
 }
 

@@ -349,16 +349,7 @@ export function SftpWorkspaceToolbar({
                 >
                   <Home className="h-3.5 w-3.5" />
                 </button>
-                <button
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    navigateHome()
-                  }}
-                  aria-label={tSftp("pathRootTooltip")}
-                  className="shrink-0 whitespace-nowrap rounded-md px-1 py-0.5 leading-4 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-                >
-                  /
-                </button>
+                <span aria-hidden="true" className="shrink-0 px-1 text-muted-foreground">/</span>
                 {pathSegments.map((segment, index) => {
                   const segmentPath = `/${pathSegments.slice(0, index + 1).join("/")}`
                   const isLastSegment = index === pathSegments.length - 1
@@ -378,7 +369,7 @@ export function SftpWorkspaceToolbar({
                           onNavigate(segmentPath)
                         }}
                         className={cn(
-                          "max-w-56 shrink-0 truncate rounded-md px-1 py-0.5 leading-4 transition-colors",
+                          "max-w-56 shrink-0 truncate rounded-md px-1 py-0.5 leading-4 transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                           isLastSegment
                             ? "font-medium text-foreground disabled:cursor-default"
                             : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
@@ -447,7 +438,7 @@ export function SftpWorkspaceToolbar({
         {workspaceToolbar?.kind !== "sftp" && <Button
           variant="ghost"
           size="icon"
-          className="h-7 w-7 rounded-md transition-colors text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+          className="size-7 rounded-md text-muted-foreground hover:bg-negative/10 hover:text-negative focus-visible:text-negative"
           onClick={onDisconnect}
           title={tSftp("close")}
           aria-label={tSftp("close")}

@@ -19,7 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { resolveColumnClass } from "@/components/ui/column-meta"
+import { getColumnMeta, resolveColumnClass } from "@/components/ui/column-meta"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -195,6 +195,13 @@ export function DataTable<TData, TValue = unknown>({
     onPageSizeChange?.(newPageSize)
   }
   const effectiveEmptyMessage = emptyMessage ?? tCommon("tableEmpty")
+  const visibleColumns = table.getVisibleLeafColumns()
+  // An un-sized column takes spare space, but keeps its requested minimum
+  // when narrower windows scroll horizontally.
+  const tableMinWidth = visibleColumns.reduce(
+    (sum, { columnDef }) => sum + ((getColumnMeta(columnDef).grow ? columnDef.minSize : columnDef.size) ?? 0),
+    0,
+  )
 
   return (
     // 作为纵向 flex 子项占满父容器剩余高度。只有行区域是弹性的：工具栏与分页始终完整显示，
@@ -210,24 +217,18 @@ export function DataTable<TData, TValue = unknown>({
           // basis-0 是确定的 0px（flex-1 是 0%，在自适应高度下会按整表内容计算），
           // 外层容器据此只把工具栏和分页计入内容高度，行再多也不会把页面撑高。
           className={cn(
-            "relative min-h-36 grow basis-0 bg-table scrollbar-custom",
+            "relative min-h-36 grow basis-0 bg-table scrollbar-custom [scrollbar-gutter:stable]",
             loading ? "overflow-hidden" : "overflow-auto",
           )}
         >
           <Table
             fixedLayout
+            style={{ minWidth: tableMinWidth || undefined }}
             className={cn(loading && "invisible")}
           >
             <colgroup>
-              {table.getHeaderGroups()[0]?.headers.map((header) => (
-                <col
-                  key={header.id}
-                  style={{
-                    width: header.column.columnDef.size !== undefined
-                      ? header.column.columnDef.size
-                      : undefined,
-                  }}
-                />
+              {visibleColumns.map(({ id, columnDef }) => (
+                <col key={id} style={{ width: getColumnMeta(columnDef).grow ? undefined : columnDef.size }} />
               ))}
             </colgroup>
             <TableHeader>
@@ -274,8 +275,9 @@ export function DataTable<TData, TValue = unknown>({
                       }
                     }}
                     onClick={(event) => {
-                      if (event.target instanceof Element && event.target.closest("button, a, input, select, textarea, [role=checkbox], [role=menuitem]")) return
-                      onRowClick?.(row.original)
+                      if (!onRowClick || (event.target instanceof Element && event.target.closest("button, a, input, select, textarea, [role=checkbox], [role=menuitem]"))) return
+                      event.currentTarget.focus({ preventScroll: true })
+                      onRowClick(row.original)
                     }}
                     className={cn(
                       "bg-table",

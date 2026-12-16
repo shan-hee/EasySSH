@@ -43,11 +43,11 @@ export function ComposerContextReferences({
           >
             <button
               type="button"
-              className="inline-flex min-w-0 items-center gap-1 text-left outline-none hover:text-primary focus-visible:text-primary"
+              className="inline-flex min-w-0 items-center gap-1 text-left rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => setPreviewId(reference.id)}
             >
               <ReferenceIcon kind={reference.kind} />
-              <span className="max-w-40 truncate">{reference.label}</span>
+              <span className="max-w-40 truncate" title={reference.label}>{reference.label}</span>
             </button>
             <TooltipIconButton
               type="button"
@@ -67,7 +67,7 @@ export function ComposerContextReferences({
             <DialogTitle>{preview?.label}</DialogTitle>
             <DialogDescription>{t("contextPreviewDescription", { count: preview?.content.length ?? 0 })}</DialogDescription>
           </DialogHeader>
-          <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface-hover p-3 font-mono text-xs leading-5">
+          <pre tabIndex={0} className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface-hover p-3 font-mono text-xs leading-5">
             {preview?.content}
           </pre>
         </DialogContent>

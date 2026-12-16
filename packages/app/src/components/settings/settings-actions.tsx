@@ -48,11 +48,12 @@ export function useSettingsState() {
   }
 }
 
-export function SettingsHeaderActions() {
+export function SettingsHeaderActions({ compact }: { compact?: boolean }) {
   const { t } = useTranslation("settingsCommon")
   const entries = Object.values(useContext(EntriesContext))
   const dirty = entries.filter(entry => entry.dirty)
   return <SettingsFormActions
+    compact={compact}
     visible={dirty.length > 0 || entries.some(entry => entry.saving)}
     isSaving={entries.some(entry => entry.saving)}
     onReset={() => dirty.forEach(entry => entry.reset())}

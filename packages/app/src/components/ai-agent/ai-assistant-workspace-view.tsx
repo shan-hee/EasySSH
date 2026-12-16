@@ -2,7 +2,7 @@ import { AgentWorkspaceProvider, AgentWorkspacePanel, AgentWorkspaceToggle, isWo
 import { AISessionSidebar } from "./ai-session-sidebar"
 import { AISidebarContent, useAISidebarHost } from "./ai-sidebar-host"
 import { AssistantRuntimeProvider } from "@assistant-ui/react"
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent } from "react"
+import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type ClipboardEvent } from "react"
 import { ArrowLeft, Loader2, Settings2, SquarePen, X } from "lucide-react"
 
 import { AgentThread } from "@/components/ai-agent/agent-thread"
@@ -91,6 +91,7 @@ export function AIAssistantWorkspaceView({
   const onRouteSessionChange = routeSession?.onChange
   const lastRouteSessionId = useRef<string | undefined>(undefined)
   const { t } = useTranslation("aiAssistant")
+  const safetyHint = useId()
   const sidebar = useAISidebarHost()
   const { ready } = useAuthReady()
   const { confirm: requestConfirm, confirmDialog } = useConfirmDialog()
@@ -638,7 +639,7 @@ export function AIAssistantWorkspaceView({
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className={cn("@container flex min-h-0 flex-1 min-w-0 flex-col pb-3 md:pb-4", hasTimeline ? "overflow-hidden" : "overflow-y-auto")}>
-          <div className={cn("flex flex-1 flex-col", hasTimeline ? "min-h-0" : "min-h-fit py-8")}>
+          <div className={cn("flex flex-1 flex-col", hasTimeline ? "min-h-0" : "min-h-fit py-[clamp(1.5rem,5dvh,3rem)]")}>
             <div className={hasTimeline ? "min-h-0 flex-1 overflow-hidden" : "hidden"}>
               {hasTimeline && (
                 <AgentThread
@@ -658,7 +659,7 @@ export function AIAssistantWorkspaceView({
               )}
             </div>
 
-            <div className={cn("w-full shrink-0", hasTimeline ? "pt-2" : "my-auto")}>
+            <div className={cn("w-full shrink-0", hasTimeline ? "pt-3" : "my-auto")}>
               {!canConfigure && ready && !isLoading && !isConfigured && <p role="status" className={cn(conversationColumnClass, "mb-3 text-sm text-muted-foreground")}>{t("sharedAINotConfigured")}</p>}
               {agentSession.reconnecting && (
                 <div role="status" className={cn(conversationColumnClass, "mb-3 flex items-center gap-2 text-sm text-muted-foreground")}>
@@ -675,7 +676,7 @@ export function AIAssistantWorkspaceView({
               )}
 
               <EmptyState className={cn(conversationColumnClass, "block")}>
-                {!hasTimeline && <EmptyStateGreeting className="mb-5 text-xl font-semibold">{t("auiWelcomeGreeting")}</EmptyStateGreeting>}
+                {!hasTimeline && <EmptyStateGreeting className="mb-5 text-[clamp(1.25rem,4cqw,1.75rem)] font-semibold text-balance @min-[36rem]:mb-6">{t("auiWelcomeGreeting")}</EmptyStateGreeting>}
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -696,6 +697,7 @@ export function AIAssistantWorkspaceView({
                   <AgentComposerInput
                     ref={inputRef}
                     aria-label={t("composerPlaceholder")}
+                    aria-describedby={safetyHint}
                     disabled={sessionCreating || agentSession.transport === "connecting"}
                     directivePluginProps={{ onDirectiveSelect: handleServerReferenceSelected }}
                     onPaste={handleAttachmentPaste}
@@ -703,18 +705,18 @@ export function AIAssistantWorkspaceView({
                   />
                   <ServerReferencePicker servers={availableServers} references={serverReferences} onChange={setServerReferences} loading={serversLoading} disabled={serverReferenceDisabled} />
 
-                  <AgentComposerToolbar className="flex-wrap gap-x-2 gap-y-1">
+                  <AgentComposerToolbar className="flex-wrap gap-1">
                     <AgentComposerTools className="min-w-0 flex-wrap">
                       <AgentComposerAttachButton onClick={() => fileInputRef.current?.click()} disabled={attachmentDisabled} aria-busy={attachmentsLoading} title={t("attachFile")} />
 
-                      <AgentPermissionSelector value={permissionMode} onValueChange={setPermissionMode} disabled={isConfigChecking} />
+                      <AgentPermissionSelector value={permissionMode} onValueChange={setPermissionMode} disabled={isConfigChecking} ariaDescribedBy={safetyHint} />
 
                       {showConfigAction && (
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
-                          className="h-9 px-2.5 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground sm:text-sm"
+                          className="h-8 px-2 text-xs text-muted-foreground"
                           onClick={() => { sidebar?.reveal(); setConfigOpen(true) }}
                         >
                           {t("configureAI")}
@@ -730,16 +732,15 @@ export function AIAssistantWorkspaceView({
                     </div>
                   </AgentComposerToolbar>
                 </AgentComposer>
-                {!hasTimeline && <AgentSuggestions onUseTemplate={handleUseTemplate} />}
-
-                {pendingApprovalCount > 0 && (
-                  <p role="status" className="mt-2 text-center text-xs text-caution">
-                    {t("pendingToolsHint", { count: pendingApprovalCount })}
+                <div className="mt-2 space-y-1 px-2 text-center text-xs leading-5">
+                  {pendingApprovalCount > 0 && (
+                    <p role="status" className="font-medium text-caution">{t("pendingToolsHint", { count: pendingApprovalCount })}</p>
+                  )}
+                  <p id={safetyHint} className={cn("text-pretty", permissionMode === "privileged" ? "font-medium text-caution" : "text-muted-foreground")}>
+                    {permissionMode === "privileged" ? t("permissionModePrivilegedRisk") : t("safetyNotice")}
                   </p>
-                )}
-                <p className={cn("mt-2 text-center text-xs leading-5", permissionMode === "privileged" ? "text-caution" : "text-muted-foreground")}>
-                  {permissionMode === "privileged" ? t("permissionModePrivilegedRisk") : t("safetyNotice")}
-                </p>
+                </div>
+                {!hasTimeline && <AgentSuggestions onUseTemplate={handleUseTemplate} />}
               </EmptyState>
             </div>
           </div>

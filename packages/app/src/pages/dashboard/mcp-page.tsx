@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom"
 import {
   Activity,
   CircleStop,
-  ExternalLink,
+  ArrowRight,
   KeyRound,
   Loader2,
   ChevronRight,
@@ -30,6 +30,7 @@ import type { TaskRunSummary } from "@/components/task-center/task-center-contra
 import { formatTaskTypeLabel } from "@/components/task-center/task-labels"
 import {
   formatRunDuration,
+  formatTaskListTitle,
   isTaskActive,
   TaskStatusPill,
   TaskTypeAvatar,
@@ -42,12 +43,13 @@ import { getErrorMessage } from "@/lib/error-utils"
 import { queryKeys } from "@/lib/query-keys"
 import { useRuntime } from "@/shell/runtime"
 import { PageLoading } from "@/components/page-loading"
+import { LogTimestamp } from "@/components/logs/log-table-parts"
 
 const MCP_TASKS_QUERY_KEY = queryKeys.taskCenter.recentApi
 
 export default function MCPPage() {
   const { t } = useTranslation("automation")
-  const { t: tTask, i18n } = useTranslation("taskCenter")
+  const { t: tTask } = useTranslation("taskCenter")
   const navigate = useNavigate()
   const { confirm, confirmDialog } = useConfirmDialog()
   const queryClient = useQueryClient()
@@ -116,19 +118,19 @@ export default function MCPPage() {
     <>
       {confirmDialog}
       <PageHeader title={t("mcpTitle")} />
-      <DashboardPageContent className="mx-auto min-h-0 w-full max-w-6xl gap-7 overflow-y-auto">
+      <DashboardPageContent className="mx-auto min-h-0 w-full max-w-6xl gap-6 overflow-y-auto [scrollbar-gutter:stable]">
         <section className="shrink-0 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-medium">{t("endpointLabel")}</h2>
             <div className="flex min-w-0 flex-1 basis-60 items-center gap-2 rounded-md bg-surface-hover pl-3 pr-1">
-              <code className="min-w-0 flex-1 select-all break-all font-mono text-xs">{endpoint}</code>
+              <code className="min-w-0 flex-1 select-all truncate font-mono text-xs" title={endpoint}>{endpoint}</code>
               <CopyButton value={endpoint} label={t("copyEndpoint")} />
             </div>
             <Button onClick={() => setCreating(true)}><Plus />{t("createToken")}</Button>
           </div>
           <details className="group max-w-[var(--reading-width)]">
-            <summary className="flex w-fit cursor-pointer items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-              <ChevronRight className="size-4 transition-transform group-open:rotate-90" />{t("connectionTitle")}
+            <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+              <ChevronRight aria-hidden="true" className="size-4 transition-transform group-open:rotate-90" />{t("connectionTitle")}
             </summary>
             <p className="my-3 text-xs leading-5 text-muted-foreground">{t("connectionDescription")}</p>
             <MCPConnection />
@@ -152,7 +154,7 @@ export default function MCPPage() {
                 onClick={() => navigate("/dashboard/tasks")}
               >
                 {t("recentTasksViewAll")}
-                <ExternalLink className="ml-1.5 size-3.5" />
+                <ArrowRight className="size-3.5" />
               </Button>
             ) : null}
           </div>
@@ -205,42 +207,34 @@ export default function MCPPage() {
                 {mcpRuns.map((run) => {
                   const active = isTaskActive(run.status)
                   const canCancel = run.cancelable && (run.status === "queued" || run.status === "running")
-                  const duration = formatRunDuration(run.started_at, run.finished_at)
+                  const duration = !active && formatRunDuration(run.started_at, run.finished_at)
+                  const title = formatTaskListTitle(run, tTask)
+                  const type = formatTaskTypeLabel(run.task_type, tTask)
+                  const host = run.server_name?.trim()
                   return (
                     <div
                       key={run.id}
-                      className="flex items-center gap-3.5 rounded-md px-2 py-3 text-xs transition-colors hover:bg-surface-hover"
+                      className="flex items-center gap-3 rounded-md px-2 py-3 text-xs transition-colors hover:bg-surface-hover focus-within:bg-surface-hover"
                     >
                       <TaskTypeAvatar taskType={run.task_type} active={active} size="md" />
                       <button
                         type="button"
-                        className="min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-ring"
+                        className="min-w-0 flex-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring"
                         onClick={() => navigate(`/dashboard/tasks?run=${encodeURIComponent(run.id)}`)}
                       >
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-sm font-medium text-foreground">
-                            {run.title}
-                          </span>
+                          <span className="min-w-0 truncate text-sm font-medium text-foreground" title={run.title}>{title}</span>
                           <TaskStatusPill status={run.status} t={tTask} compact />
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                          <span>{formatTaskTypeLabel(run.task_type, tTask)}</span>
-                          {run.server_name ? <span className="min-w-0 break-all">· {run.server_name}</span> : null}
-                          {duration ? <span className="tabular-nums">· {duration}</span> : null}
-                          <span className="tabular-nums">
-                            ·{" "}
-                            {new Intl.DateTimeFormat(i18n.language, {
-                              month: "2-digit",
-                              day: "2-digit",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                              second: "2-digit",
-                            }).format(new Date(run.created_at))}
-                          </span>
+                          {type !== title && <span>{type}</span>}
+                          {host && host !== title && <span className="max-w-full truncate" title={host}>{host}</span>}
+                          <LogTimestamp value={run.created_at} inline />
+                          {duration && <span className="whitespace-nowrap tabular-nums">{duration}</span>}
                         </div>
                         {active ? (
                           <div className="mt-1.5 flex max-w-sm items-center gap-2">
-                            <Progress value={run.progress} className="h-1 flex-1" />
+                            <Progress value={run.progress} aria-label={tTask("detailProgress")} className="h-1 flex-1" />
                             <span className="font-mono text-xs tabular-nums text-muted-foreground">
                               {run.progress}%
                             </span>
@@ -251,37 +245,20 @@ export default function MCPPage() {
                           </p>
                         ) : null}
                       </button>
-                      <div className="flex shrink-0 items-center gap-1">
-                        {canCancel ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            className="text-muted-foreground hover:text-negative"
-                            disabled={cancelingId !== null}
-                            title={tTask("cancelTask")}
-                            aria-label={tTask("cancelTask")}
-                            onClick={() => void handleCancelTask(run)}
-                          >
-                            {cancelingId === run.id ? (
-                              <Loader2 className="size-3.5 animate-spin" />
-                            ) : (
-                              <CircleStop className="size-3.5" />
-                            )}
-                          </Button>
-                        ) : null}
+                      {canCancel && (
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          className="text-muted-foreground hover:text-foreground"
-                          title={tTask("viewDetails")}
-                          aria-label={tTask("viewDetails")}
-                          onClick={() => navigate(`/dashboard/tasks?run=${encodeURIComponent(run.id)}`)}
+                          className="text-muted-foreground hover:text-negative focus-visible:text-negative"
+                          disabled={cancelingId !== null}
+                          title={tTask("cancelTask")}
+                          aria-label={tTask("cancelTask") + " · " + title}
+                          onClick={() => void handleCancelTask(run)}
                         >
-                          <ExternalLink className="size-3.5" />
+                          {cancelingId === run.id ? <Loader2 className="size-3.5 animate-spin" /> : <CircleStop className="size-3.5" />}
                         </Button>
-                      </div>
+                      )}
                     </div>
                   )
                 })}

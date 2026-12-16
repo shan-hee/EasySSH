@@ -15,7 +15,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { serverGroupsApi, serversApi } from "@/lib/api/servers"
 import { sshKeyApi, type SSHKeyApi } from "@/lib/api/ssh-keys"
 import { NO_SSH_KEY_ID, type Server, type ServerGroup, type UpdateServerRequest } from "@/lib/server-types"
-import { formatHostPort } from "@/lib/server-utils"
+import { getServerIdentity } from "@/lib/server-utils"
 import { requiresPassword, requiresPrivateKey } from "@/lib/ssh-auth-methods"
 import { cn } from "@/lib/utils"
 import { getErrorMessage } from "@/lib/error-utils"
@@ -70,7 +70,7 @@ function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, la
   const openingDialog = useRef(false)
   const actionTrigger = useRef<HTMLButtonElement>(null)
   const drag = useSortable({ id: server.id, disabled: !canSort, transition: { duration: 140, easing: "ease-out" } })
-  const name = server.name || server.host
+  const { label: name, address, hasDistinctName } = getServerIdentity(server)
   const grid = viewMode === "grid"
   const tags = server.tags ?? []
   const connect = () => { if (!disabled) onConnect?.(server) }
@@ -81,24 +81,24 @@ function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, la
 
   return (
     <article ref={drag.setNodeRef} data-server-view={viewMode} className={cn(getServerItemClassName(viewMode, false), "@container/row",
-      grid ? "grid-cols-1 gap-2" : "grid-cols-1 sm:flex-row")}
+      grid ? "grid-cols-1 gap-1.5" : "grid-cols-1 sm:flex-row")}
       style={{ transform: CSS.Transform.toString(drag.transform), transition: drag.transition, opacity: drag.isDragging ? 0.35 : 1 }}>
       <button ref={drag.setActivatorNodeRef} {...drag.attributes} {...drag.listeners}
         type="button" disabled={disabled || !onConnect} aria-disabled={disabled || !onConnect}
-        title={t("connectHint", { name })} aria-label={`${t("connect")} · ${name} · ${server.username}@${formatHostPort(server.host, server.port)}`}
-        className={cn("flex w-full min-w-0 flex-1 touch-pan-y items-center gap-3 rounded text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", canSort && "cursor-grab active:cursor-grabbing")}
+        title={t("connectHint", { name })} aria-label={[t("connect"), name, hasDistinctName ? address : ""].filter(Boolean).join(" · ")}
+        className={cn("flex w-full min-w-0 flex-1 touch-pan-y items-center gap-2.5 rounded text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", canSort && "cursor-grab active:cursor-grabbing")}
         onClick={event => { if (event.detail === 0 || window.matchMedia("(pointer: coarse)").matches) connect() }}
         onDoubleClick={() => { if (!window.matchMedia("(pointer: coarse)").matches) connect() }}>
-        <span className={cn("grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-3", grid ? "w-full" : "w-full sm:w-60 sm:shrink-0")}>
+        <span className={cn("grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5", grid ? "w-full" : "w-full sm:w-[clamp(10rem,40cqw,17rem)] sm:shrink-0")}>
           <ServerConnectionSummary server={server} icon={<ServerSystemIcon server={server} size={20} />} />
         </span>
         {!grid && <>
-          {server.description && <span className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground @2xl/row:block" title={server.description}>{server.description}</span>}
+          {server.description?.trim() && ![name, address].includes(server.description.trim()) && <span className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground @2xl/row:block" title={server.description}>{server.description}</span>}
           {tags.length > 0 && <span className="ml-auto hidden min-w-0 max-w-36 truncate text-xs text-muted-foreground @xl/row:block" title={tags.join(" · ")}>{tags.join(" · ")}</span>}
         </>}
       </button>
-      <div className="flex shrink-0 items-center justify-end gap-1">
-        {onConnect && <Button size="sm" variant="ghost" className="pointer-coarse:min-h-10" onClick={connect} disabled={disabled}>
+      <div className="flex shrink-0 items-center justify-end gap-0.5">
+        {onConnect && <Button size="sm" variant="ghost" className="px-2 font-semibold hover:bg-surface-selected pointer-coarse:min-h-10" onClick={connect} disabled={disabled}>
           <Terminal className="size-3.5" />{t("connect")}
         </Button>}
         <DropdownMenu modal={false}>
@@ -164,6 +164,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
     target?.focus({ preventScroll: true })
     dialogOpener.current = null
   }
+  const removalIdentity = removing ? getServerIdentity(removing) : null
   const busy = saving || !!drag || !!editor || !!removing
   const list = useServerConnectionList({ api: serverApi, ready, search, group, busy })
   const { servers, statistics, loading, loadingMore, hasMore, error, loadMore, searchPending } = list
@@ -327,7 +328,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
         </div>}
         {loading && <PageLoading className="min-h-28 flex-none py-6" label={t("loadingList")} />}
         {!loading && visible && (
-          <div ref={scrollRef} aria-busy={loadingMore || searchPending} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 scrollbar-custom">
+          <div ref={scrollRef} aria-busy={loadingMore || searchPending} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 scrollbar-custom [scrollbar-gutter:stable]">
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={startDrag} onDragCancel={() => setDrag(null)}
               onDragEnd={({ active, over }) => {
                 setDrag(null)
@@ -344,7 +345,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
               </SortableContext>
               {typeof document !== "undefined" && createPortal(<DragOverlay adjustScale={false} dropAnimation={null}>
                 {drag && <div aria-hidden className="pointer-events-none grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg border bg-popover p-3 shadow-sm"
-                  style={{ width: drag.width, height: drag.height }}><ServerConnectionSummary server={drag.server} /></div>}
+                  style={{ width: drag.width, height: drag.height }}><ServerConnectionSummary server={drag.server} icon={<ServerSystemIcon server={drag.server} size={20} />} /></div>}
               </DragOverlay>, document.body)}
             </DndContext>
             {hasMore && !error && <div ref={loadMoreRef} className="flex min-h-12 items-center justify-center">
@@ -373,9 +374,9 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
           <AlertDialogTitle>{t("tooltipDelete")}</AlertDialogTitle>
           <AlertDialogDescription>{t("confirmDelete")}</AlertDialogDescription>
         </AlertDialogHeader>
-        {removing && <div className="break-all rounded-md bg-muted p-3 text-sm">
-          {removing.name && <p className="font-medium">{removing.name}</p>}
-          <code>{removing.username}@{formatHostPort(removing.host, removing.port)}</code>
+        {removalIdentity && <div className="space-y-0.5 rounded-md bg-surface-hover px-3 py-2 text-sm [overflow-wrap:anywhere]">
+          <p className="font-medium">{removalIdentity.label}</p>
+          {removalIdentity.hasDistinctName && <code className="text-xs text-muted-foreground">{removalIdentity.address}</code>}
         </div>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={saving}>{t("quickFormCancelButton")}</AlertDialogCancel>

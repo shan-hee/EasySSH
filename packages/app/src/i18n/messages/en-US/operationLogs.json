@@ -1,4 +1,5 @@
 {
+  "actionOther": "Other operation",
   "pageTitle": "Operation Logs",
   "lastUpdated": "Last updated at {time}",
   "refresh": "Refresh",

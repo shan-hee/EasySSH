@@ -612,13 +612,14 @@ function TabTerminalContentComponent({
             >
               {/* 左侧工具图标组 */}
               {shouldRenderToolbarActions && (
-                <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-3 py-1">
+                <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-2.5 py-1">
                 {canUseSftpCapability && (
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-6 rounded-md transition-colors text-foreground hover:bg-accent/80 hover:text-accent-foreground"
+                    className="size-6 rounded-md text-muted-foreground aria-pressed:bg-surface-selected aria-pressed:text-foreground"
                     aria-label={tTerminal("ariaFileManager")}
+                     aria-pressed={isFileManagerOpen}
                     title={tTerminal("titleFileManagerWithShortcut")}
                     onClick={() => setTabState(session.id, { isFileManagerOpen: !isFileManagerOpen })}
                   >
@@ -629,7 +630,7 @@ function TabTerminalContentComponent({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="size-6 rounded-md transition-colors text-foreground hover:bg-accent/80 hover:text-accent-foreground"
+                  className="size-6 rounded-md text-muted-foreground aria-pressed:bg-surface-selected aria-pressed:text-foreground"
                   aria-label={tSettings("findShortcut")}
                   title={settings.findShortcut ? `${tSettings("findShortcut")} (${settings.findShortcut})` : tSettings("findShortcut")}
                   disabled={!hasTerminalInputApi}
@@ -644,12 +645,8 @@ function TabTerminalContentComponent({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className={cn(
-                      "size-6 rounded-md transition-colors hover:bg-accent/80 hover:text-accent-foreground",
-                      isMonitorButtonActive
-                        ? "bg-accent text-accent-foreground"
-                        : "text-foreground"
-                    )}
+                    className="size-6 rounded-md text-muted-foreground aria-pressed:bg-surface-selected aria-pressed:text-foreground"
+                    aria-pressed={isMonitorButtonActive}
                     aria-label={tTerminal("ariaMonitor")}
                     title={tTerminal("titleMonitor")}
                     onClick={toggleMonitor}
@@ -691,8 +688,9 @@ function TabTerminalContentComponent({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-6 rounded-md transition-colors text-foreground hover:bg-accent/80 hover:text-accent-foreground"
+                    className="size-6 rounded-md text-muted-foreground aria-pressed:bg-surface-selected aria-pressed:text-foreground"
                     aria-label={tTerminal("ariaAiAssistant")}
+                    aria-pressed={isAiInputOpen}
                     title={tTerminal("titleAiAssistantWithShortcut")}
                     onPointerEnter={() => { void loadAiAssistantPanel().catch((error) => console.error('Failed to preload AI panel:', error)) }}
                     onPointerDown={() => { void loadAiAssistantPanel().catch((error) => console.error('Failed to preload AI panel:', error)) }}

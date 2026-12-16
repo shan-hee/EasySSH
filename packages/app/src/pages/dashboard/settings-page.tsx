@@ -52,7 +52,7 @@ const groups: SettingsGroup[] = [
 
 const items = groups.flatMap((group) => group.items)
 
-function NavigationButton({ item, active, onClick }: { item: SettingsItem; active: boolean; onClick: () => void }) {
+function NavigationButton({ item, active, disabled, onClick }: { item: SettingsItem; active: boolean; disabled: boolean; onClick: () => void }) {
   const { t } = useTranslation("settingsMain")
   const preloadHandlers = useIntentPreload(() => { void settingsSections[item.id].preload().catch(() => undefined) })
   return (
@@ -60,13 +60,14 @@ function NavigationButton({ item, active, onClick }: { item: SettingsItem; activ
       type="button"
       {...preloadHandlers}
       aria-current={active ? "page" : undefined}
+      disabled={disabled}
       onClick={() => { preloadHandlers.onClick(); onClick() }}
       className={cn(
-        "flex min-h-9 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring",
+        "flex min-h-9 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
         active ? "bg-surface-selected font-medium text-foreground" : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
       )}
     >
-      <item.icon className="h-4 w-4 shrink-0" />
+      <item.icon aria-hidden="true" className="size-4 shrink-0" />
       <span className="min-w-0 break-words">{t(item.nameKey)}</span>
     </button>
   )
@@ -136,10 +137,10 @@ function SettingsContent() {
     <>
       {confirmDialog}
       <PageHeader title={t("pageTitle")} />
-      <DashboardPageContent className="mx-auto min-h-0 w-full max-w-[76rem] gap-3 overflow-hidden lg:flex-row lg:items-start lg:gap-8">
-        <div className="shrink-0 lg:hidden">
+      <DashboardPageContent className="mx-auto min-h-0 w-full max-w-[76rem] gap-3 overflow-hidden lg:flex-row lg:items-start lg:gap-7 xl:gap-9">
+        <div className="flex shrink-0 items-center gap-2 lg:hidden">
           <Select value={activeItem.id} onValueChange={selectSection} disabled={saving}>
-            <SelectTrigger className="w-full" aria-label={t("navigationTitle")}><SelectValue /></SelectTrigger>
+            <SelectTrigger className="min-w-0 flex-1" aria-label={t("navigationTitle")}><SelectValue /></SelectTrigger>
             <SelectContent>
               {groups.map(group => (
                 <SelectGroup key={group.id}>
@@ -151,25 +152,29 @@ function SettingsContent() {
               ))}
             </SelectContent>
           </Select>
+          <span role="status" className="sr-only">{saving ? common("saving") : dirty ? t("unsaved") : ""}</span>
+          {failed.length === 0 && <SettingsHeaderActions compact />}
         </div>
 
-        <nav aria-label={t("navigationTitle")} className="scrollbar-custom hidden max-h-full w-52 shrink-0 space-y-5 overflow-y-auto pr-2 lg:block">
+        <nav aria-label={t("navigationTitle")} className="scrollbar-custom hidden max-h-full w-52 shrink-0 space-y-4 overflow-y-auto pr-2 [scrollbar-gutter:stable] lg:block">
           {groups.map(group => (
             <section key={group.id} className="space-y-0.5">
               <h2 className="px-2 pb-1 text-xs font-medium text-muted-foreground">{t(group.nameKey)}</h2>
               {group.items.map(item => (
-                <NavigationButton key={item.id} item={item} active={item.id === activeSection} onClick={() => void selectSection(item.id)} />
+                <NavigationButton key={item.id} item={item} active={item.id === activeSection} disabled={saving} onClick={() => void selectSection(item.id)} />
               ))}
             </section>
           ))}
         </nav>
         <section key={activeItem.id} aria-label={t(activeItem.nameKey)}
-          className="scrollbar-custom @container/settings min-h-0 w-full min-w-0 flex-1 overflow-y-auto scroll-pt-24 lg:h-full">
+          className="scrollbar-custom @container/settings min-h-0 w-full min-w-0 flex-1 overflow-y-auto scroll-pt-16 lg:h-full lg:[scrollbar-gutter:stable]">
           <div className={cn("w-full px-1 pb-8", activeItem.id !== "backup" && "max-w-[var(--reading-width)]")}>
-            <div className={cn("sticky top-0 z-10 mb-4 min-h-12 flex-wrap items-center justify-between gap-2 bg-background py-2", dirty || saving ? "flex border-b border-divider" : "hidden lg:flex")}>
-              <h2 className="workspace-section-heading hidden lg:block">{t(activeItem.nameKey)}</h2>
-              <p className="text-xs text-muted-foreground lg:hidden">{dirty && t("unsaved")}</p>
-              {failed.length === 0 && <SettingsHeaderActions />}
+            <div className={cn("sticky top-0 z-10 mb-5 hidden min-h-12 items-center justify-between gap-3 border-b bg-background py-2 lg:flex", dirty || saving ? "border-divider" : "border-transparent")}>
+              <h2 className="workspace-section-heading min-w-0 [overflow-wrap:anywhere]">{t(activeItem.nameKey)}</h2>
+              <div className="flex shrink-0 items-center gap-3">
+                <p role="status" className="text-xs text-muted-foreground">{saving ? common("saving") : dirty ? t("unsaved") : ""}</p>
+                {failed.length === 0 && <SettingsHeaderActions />}
+              </div>
             </div>
             {["access-control", "notification-config", "backup"].includes(activeItem.id) && (
               <p className="mb-5 text-sm leading-6 text-muted-foreground">{t(`${activeItem.nameKey}Description`)}</p>

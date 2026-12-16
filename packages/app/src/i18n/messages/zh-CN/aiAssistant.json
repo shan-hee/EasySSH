@@ -1,4 +1,8 @@
 {
+  "permissionSelectorLabel": "执行权限：{verb",
+  "referenceServerOnline": "在线",
+  "referenceServerOffline": "离线",
+  "referenceServerUnmeasured": "状态未确认",
   "toastLoadServersFailed": "加载服务器列表失败",
   "workspaceQueuedOutput": "命令正在排队，尚未执行。",
   "workspaceTitle": "执行记录",

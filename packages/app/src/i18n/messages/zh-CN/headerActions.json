@@ -20,7 +20,7 @@
   "notificationsClearRead": "清除已读",
   "notificationsClearReadFailed": "清除已读通知失败",
   "notificationsRetry": "重试",
-  "notificationsViewAll": "在任务管理中查看全部",
+  "notificationsViewAll": "打开任务中心",
   "activeTasksTooltip": "后台任务",
   "activeTasksTooltipCount": "{count} 个任务正在运行",
   "activeTasksTitle": "运行中的任务",

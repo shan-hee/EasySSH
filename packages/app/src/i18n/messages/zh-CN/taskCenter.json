@@ -1,4 +1,8 @@
 {
+  "fullTaskName": "查看完整任务名称",
+  "eventLevelOther": "事件",
+  "targetNumber": "目标 {number",
+  "exitCodeValue": "退出码 {code",
   "title": "任务管理",
   "runsTab": "运行记录",
   "schedulesTab": "计划任务",

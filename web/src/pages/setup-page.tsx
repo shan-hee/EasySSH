@@ -72,12 +72,12 @@ export default function SetupPage() {
   }
   return (
     <form onSubmit={prepare} className="space-y-5" aria-busy={busy}>
-      <div className="space-y-2"><h1 className="text-2xl font-semibold">{t("title")}</h1><p className="text-sm text-muted-foreground">{t("description")}</p></div>
+      <div className="space-y-2"><h1 className="text-2xl font-semibold">{t("title")}</h1><p className="text-sm leading-6 text-muted-foreground text-pretty">{t("description")}</p></div>
       <Field><FieldLabel htmlFor="setup-name">{t("username")}</FieldLabel><Input id="setup-name" autoComplete="nickname" value={username} onChange={(e) => setUsername(e.target.value)} maxLength={50} readOnly={busy} required /></Field>
       <Field><FieldLabel htmlFor="setup-email">{t("email")}</FieldLabel><Input id="setup-email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} readOnly={busy} required /></Field>
       <Field><FieldLabel htmlFor="setup-password">{t("password")}</FieldLabel><Input id="setup-password" aria-describedby="setup-hint" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} readOnly={busy} required /><p id="setup-hint" className="text-xs leading-5 text-muted-foreground">{t("passwordHint")}</p></Field>
-      <Field><FieldLabel htmlFor="setup-confirm">{t("confirmPassword")}</FieldLabel><Input id="setup-confirm" aria-invalid={!!error && password !== confirmation} type="password" autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} readOnly={busy} required /></Field>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      <Field><FieldLabel htmlFor="setup-confirm">{t("confirmPassword")}</FieldLabel><Input id="setup-confirm" aria-invalid={!!error && password !== confirmation} aria-describedby={error && password !== confirmation ? "setup-error" : undefined} type="password" autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} readOnly={busy} required /></Field>
+      {error && <p id="setup-error" role="alert" className="text-sm leading-5 text-negative [overflow-wrap:anywhere]">{error}</p>}
       <Button type="submit" size="lg" className="w-full disabled:opacity-100" disabled={busy}>
         <AnimatedStateText value={created ? "created" : phase}>
           <span className="inline-flex items-center justify-center gap-2">

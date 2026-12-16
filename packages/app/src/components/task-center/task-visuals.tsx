@@ -12,6 +12,7 @@ import {
   Upload,
 } from "lucide-react"
 import type { TaskRun, TaskRunStatus } from "@/components/task-center/task-center-contracts"
+import { formatTaskTypeLabel } from "@/components/task-center/task-labels"
 import { formatInTimezone } from "@/utils/datetime"
 import { cn } from "@/lib/utils"
 
@@ -63,16 +64,30 @@ export function taskStageLabel(run: Pick<TaskRun, "status" | "stage">, t: TFunct
   }
 }
 
+/** Hide only the known label inserted by the script launcher in the run list.
+ * The inspector still exposes the original task title. */
+export function formatTaskListTitle(run: Pick<TaskRun, "title" | "task_type" | "source_type" | "trigger_type">, t: TFunction) {
+  const title = run.title.trim()
+  if (!title) return formatTaskTypeLabel(run.task_type, t)
+  if (run.task_type === "script" && run.trigger_type === "manual" &&
+    (run.source_type === "batch_task" || run.source_type === "desktop_batch_task")) {
+    const name = title.replace(/^(?:执行脚本|Run script):\s+/u, "")
+    return name || title
+  }
+  return title
+}
+
 export function formatTaskResourcePreview(run: Pick<TaskRun, "resource" | "server_name">, t: TFunction): string {
   const resource = run.resource?.trim()
-  if (!resource) return run.server_name || "—"
+  const host = run.server_name?.trim()
+  if (!resource) return host || "—"
   const parts = resource.split(",").map((item) => item.trim()).filter(Boolean)
   if (parts.length > 0 && parts.every((part) => UUID_PATTERN.test(part))) {
-    if (parts.length === 1 && run.server_name) return run.server_name
+    if (parts.length === 1 && host) return host
     return t("targetServersCount", { count: parts.length })
   }
-  if (run.server_name && !resource.includes(run.server_name)) {
-    return `${run.server_name} · ${resource}`
+  if (host && !resource.toLowerCase().includes(host.toLowerCase())) {
+    return `${host} · ${resource}`
   }
   return resource
 }
@@ -92,10 +107,9 @@ export function formatTaskShortTime(value: string | undefined, locale: "zh-CN" |
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return "—"
   const now = new Date()
-  const sameDay =
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate()
+  const dayFormat: Intl.DateTimeFormatOptions = { year: "numeric", month: "numeric", day: "numeric" }
+  const sameDay = formatInTimezone(value, dayFormat, locale, timezone) ===
+    formatInTimezone(now.toISOString(), dayFormat, locale, timezone)
   return formatInTimezone(
     value,
     sameDay

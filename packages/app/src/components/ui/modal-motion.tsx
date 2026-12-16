@@ -1,4 +1,4 @@
-import { createContext, useState } from "react"
+import { createContext, useRef, useState } from "react"
 import { useReducedMotion, type HTMLMotionProps } from "motion/react"
 
 import { motionTransitions } from "@/lib/motion"
@@ -17,6 +17,27 @@ export function useModalOpenState({ open, defaultOpen = false, onOpenChange }: {
     onOpenChange: (next: boolean) => {
       if (open === undefined) setInternalOpen(next)
       onOpenChange?.(next)
+    },
+  }
+}
+
+/** Controlled overlays may not have a Radix Trigger. Restore their actual
+ * opener without overriding a caller's intentional focus handoff. */
+export function useModalReturnFocus(onOpen?: (event: Event) => void, onClose?: (event: Event) => void) {
+  const opener = useRef<HTMLElement | null>(null)
+  return {
+    onOpenAutoFocus(event: Event) {
+      const focused = document.activeElement
+      opener.current = focused instanceof HTMLElement && focused !== document.body ? focused : null
+      onOpen?.(event)
+    },
+    onCloseAutoFocus(event: Event) {
+      onClose?.(event)
+      const target = opener.current
+      opener.current = null
+      if (event.defaultPrevented || !target?.isConnected || target.closest("[inert], [hidden]") || target.matches(":disabled")) return
+      target.focus({ preventScroll: true })
+      if (document.activeElement === target) event.preventDefault()
     },
   }
 }

@@ -1,4 +1,5 @@
 {
+  "botAddressUnavailable": "暂时没有可用的机器人地址。",
   "title": "Agent 接入",
   "create": "添加接入",
   "edit": "编辑接入",

@@ -174,6 +174,11 @@ export function DashboardGlobe({
       return
     }
 
+    // Match the fixed-size chips in overview-page.css. Clamp label boxes,
+    // not marker coordinates, so a point near the limb remains readable.
+    const labelWidth = 48
+    const labelHeight = 22
+    const labelGap = 4
     const positionLabels = () => {
       const { locations, focused } = drawing.current
       const ordered = focused ? [...locations.filter(item => item.countryCode === focused), ...locations.filter(item => item.countryCode !== focused)] : locations
@@ -182,14 +187,20 @@ export function DashboardGlobe({
         const node = labels.current.get(location.id)
         if (!node) continue
         const point = project(location, angle.current.phi, angle.current.theta, width)
+        if (!point) {
+          node.hidden = true
+          continue
+        }
+        const left = Math.max(labelGap, Math.min(width - labelWidth - labelGap, Math.round(point.x - labelWidth / 2)))
+        const top = Math.max(labelGap, Math.min(width - labelHeight - labelGap, Math.round(point.y - labelHeight - labelGap)))
         // Always give the focused region first choice, then prefer larger groups.
-        if (!point || occupied.some(slot => Math.abs(slot.x - point.x) < 61 && Math.abs(slot.y - point.y) < 28)) {
+        if (occupied.some(slot => Math.abs(slot.x - left) < labelWidth + labelGap && Math.abs(slot.y - top) < labelHeight + labelGap)) {
           node.hidden = true
           continue
         }
         node.hidden = false
-        occupied.push(point)
-        node.style.transform = `translate3d(${Math.round(point.x)}px,${Math.round(point.y)}px,0) translate(-50%, -125%)`
+        occupied.push({ x: left, y: top })
+        node.style.transform = `translate3d(${left}px,${top}px,0)`
       }
     }
     const draw = (now: number) => {

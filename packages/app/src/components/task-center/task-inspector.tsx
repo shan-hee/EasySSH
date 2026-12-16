@@ -69,6 +69,9 @@ export function TaskInspector({
   const { isCopied: copiedId, copyToClipboard } = useCopyToClipboard({ copiedDuration: 1500 })
   const active = isTaskActive(run.status)
   const duration = active ? "" : formatRunDuration(run.started_at, run.finished_at)
+  const title = run.title.trim() || formatTaskTypeLabel(run.task_type, t)
+  const fullTitle = title.length > 72 || title.includes("\n")
+  const description = run.description?.trim()
   const resource = formatTaskResourcePreview(run, t)
   const stage = taskStageLabel(run, t)
   const hasBytes = run.bytes_total > 0 || run.bytes_processed > 0
@@ -87,14 +90,12 @@ export function TaskInspector({
         <div className="flex items-start gap-3">
           <TaskTypeAvatar taskType={run.task_type} active={active} size="lg" />
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="min-w-0 truncate text-sm font-semibold text-foreground sm:text-base" title={run.title}>
-                {run.title}
-              </h2>
-              <TaskStatusPill status={run.status} t={t} compact />
-            </div>
+            <h2 className={cn("min-w-0 text-sm font-semibold leading-snug text-foreground [overflow-wrap:anywhere] sm:text-base", fullTitle && "line-clamp-2")} title={fullTitle ? title : undefined}>
+              {title}
+            </h2>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              {resource !== "—" && <span className="max-w-full truncate" title={resource}>{resource}</span>}
+              <TaskStatusPill status={run.status} t={t} compact />
+              {resource !== "—" && resource !== title && <span className="max-w-full truncate" title={resource}>{resource}</span>}
               <span>{triggerTypeLabel(run.trigger_type, t)}</span>
               <button
                 type="button"
@@ -153,11 +154,17 @@ export function TaskInspector({
       </div>
 
       {/* 中间可滚动检查区 */}
-      <div className="scrollbar-custom min-h-0 min-w-0 flex-1 space-y-6 overflow-y-auto px-4 pt-2.5 pb-4 [overflow-wrap:anywhere] sm:px-5">
+      <div className="scrollbar-custom min-h-0 min-w-0 flex-1 space-y-6 overflow-y-auto px-4 pt-2.5 pb-4 [overflow-wrap:anywhere] [scrollbar-gutter:stable] sm:px-5">
         {refreshError && <p role="alert" className="text-sm text-negative">{refreshError}</p>}
-        {run.description ? (
-          <p className="text-xs leading-relaxed text-muted-foreground">{run.description}</p>
-        ) : null}
+        {fullTitle && (
+          <details>
+            <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">{t("fullTaskName")}</summary>
+            <pre tabIndex={0} className="mt-2 max-h-44 overflow-auto whitespace-pre-wrap rounded-md bg-surface-hover p-2.5 font-mono text-xs [overflow-wrap:anywhere]">{run.title}</pre>
+          </details>
+        )}
+        {description && description.replace(/\s+/g, " ") !== title.replace(/\s+/g, " ") && (
+          <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
+        )}
 
         {run.status !== "succeeded" && run.error_message ? (
           <div className="flex items-start gap-2.5 rounded-md bg-destructive/[0.06] px-3.5 py-2.5 text-xs text-destructive">
@@ -197,10 +204,10 @@ export function TaskInspector({
             )}
           </MetaTile>
           <MetaTile label={t("detailStartedAt")}>
-            <span className="tabular-nums">{formatTimestamp(run.started_at)}</span>
+            <time dateTime={run.started_at} className="whitespace-nowrap text-xs tabular-nums">{formatTimestamp(run.started_at)}</time>
           </MetaTile>
           <MetaTile label={t("detailFinishedAt")}>
-            <span className="tabular-nums">{active ? "—" : formatTimestamp(run.finished_at)}</span>
+            <time dateTime={active ? undefined : run.finished_at} className="whitespace-nowrap text-xs tabular-nums">{active ? "—" : formatTimestamp(run.finished_at)}</time>
           </MetaTile>
           {run.attempt > 1 && (
             <MetaTile label={t("detailAttempt")}>{t("attemptValue", { count: run.attempt })}</MetaTile>
@@ -254,11 +261,9 @@ export function TaskInspector({
                                 : "text-muted-foreground",
                           )}
                         >
-                          {t(`eventLevel${event.level.charAt(0).toUpperCase()}${event.level.slice(1)}`, {
-                            defaultValue: event.level,
-                          })}
+                          {t(event.level === "error" ? "eventLevelError" : event.level === "warning" ? "eventLevelWarning" : event.level === "info" ? "eventLevelInfo" : "eventLevelOther")}
                         </span>
-                        <time className="text-xs tabular-nums text-muted-foreground">
+                        <time dateTime={event.created_at} className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
                           {formatTimestamp(event.created_at)}
                         </time>
                       </div>

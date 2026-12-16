@@ -7,6 +7,8 @@ export type ColumnSticky = "left" | "right"
 
 export interface DataTableColumnMeta {
   align?: ColumnAlign
+  /** Let this column take spare width without giving up its minSize. */
+  grow?: boolean
   sticky?: ColumnSticky
   headerClassName?: string
   cellClassName?: string
@@ -33,10 +35,14 @@ export function resolveStickyClass(
   if (!sticky) return ""
   // Leave room for the resource name at very narrow widths.
   return cn(
-    "@xs/data-table:sticky",
+    "@sm/data-table:sticky",
     sticky === "left"
-      ? "@xs/data-table:left-0 @xs/data-table:shadow-[1px_0_var(--border)]"
-      : "@xs/data-table:right-0 @xs/data-table:shadow-[-1px_0_var(--border)]",
+      ? position === "head"
+        ? "@sm/data-table:left-0 @sm/data-table:shadow-[inset_-1px_0_var(--divider),inset_0_-1px_var(--border)]"
+        : "@sm/data-table:left-0 @sm/data-table:shadow-[inset_-1px_0_var(--divider)]"
+      : position === "head"
+        ? "@sm/data-table:right-0 @sm/data-table:shadow-[inset_1px_0_var(--divider),inset_0_-1px_var(--border)]"
+        : "@sm/data-table:right-0 @sm/data-table:shadow-[inset_1px_0_var(--divider)]",
     position === "head" ? "z-[3] bg-table-header" : "z-[1] bg-inherit",
   )
 }
@@ -54,6 +60,7 @@ export function resolveColumnClass<TData, TValue>(
     resolveAlignClass(align),
     resolveStickyClass(meta.sticky, position),
     isActionsColumn && position === "cell" && "[&>div]:justify-center",
+    columnDef.id === "select" && "px-0 [&:has([role=checkbox])]:px-0",
     extra
   )
 }

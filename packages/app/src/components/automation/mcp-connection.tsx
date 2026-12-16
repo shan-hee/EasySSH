@@ -61,12 +61,12 @@ export function MCPConnection({ token, revealed }: { token?: string; revealed?: 
             {ids.map(id => <SelectItem key={id} value={id}>{t(`clients.${id}`)}</SelectItem>)}
           </SelectContent>
         </Select>
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-          {token && t("copyIncludesSecret")}
+        <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          {token && <span className="max-w-48 text-right leading-4 text-caution">{t("copyIncludesSecret")}</span>}
           <CopyButton key={client} value={snippet} label={t("copyConfig")} />
         </div>
       </div>
-      <pre tabIndex={0} className="scrollbar-custom max-h-60 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 font-mono text-xs leading-5">{visible}</pre>
+      <pre tabIndex={0} className="scrollbar-custom max-h-60 overflow-auto whitespace-pre-wrap rounded-md bg-surface-hover p-3 font-mono text-xs leading-5 [overflow-wrap:anywhere]">{visible}</pre>
       <p className="text-xs leading-5 text-muted-foreground">
         {t(`clientHints.${client}`)}{token ? "" : ` ${t("replaceToken")}`}
       </p>

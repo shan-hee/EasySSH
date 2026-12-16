@@ -17,9 +17,11 @@ import {
 // Only the development entry imports this file. No owner, transport, query cache,
 // shell, native integration, credentials or terminal store is mounted here.
 const places = [
-  ["SG", "Singapore"], ["JP", "Tokyo"], ["DE", "Frankfurt"], ["NL", "Amsterdam"],
-  ["BE", "Brussels"], ["FR", "Paris"], ["US", "Oregon"], ["AU", "Sydney"],
-  ["KR", "Seoul"], ["GB", "London"], ["PL", "Warsaw"], ["CH", "Zürich"],
+  ["HK", "Hong Kong"], ["SG", "Singapore"], ["US", "United States"], ["AT", "Austria"],
+  ["DE", "Germany"], ["FR", "France"], ["AX", "Åland Islands"], // known region, no globe coordinates
+  ["KR", "South Korea"], ["JP", "Japan"], ["AU", "Australia"], ["NL", "Netherlands"],
+  ["BE", "Belgium"], ["GB", "United Kingdom"], ["PL", "Poland"], ["CH", "Switzerland"],
+  ["CA", "Canada"], ["NO", "Norway"],
 ]
 const scenario = () => new URLSearchParams(window.location.search).get("scenario") ?? "normal"
 
@@ -31,10 +33,10 @@ function sampleInventory(kind: string): SampleHost[] {
     id: `sample-${index}`,
     keepAlive: index % 2 === 0,
     name: index === 1 ? "observability-edge-read-replica-jp-east-1.az02.internal.example"
-      : `${["edge", "cache", "api", "batch"][index % 4]}-${places[index % places.length][0].toLowerCase()}-${index + 1}`,
+      : `${["edge", "cache", "api", "batch"][index % 4]}-${places[index % (kind === "dense" ? places.length : 7)][0].toLowerCase()}-${index + 1}`,
     host: index % 4 === 1 ? `2001:db8:f00d:101::${index + 1}` : `192.0.2.${index + 1}`,
     username: "operator", port: index % 3 ? 22 : 2222,
-    region: index % 6 === 5 ? undefined : places[index % (kind === "dense" ? places.length : 4)][1], group: index % 2 ? "Staging" : "Production",
+    region: index % 9 === 8 ? undefined : places[index % (kind === "dense" ? places.length : 7)][1], group: index % 2 ? "Staging" : "Production",
     reachability: index % 7 === 5 ? "unreachable" : index % 4 === 3 ? undefined : "reachable",
     lastConnected: index % 3 ? new Date(Date.now() - (index + 1) * 1_800_000).toISOString() : undefined,
   }))

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useRef, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { LayoutGrid, List, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -24,12 +24,14 @@ export function ServerConnectionToolbar({
   actions?: ReactNode
 }) {
   const { t } = useTranslation("servers")
+  const searchInput = useRef<HTMLInputElement>(null)
   return (
-    <div className="max-h-[50%] min-h-0 shrink-0 space-y-3 overflow-auto px-0.5 py-1">
+    <div className="max-h-[50%] min-h-0 shrink-0 space-y-2.5 overflow-auto px-0.5 py-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="relative min-w-0 grow basis-64 sm:max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            ref={searchInput}
             aria-label={t("searchPlaceholder")}
             placeholder={t("searchPlaceholder")}
             className="px-9 text-foreground"
@@ -38,7 +40,7 @@ export function ServerConnectionToolbar({
             disabled={disabled}
           />
           {search && <Button disabled={disabled} type="button" variant="ghost" size="icon-sm" className="absolute top-1/2 right-0.5 -translate-y-1/2"
-            aria-label={t("clearSearch")} onClick={() => onSearchChange("")}><X /></Button>}
+            aria-label={t("clearSearch")} title={t("clearSearch")} onClick={() => { onSearchChange(""); searchInput.current?.focus({ preventScroll: true }) }}><X /></Button>}
         </div>
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           <div className="flex items-center gap-0.5">
@@ -65,7 +67,7 @@ export function ServerConnectionToolbar({
           {actions}
         </div>
       </div>
-      <div className="flex items-center gap-1 overflow-x-auto scrollbar-custom">
+      <div className="flex items-center gap-0.5 overflow-x-auto py-1 scrollbar-custom">
         {[["all", t("tabAll"), total] as const, ...groups].map(([id, label, count]) => (
           <Button
             key={id}

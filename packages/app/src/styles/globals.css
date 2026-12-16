@@ -253,6 +253,7 @@
   :where([data-slot="sheet-content"]) { min-height: 0; overscroll-behavior: contain; }
   :where([data-slot="dialog-description"], [data-slot="alert-dialog-description"], [data-slot="sheet-description"]) {
     overflow-wrap: anywhere;
+    text-wrap: pretty;
     line-height: 1.6;
   }
   :where([data-slot="dialog-title"], [data-slot="alert-dialog-title"], [data-slot="sheet-title"]) {
@@ -1105,6 +1106,14 @@
   .assistant-prose :is(h1, h2) { font-size: 1.125rem; }
   .assistant-prose :is(p, ul, ol, blockquote) { margin-block: .75em; }
   .assistant-prose :is(li, blockquote) > p { margin-block: .25em; }
+  .assistant-prose :where(a) {
+    text-underline-offset: .18em;
+    overflow-wrap: anywhere;
+  }
+  .assistant-prose :where(blockquote) {
+    border-inline-start: 2px solid var(--divider);
+    padding-inline-start: .75rem;
+  }
   .assistant-prose :not(pre) > code {
     font-size: .92em;
     border-radius: var(--radius-sm);

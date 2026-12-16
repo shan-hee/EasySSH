@@ -53,6 +53,7 @@
   "executeSearchPlaceholder": "搜索服务器...",
   "executeSelectAll": "全选匹配项",
   "executeUnselectAll": "取消匹配项",
+  "executeNoMatch": "没有匹配的服务器",
   "executeNoServers": "没有找到服务器",
   "executeLoadingServers": "加载服务器列表...",
   "executeMode": "执行模式",

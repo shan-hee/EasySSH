@@ -1,5 +1,5 @@
 import * as React from "react"
-import { FolderOpen, Loader2, Search, Server as ServerIcon, SquareArrowOutUpRight } from "lucide-react"
+import { FolderOpen, Loader2, Search, SquareArrowOutUpRight } from "lucide-react"
 import { useNavigate, useLocation } from "react-router-dom"
 import { buildNavigationGroups } from "@easyssh/app/shell/navigation/navigation-registry"
 import { useTranslation } from "react-i18next"
@@ -13,6 +13,9 @@ import {
   CommandList,
 } from "@easyssh/app/components/ui/command"
 import { serversApi, type Server } from "@easyssh/app/lib/api/servers"
+import { getServerIdentity } from "@easyssh/app/lib/server-utils"
+import { ServerSystemIcon } from "@easyssh/app/components/servers/server-system-icon"
+import { Button } from "@easyssh/app/components/ui/button"
 import { cn } from "@easyssh/app/lib/utils"
 import { isRouteAllowed } from "@easyssh/app/shell/navigation/route-policy"
 import { useRuntime } from "@easyssh/app/shell/runtime/runtime-provider"
@@ -25,14 +28,7 @@ type QuickCommand = {
   icon: React.ComponentType<{ className?: string }>
 }
 
-function getServerLabel(server: Server) {
-  return server.name?.trim() || getServerTarget(server)
-}
-
-function getServerTarget(server: Server) {
-  const host = server.host.includes(":") && !server.host.startsWith("[") ? `[${server.host}]` : server.host
-  return `${server.username}@${host}:${server.port}`
-}
+type ServerSearchState = { request: string; items: Server[]; failed: boolean }
 
 export function QuickAccessSearch() {
   const navigate = useNavigate()
@@ -44,11 +40,15 @@ export function QuickAccessSearch() {
   const inTerminal = pathname.startsWith("/dashboard/terminal")
   const canSearchServers = Boolean(runtime && isRouteAllowed(runtime, "/dashboard/terminal"))
   const [attempt, setAttempt] = React.useState(0)
-  const [failed, setFailed] = React.useState(false)
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
-  const [servers, setServers] = React.useState<Server[]>([])
-  const [loading, setLoading] = React.useState(false)
+  const [results, setResults] = React.useState<ServerSearchState | null>(null)
+  const search = query.trim()
+  const request = attempt + ":" + search
+  const current = open && canSearchServers && results?.request === request ? results : null
+  const loading = open && canSearchServers && current === null
+  const failed = current?.failed === true
+  const servers = current?.items ?? []
 
   const visibleCommands = React.useMemo<QuickCommand[]>(() => {
     if (!runtime) return []
@@ -83,38 +83,24 @@ export function QuickAccessSearch() {
 
     let cancelled = false
     const timer = window.setTimeout(async () => {
-      setLoading(true)
-      setFailed(false)
       try {
-        const response = await serversApi.list({
-          page: 1,
-          limit: 8,
-          search: query.trim() || undefined,
-        })
-        if (!cancelled) {
-          setServers(Array.isArray(response?.data) ? response.data : [])
-        }
+        const response = await serversApi.list({ page: 1, limit: 8, search: search || undefined })
+        if (!cancelled) setResults({ request, items: Array.isArray(response?.data) ? response.data : [], failed: false })
       } catch {
-        if (!cancelled) {
-          setFailed(true)
-          setServers([])
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false)
-        }
+        if (!cancelled) setResults({ request, items: [], failed: true })
       }
-    }, query.trim() ? SEARCH_DEBOUNCE_MS : 0)
+    }, search ? SEARCH_DEBOUNCE_MS : 0)
 
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [open, query, canSearchServers, attempt])
+  }, [open, search, canSearchServers, request])
 
   const navigateTo = React.useCallback((href: string) => {
     setOpen(false)
     setQuery("")
+    setResults(null)
     navigate(href)
   }, [navigate])
 
@@ -126,6 +112,7 @@ export function QuickAccessSearch() {
     setOpen(nextOpen)
     if (!nextOpen) {
       setQuery("")
+      setResults(null)
     }
   }, [])
 
@@ -149,41 +136,37 @@ export function QuickAccessSearch() {
 
       <CommandDialog dismissOnEscape open={open} onOpenChange={handleOpenChange} title={t("quickAccessLabel")}>
         <CommandInput
-          autoFocus
           value={query}
-          onValueChange={(value) => { setQuery(value); setServers([]); setFailed(false) }}
+          onValueChange={setQuery}
+          aria-label={t("quickAccessSearchPlaceholder")}
           placeholder={t("quickAccessSearchPlaceholder")}
         />
         <CommandList>
           {!failed && !loading && <CommandEmpty>{t("quickAccessSearchEmpty")}</CommandEmpty>}
-          {failed && canSearchServers && (
-            <div role="alert" className="flex items-center justify-between gap-2 border-b px-3 py-2 text-sm">
-              {tCommon("loadingFailed")}
-              <button type="button" className="font-medium underline" onClick={() => setAttempt(n => n + 1)}>{tCommon("retry")}</button>
+          {failed && (
+            <div role="alert" className="flex items-center justify-between gap-2 border-b border-divider px-3 py-2 text-sm">
+              <span>{tCommon("loadingFailed")}</span>
+              <Button variant="outline" size="sm" onClick={() => setAttempt(n => n + 1)}>{tCommon("retry")}</Button>
             </div>
           )}
 
-          {canSearchServers && <CommandGroup heading={t("quickAccessSearchServers")}>
-            {servers.map((server) => (
-              <CommandItem
-                key={server.id}
-                value={`${getServerLabel(server)} ${getServerTarget(server)} ${server.group ?? ""}`}
-                onSelect={() => connectServer(server)}
-                className="gap-2"
-              >
-                <ServerIcon className="h-4 w-4 text-muted-foreground" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{getServerLabel(server)}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{getServerTarget(server)}</span>
-                </span>
-              </CommandItem>
-            ))}
-            {loading && servers.length === 0 ? (
-              <div className="flex items-center gap-2 px-2 py-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>{t("quickAccessSearchLoading")}</span>
-              </div>
-            ) : null}
+          {loading && <p role="status" className="flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground">
+            <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />{t("quickAccessSearchLoading")}
+          </p>}
+          {servers.length > 0 && <CommandGroup heading={t("quickAccessSearchServers")}>
+            {servers.map((server) => {
+              const { label, address, hasDistinctName } = getServerIdentity(server)
+              return (
+                <CommandItem key={server.id} value={[label, address, server.group ?? "", server.id].join(" ")}
+                  keywords={server.tags} onSelect={() => connectServer(server)} className="gap-2.5">
+                  <ServerSystemIcon server={server} size={18} />
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block truncate", !hasDistinctName && "font-mono text-xs")} title={label}>{label}</span>
+                    {hasDistinctName && <span className="block truncate font-mono text-xs text-muted-foreground" title={address}>{address}</span>}
+                  </span>
+                </CommandItem>
+              )
+            })}
           </CommandGroup>}
 
           <CommandGroup heading={t("quickAccessSearchCommands")}>

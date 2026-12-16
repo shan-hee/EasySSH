@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react"
-import { Check, CheckCircle2, Copy, XCircle, AlertTriangle, Clock } from "lucide-react"
+import { Check, ChevronDown, Copy } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
-import { formatDurationMs } from "./task-visuals"
-import { Badge } from "@/components/ui/badge"
+import { formatDurationMs, isTaskActive, TaskStatusPill } from "./task-visuals"
+import type { TaskRunStatus } from "./task-center-contracts"
 import { Button } from "@/components/ui/button"
 
 interface ServerTargetResult {
@@ -31,6 +31,27 @@ function parseServerTargets(parsed: unknown): ServerTargetResult[] | null {
   return looksLikeTargets ? (parsed as ServerTargetResult[]) : null
 }
 
+function targetStatus(value: unknown): TaskRunStatus {
+  switch (value) {
+    case "success":
+    case "succeeded": return "succeeded"
+    case "error":
+    case "failed": return "failed"
+    case "cancelled":
+    case "canceled": return "canceled"
+    case "queued":
+    case "running":
+    case "canceling":
+    case "timeout":
+    case "partial_success": return value
+    default: return "unknown"
+  }
+}
+
+function safeText(value: unknown) {
+  return typeof value === "string" ? value.trim() : ""
+}
+
 function TargetOutput({ content }: { content: string }) {
   const { t } = useTranslation("taskCenter")
   const { isCopied, copyToClipboard } = useCopyToClipboard()
@@ -50,7 +71,7 @@ function TargetOutput({ content }: { content: string }) {
 
 export function ExecutionResult({ raw }: { raw?: string }) {
   const { t } = useTranslation("taskCenter")
-  const [targetFilter, setTargetFilter] = useState<"all" | "failed">("all")
+  const [targetFilter, setTargetFilter] = useState<"all" | "issues">("all")
 
   const parsedResult = useMemo(() => {
     if (!raw) return { empty: true as const }
@@ -64,9 +85,7 @@ export function ExecutionResult({ raw }: { raw?: string }) {
   if (parsedResult.empty) return null
   if ("text" in parsedResult) {
     return (
-      <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md bg-surface-hover p-3 font-mono text-xs">
-        {parsedResult.text}
-      </pre>
+      <TargetOutput content={parsedResult.text} />
     )
   }
 
@@ -74,99 +93,81 @@ export function ExecutionResult({ raw }: { raw?: string }) {
   const serverTargets = parseServerTargets(parsed)
 
   if (serverTargets) {
-    const failedTargets = serverTargets.filter((item) => item.Status && item.Status !== "success" && item.Status !== "succeeded")
-    const visibleTargets = targetFilter === "failed" && failedTargets.length ? failedTargets : serverTargets
+    const targets = serverTargets.map((target, index) => ({ target, index, status: targetStatus(target.Status) }))
+    const issueTargets = targets.filter(({ status }) => status !== "succeeded" && !isTaskActive(status))
+    const filter = targetFilter === "issues" && issueTargets.length ? "issues" : "all"
+    const visibleTargets = filter === "issues" ? issueTargets : targets
 
     return (
-      <div className="space-y-2.5 text-sm">
+      <section className="space-y-2 text-sm" aria-label={t("serverResultsTitle")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold">
-              {t("serverResultsTitle", { defaultValue: "主机执行结果" })}
-            </h3>
-            <span className="text-xs font-medium tabular-nums text-muted-foreground">
-              {serverTargets.length}
-            </span>
-          </div>
-          {failedTargets.length > 0 && (
-            <div className="inline-flex items-center gap-0.5">
-              <Button
-                type="button"
-                size="sm"
-                variant={targetFilter === "all" ? "secondary" : "ghost"}
-                className="h-8 px-2 text-xs"
-                onClick={() => setTargetFilter("all")}
-              >
-                {t("filterAll")} ({serverTargets.length})
+          <h3 className="text-sm font-semibold">
+            {t("serverResultsTitle")}
+            <span className="ml-2 text-xs font-medium tabular-nums text-muted-foreground">{targets.length}</span>
+          </h3>
+          {issueTargets.length > 0 && (
+            <div className="flex flex-wrap items-center gap-0.5">
+              <Button type="button" size="sm" variant={filter === "all" ? "secondary" : "ghost"}
+                aria-pressed={filter === "all"} className="h-8 px-2 text-xs" onClick={() => setTargetFilter("all")}>
+                {t("filterAll")}
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={targetFilter === "failed" ? "secondary" : "ghost"}
-                className="h-8 px-2 text-xs text-destructive"
-                onClick={() => setTargetFilter("failed")}
-              >
-                {t("filterOnlyFailed", { defaultValue: "仅异常" })} ({failedTargets.length})
+              <Button type="button" size="sm" variant={filter === "issues" ? "secondary" : "ghost"}
+                aria-pressed={filter === "issues"} className="h-8 px-2 text-xs" onClick={() => setTargetFilter("issues")}>
+                {t("filterOnlyFailed")}<span className="tabular-nums text-muted-foreground">{issueTargets.length}</span>
               </Button>
             </div>
           )}
         </div>
 
-        <div className="space-y-2">
-          {visibleTargets.map((target, index) => {
-            const isSuccess = target.Status === "success" || target.Status === "succeeded"
-            const isWarning = target.Status === "canceled" || target.Status === "unknown"
+        <ul className="divide-y divide-divider border-y border-divider">
+          {visibleTargets.map(({ target, index, status }) => {
+            const host = safeText(target.ServerHost)
+            const name = safeText(target.ServerName)
+            const id = safeText(target.ServerID)
+            const error = safeText(target.ErrorMessage)
+            const output = typeof target.Output === "string" && target.Output.trim() ? target.Output : ""
+            const hasContent = Boolean(error || output)
+            const exitCode = target.ExitCode
+            const duration = typeof target.Duration === "number" && target.Duration > 0 ? formatDurationMs(target.Duration) : ""
+            const identity = name || host || id || t("targetNumber", { number: index + 1 })
+            const distinctHost = name && host && name.toLowerCase() !== host.toLowerCase()
+            const summary = (
+              <>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium" title={identity}>{identity}</span>
+                  {distinctHost && <span className="block truncate font-mono text-xs text-muted-foreground" title={host}>{host}</span>}
+                </span>
+                <span className="flex shrink-0 flex-wrap items-center justify-end gap-x-2.5 gap-y-0.5">
+                  {typeof exitCode === "number" && Number.isFinite(exitCode) && (exitCode !== 0 || status !== "succeeded") && (
+                    <span className="tabular-nums text-muted-foreground">{t("exitCodeValue", { code: exitCode })}</span>
+                  )}
+                  {duration && <span className="hidden whitespace-nowrap tabular-nums text-muted-foreground sm:inline">{duration}</span>}
+                  <TaskStatusPill status={status} t={t} compact />
+                </span>
+              </>
+            )
+            const rowClass = "flex min-h-10 items-center gap-2 px-1.5 py-1.5 text-xs"
             return (
-              <details
-                key={`${target.ServerID ?? index}`}
-                open={visibleTargets.length <= 2 || (!isSuccess && visibleTargets.length <= 8)}
-                className="overflow-hidden rounded-md bg-surface-hover/65"
-              >
-                <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-xs select-none">
-                  {isSuccess ? (
-                    <CheckCircle2 className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  ) : isWarning ? (
-                    <AlertTriangle className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-                  ) : (
-                    <XCircle className="size-3.5 shrink-0 text-destructive" />
-                  )}
-                  <span className="min-w-0 flex-1 truncate font-medium" title={target.ServerName || target.ServerHost || target.ServerID}>
-                    {target.ServerName || target.ServerHost || target.ServerID || `#${index + 1}`}
-                  </span>
-                  {target.ServerHost && target.ServerName && (
-                    <span className="hidden truncate font-mono text-xs text-muted-foreground sm:inline">
-                      {target.ServerHost}
-                    </span>
-                  )}
-                  {target.ExitCode !== undefined && target.ExitCode !== null && (
-                    <Badge variant={target.ExitCode === 0 ? "outline" : "destructive"} className="h-5 px-1.5 font-mono text-xs">
-                      exit {target.ExitCode}
-                    </Badge>
-                  )}
-                  {target.Duration !== undefined && target.Duration > 0 && (
-                    <span className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">
-                      <Clock className="size-3" />
-                      {formatDurationMs(target.Duration)}
-                    </span>
-                  )}
-                </summary>
-                <div className="space-y-2 px-3 pt-1 pb-2.5 [overflow-wrap:anywhere]">
-                  {target.ServerHost && <code className="block text-xs text-muted-foreground">{target.ServerHost}</code>}
-                  {target.ErrorMessage && (
-                    <div className="rounded border-l-2 border-destructive bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive">
-                      {target.ErrorMessage}
+              <li key={id + ":" + index}>
+                {hasContent ? (
+                  <details className="group">
+                    <summary className={rowClass + " cursor-pointer list-none rounded-md hover:bg-surface-hover [&::-webkit-details-marker]:hidden"}>
+                      {summary}
+                      <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                    </summary>
+                    <div className="space-y-2 px-1.5 pt-1 pb-2.5 [overflow-wrap:anywhere]">
+                      {error && <p className="rounded-md border-l-2 border-negative/35 bg-negative/5 px-2.5 py-1.5 text-xs text-negative">{error}</p>}
+                      {output && <TargetOutput content={output} />}
                     </div>
-                  )}
-                  {target.Output ? (
-                    <TargetOutput content={target.Output} />
-                  ) : !target.ErrorMessage ? (
-                    <p className="text-xs text-muted-foreground">{t("emptyOutput", { defaultValue: "无输出内容" })}</p>
-                  ) : null}
-                </div>
-              </details>
+                  </details>
+                ) : <div className={rowClass + " pr-7"}>{summary}</div>}
+              </li>
             )
           })}
-        </div>
+        </ul>
+        {visibleTargets.length === 1 && !safeText(visibleTargets[0].target.ErrorMessage) && !safeText(visibleTargets[0].target.Output) && (
+          <p className="text-xs text-muted-foreground">{t("emptyOutput")}</p>
+        )}
 
         <details>
           <summary className="cursor-pointer text-xs text-muted-foreground">{t("rawResultTitle", { defaultValue: "查看原始 JSON" })}</summary>
@@ -174,7 +175,7 @@ export function ExecutionResult({ raw }: { raw?: string }) {
             {JSON.stringify(parsed, null, 2)}
           </pre>
         </details>
-      </div>
+      </section>
     )
   }
 

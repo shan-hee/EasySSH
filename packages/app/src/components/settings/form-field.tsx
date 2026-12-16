@@ -74,15 +74,15 @@ function Field({ id, label, required, description, error, className, children }:
   children: React.ReactNode
 }) {
   return (
-    <div className={cn("min-w-0 space-y-1.5", className)}>
-      {label && <Label htmlFor={id}>
+    <div className={cn("min-w-0 space-y-2", className)}>
+      {label && <Label htmlFor={id} className="min-h-5 flex-wrap items-baseline gap-x-1 gap-y-0 leading-5">
         {label}
-        {required && <span className="ml-1 text-destructive">*</span>}
+        {required && <span aria-hidden="true" className="text-negative">*</span>}
       </Label>}
       {children}
       {error
-        ? <p role="alert" id={`${id}-hint`} className="break-words text-xs text-negative">{error}</p>
-        : description && <p id={`${id}-hint`} className="break-words text-xs leading-5 text-muted-foreground">{description}</p>}
+        ? <p role="alert" id={`${id}-hint`} className="max-w-[52ch] text-xs leading-5 text-negative [overflow-wrap:anywhere]">{error}</p>
+        : description && <p id={`${id}-hint`} className="max-w-[52ch] text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">{description}</p>}
     </div>
   )
 }
@@ -110,6 +110,7 @@ export function FormInput<TFieldValues extends FieldValues>({
       <Input
         id={name}
         type={type}
+        className={cn(type === "number" && "max-w-40 tabular-nums")}
         placeholder={placeholder}
         min={min}
         max={max}
@@ -140,13 +141,14 @@ export function FormSwitch<TFieldValues extends FieldValues>({
   const value = form.watch(name)
 
   return (
-    <div className={cn("flex min-w-0 items-center justify-between gap-4 py-1.5", className)}>
+    <div className={cn("flex min-w-0 items-start justify-between gap-4 py-1.5", className)}>
       <div className="min-w-0 space-y-1">
         <Label htmlFor={name}>{label}</Label>
-        {description && <p id={`${name}-hint`} className="break-words text-xs leading-5 text-muted-foreground">{description}</p>}
+        {description && <p id={`${name}-hint`} className="max-w-[52ch] text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">{description}</p>}
       </div>
       <Switch
         id={name}
+        className="mt-0.5 shrink-0"
         aria-describedby={description ? `${name}-hint` : undefined}
         checked={!!value}
         disabled={disabled}

@@ -232,7 +232,7 @@ function SessionTab({
       {canClose && (
         <button
           type="button"
-          className="mr-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:size-7"
+          className="mr-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-negative/10 hover:text-negative focus-visible:text-negative focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:size-7"
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => { event.stopPropagation(); onCloseSession(session.id) }}
           aria-label={`${t("ariaCloseTab")} · ${session.serverName}`}

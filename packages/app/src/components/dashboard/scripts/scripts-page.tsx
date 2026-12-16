@@ -56,6 +56,7 @@ export default function ScriptsPage({
   const { confirm, confirmDialog } = useConfirmDialog()
   const [editor, setEditor] = useState<Script | "create" | null>(null)
   const [execution, setExecution] = useState<Script | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [search, setSearch] = useState("")
   const [tags, setTags] = useState<string[]>([])
   const [authors, setAuthors] = useState<string[]>([])
@@ -85,6 +86,7 @@ export default function ScriptsPage({
   const hasFilters = Boolean(search || authors.length || tags.length)
   const columns = useMemo(() => createScriptColumns({
     locale: i18n.language,
+    deletingId,
     onExecute: setExecution,
     onEdit: setEditor,
     onDelete: async script => {
@@ -94,17 +96,20 @@ export default function ScriptsPage({
         variant: "destructive",
         confirmText: t("actionDelete"),
       })) return
+      setDeletingId(script.id)
       try {
         await adapters.scripts.delete(script.id)
         toast.success(t("toastDeleteSuccess"))
         await refresh()
       } catch (error) {
         toast.error(getErrorMessage(error, t("toastDeleteFailed")))
+      } finally {
+        setDeletingId(null)
       }
     },
     t,
   }).filter(column => !(desktopMode && column.id === "author")),
-  [adapters.scripts, confirm, desktopMode, refresh, i18n.language, t])
+  [adapters.scripts, confirm, deletingId, desktopMode, refresh, i18n.language, t])
 
   return (
     <>

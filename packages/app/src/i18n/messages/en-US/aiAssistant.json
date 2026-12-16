@@ -1,4 +1,8 @@
 {
+  "permissionSelectorLabel": "Execution permissions: {verb",
+  "referenceServerOnline": "Online",
+  "referenceServerOffline": "Offline",
+  "referenceServerUnmeasured": "Status unavailable",
   "toastLoadServersFailed": "Failed to load servers.",
   "workspaceQueuedOutput": "Command queued; it has not run yet.",
   "workspaceTitle": "Activity",

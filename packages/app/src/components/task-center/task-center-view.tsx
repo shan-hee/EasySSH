@@ -34,6 +34,7 @@ import {
   ACTIVE_STATUSES,
   ATTENTION_STATUSES,
   formatRunDuration,
+  formatTaskListTitle,
   formatTaskDate,
   formatTaskResourcePreview,
   formatTaskShortTime,
@@ -63,6 +64,8 @@ import { getEffectiveLocale, getEffectiveTimezone } from "@/utils/datetime"
 
 type StatusFilter = "all" | "active" | "attention" | TaskRunStatus
 const DETAIL_STATUS_FILTERS: TaskRunStatus[] = ["queued", "running", "canceling", "failed", "partial_success", "timeout", "unknown", "canceled"]
+const workspaceTabClass = "h-9 rounded-none border-b-2 border-transparent px-1 pb-2 data-[state=active]:border-b-primary data-[state=active]:bg-transparent"
+
 const TRIGGERS: TaskRun["trigger_type"][] = ["manual", "scheduled", "api", "system"]
 const SPLIT_MIN_WIDTH = 360
 const SPLIT_MAX_WIDTH = 680
@@ -193,6 +196,9 @@ export function TaskCenterView({
     }
     return null
   }, [inspectorCollapsed, isWideSplit, runs, selectedRunId])
+
+  const showInspector = isWideSplit && !inspectorCollapsed && (effectiveSelectedRunId !== null || loading)
+  const reopenInspectorRef = useRef<HTMLButtonElement>(null)
 
   const detailQuery = useQuery({
     queryKey: queryKeys.taskCenter.detail(effectiveSelectedRunId ?? "none"),
@@ -457,6 +463,7 @@ export function TaskCenterView({
   }
 
   const renderInspectorPanel = (onClose?: () => void) => {
+    if (!effectiveSelectedRunId && loading) return <PageLoading className="min-h-36 flex-1" />
     if (!effectiveSelectedRunId) {
       return (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
@@ -523,7 +530,8 @@ export function TaskCenterView({
         <div className="flex max-w-full items-center gap-1 overflow-x-auto" role="group" aria-label={t("statusFilter")}>
           {statuses.map(item => (
             <Button key={item.value} size="sm"
-              variant={item.value === statusFilter ? "secondary" : "ghost"}
+              variant="ghost"
+              className="px-2.5 text-muted-foreground aria-pressed:bg-surface-selected aria-pressed:font-semibold aria-pressed:text-foreground"
               aria-pressed={item.value === statusFilter}
               onClick={() => { changePage(); setStatusFilter(item.value) }}>
               {item.label}
@@ -546,7 +554,7 @@ export function TaskCenterView({
             <RefreshCw className={cn(refreshing && "animate-spin")} />
           </Button>
           {isWideSplit && inspectorCollapsed && (
-            <Button variant="outline" size="icon-sm" aria-label={t("inspectorOpen")} title={t("inspectorOpen")}
+            <Button ref={reopenInspectorRef} variant="outline" size="icon-sm" aria-label={t("inspectorOpen")} title={t("inspectorOpen")}
               onClick={() => setInspectorCollapsed(false)}><PanelRightOpen /></Button>
           )}
         </div>
@@ -611,13 +619,13 @@ export function TaskCenterView({
         <section
           className={cn(
             "relative flex min-h-0 min-w-0 flex-col",
-            isWideSplit && !inspectorCollapsed
+            showInspector
               ? "shrink-0 border-r lg:w-[min(var(--task-list-width),52%)]"
               : "flex-1",
           )}
         >
           {/* 任务流主列表 */}
-          <div key={JSON.stringify(listParams)} className="scrollbar-custom min-h-0 flex-1 overflow-y-auto" aria-busy={loading || refreshing}>
+          <div key={JSON.stringify(listParams)} className="scrollbar-custom min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]" aria-busy={loading || refreshing}>
             {loading && runs.length === 0 ? (
               <PageLoading className="min-h-56" />
             ) : runs.length === 0 ? (
@@ -637,10 +645,18 @@ export function TaskCenterView({
                 {runs.map((run) => {
                   const active = isTaskActive(run.status)
                   const isSelected = effectiveSelectedRunId === run.id && (!isWideSplit || !inspectorCollapsed)
-                  const duration = formatRunDuration(run.started_at, run.finished_at)
+                  const duration = !active && formatRunDuration(run.started_at, run.finished_at)
                   const hasBytes = run.bytes_total > 0 || run.bytes_processed > 0
-                  const typeLabel = formatTaskTypeLabel(run.task_type, t)
+                  const title = formatTaskListTitle(run, t)
                   const resource = formatTaskResourcePreview(run, t)
+                  const type = formatTaskTypeLabel(run.task_type, t)
+                  const facts = [
+                    resource !== "—" && resource !== title && resource,
+                    run.trigger_type !== "manual" && triggerTypeLabel(run.trigger_type, t),
+                    type.toLowerCase() !== title.toLowerCase() && !resource.startsWith(type + " · ") && type,
+                    hasBytes ? formatBytesString(run.bytes_total > 0 ? run.bytes_total : run.bytes_processed)
+                      : run.total_count > 1 ? t("targetsProgress", { success: run.success_count, total: run.total_count }) : "",
+                  ].filter((value): value is string => typeof value === "string" && Boolean(value))
                   const pendingAction = pendingActions[run.id]
                   const canCancel = run.cancelable && (run.status === "queued" || run.status === "running")
                   const canRetry = run.retryable && ["failed", "partial_success", "canceled", "timeout"].includes(run.status)
@@ -658,26 +674,25 @@ export function TaskCenterView({
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           <button type="button" title={run.title} aria-current={isSelected ? "true" : undefined}
-                            className="min-w-0 cursor-pointer truncate text-left text-sm font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+                            className={cn(
+                              "min-w-0 cursor-pointer line-clamp-2 text-left text-sm font-medium after:absolute after:inset-0 [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring",
+                              (run.task_type === "command" || run.task_type === "command_execute") && "font-mono text-[13px] leading-5",
+                            )}
                             onClick={() => { clearRequestedRun(); openDetails(run.id) }}>
-                            {run.title || typeLabel}
+                            {title}
                           </button>
                         </div>
 
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-                          {[
-                            resource !== "—" ? resource : "",
-                            run.title && run.title.trim().toLowerCase() !== typeLabel.toLowerCase() ? typeLabel : "",
-                            duration,
-                            hasBytes ? formatBytesString(run.bytes_total > 0 ? run.bytes_total : run.bytes_processed)
-                              : run.total_count > 1 ? t("targetsProgress", { success: run.success_count, total: run.total_count }) : "",
-                          ].filter(Boolean).map((value, index) => (
-                            <span key={index} className="flex max-w-full min-w-0 items-baseline gap-1.5">
-                              {index > 0 && <span aria-hidden="true" className="shrink-0">·</span>}
-                              <span className="truncate tabular-nums" title={value}>{value}</span>
-                            </span>
-                          ))}
-                        </div>
+                        {facts.length > 0 && (
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-5 text-muted-foreground">
+                            {facts.map((value, index) => (
+                              <span key={index} className="flex max-w-full min-w-0 items-baseline gap-1.5">
+                                {index > 0 && <span aria-hidden="true" className="shrink-0">·</span>}
+                                <span className="truncate tabular-nums" title={value}>{value}</span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
 
                         {active ? (
                           <div className="mt-1.5 flex items-center gap-2">
@@ -730,13 +745,12 @@ export function TaskCenterView({
                           ) : null}
                           <TaskStatusPill status={run.status} t={t} compact />
                         </div>
-                        <time
-                          dateTime={run.created_at}
-                          title={formatTimestamp(run.created_at)}
-                          className="text-xs tabular-nums text-muted-foreground"
-                        >
-                          {formatShortTimestamp(run.created_at)}
-                        </time>
+                        <div className="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
+                          <time dateTime={run.created_at} title={formatTimestamp(run.created_at)} className="whitespace-nowrap">
+                            {formatShortTimestamp(run.created_at)}
+                          </time>
+                          {duration && <span className="hidden whitespace-nowrap sm:inline">{duration}</span>}
+                        </div>
                       </div>
                     </div>
                   )
@@ -800,7 +814,7 @@ export function TaskCenterView({
           </div>
 
           {/* 宽屏可拖拽分栏手柄 */}
-          {isWideSplit && !inspectorCollapsed ? (
+          {showInspector ? (
             <div
               role="separator"
               aria-orientation="vertical"
@@ -816,9 +830,12 @@ export function TaskCenterView({
         </section>
 
         {/* 右栏：宽屏常驻实时检查器 */}
-        {isWideSplit && !inspectorCollapsed ? (
+        {showInspector ? (
           <aside className="hidden min-h-0 min-w-0 flex-1 flex-col lg:flex">
-            {renderInspectorPanel(() => setInspectorCollapsed(true))}
+            {renderInspectorPanel(() => {
+              setInspectorCollapsed(true)
+              requestAnimationFrame(() => reopenInspectorRef.current?.focus({ preventScroll: true }))
+            })}
           </aside>
         ) : null}
       </div>
@@ -832,18 +849,16 @@ export function TaskCenterView({
       <DashboardPageContent className="min-h-auto gap-3">
         {schedulesContent ? (
           <Tabs value={currentTab} onValueChange={handleTabChange} className="flex min-h-0 flex-1 flex-col">
-            <div className="flex shrink-0 items-center justify-between gap-3">
-              <TabsList>
-                <TabsTrigger value="runs">{t("runsTab")}</TabsTrigger>
-                <TabsTrigger value="schedules">{t("schedulesTab")}</TabsTrigger>
-              </TabsList>
-            </div>
+            <TabsList className="h-auto shrink-0 gap-5 rounded-none border-b border-divider">
+              <TabsTrigger value="runs" className={workspaceTabClass}>{t("runsTab")}</TabsTrigger>
+              <TabsTrigger value="schedules" className={workspaceTabClass}>{t("schedulesTab")}</TabsTrigger>
+            </TabsList>
 
-            <TabsContent value="runs" className="mt-3 min-h-0 flex-1 flex-col data-[state=active]:flex">
+            <TabsContent value="runs" className="mt-2 min-h-0 flex-1 flex-col data-[state=active]:flex">
               {runsContent}
             </TabsContent>
 
-            <TabsContent value="schedules" forceMount={visitedSchedules || undefined} className="mt-3 min-h-0 flex-1 flex-col overflow-y-auto data-[state=active]:flex data-[state=inactive]:hidden">
+            <TabsContent value="schedules" forceMount={visitedSchedules || undefined} className="mt-2 min-h-0 flex-1 flex-col overflow-y-auto data-[state=active]:flex data-[state=inactive]:hidden">
               {schedulesContent}
             </TabsContent>
           </Tabs>

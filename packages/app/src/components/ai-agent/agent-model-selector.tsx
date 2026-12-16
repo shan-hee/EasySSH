@@ -1,5 +1,4 @@
 import { useMemo } from "react"
-import { Sparkles } from "lucide-react"
 import { ModelSelector } from "@/components/assistant-ui/elements/model-selector.aui"
 
 export function AgentModelSelector({
@@ -13,7 +12,7 @@ export function AgentModelSelector({
   onValueChange: (value: string) => void
   disabled?: boolean
 }) {
-  const options = useMemo(() => models.map((id) => ({ id, name: id, icon: <Sparkles /> })), [models])
+  const options = useMemo(() => models.map((id) => ({ id, name: id })), [models])
   return (
     <ModelSelector
       models={options}
@@ -23,7 +22,7 @@ export function AgentModelSelector({
       searchable
       variant="ghost"
       size="sm"
-      className="min-w-0 max-w-[min(15rem,46cqw)] rounded-md text-muted-foreground"
+      className="min-w-0 max-w-[min(15rem,46cqw)] rounded-md text-foreground"
       contentClassName="terminal-ai-glass-popover"
     />
   )

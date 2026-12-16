@@ -16,8 +16,8 @@ export function SftpFileTableHeader({ sortBy, sortOrder, onSort }: SftpFileTable
   const t = useWorkspaceSftpTranslator()
   const Direction = sortOrder === "asc" ? ArrowUp : ArrowDown
   const column = (key: SftpFileSortKey, label: string, size?: string) => (
-    <TableHead scope="col" className={size} aria-sort={sortBy !== key ? "none" : sortOrder === "asc" ? "ascending" : "descending"}>
-      <button type="button" className={cn("flex h-full w-full items-center gap-1 text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring", key === "size" && "justify-end")}
+    <TableHead scope="col" className={cn(size, key === "name" && "pl-[3.75rem] pointer-coarse:pl-16")} aria-sort={sortBy !== key ? "none" : sortOrder === "asc" ? "ascending" : "descending"}>
+      <button type="button" className={cn("flex h-full w-full items-center gap-1.5 rounded text-xs hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", key === "size" && "justify-end", sortBy === key && "text-foreground")}
         onClick={() => startTransition(() => onSort(key))}>
         {key === "size" && <Direction aria-hidden className={cn("size-3 shrink-0", sortBy !== key && "invisible")} />}
         <span className="truncate">{label}</span>

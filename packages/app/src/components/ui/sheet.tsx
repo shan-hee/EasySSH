@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react"
 import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 
-import { ModalOpenContext, useModalMotion, useModalOpenState } from "./modal-motion"
+import { ModalOpenContext, useModalMotion, useModalOpenState, useModalReturnFocus } from "./modal-motion"
 import { cn } from "@/lib/utils"
 
 function Sheet({
@@ -65,6 +65,8 @@ function SheetContent({
   side = "right",
   showOverlay = true,
   showCloseButton = true,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
@@ -74,6 +76,7 @@ function SheetContent({
   const { t } = useTranslation("common")
   const open = React.useContext(ModalOpenContext)
   const animation = useModalMotion(side)
+  const focus = useModalReturnFocus(onOpenAutoFocus, onCloseAutoFocus)
   return (
     <AnimatePresence>
       {open && (
@@ -95,12 +98,13 @@ function SheetContent({
                 "inset-x-0 bottom-0 h-auto border-t",
               className
             )}
+            {...focus}
             {...props}
           >
             <motion.div {...animation}>
               {children}
               {showCloseButton && (
-                <SheetPrimitive.Close className="ring-offset-background focus:ring-ring text-muted-foreground absolute top-2 right-2 inline-flex size-8 items-center justify-center rounded-md opacity-75 hover:bg-accent transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none">
+                <SheetPrimitive.Close className="ring-offset-background focus:ring-ring text-muted-foreground absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-md opacity-75 hover:bg-accent transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none">
                   <XIcon className="size-4" />
                   <span className="sr-only">{t("close")}</span>
                 </SheetPrimitive.Close>

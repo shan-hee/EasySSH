@@ -1,10 +1,10 @@
 import type { ReactNode } from "react"
 import { Server as ServerIcon } from "lucide-react"
 import type { Server } from "@/lib/server-types"
-import { formatHostPort } from "@/lib/server-utils"
+import { getServerIdentity } from "@/lib/server-utils"
 import { cn } from "@/lib/utils"
 
-export const SERVER_GRID_CLASSNAME = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-2.5"
+export const SERVER_GRID_CLASSNAME = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-2.5 xl:gap-3"
 
 export function getServerItemClassName(viewMode: "grid" | "list", sortable = true) {
   return cn(
@@ -12,7 +12,7 @@ export function getServerItemClassName(viewMode: "grid" | "list", sortable = tru
     sortable && "cursor-grab active:cursor-grabbing",
     viewMode === "grid"
       ? "grid min-h-[72px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-divider p-3 hover:bg-surface-hover focus-within:bg-surface-hover"
-      : "grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 rounded-md px-2 py-2.5 hover:bg-surface-hover focus-within:bg-surface-hover sm:flex sm:items-center sm:gap-4",
+      : "grid min-h-13 grid-cols-[auto_minmax(0,1fr)] items-start gap-2 rounded-md px-2.5 py-2 hover:bg-surface-hover focus-within:bg-surface-hover sm:flex sm:items-center sm:gap-3",
   )
 }
 
@@ -24,22 +24,19 @@ export function ServerConnectionSummary({
   server: Pick<Server, "name" | "host" | "port" | "username"> & Partial<Pick<Server, "status">>
   icon?: ReactNode
 }) {
+  const { label, address, hasDistinctName } = getServerIdentity(server)
   return (
     <>
-      {icon}
-      <span className="block min-w-0 space-y-0.5">
-        <span
-          className="block truncate text-sm font-medium"
-          title={server.name || server.host}
-        >
-          {server.name || server.host}
+      <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center">{icon}</span>
+      <span className="grid min-w-0 content-center gap-0.5">
+        <span className={cn("block truncate text-sm font-medium leading-5", !hasDistinctName && "font-mono text-[13px]")} title={label}>
+          {label}
         </span>
-        <span
-          className="block truncate font-mono text-xs text-muted-foreground"
-          title={`${server.username}@${formatHostPort(server.host, server.port)}`}
-        >
-          {server.username}@{formatHostPort(server.host, server.port)}
-        </span>
+        {hasDistinctName && (
+          <span className="block truncate font-mono text-xs leading-4 text-muted-foreground" title={address}>
+            {address}
+          </span>
+        )}
       </span>
     </>
   )

@@ -16,7 +16,7 @@ export function ComposerBar({
       data-drag-active={dragActive || undefined}
       className={cn(
         paper,
-        "flex w-full min-w-0 flex-col gap-1.5 rounded-xl border-input p-2.5 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20",
+        "flex w-full min-w-0 flex-col gap-1 rounded-xl border-input p-2 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20",
         dragActive && "bg-primary/10",
         className
       )}
@@ -29,7 +29,7 @@ export function ComposerToolbar({ className, ...props }: ComponentProps<"div">) 
   return (
     <div
       data-slot="composer-toolbar"
-      className={cn("flex items-center justify-between", className)}
+      className={cn("flex min-w-0 items-center justify-between gap-x-2", className)}
       {...props}
     />
   )
@@ -37,7 +37,7 @@ export function ComposerToolbar({ className, ...props }: ComponentProps<"div">) 
 
 export function ComposerActions({ className, ...props }: ComponentProps<"div">) {
   return (
-    <div data-slot="composer-actions" className={cn("flex items-center gap-1.5", className)} {...props} />
+    <div data-slot="composer-actions" className={cn("flex min-w-0 items-center gap-0.5", className)} {...props} />
   )
 }
 

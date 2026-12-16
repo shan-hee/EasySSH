@@ -8,7 +8,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
-  AlertTriangle,
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
@@ -18,8 +17,6 @@ import {
   Edit,
   History,
   Trash2,
-  CheckCircle,
-  XCircle,
   Zap,
   MoreHorizontal,
   Terminal,
@@ -29,6 +26,7 @@ import {
 } from "lucide-react"
 import { type ScheduledTask } from "@/lib/api"
 import type { DataTableColumnMeta } from "@/components/ui/column-meta"
+import { InlineStatusBadge } from "@/components/logs/log-dashboard-widgets"
 
 interface ScheduledTaskColumnsOptions {
   busy: boolean
@@ -62,10 +60,10 @@ function SortableHeader<TValue>({
       variant="ghost"
       size="sm"
       onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      className="-mx-1 h-7 gap-1 px-1 text-xs font-medium"
+      className="h-7 max-w-full gap-1 px-0 text-xs font-medium has-[>svg]:px-0"
     >
-      <span>{label}</span>
-      <Icon className="size-3.5 text-muted-foreground" />
+      <span className="truncate">{label}</span>
+      <Icon aria-hidden="true" className="size-3 text-muted-foreground" />
     </Button>
   )
 }
@@ -104,18 +102,17 @@ export function createScheduledTaskColumns(
       id: "task_name",
       accessorKey: "task_name",
       size: 280,
-      minSize: 240,
-      meta: meta({ align: "left" }),
+      minSize: 220,
+      meta: meta({ align: "left", grow: true }),
       header: ({ column }) => <SortableHeader column={column} label={t("tableColTaskName")} />,
       cell: ({ row }) => {
         const task = row.original
+        const description = task.description?.trim()
         return (
-          <div className="flex w-full min-w-0 flex-col py-0.5">
+          <div className="flex w-full min-w-0 flex-col gap-0.5 py-0.5">
             <span title={task.task_name} className="truncate font-medium">{task.task_name}</span>
-            {task.description && (
-              <span className="truncate text-xs text-muted-foreground">
-                {task.description}
-              </span>
+            {description && description.replace(/\s+/g, " ") !== task.task_name.trim().replace(/\s+/g, " ") && (
+              <span className="truncate text-xs text-muted-foreground" title={description}>{description}</span>
             )}
           </div>
         )
@@ -140,7 +137,7 @@ export function createScheduledTaskColumns(
         return (
           <div className="flex w-full min-w-0 items-center gap-2">
             {getTypeIcon(type)}
-            <span className="truncate text-sm">{typeLabels[type] || type}</span>
+            <span className="truncate text-sm">{typeLabels[type] ?? t("typeUnknown")}</span>
           </div>
         )
       },
@@ -188,29 +185,12 @@ export function createScheduledTaskColumns(
       header: ({ column }) => <SortableHeader column={column} label={t("tableColLastRun")} />,
       cell: ({ row }) => {
         const task = row.original
+        const status = task.last_status === "failed" ? "failure" : task.last_status ?? "unknown"
+        const statusKey = status === "success" ? "lastStatusSuccess" : status === "failure" ? "lastStatusFailed" : status === "canceled" ? "lastStatusCanceled" : "lastStatusUnknown"
         return (
-          <div className="flex w-full min-w-0 flex-col py-0.5 text-sm">
-            <span className="truncate tabular-nums">{formatDate(task.last_run_at)}</span>
-            {task.last_status && (
-              <div className="mt-1 flex items-center gap-1">
-                {task.last_status === "success" ? (
-                  <CheckCircle className="h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                ) : task.last_status === "canceled" || task.last_status === "unknown" ? (
-                  <AlertTriangle className="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
-                ) : (
-                  <XCircle className="h-3 w-3 shrink-0 text-destructive" />
-                )}
-                <span className="truncate text-xs text-muted-foreground">
-                  {task.last_status === "success"
-                    ? t("lastStatusSuccess")
-                    : task.last_status === "canceled"
-                      ? t("lastStatusCanceled")
-                      : task.last_status === "unknown"
-                        ? t("lastStatusUnknown")
-                        : t("lastStatusFailed")}
-                </span>
-              </div>
-            )}
+          <div className="flex w-full min-w-0 flex-col gap-0.5 text-sm">
+            <time dateTime={task.last_run_at} className="truncate whitespace-nowrap tabular-nums">{formatDate(task.last_run_at)}</time>
+            {task.last_status && <InlineStatusBadge label={t(statusKey)} status={status} />}
           </div>
         )
       },
@@ -225,7 +205,7 @@ export function createScheduledTaskColumns(
       header: ({ column }) => <SortableHeader column={column} label={t("tableColNextRun")} />,
       cell: ({ row }) => {
         const nextRun = row.original.enabled ? row.original.next_run_at : undefined
-        return <span className="block truncate tabular-nums text-sm">{formatDate(nextRun)}</span>
+        return <time dateTime={nextRun} className="block truncate whitespace-nowrap text-sm tabular-nums">{formatDate(nextRun)}</time>
       },
     },
 
@@ -253,7 +233,7 @@ export function createScheduledTaskColumns(
         const rate = calculateSuccessRateNumber(row.original)
         return (
           <span className="block tabular-nums text-sm text-muted-foreground">
-            {rate < 0 ? "-" : `${rate.toFixed(1)}%`}
+            {rate < 0 ? "—" : `${rate.toFixed(1)}%`}
           </span>
         )
       },
@@ -302,7 +282,7 @@ export function createScheduledTaskColumns(
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => onDelete(task.id)}
-                  className="text-destructive"
+                  variant="destructive"
                 >
                   <Trash2 className="mr-2 h-4 w-4" />
                   {t("actionDelete")}

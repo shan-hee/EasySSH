@@ -25,13 +25,9 @@ import { automationApi, type AccessToken } from "@/lib/api/automation"
 import { getErrorMessage } from "@/lib/error-utils"
 import { queryKeys } from "@/lib/query-keys"
 import { cn } from "@/lib/utils"
+import { LogTimestamp } from "@/components/logs/log-table-parts"
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
-function formatTime(value: string, locale: string) {
-  const date = new Date(value)
-  return Number.isFinite(date.getTime()) ? date.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) : "—"
-}
-
 function isExpiringSoon(token: AccessToken): boolean {
   if (!token.active) return false
   const diff = new Date(token.expires_at).getTime() - Date.now()
@@ -49,7 +45,7 @@ export function TokenTable({
   onEdit: (token: AccessToken) => void
   onShowToken: (token: AccessToken, value?: string) => void
 }) {
-  const { t, i18n } = useTranslation("automation")
+  const { t } = useTranslation("automation")
   const queryClient = useQueryClient()
   const { confirm, confirmDialog } = useConfirmDialog()
   const [query, setQuery] = useState("")
@@ -147,22 +143,24 @@ export function TokenTable({
               <dl className="grid min-w-0 grid-cols-2 gap-2 text-xs leading-5 tabular-nums">
                 <div>
                   <dt className="text-muted-foreground">{t("columns.lastUsed")}</dt>
-                  <dd>{token.last_used_at ? formatTime(token.last_used_at, i18n.language) : t("never")}</dd>
+                  <dd>{token.last_used_at ? <LogTimestamp value={token.last_used_at} inline /> : t("never")}</dd>
                 </div>
                 <div>
                   <dt className="text-muted-foreground">{t("columns.expires")}</dt>
-                  <dd className={soon ? "text-caution" : undefined}>{formatTime(token.expires_at, i18n.language)}</dd>
+                  <dd className={soon ? "text-caution" : undefined}><LogTimestamp value={token.expires_at} inline /></dd>
                 </div>
               </dl>
               <div className="flex flex-wrap items-center gap-1 @4xl/tokens:justify-end">
+                <Button variant="outline" size="sm" onClick={() => onViewPermissions(token)}
+                  aria-label={t("viewPermissions") + " · " + token.name}>
+                  <Shield />{t("viewPermissions")}
+                </Button>
                 {token.active && (
-                  <Button variant="outline" size="sm" disabled={pending === token.id} onClick={() => onShowToken(token)}>
+                  <Button variant="ghost" size="sm" disabled={pending === token.id} onClick={() => onShowToken(token)}
+                    aria-label={t("showToken") + " · " + token.name}>
                     <Eye />{t("showToken")}
                   </Button>
                 )}
-                <Button variant="ghost" size="sm" onClick={() => onViewPermissions(token)}>
-                  <Shield />{t("viewPermissions")}
-                </Button>
                 {editable && <Button variant="ghost" size="icon-sm" disabled={pending === token.id} title={t("editPermissions")}
                   aria-label={t("editPermissions")} onClick={() => onEdit(token)}><Pencil /></Button>}
                 {(token.active || !token.revoked_at) && (

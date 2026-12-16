@@ -13,6 +13,17 @@ export function formatHostPort(host: string, port: number) {
   return `${host.includes(":") && !host.startsWith("[") ? `[${host}]` : host}:${port}`
 }
 
+/** The visible label and address are distinct only when the label adds identity. */
+export function getServerIdentity(server: Pick<Server, "host" | "port" | "username"> & { name?: string }) {
+  const endpoint = formatHostPort(server.host, server.port)
+  const address = server.username ? `${server.username}@${endpoint}` : endpoint
+  const name = server.name?.trim()
+  const distinct = name && name !== address &&
+    name.toLowerCase() !== server.host.toLowerCase() &&
+    name.toLowerCase() !== endpoint.toLowerCase()
+  return { label: distinct && name ? name : address, address, hasDistinctName: Boolean(distinct) }
+}
+
 /**
  * 获取服务器显示名称
  * 如果 name 为空，返回 username@host:port 格式

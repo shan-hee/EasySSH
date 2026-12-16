@@ -66,7 +66,7 @@ export function SessionDockview({ controller, sessions, renderLeaf, renderToolba
             </div>
             {!session.pinned && <button
               type="button"
-              className="mx-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/15 hover:text-destructive"
+              className="mx-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-negative/10 hover:text-negative focus-visible:text-negative focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               aria-label={`${t("ariaCloseSplitPaneSession")} · ${session.serverName}`}
               title={t("ariaCloseSplitPaneSession")}
               onPointerDown={event => event.stopPropagation()}
@@ -101,7 +101,7 @@ function SessionDockviewTab({ session, onDetach, canAcceptCrossSessionFileDrop, 
     className={cn("flex h-full min-w-0 cursor-grab items-center gap-2 px-2 text-xs active:cursor-grabbing", isCrossSessionFileDragOver && "bg-primary/10 ring-1 ring-inset ring-primary/60")}
     >
     <SessionTabLabel session={session} />
-    <button type="button" className="inline-flex size-6 shrink-0 items-center justify-center rounded hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring" aria-label={`${t("detachWorkspaceSession")} · ${session.serverName}`} title={t("detachWorkspaceSession")}
+    <button type="button" className="inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" aria-label={`${t("detachWorkspaceSession")} · ${session.serverName}`} title={t("detachWorkspaceSession")}
       onPointerDown={event => event.stopPropagation()} onMouseDown={event => event.stopPropagation()}
       onClick={event => { event.stopPropagation(); onDetach(session.id) }}><SquareArrowOutUpRight className="size-3" /></button>
   </div>

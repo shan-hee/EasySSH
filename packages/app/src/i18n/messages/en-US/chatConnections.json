@@ -1,4 +1,5 @@
 {
+  "botAddressUnavailable": "The bot address is not available yet.",
   "title": "Agent access",
   "create": "Add access",
   "edit": "Edit access",

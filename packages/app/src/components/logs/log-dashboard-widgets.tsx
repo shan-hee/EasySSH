@@ -57,6 +57,7 @@ export function LogPayload({
   copyFailed: string
 }) {
   const { isCopied, copyToClipboard } = useCopyToClipboard()
+  if (!loading && (!value?.trim() || value === "-" || value === "—")) return null
   return (
     <section className="pt-1">
       <div className="mb-2 flex items-center justify-between gap-2">

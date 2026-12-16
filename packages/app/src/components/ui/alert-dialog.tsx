@@ -2,7 +2,7 @@ import * as React from "react"
 import { AnimatePresence, motion } from "motion/react"
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 
-import { ModalOpenContext, useModalMotion, useModalOpenState } from "./modal-motion"
+import { ModalOpenContext, useModalMotion, useModalOpenState, useModalReturnFocus } from "./modal-motion"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
 import { useDialogSizeAnimation } from "@/hooks/use-dialog-size-animation"
@@ -64,6 +64,8 @@ function AlertDialogContent({
   containerClassName,
   onExitComplete,
   className,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   overlayClassName?: string
@@ -73,6 +75,7 @@ function AlertDialogContent({
   const contentRef = useDialogSizeAnimation(ref)
   const open = React.useContext(ModalOpenContext)
   const animation = useModalMotion()
+  const focus = useModalReturnFocus(onOpenAutoFocus, onCloseAutoFocus)
   return (
     <AnimatePresence onExitComplete={onExitComplete}>
       {open && (
@@ -88,6 +91,7 @@ function AlertDialogContent({
                 "dialog-scrollbar-root bg-background pointer-events-auto data-[state=closed]:pointer-events-none relative grid w-full max-w-full gap-4 rounded-xl border p-5 shadow-lg sm:max-w-lg",
                 className
               )}
+              {...focus}
               {...props}
             >
               <motion.div {...animation}>{children}</motion.div>

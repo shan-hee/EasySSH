@@ -1,4 +1,8 @@
 {
+  "fullTaskName": "Show full task name",
+  "eventLevelOther": "Event",
+  "targetNumber": "Target {number",
+  "exitCodeValue": "Exit code {code",
   "title": "Task Management",
   "runsTab": "Runs",
   "schedulesTab": "Schedules",

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { FolderOpen, ListChecks, ScrollText, Terminal } from "lucide-react"
+import { FolderOpen, Terminal } from "lucide-react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Link, useNavigate } from "react-router-dom"
@@ -17,7 +17,6 @@ import { DashboardDirectory, DIRECTORY_PAGE_SIZE, useDirectoryFilter } from "./c
 
 export default function DashboardPage() {
   const { t } = useTranslation("dashboard")
-  const { t: nav } = useTranslation("nav")
   const { ready } = useAuthReady()
   const { runtime } = useRuntime()
   const navigate = useNavigate()
@@ -46,15 +45,17 @@ export default function DashboardPage() {
     queryKey: queryKeys.dashboard.inventory(search, page),
     queryFn: () => serversApi.list({ search: search || undefined, page, limit: DIRECTORY_PAGE_SIZE }),
     enabled: ready && !usingRegion && search === query.trim(),
+    // Keep the pager mounted on a page turn, but never reuse another search's total.
+    placeholderData: (previous, source) => source?.queryKey[2] === search ? previous : undefined,
     staleTime: 30_000,
     refetchOnMount: "always",
   })
-  const total = inventory.data?.total
+  const total = search === query.trim() ? inventory.data?.total : undefined
   useEffect(() => {
-    if (total == null || usingRegion) return
+    if (total == null || usingRegion || inventory.isPlaceholderData) return
     const last = Math.max(1, Math.ceil(total / DIRECTORY_PAGE_SIZE))
     if (page > last) setPage(last)
-  }, [page, setPage, total, usingRegion])
+  }, [inventory.isPlaceholderData, page, setPage, total, usingRegion])
 
   const tabs = terminalAllowed ? sessions.filter(session => session.type === "terminal" && session.serverId)
     .sort((a, b) => (activity.get(b.id) ?? b.lastActivity) - (activity.get(a.id) ?? a.lastActivity))
@@ -75,7 +76,7 @@ export default function DashboardPage() {
           lastConnected: server.last_connected, group: server.group, region: server.country || server.region,
         }))}
         total={total ?? 0}
-        loading={usingRegion ? summary.isPending : inventory.isPending || search !== query.trim()}
+        loading={usingRegion ? summary.isPending : inventory.isPending || inventory.isPlaceholderData || search !== query.trim()}
         refreshing={!ready || summary.isFetching || (!usingRegion && (inventory.isFetching || search !== query.trim()))}
         failed={summary.isError || (!usingRegion && inventory.isError)}
         onRefresh={() => {
@@ -88,10 +89,8 @@ export default function DashboardPage() {
         }}
         onConnect={terminalAllowed ? id => navigate(`/dashboard/terminal?serverId=${encodeURIComponent(id)}`) : undefined}
         actions={<>
-          {terminalAllowed && <Button asChild><Link to="/dashboard/terminal"><Terminal />{t("orbitNewSession")}</Link></Button>}
+          {terminalAllowed && <Button asChild><Link to="/dashboard/terminal"><Terminal />{t("openTerminal")}</Link></Button>}
           {canOpen("/dashboard/sftp") && <Button asChild variant="ghost"><Link to="/dashboard/terminal?sftpPicker=1"><FolderOpen />{t("orbitOpenFiles")}</Link></Button>}
-          {canOpen("/dashboard/scripts") && <Button asChild variant="ghost"><Link to="/dashboard/scripts"><ScrollText />{nav("scripts")}</Link></Button>}
-          {canOpen("/dashboard/tasks") && <Button asChild variant="ghost"><Link to="/dashboard/tasks"><ListChecks />{nav("tasks")}</Link></Button>}
         </>}
       />
     </>

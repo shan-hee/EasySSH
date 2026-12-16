@@ -48,7 +48,7 @@ const CommandInput = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
 >(({ className, ...props }, ref) => (
   <div className="flex items-center border-b pl-3 pr-10" cmdk-input-wrapper="">
-    <MagnifyingGlassIcon className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+    <MagnifyingGlassIcon aria-hidden="true" className="mr-2 size-4 shrink-0 text-muted-foreground" />
     <CommandPrimitive.Input
       ref={ref}
       className={cn(
@@ -79,7 +79,7 @@ const CommandList = React.forwardRef<
   return (
     <CommandPrimitive.List
       ref={setListRef}
-      className={cn("max-h-[300px] overflow-y-auto overflow-x-hidden overscroll-contain scroll-auto [overflow-anchor:none] bg-popover scrollbar-custom", className)}
+      className={cn("max-h-[300px] overflow-y-auto overflow-x-hidden overscroll-contain scroll-auto [overflow-anchor:none] bg-popover scrollbar-custom [scrollbar-gutter:stable]", className)}
       {...props}
     />
   )
@@ -93,7 +93,7 @@ const CommandEmpty = React.forwardRef<
 >((props, ref) => (
   <CommandPrimitive.Empty
     ref={ref}
-    className="py-6 text-center text-sm"
+    className="px-4 py-6 text-center text-sm text-muted-foreground text-pretty"
     {...props}
   />
 ))

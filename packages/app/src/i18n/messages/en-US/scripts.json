@@ -53,6 +53,7 @@
   "executeSearchPlaceholder": "Search servers...",
   "executeSelectAll": "Select matches",
   "executeUnselectAll": "Deselect matches",
+  "executeNoMatch": "No servers match your search",
   "executeNoServers": "No servers found",
   "executeLoadingServers": "Loading servers...",
   "executeMode": "Execution mode",

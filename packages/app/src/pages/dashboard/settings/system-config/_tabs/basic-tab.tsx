@@ -54,40 +54,44 @@ export function BasicTab() {
   const logoUrl = form.watch("system_logo")
   const faviconUrl = form.watch("system_favicon")
   const selectedFormat = form.watch("date_format")
-  const currentDate = new Date()
-
-  // 简单的日期格式化示例
-  const formatPreview = (format: string) => {
-    const year = currentDate.getFullYear()
-    const month = String(currentDate.getMonth() + 1).padStart(2, "0")
-    const day = String(currentDate.getDate()).padStart(2, "0")
-    const hours = String(currentDate.getHours()).padStart(2, "0")
-    const minutes = String(currentDate.getMinutes()).padStart(2, "0")
-    const seconds = String(currentDate.getSeconds()).padStart(2, "0")
-
-    return format
-      .replace("YYYY", String(year))
-      .replace("MM", month)
-      .replace("DD", day)
-      .replace("HH", hours)
-      .replace("mm", minutes)
-      .replace("ss", seconds)
-  }
+  const timezone = form.watch("default_timezone")
+  const example = selectedFormat ? formatPreview(selectedFormat, timezone) : ""
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 @2xl/settings:grid-cols-2">
-        <FormInput form={form} name="system_name" label={t("fieldSystemName")} description={t("fieldSystemNameDesc")} required placeholder="EasySSH" className="@2xl/settings:col-span-2" />
-        <ImageUrlField form={form} name="system_logo" label={t("fieldSystemLogo")} placeholder="https://example.com/logo.svg" url={logoUrl} previewClassName="h-10" />
-        <ImageUrlField form={form} name="system_favicon" label={t("fieldFavicon")} placeholder="https://example.com/favicon.ico" url={faviconUrl} previewClassName="h-6" />
-      </div>
-      <div className="grid gap-4 pt-3 @2xl/settings:grid-cols-3">
-        <FormSelect form={form} name="default_language" label={t("fieldDefaultLanguage")} description={t("fieldDefaultLanguageDesc")} required options={languageOptions} />
-        <FormSelect form={form} name="default_timezone" label={t("fieldDefaultTimezone")} description={t("fieldDefaultTimezoneDesc")} required options={timezoneOptions} />
-        <FormSelect form={form} name="date_format" label={t("fieldDateFormat")} description={selectedFormat ? t("dateFormatPreview", { value: formatPreview(selectedFormat) }) : undefined} required options={dateFormatOptions} />
-      </div>
+    <div className="space-y-7">
+      <section className="space-y-3.5">
+        <h3 className="text-sm font-semibold">{t("brandingGroup")}</h3>
+        <div className="grid gap-x-5 gap-y-4 @2xl/settings:grid-cols-2">
+          <FormInput form={form} name="system_name" label={t("fieldSystemName")} description={t("fieldSystemNameDesc")} required placeholder="EasySSH" className="@2xl/settings:col-span-2" />
+          <ImageUrlField form={form} name="system_logo" label={t("fieldSystemLogo")} placeholder="https://example.com/logo.svg" url={logoUrl} previewClassName="h-10" />
+          <ImageUrlField form={form} name="system_favicon" label={t("fieldFavicon")} placeholder="https://example.com/favicon.ico" url={faviconUrl} previewClassName="h-6" />
+        </div>
+      </section>
+      <section className="space-y-3.5">
+        <h3 className="text-sm font-semibold">{t("regionalGroup")}</h3>
+        <div className="grid gap-x-5 gap-y-4 @2xl/settings:grid-cols-3">
+          <FormSelect form={form} name="default_language" label={t("fieldDefaultLanguage")} description={t("fieldDefaultLanguageDesc")} required options={languageOptions} />
+          <FormSelect form={form} name="default_timezone" label={t("fieldDefaultTimezone")} description={t("fieldDefaultTimezoneDesc")} required options={timezoneOptions} />
+          <FormSelect form={form} name="date_format" label={t("fieldDateFormat")} description={example ? t("dateFormatPreview", { value: example }) : undefined} required options={dateFormatOptions} />
+        </div>
+      </section>
     </div>
   )
+}
+
+function formatPreview(format: string, timezone?: string) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone || "UTC",
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+    }).formatToParts(new Date())
+    const tokens = { YYYY: "year", MM: "month", DD: "day", HH: "hour", mm: "minute", ss: "second" } as const
+    return format.replace(/YYYY|MM|DD|HH|mm|ss/g, token =>
+      parts.find(part => part.type === tokens[token as keyof typeof tokens])?.value ?? token)
+  } catch {
+    return ""
+  }
 }
 
 // Previews any user-provided image URL next to its field; broken images hide themselves.
@@ -102,7 +106,7 @@ function ImageUrlField<T extends FieldValues>({ form, name, label, placeholder, 
   return (
     <div className="flex items-end gap-3">
       <FormInput form={form} name={name} label={label} type="url" placeholder={placeholder} className="min-w-0 flex-1" />
-      {url && <img key={url} src={url} alt="" className={`mb-1.5 w-auto shrink-0 object-contain ${previewClassName}`} onError={(event) => { event.currentTarget.style.display = "none" }} />}
+      {url && <img key={url} src={url} alt="" className={`mb-1.5 w-auto max-w-20 shrink-0 object-contain ${previewClassName}`} onError={(event) => { event.currentTarget.style.display = "none" }} />}
     </div>
   )
 }

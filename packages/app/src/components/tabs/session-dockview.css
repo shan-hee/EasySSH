@@ -32,8 +32,15 @@
 .easyssh-dockview .dv-tab {
   --dv-transition-duration: var(--motion-duration-fast);
 }
+.easyssh-dockview .dv-tab:not([aria-selected="true"]):hover {
+  background: var(--surface-hover);
+}
 .easyssh-dockview .dv-tab[aria-selected="true"] {
   background: var(--surface-selected);
+}
+.easyssh-dockview .dv-tab:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 .easyssh-dockview .dv-tab.dv-tab--dragging {
   transition: none;

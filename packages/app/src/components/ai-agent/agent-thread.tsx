@@ -59,9 +59,9 @@ function AgentTool(part: ToolCallMessagePartProps) {
       disabled={running}
     >
       {waiting && (target || metadata.dangerous === true) && (
-        <div role="status" className="space-y-1 border-l-2 border-caution/60 pl-3 text-sm font-medium text-caution [overflow-wrap:anywhere]">
-          {target && <p>{tText("approvalTarget")}: {target}</p>}
-          {metadata.dangerous === true && <p>{tText("approvalImpactDangerous")}</p>}
+        <div role="status" className="space-y-1 border-l-2 border-caution/60 py-1 pl-3 text-xs leading-5 [overflow-wrap:anywhere]">
+          {target && <p className="text-muted-foreground">{tText("approvalTarget")}: <span className="font-medium text-foreground">{target}</span></p>}
+          {metadata.dangerous === true && <p className="font-medium text-caution">{tText("approvalImpactDangerous")}</p>}
         </div>
       )}
       {task && <AgentWorkspaceFileLink task={task} />}

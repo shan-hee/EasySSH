@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from "motion/react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 
-import { ModalOpenContext, useModalMotion, useModalOpenState } from "./modal-motion"
+import { ModalOpenContext, useModalMotion, useModalOpenState, useModalReturnFocus } from "./modal-motion"
 import { cn } from "@/lib/utils"
 import { useDialogSizeAnimation } from "@/hooks/use-dialog-size-animation"
 
@@ -74,6 +74,7 @@ function DialogContent({
   onInteractOutside,
   onPointerDownOutside,
   onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   onExitComplete?: () => void
@@ -86,6 +87,7 @@ function DialogContent({
   const { t } = useTranslation("common")
   const open = React.useContext(ModalOpenContext)
   const animation = useModalMotion()
+  const focus = useModalReturnFocus(onOpenAutoFocus, onCloseAutoFocus)
   return (
     <AnimatePresence onExitComplete={onExitComplete}>
       {open && (
@@ -101,7 +103,7 @@ function DialogContent({
                 "dialog-scrollbar-root bg-background pointer-events-auto data-[state=closed]:pointer-events-none relative grid w-full max-w-full gap-4 rounded-xl border p-5 shadow-lg sm:max-w-lg",
                 className
               )}
-              onOpenAutoFocus={onOpenAutoFocus}
+              {...focus}
               onEscapeKeyDown={(event) => {
                 onEscapeKeyDown?.(event)
                 if (!dismissOnEscape) event.preventDefault()
@@ -121,7 +123,7 @@ function DialogContent({
                 {showCloseButton && (
                   <DialogPrimitive.Close
                     data-slot="dialog-close"
-                    className="ring-offset-background focus:ring-ring text-muted-foreground absolute top-2 right-2 inline-flex size-8 items-center justify-center rounded-md opacity-75 hover:bg-accent transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+                    className="ring-offset-background focus:ring-ring text-muted-foreground absolute top-3.5 right-3 inline-flex size-8 items-center justify-center rounded-md opacity-75 hover:bg-accent transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
                   >
                     <XIcon />
                     <span className="sr-only">{t("close")}</span>

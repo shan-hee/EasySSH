@@ -23,19 +23,23 @@ export function SessionTabLabel({ session }: { session: TerminalSession }) {
   const failed = connectionPhase === "failed"
   const connected = status === "connected"
   const state = !protocol ? "" : failed ? t("connectionLoaderFailed") : waiting || (connected ? t("sessionConnected") : t("sessionDisconnected"))
-  const detail = [protocol, state, pinned && t("tabPinned"), target, type === "sftp" && (session.currentPath ?? "/")].filter(Boolean).join(" · ")
+  const name = serverName.trim() || target || protocol
+  const identity = target && [target.toLowerCase(), host?.toLowerCase()].includes(name.toLowerCase()) ? target : name
+  const detail = [protocol !== identity && protocol, state, pinned && t("tabPinned"), target !== identity && target, type === "sftp" && (session.currentPath ?? "/")].filter(Boolean).join(" · ")
 
   return (
-    <span className="inline-flex min-w-0 items-center gap-1.5" title={[serverName, detail].filter(Boolean).join(" · ")}>
+    <span className="inline-flex min-w-0 items-center gap-1.5 leading-4" title={[identity, detail].filter(Boolean).join(" · ")}>
       {split && <PanelsTopLeft aria-hidden className="size-3.5 shrink-0" />}
       {protocol && <>
-        {failed ? <X aria-hidden className="size-3 shrink-0 text-negative" /> :
-          waiting ? <Clock3 aria-hidden className="size-3 shrink-0 text-caution" /> :
-          connected ? <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-positive" /> :
-          <span aria-hidden className="size-1.5 shrink-0 rounded-full border border-muted-foreground" />}
+        <span aria-hidden="true" className="grid size-3 shrink-0 place-items-center">
+          {failed ? <X className="size-3 text-negative" /> :
+            waiting ? <Clock3 className="size-3 text-caution" /> :
+            connected ? <span className="size-1.5 rounded-full bg-positive" /> :
+            <span className="size-1.5 rounded-full border border-muted-foreground" />}
+        </span>
         <Icon aria-hidden className="size-3.5 shrink-0" />
       </>}
-      <span className="max-w-36 truncate">{serverName}</span>
+      <span className="min-w-0 max-w-36 truncate">{identity}</span>
       {pinned && <Pin aria-hidden className="size-3 shrink-0" />}
       {detail && <span className="sr-only"> · {detail}</span>}
     </span>

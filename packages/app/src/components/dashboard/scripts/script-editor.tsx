@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { LoaderCircle, X } from "lucide-react"
+import { LoaderCircle, Save, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -74,16 +74,16 @@ export function ScriptEditor({ script, tags, client, onSaved, onClose }: ScriptE
   return (
     <Dialog open onOpenChange={open => { if (!open) void close() }}>
       <DialogContent dismissOnEscape={!saving} showCloseButton={!saving} className="flex min-w-0 flex-col sm:max-w-3xl">
-        <DialogHeader className="pr-8">
+        <DialogHeader>
           <DialogTitle>{t(script ? "editDialogTitle" : "createDialogTitle")}</DialogTitle>
           <DialogDescription className="sr-only">{t("fieldContentHint")}</DialogDescription>
         </DialogHeader>
-        <fieldset disabled={saving} className="scrollbar-custom min-h-0 min-w-0 space-y-4 overflow-auto p-1">
+        <fieldset disabled={saving} aria-busy={saving} className="scrollbar-custom min-h-0 min-w-0 space-y-4 overflow-auto p-1 [scrollbar-gutter:stable]">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="script-name">{t("fieldNameLabel")} *</Label>
+              <Label htmlFor="script-name">{t("fieldNameLabel")}<span aria-hidden="true" className="text-negative">*</span></Label>
               <Input id="script-name" value={name} required aria-invalid={!!error && !name.trim()}
-                placeholder={t("fieldNamePlaceholder")} onChange={event => setName(event.target.value)} />
+                aria-describedby={error && !name.trim() ? "script-form-error" : undefined} placeholder={t("fieldNamePlaceholder")} onChange={event => setName(event.target.value)} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="script-description">{t("fieldDescriptionLabel")}</Label>
@@ -93,16 +93,16 @@ export function ScriptEditor({ script, tags, client, onSaved, onClose }: ScriptE
           </div>
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="script-content">{t("fieldContentLabel")} *</Label>
+              <Label htmlFor="script-content">{t("fieldContentLabel")}<span aria-hidden="true" className="text-negative">*</span></Label>
               <span className="text-xs tabular-nums text-muted-foreground">
                 <code>{language}</code> · {t("lines", { count: content ? content.split("\n").length : 0 })}
               </span>
             </div>
             <Textarea id="script-content" value={content} required wrap="off" spellCheck={false}
-              autoCapitalize="off" autoCorrect="off" dir="ltr" aria-invalid={!!error && !content.trim()}
+              autoCapitalize="off" autoCorrect="off" dir="ltr" aria-invalid={!!error && !content.trim()} aria-describedby={error && !content.trim() ? "script-content-hint script-form-error" : "script-content-hint"}
               className="scrollbar-custom h-[36dvh] min-h-44 resize-y field-sizing-fixed bg-muted/40 font-mono text-sm leading-6"
               onChange={event => setContent(event.target.value)} />
-            <p className="text-xs text-muted-foreground">{t("fieldContentHint")}</p>
+            <p id="script-content-hint" className="text-xs leading-5 text-muted-foreground">{t("fieldContentHint")}</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="script-tags">{t("fieldTagsLabel")}</Label>
@@ -124,11 +124,11 @@ export function ScriptEditor({ script, tags, client, onSaved, onClose }: ScriptE
             </div>
           </div>
         </fieldset>
-        {error && <p role="alert" className="break-words text-sm text-destructive">{error}</p>}
+        {error && <p id="script-form-error" role="alert" className="text-sm leading-5 text-negative [overflow-wrap:anywhere]">{error}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={close} disabled={saving}>{t("dialogCancel")}</Button>
-          <Button onClick={save} disabled={saving || !dirty}>
-            {saving && <LoaderCircle className="animate-spin" />}
+          <Button onClick={save} disabled={saving || !dirty} aria-busy={saving}>
+            {saving ? <LoaderCircle className="motion-safe:animate-spin" /> : <Save />}
             {t(script ? "editDialogSave" : "dialogCreateSubmit")}
           </Button>
         </DialogFooter>

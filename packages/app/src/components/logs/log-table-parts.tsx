@@ -5,6 +5,9 @@ import { ArrowDown, ArrowUp, ArrowUpDown, RotateCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { formatBytesString } from "@/lib/format-utils"
+import { useOptionalClientAuth } from "@/components/client-auth-provider"
+import { useOptionalSystemConfig } from "@/contexts/system-config-context"
+import { cn } from "@/lib/utils"
 import { InlineStatusBadge } from "./log-dashboard-widgets"
 
 export interface LogSortState {
@@ -23,24 +26,45 @@ export function nextLogSort(current: LogSortState, field: string): LogSortState 
     : { sort_by: field, sort_order: "desc" }
 }
 
-export function formatLogTime(value?: string, locale?: string) {
+export function formatLogTime(value?: string, locale?: string, timeZone?: string) {
   if (!value) return "—"
   const date = new Date(value)
   if (!Number.isFinite(date.getTime())) return "—"
-  return date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
+  try {
+    return date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone })
+  } catch {
+    return date.toISOString().slice(11, 19) + " UTC"
+  }
+}
+
+export function useLogClock() {
+  const { i18n } = useTranslation("common")
+  const auth = useOptionalClientAuth()
+  const system = useOptionalSystemConfig()
+  return {
+    locale: i18n.language,
+    // Keep the host clock when no account or system zone is configured.
+    timeZone: auth?.user?.timezone || system?.config?.default_timezone || undefined,
+  }
 }
 
 export function LogTimestamp({ value, inline }: { value?: string; inline?: boolean }) {
-  const { i18n } = useTranslation("common")
+  const { locale, timeZone } = useLogClock()
   const date = value ? new Date(value) : undefined
   if (!date || !Number.isFinite(date.getTime())) return <>—</>
-  const day = date.toLocaleDateString(i18n.language, { year: "numeric", month: "2-digit", day: "2-digit" })
-  return (
-    <time dateTime={value} title={date.toLocaleString(i18n.language)} className="whitespace-nowrap text-xs tabular-nums">
-      <span className={inline ? "mr-1" : "block text-muted-foreground"}>{day}</span>
-      {formatLogTime(value, i18n.language)}
-    </time>
-  )
+  // A malformed custom time zone must not prevent inspection of an audit record.
+  try {
+    const day = date.toLocaleDateString(locale, { year: "numeric", month: "2-digit", day: "2-digit", timeZone })
+    const full = date.toLocaleString(locale, { timeZone, timeZoneName: "short" })
+    return (
+      <time dateTime={value} title={full} className="whitespace-nowrap text-xs tabular-nums">
+        <span className={inline ? "mr-1" : "block text-muted-foreground"}>{day}</span>
+        {formatLogTime(value, locale, timeZone)}
+      </time>
+    )
+  } catch {
+    return <time dateTime={value} className="break-words text-xs tabular-nums">{date.toISOString()}</time>
+  }
 }
 
 export function formatLogDuration(milliseconds?: number) {
@@ -73,11 +97,13 @@ export function LogSortHeader({
   field,
   sort,
   onSort,
+  align = "left",
 }: {
   label: string
   field: string
   sort: LogSortState
   onSort: (field: string) => void
+  align?: "left" | "right"
 }) {
   const active = sort.sort_by === field
   const Icon = active ? (sort.sort_order === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown
@@ -87,11 +113,12 @@ export function LogSortHeader({
       type="button"
       variant="ghost"
       size="sm"
-      className="-mx-1 h-7 max-w-full gap-1 px-1 text-xs font-medium"
+      className={cn("h-7 max-w-full gap-1 px-0 text-xs font-medium has-[>svg]:px-0", active && "text-foreground")}
       onClick={() => onSort(field)}
     >
+      {align === "right" && <Icon aria-hidden="true" className="size-3 text-muted-foreground" />}
       <span className="truncate">{label}</span>
-      <Icon className="size-3.5 text-muted-foreground" />
+      {align === "left" && <Icon aria-hidden="true" className="size-3 text-muted-foreground" />}
     </Button>
   )
 }
@@ -143,7 +170,7 @@ export function LogProgressCell({
   failed?: boolean
 }) {
   const hasBytes = bytesTotal > 0 || bytesProcessed > 0
-  if (!hasBytes && progress <= 0) return "-"
+  if (!hasBytes && progress <= 0) return "—"
   const label = !hasBytes
     ? `${progress}%`
     : bytesTotal > 0
@@ -175,7 +202,7 @@ export function LogFilesCell({
   failed?: number
   failedLabel?: string
 }) {
-  if (total <= 0 && success <= 0 && failed <= 0) return "-"
+  if (total <= 0 && success <= 0 && failed <= 0) return "—"
   return (
     <span className="whitespace-nowrap font-mono text-xs tabular-nums">
       {success}/{total}

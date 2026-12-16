@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { CircleStop, ExternalLink, ListChecks, Loader2 } from "lucide-react"
+import { ArrowRight, CircleStop, ListChecks, Loader2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -9,7 +9,6 @@ import { queryKeys } from "@/lib/query-keys"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Progress } from "@/components/ui/progress"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type {
   SubscribeRealtimeEvents,
@@ -19,10 +18,10 @@ import type {
 } from "@/components/task-center/task-center-contracts"
 import { patchTaskRunList, taskRealtimePatchFromEvent } from "@/components/task-center/task-center-realtime"
 import { formatTaskTypeLabel } from "@/components/task-center/task-labels"
+import { ACTIVE_STATUSES, formatTaskListTitle, TaskStatusPill, TaskTypeAvatar } from "@/components/task-center/task-visuals"
 import { getErrorMessage } from "@/lib/error-utils"
 import { cn } from "@/lib/utils"
 
-const ACTIVE_STATUSES = ["queued", "running", "canceling"] as const
 const ACTIVE_TASKS_QUERY_KEY = queryKeys.taskCenter.active
 
 export interface ActiveTasksPopoverProps {
@@ -148,7 +147,7 @@ export function ActiveTasksPopover({
               disabled={!enabled}
               aria-label={tooltipText}
             >
-              {activeCount > 0 ? <Loader2 className="animate-spin" /> : <ListChecks />}
+              <ListChecks aria-hidden="true" />
               {activeCount > 0 ? (
                 <span className="absolute right-0.5 top-0.5 flex min-h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground tabular-nums">
                   {activeCount > 99 ? "99+" : activeCount}
@@ -180,11 +179,11 @@ export function ActiveTasksPopover({
             }}
           >
             {t("activeTasksManage", { defaultValue: "任务管理" })}
-            <ExternalLink className="ml-1 size-3" />
+            <ArrowRight className="size-3" />
           </Button>
         </div>
 
-        <ScrollArea className="max-h-[min(360px,55vh)]">
+        <div className="scrollbar-custom max-h-[min(22.5rem,55dvh)] overflow-y-auto overscroll-contain [scrollbar-gutter:stable]" aria-busy={activeQuery.isPending}>
           {activeQuery.isError && (
             <div className="flex items-center justify-between gap-2 px-3 py-3 text-sm" role="alert">
               {tCommon("loadingFailed")}
@@ -196,9 +195,12 @@ export function ActiveTasksPopover({
               {runs.map((run) => {
                 const isCanceling = Boolean(cancelingIds[run.id]) || run.status === "canceling"
                 const canCancel = run.cancelable && (run.status === "queued" || run.status === "running")
+                const title = formatTaskListTitle(run, tTask)
+                const type = formatTaskTypeLabel(run.task_type, tTask)
+                const facts = [run.server_name !== title && run.server_name, type !== title && type].filter(Boolean).join(" · ")
                 return (
-                  <div key={run.id} className="flex items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-muted/40">
-                    <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" />
+                  <div key={run.id} className="flex items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-surface-hover focus-within:bg-surface-hover">
+                    <TaskTypeAvatar taskType={run.task_type} active size="sm" />
                     <button
                       type="button"
                       className="min-w-0 flex-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring"
@@ -208,16 +210,14 @@ export function ActiveTasksPopover({
                       }}
                     >
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-sm font-medium">{run.title}</span>
-                        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{run.progress}%</span>
+                        <span className="min-w-0 truncate text-sm font-medium" title={run.title}>{title}</span>
+                        <TaskStatusPill status={run.status} t={tTask} compact />
                       </div>
-                      <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                        {formatTaskTypeLabel(run.task_type, tTask)}
-                        {run.server_name ? ` · ${run.server_name}` : ""}
-                        {run.status === "queued" ? ` · ${tTask("statusQueued")}` : ""}
-                        {run.status === "canceling" ? ` · ${tTask("statusCanceling")}` : ""}
-                      </div>
-                      <Progress value={run.progress} className="mt-1.5 h-1" />
+                      {facts && <p className="mt-0.5 truncate text-xs text-muted-foreground" title={facts}>{facts}</p>}
+                      {run.status !== "queued" && <div className="mt-1 flex items-center gap-2">
+                        <Progress value={run.progress} aria-label={tTask("detailProgress")} className="h-1 flex-1" />
+                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{run.progress}%</span>
+                      </div>}
                     </button>
                     {canCancel && (
                       <Button
@@ -227,7 +227,7 @@ export function ActiveTasksPopover({
                         className="size-7 shrink-0 text-muted-foreground hover:text-destructive"
                         disabled={isCanceling}
                         title={tTask("cancelTask")}
-                        aria-label={tTask("cancelTask")}
+                        aria-label={tTask("cancelTask") + " · " + title}
                         onClick={() => void handleCancel(run)}
                       >
                         {isCanceling ? <Loader2 className="size-3.5 animate-spin" /> : <CircleStop className="size-3.5" />}
@@ -244,7 +244,7 @@ export function ActiveTasksPopover({
               {t("activeTasksEmpty", { defaultValue: "当前没有正在运行的后台任务" })}
             </div>
           )}
-        </ScrollArea>
+        </div>
 
       </PopoverContent>
       {confirmDialog}

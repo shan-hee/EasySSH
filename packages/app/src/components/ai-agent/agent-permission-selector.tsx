@@ -12,11 +12,12 @@ const modes = [
 ] as const
 
 /** 全部权限不再逐项确认，选项和触发器都提示外部内容中的指令可能被执行。 */
-export function AgentPermissionSelector({ value, onValueChange, disabled, className }: {
+export function AgentPermissionSelector({ value, onValueChange, disabled, className, ariaDescribedBy }: {
   value: PermissionMode
   onValueChange: (value: PermissionMode) => void
   disabled?: boolean
   className?: string
+  ariaDescribedBy?: string
 }) {
   const { t } = useTranslation("aiAssistant")
   const current = modes.find((mode) => mode.value === value) ?? modes[1]
@@ -29,7 +30,8 @@ export function AgentPermissionSelector({ value, onValueChange, disabled, classN
     }} disabled={disabled}>
       <SelectTrigger
         size="sm"
-        aria-label={t(current.label)}
+        aria-label={t("permissionSelectorLabel", { verb: t(current.label) })}
+        aria-describedby={ariaDescribedBy}
         className={cn(modelSelectorTriggerVariants({ variant: "ghost", size: "sm" }), "rounded-md", privileged ? "text-caution" : "text-muted-foreground", className)}
         title={privileged ? `${t(current.description)}\n${t("permissionModePrivilegedRisk")}` : t(current.description)}
       >

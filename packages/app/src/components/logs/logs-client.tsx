@@ -51,6 +51,7 @@ import {
   downloadLogsJson,
   formatLogDuration,
   formatLogTime,
+  useLogClock,
   nextLogSort,
   type LogSortState,
 } from "./log-table-parts"
@@ -133,7 +134,7 @@ function actionLabel(t: (key: string) => string, action: string) {
     create: t("actionCreate"),
     update: t("actionUpdate"),
   }
-  return labels[action] || action
+  return typeof labels[action] === "string" ? labels[action] : action
 }
 
 function statusLabel(t: (key: string) => string, status: AuditLogStatus) {
@@ -144,8 +145,7 @@ function statusLabel(t: (key: string) => string, status: AuditLogStatus) {
   if (status === "partial") return t("statusPartial")
   if (status === "canceled") return t("statusCanceled")
   if (status === "timeout") return t("statusTimeout")
-  if (status === "unknown") return t("statusUnknown")
-  return t("filterStatusFailureLabel")
+  return t(status === "failure" ? "filterStatusFailureLabel" : "statusUnknown")
 }
 
 function typeLabel(t: (key: string) => string, type?: AuditLogSummary["type"]) {
@@ -192,6 +192,7 @@ function filtersToParams(filters: LogFilterValues): Pick<AuditLogListParams, "ty
 export function LogsClient({ defaultAction, desktopMode = false, overview, servers, api }: LogsClientProps) {
   const { ready } = useAuthReady()
   const { t } = useTranslation("logsAudit")
+  const { locale, timeZone } = useLogClock()
   const [page, setPage] = React.useState(1)
   const [pageSize, setPageSize] = React.useState(DEFAULT_TABLE_PAGE_SIZE)
   const [selectedLogId, setSelectedLogId] = React.useState<string | null>(null)
@@ -316,14 +317,14 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
       id: "action",
       accessorKey: "action",
       size: 192,
-      minSize: 110,
-      meta: meta({ align: "left" }),
+      minSize: 148,
+      meta: meta({ align: "left", grow: true }),
       header: () => <LogSortHeader label={t("columnAction")} field="action" sort={sort} onSort={handleSort} />,
-      cell: ({ row }: { row: Row<AuditLogSummary> }) => (
-        <InlineStatusBadge
-          label={actionLabel(t, row.original.action)}
-        />
-      ),
+      cell: ({ row }: { row: Row<AuditLogSummary> }) => {
+        const action = row.original.action
+        const label = actionLabel(t, action)
+        return <span className="block truncate font-medium" title={label === action ? action : label}>{label === action ? t("actionOther") : label}</span>
+      },
     },
     {
       id: "resource",
@@ -547,7 +548,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
             isRefreshing={tableLoading}
           >
             <span className="text-xs tabular-nums text-muted-foreground">
-              {t("lastUpdated", { time: logsQuery.dataUpdatedAt ? formatLogTime(new Date(logsQuery.dataUpdatedAt).toISOString()) : "—" })}
+              {t("lastUpdated", { time: logsQuery.dataUpdatedAt ? formatLogTime(new Date(logsQuery.dataUpdatedAt).toISOString(), locale, timeZone) : "—" })}
             </span>
             <LogColumns table={table} t={t} />
             <Button variant="outline" size="sm" disabled={!logs.length || logsQuery.isPending} onClick={() => downloadLogsJson(logs, "logs")} className="h-8">
@@ -565,36 +566,37 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
         }
       }}>
         <DialogContent dismissOnEscape className="flex max-h-[90dvh] min-w-0 flex-col sm:max-w-3xl">
-          <DialogHeader className="shrink-0 pr-8">
-            <div className="flex flex-wrap items-center gap-2">
-              <DialogTitle>{detailTitle(t, selectedLog?.type)}</DialogTitle>
-              {selectedLog && <InlineStatusBadge label={actionLabel(t, selectedLog.action)} />}
-              {selectedLog && <span className="break-all font-mono text-xs text-muted-foreground">ID: {selectedLog.id}</span>}
-            </div>
-            <DialogDescription className="line-clamp-2 [overflow-wrap:anywhere]">{selectedLog?.resource || selectedLog?.source || t("emptyMessage")}</DialogDescription>
+          <DialogHeader className="shrink-0">
+            <DialogTitle className="line-clamp-2 [overflow-wrap:anywhere]">{selectedLog?.action ? actionLabel(t, selectedLog.action) : detailTitle(t, selectedLog?.type)}</DialogTitle>
+            <DialogDescription asChild>
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                {selectedLog ? <>
+                  <InlineStatusBadge label={statusLabel(t, selectedLog.status)} status={selectedLog.status} />
+                  <span className="font-mono text-xs [overflow-wrap:anywhere]">ID: {selectedLog.id}</span>
+                </> : <span>{t("emptyMessage")}</span>}
+              </div>
+            </DialogDescription>
           </DialogHeader>
           {detailQuery.error && (
             <LogLoadError message={getErrorMessage(detailQuery.error, t("detailLoadFailed"))}
               retry={() => void detailQuery.refetch()} pending={detailQuery.isFetching} />
           )}
           {selectedLog ? (
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2 scrollbar-custom">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2 scrollbar-custom [scrollbar-gutter:stable]">
               <ActivityLinks sourceTable={selectedLog.source_table} sourceId={selectedLog.source_id} resources={selectedLog.resources} />
               <div className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                 <LogDetailItem label={t("columnTime")} value={<LogTimestamp value={selectedLog.created_at} inline />} />
                 <LogDetailItem label={t("columnType")} value={typeLabel(t, selectedLog.type)} />
-                <LogDetailItem label={t("columnResource")} value={selectedLog.resource || "-"} />
-                <LogDetailItem label={t("columnSource")} value={selectedLog.source || "-"} />
-                <LogDetailItem label={t("columnStatus")} value={statusLabel(t, selectedLog.status)} />
+                {selectedLog.resource && <LogDetailItem label={t("columnResource")} value={selectedLog.resource} />}
+                {selectedLog.source && <LogDetailItem label={t("columnSource")} value={selectedLog.source} />}
                 <LogDetailItem label={t("columnDuration")} value={formatLogDuration(selectedLog.duration)} />
-                <LogDetailItem label={t("columnAction")} value={actionLabel(t, selectedLog.action)} />
                 <LogDetailItem label={t("columnServer")} value={selectedLog.server_name || selectedLog.server_id || "-"} />
-                <LogDetailItem label={t("detailError")} value={selectedLog.error_msg || "-"} />
-                <LogDetailItem label={t("detailUserAgent")} value={detailQuery.data?.user_agent || "-"} />
+                {selectedLog.error_msg && <LogDetailItem label={t("detailError")} value={selectedLog.error_msg} />}
+                {detailQuery.data?.user_agent && <LogDetailItem label={t("detailUserAgent")} value={detailQuery.data.user_agent} />}
                 {!desktopMode ? (
                   <>
-                    <LogDetailItem label={t("columnUser")} value={selectedLog.username || "-"} />
-                    <LogDetailItem label={t("columnIp")} value={selectedLog.ip || "-"} />
+                    {selectedLog.username && <LogDetailItem label={t("columnUser")} value={selectedLog.username} />}
+                    {selectedLog.ip && <LogDetailItem label={t("columnIp")} value={selectedLog.ip} />}
                     <LogDetailItem label={t("columnCategory")} value={categoryLabel(t, selectedLog.category)} />
                   </>
                 ) : null}

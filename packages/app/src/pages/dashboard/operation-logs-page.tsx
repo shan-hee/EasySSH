@@ -61,6 +61,7 @@ import {
   formatLogBytes,
   formatLogDuration,
   formatLogTime,
+  useLogClock,
   nextLogSort,
   type LogSortState,
 } from "@/components/logs/log-table-parts"
@@ -140,7 +141,7 @@ function actionLabel(t: (key: string) => string, action: string) {
     update: t("actionUpdate"),
     delete: t("actionDelete"),
   }
-  return labels[action] || action
+  return typeof labels[action] === "string" ? labels[action] : action
 }
 
 function filtersToParams(filters: LogFilterValues): Pick<OperationRecordListParams, "type" | "category" | "status" | "server_id" | "source" | "ip" | "keyword" | "start_date" | "end_date"> {
@@ -170,6 +171,7 @@ export default function OperationLogsPage() {
 
 function OperationLogsContent() {
   const { t } = useTranslation("operationLogs")
+  const { locale, timeZone } = useLogClock()
   const [searchParams, setSearchParams] = useSearchParams()
   const { ready } = useAuthReady()
   const typeParam = searchParams.get("type")
@@ -330,7 +332,7 @@ function OperationLogsContent() {
         const retries = Math.max(0, (row.original.attempt ?? 1) - 1)
         return (
           <LogStatusCell
-            label={statusLabels[row.original.status] || row.original.status}
+            label={statusLabels[row.original.status] ?? statusLabels.unknown}
             status={row.original.status}
             retries={retries}
             retryLabel={t("retryCount", { count: retries })}
@@ -343,18 +345,22 @@ function OperationLogsContent() {
       accessorKey: "action",
       size: 240,
       minSize: 200,
-      meta: meta({ align: "left" }),
+      meta: meta({ align: "left", grow: true }),
       header: () => <LogSortHeader label={t("columnAction")} field="action" sort={sort} onSort={handleSort} />,
       cell: ({ row }) => {
         const record = row.original
         const TypeIcon = typeIcon(record.type)
-        const readableAction = actionLabel(t, record.action)
+        const mappedAction = actionLabel(t, record.action)
+        const label = record.title?.trim() || (mappedAction === record.action ? t("actionOther") : mappedAction)
+        const resource = record.resource?.trim()
         return (
           <div className="flex w-full min-w-0 items-center gap-2">
-            <TypeIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <TypeIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
-              <div className="truncate font-medium" title={record.title || readableAction}>{record.title || readableAction}</div>
-              <div className="truncate text-xs text-muted-foreground">{record.resource || record.source || "-"}</div>
+              <div className="truncate font-medium" title={label}>{label}</div>
+              {resource && ![label, record.server_name?.trim()].includes(resource) && (
+                <div className="mt-0.5 truncate text-xs text-muted-foreground" title={resource}>{resource}</div>
+              )}
             </div>
           </div>
         )
@@ -387,9 +393,9 @@ function OperationLogsContent() {
       accessorKey: "duration_ms",
       size: 100,
       minSize: 80,
-      meta: meta({ align: "left" }),
-      header: () => <LogSortHeader label={t("columnDuration")} field="duration_ms" sort={sort} onSort={handleSort} />,
-      cell: ({ row }) => formatLogDuration(row.original.duration_ms),
+      meta: meta({ align: "right" }),
+      header: () => <LogSortHeader label={t("columnDuration")} field="duration_ms" sort={sort} onSort={handleSort} align="right" />,
+      cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{formatLogDuration(row.original.duration_ms)}</span>,
     },
     {
       id: "type",
@@ -529,7 +535,7 @@ function OperationLogsContent() {
           setIsDetailDialogOpen(true)
         }}
         getRowClassName={(record) => (
-          selectedRecord?.id === record.id ? "bg-muted hover:bg-muted" : undefined
+          selectedRecord?.id === record.id ? "bg-surface-selected hover:bg-surface-selected" : undefined
         )}
         toolbar={(table) => (
           <DataTableToolbar
@@ -548,7 +554,7 @@ function OperationLogsContent() {
             isRefreshing={refreshing}
           >
             <span className="text-xs tabular-nums text-muted-foreground">
-              {t("lastUpdated", { time: recordsQuery.dataUpdatedAt ? formatLogTime(new Date(recordsQuery.dataUpdatedAt).toISOString()) : "—" })}
+              {t("lastUpdated", { time: recordsQuery.dataUpdatedAt ? formatLogTime(new Date(recordsQuery.dataUpdatedAt).toISOString(), locale, timeZone) : "—" })}
             </span>
             <LogColumns table={table} t={t} />
             <Button variant="outline" size="sm" disabled={!records.length || recordsQuery.isPending} onClick={() => downloadLogsJson(records, "operation-records")} className="h-8">
@@ -566,14 +572,15 @@ function OperationLogsContent() {
         }
       }}>
         <DialogContent dismissOnEscape className="flex max-h-[90dvh] min-w-0 flex-col sm:max-w-3xl">
-          <DialogHeader className="shrink-0 pr-8">
-            <div className="flex flex-wrap items-center gap-2">
-              <DialogTitle>{t("detailTitle")}</DialogTitle>
-              {selectedRecord && <InlineStatusBadge label={typeLabels[selectedRecord.type]} />}
-              {selectedRecord && <span className="break-all font-mono text-xs text-muted-foreground">ID: {selectedRecord.id}</span>}
-            </div>
-            <DialogDescription className="line-clamp-2 [overflow-wrap:anywhere]">
-              {selectedRecord ? selectedRecord.title || actionLabel(t, selectedRecord.action) : t("empty")}
+          <DialogHeader className="shrink-0">
+            <DialogTitle className="line-clamp-2 [overflow-wrap:anywhere]">{selectedRecord?.title?.trim() || t("detailTitle")}</DialogTitle>
+            <DialogDescription asChild>
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                {selectedRecord ? <>
+                  <InlineStatusBadge label={statusLabels[selectedRecord.status] ?? statusLabels.unknown} status={selectedRecord.status} />
+                  <span className="font-mono text-xs [overflow-wrap:anywhere]">ID: {selectedRecord.id}</span>
+                </> : <span>{t("empty")}</span>}
+              </div>
             </DialogDescription>
           </DialogHeader>
           {detailQuery.error && (
@@ -581,27 +588,25 @@ function OperationLogsContent() {
               retry={() => void detailQuery.refetch()} pending={detailQuery.isFetching} />
           )}
           {selectedRecord ? (
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2 scrollbar-custom">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2 scrollbar-custom [scrollbar-gutter:stable]">
               <ActivityLinks sourceTable={selectedRecord.source_table} sourceId={selectedRecord.source_id} resources={selectedRecord.resources} />
               <div className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                 <LogDetailItem label={t("columnTime")} value={<LogTimestamp value={selectedRecord.created_at} inline />} />
                 <LogDetailItem label={t("columnType")} value={typeLabels[selectedRecord.type]} />
                 <LogDetailItem label={t("columnCategory")} value={categoryLabels[selectedRecord.category]} />
-                <LogDetailItem label={t("columnStatus")} value={statusLabels[selectedRecord.status] || selectedRecord.status} />
                 <LogDetailItem label={t("columnAction")} value={actionLabel(t, selectedRecord.action)} />
-                <LogDetailItem label={t("columnUser")} value={selectedRecord.username || "-"} />
-                <LogDetailItem label={t("columnServer")} value={selectedRecord.server_name || "-"} />
-                <LogDetailItem label={t("columnSource")} value={selectedRecord.source || "-"} />
-                <LogDetailItem label={t("columnIp")} value={selectedRecord.ip || "-"} />
+                {selectedRecord.username && <LogDetailItem label={t("columnUser")} value={selectedRecord.username} />}
+                {selectedRecord.server_name && <LogDetailItem label={t("columnServer")} value={selectedRecord.server_name} />}
+                {selectedRecord.source && <LogDetailItem label={t("columnSource")} value={selectedRecord.source} />}
+                {selectedRecord.ip && <LogDetailItem label={t("columnIp")} value={selectedRecord.ip} />}
                 <LogDetailItem label={t("columnDuration")} value={formatLogDuration(selectedRecord.duration_ms)} />
-                <LogDetailItem label={t("detailStartedAt")} value={<LogTimestamp value={selectedRecord.started_at || selectedRecord.created_at} inline />} />
-                <LogDetailItem label={t("detailFinishedAt")} value={<LogTimestamp value={selectedRecord.finished_at} inline />} />
-                <LogDetailItem
-                  label={t("detailTraffic")}
-                  value={selectedRecord.bytes_total > 0 || selectedRecord.bytes_processed > 0
+                {selectedRecord.started_at && selectedRecord.started_at !== selectedRecord.created_at && <LogDetailItem label={t("detailStartedAt")} value={<LogTimestamp value={selectedRecord.started_at} inline />} />}
+                {selectedRecord.finished_at && <LogDetailItem label={t("detailFinishedAt")} value={<LogTimestamp value={selectedRecord.finished_at} inline />} />}
+                {(selectedRecord.bytes_total > 0 || selectedRecord.bytes_processed > 0) && (
+                  <LogDetailItem label={t("detailTraffic")} value={selectedRecord.bytes_total > 0
                     ? `${formatLogBytes(selectedRecord.bytes_processed)} / ${formatLogBytes(selectedRecord.bytes_total)}`
-                    : "-"}
-                />
+                    : formatLogBytes(selectedRecord.bytes_processed)} />
+                )}
               </div>
               <LogPayload
                 key={selectedId ?? "none"}

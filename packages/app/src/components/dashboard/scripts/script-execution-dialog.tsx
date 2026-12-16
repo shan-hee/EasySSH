@@ -14,7 +14,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import type { Script } from "@/lib/api"
 import { getErrorMessage } from "@/lib/error-utils"
 import { queryKeys } from "@/lib/query-keys"
-import { formatHostPort, loadAllServers } from "@/lib/server-utils"
+import { getServerIdentity, loadAllServers } from "@/lib/server-utils"
 import type { ScriptsPageProps } from "./scripts-page"
 
 type ScriptExecutionProps = Pick<ScriptsPageProps, "adapters" | "executionRedirectPath" | "onExecutionStarted"> & {
@@ -115,9 +115,9 @@ export function ScriptExecutionDialog({
       <DialogContent dismissOnEscape={!executing} showCloseButton={!executing} className="flex flex-col sm:max-w-xl">
         <DialogHeader className="min-w-0 pr-8">
           <DialogTitle>{t("executeDialogTitle")}</DialogTitle>
-          <DialogDescription className="break-all">{script.name}</DialogDescription>
+          <DialogDescription>{script.name}</DialogDescription>
         </DialogHeader>
-        <div className="scrollbar-custom min-h-0 min-w-0 space-y-3 overflow-auto p-1">
+        <div className="scrollbar-custom min-h-0 min-w-0 space-y-3 overflow-auto p-0.5 [scrollbar-gutter:stable]">
           <details className="min-w-0 text-sm">
             <summary className="cursor-pointer font-medium">{t("reviewScript")} · {script.language || "bash"}</summary>
             <pre tabIndex={0} className="mt-2 max-h-48 overflow-auto rounded-md bg-muted p-3 font-mono text-xs leading-5">{script.content}</pre>
@@ -129,34 +129,34 @@ export function ScriptExecutionDialog({
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <Input type="search" id="execution-target" placeholder={t("executeSearchPlaceholder")}
+            <Input type="search" id="execution-target" className="min-w-0 flex-1" placeholder={t("executeSearchPlaceholder")}
               value={search} onChange={event => setSearch(event.target.value)} />
-            <Button variant="outline" size="sm" disabled={locked || !visible.length}
+            <Button variant="outline" disabled={locked || !visible.length}
               onClick={() => toggle(visible.map(server => server.id), !allVisible)}>
               {t(allVisible ? "executeUnselectAll" : "executeSelectAll")}
             </Button>
           </div>
-          <div className="scrollbar-custom h-[min(34dvh,21rem)] min-h-36 divide-y overflow-auto rounded-md border">
+          <div className="scrollbar-custom max-h-[min(34dvh,21rem)] min-h-12 divide-y divide-divider overflow-y-auto rounded-md border [scrollbar-gutter:stable]">
             {servers.error ? (
-              <div className="grid h-full place-content-center gap-2 p-4 text-sm" role="alert">
+              <div className="grid justify-items-start gap-2 p-4 text-sm" role="alert">
                 {getErrorMessage(servers.error, t("toastLoadServersFailed"))}
                 <Button size="sm" variant="outline" disabled={servers.isFetching}
                   onClick={() => void servers.refetch()}>{common("retry")}</Button>
               </div>
             ) : servers.isPending || !targets.length ? (
-              <div role="status" className="grid h-full place-content-center text-sm text-muted-foreground">
-                {t(servers.isPending ? "executeLoadingServers" : "executeNoServers")}
+              <div role="status" className="px-3 py-5 text-center text-sm text-muted-foreground">
+                {t(servers.isPending ? "executeLoadingServers" : search.trim() ? "executeNoMatch" : "executeNoServers")}
               </div>
             ) : targets.map(server => {
               const enabled = server.status === "online"
-              const host = `${server.username}@${formatHostPort(server.host, server.port)}`
+              const identity = getServerIdentity(server)
               return (
-                <label key={server.id} className="flex min-h-12 items-center gap-3 px-3 py-2 text-sm has-[[data-state=checked]]:bg-muted has-[:enabled]:cursor-pointer hover:bg-accent/50">
+                <label key={server.id} className="flex min-h-12 items-center gap-3 px-3 py-2 text-sm has-[[data-state=checked]]:bg-surface-selected has-[:enabled]:cursor-pointer has-[:enabled]:hover:bg-surface-hover">
                   <Checkbox checked={selected.has(server.id)} disabled={!enabled || locked}
                     onCheckedChange={checked => toggle([server.id], checked === true)} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{server.name || server.host}</span>
-                    <code className="block truncate text-xs text-muted-foreground" title={host}>{host}</code>
+                    <span className="block truncate font-medium" title={identity.label}>{identity.label}</span>
+                    {identity.hasDistinctName && <code className="block truncate text-xs text-muted-foreground" title={identity.address}>{identity.address}</code>}
                   </span>
                   {!enabled && <span className="text-xs text-muted-foreground">{t("notEligible")}</span>}
                 </label>
@@ -168,7 +168,10 @@ export function ScriptExecutionDialog({
               <details className="min-w-0 flex-1 text-xs">
                 <summary className="cursor-pointer font-medium">{t("reviewTargets", { count: selected.size })}</summary>
                 <ul className="mt-2 space-y-1 break-all">
-                  {chosen.map(server => <li key={server.id}>{server.name && `${server.name} · `}<code>{server.username}@{formatHostPort(server.host, server.port)}</code></li>)}
+                  {chosen.map(server => {
+                    const identity = getServerIdentity(server)
+                    return <li key={server.id}>{identity.hasDistinctName && `${identity.label} · `}<code>{identity.address}</code></li>
+                  })}
                 </ul>
               </details>
               <Button variant="ghost" size="sm" disabled={executing || !!unconfirmed} onClick={() => setSelected(new Set())}>
@@ -190,9 +193,10 @@ export function ScriptExecutionDialog({
         </div>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={executing}>{unconfirmed ? common("close") : t("dialogCancel")}</Button>
-          <Button onClick={submit} disabled={locked || !chosen.length || chosen.length !== selected.size}>
-            {executing ? <LoaderCircle className="animate-spin" /> : <Play />}
-            {executing ? t("executeRunning") : t("executeCount", { count: chosen.length })}
+          <Button onClick={submit} disabled={locked || !chosen.length || chosen.length !== selected.size}
+            aria-busy={executing || undefined} aria-label={executing ? t("executeRunning") : undefined}>
+            {executing ? <LoaderCircle className="motion-safe:animate-spin" /> : <Play />}
+            {t("executeCount", { count: chosen.length })}
           </Button>
         </DialogFooter>
       </DialogContent>

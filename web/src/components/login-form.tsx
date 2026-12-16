@@ -1,6 +1,6 @@
 import { Spinner } from "@easyssh/app/components/ui/spinner"
 
-import { useRef, useState, useCallback } from "react"
+import { useRef, useState, useCallback, useEffect } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { cn } from "@easyssh/app/lib/utils"
 import { Button } from "@easyssh/app/components/ui/button"
@@ -36,6 +36,8 @@ export function LoginForm({
   const { refreshConfig } = useSystemConfig()
   const { t: common } = useTranslation("common")
   const submitting = useRef(false)
+  const passwordInput = useRef<HTMLInputElement>(null)
+  const returnToPassword = useRef(false)
   const [error, setError] = useState("")
   const [sessionStarted, setSessionStarted] = useState(false)
 
@@ -112,8 +114,15 @@ export function LoginForm({
     void login(code)
   }
 
+  useEffect(() => {
+    if (requires2FA || !returnToPassword.current || !passwordInput.current) return
+    returnToPassword.current = false
+    passwordInput.current.focus({ preventScroll: true })
+  }, [requires2FA, isLocked])
+
   // 返回到账号密码登录
   const handleBack = () => {
+    returnToPassword.current = true
     setError("")
     setRequires2FA(false)
     setUseBackupCode(false)
@@ -161,13 +170,14 @@ export function LoginForm({
           <Field>
             <FieldLabel htmlFor="2fa-code">{tAuth(useBackupCode ? "login2faBackupCodeLabel" : "login2faCodePlaceholder")}</FieldLabel>
             {useBackupCode ? (
-              <Input id="2fa-code" type="password" autoComplete="one-time-code" autoCapitalize="characters"
+              <Input id="2fa-code" aria-describedby={error ? "login-error" : undefined} type="password" autoComplete="one-time-code" autoCapitalize="characters"
                 spellCheck={false} maxLength={32} value={twoFactorCode} disabled={isLocked || isLoading}
                 onChange={event => setTwoFactorCode(event.target.value)} className="font-mono" autoFocus />
             ) : (
               <div className="flex justify-center">
                 <InputOTP
                   id="2fa-code"
+                  aria-describedby={error ? "login-error" : undefined}
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   pattern="[0-9]*"
@@ -198,11 +208,11 @@ export function LoginForm({
             <Field>
               <FieldLabel htmlFor="password">{tAuth("loginPasswordLabel")}</FieldLabel>
               <div className="relative">
-                <Input id="password" name="password" autoComplete="current-password" required className="pr-10"
+                <Input ref={passwordInput} id="password" aria-describedby={error ? "login-error" : undefined} name="password" autoComplete="current-password" required className="pr-10"
                   type={showPassword ? "text" : "password"} value={password} placeholder={tAuth("loginPasswordPlaceholder")}
                   disabled={isLoading} onChange={event => setPassword(event.target.value)} />
                 <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1/2 -translate-y-1/2"
-                  aria-pressed={showPassword} aria-label={tAuth(showPassword ? "hidePassword" : "showPassword")}
+                  aria-pressed={showPassword} aria-label={tAuth("showPassword")} title={tAuth(showPassword ? "hidePassword" : "showPassword")}
                   onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff /> : <Eye />}</Button>
               </div>
             </Field>
@@ -212,14 +222,14 @@ export function LoginForm({
             </label>
           </>
         )}
-        {error && <p role="alert" className="break-words text-sm text-negative">{error}</p>}
+        {error && <p id="login-error" role="alert" className="text-sm leading-5 text-negative [overflow-wrap:anywhere]">{error}</p>}
         <Button type="submit" size="lg" className="w-full"
           disabled={isLocked || isLoading || (requires2FA && (useBackupCode ? !twoFactorCode.trim() : twoFactorCode.length !== TOTP_LENGTH))}>
           {isLoading && <Spinner aria-hidden />}
           {requires2FA ? tAuth(isLoading ? "login2faSubmitting" : "login2faSubmit") : tAuth(isLoading ? "loginSubmitting" : "loginSubmit")}
         </Button>
         {requires2FA && (
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
             <Button type="button" variant="link" disabled={isLoading || isLocked} className="h-auto whitespace-normal text-sm" onClick={toggleBackupCode}>
               {tAuth(useBackupCode ? "login2faUseAuthenticator" : "login2faBackupHint")}
             </Button>
