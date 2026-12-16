@@ -327,7 +327,9 @@ export function AIAssistantConfigPopover({
                   clear: t("aiConfigClearModels"),
                   selectPlaceholder: t("aiConfigModelSelectPlaceholder"),
                   selectSummary: (availableCount, selectedCount) =>
-                    t("aiConfigModelSelectSummary", { availableCount, selectedCount }),
+                    availableCount === 0 && selectedCount > 0
+                      ? t("aiConfigModelSelectSelectedOnly", { selectedCount })
+                      : t("aiConfigModelSelectSummary", { availableCount, selectedCount }),
                   noOptions: t("aiConfigModelSelectNoOptions"),
                   createModel: (value) => t("aiConfigModelSelectCreate", { value })
                 }}

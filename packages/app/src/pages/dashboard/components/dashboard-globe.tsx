@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next"
 import { useEffectiveThemeMode } from "@/hooks/use-effective-theme-mode"
 import { hexToRgb } from "@/lib/color-utils"
 import { getCountryCoord } from "@/lib/country-coords"
+import { formatRegionName } from "@/lib/region-display"
 import type { OverviewRegionCount } from "@/lib/api/dashboard"
 
 interface InteractiveLocation {
@@ -77,15 +78,15 @@ function getInteractiveAppearance(isDark: boolean, themeRevision = 0): GlobeAppe
 
   return {
     dark: isDark ? 1 : 0,
-    diffuse: 1.5,
-    mapBrightness: 10,
-    mapBaseBrightness: isDark ? 0.045 : 0.025,
+    diffuse: isDark ? 1.85 : 1.5,
+    mapBrightness: isDark ? 11.5 : 10,
+    mapBaseBrightness: isDark ? 0.14 : 0.025,
     baseColor: isDark
-      ? mixColor(background, foreground, 0.24)
+      ? mixColor(background, foreground, 0.34)
       : mixColor(background, foreground, 0.025),
     markerColor: primary,
-    glowColor: background,
-    opacity: isDark ? 0.9 : 0.78,
+    glowColor: isDark ? mixColor(background, foreground, 0.22) : background,
+    opacity: isDark ? 0.94 : 0.78,
   }
 }
 
@@ -111,13 +112,14 @@ export function DashboardGlobe({
   selectedCountryCode: string | null
   onSelectCountry: (country: string | null) => void
 }) {
-  const { t } = useTranslation("dashboard")
+  const { t, i18n } = useTranslation("dashboard")
   const { mode, version } = useEffectiveThemeMode()
-  const canvas = useRef<HTMLCanvasElement>(null)
+  const canvasHost = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const labels = useRef(new Map<string, HTMLButtonElement>())
   const render = useRef<() => void>(() => {})
   const angle = useRef({ phi: 3.05, theta: 0.32 })
+  const initializedFromLocations = useRef(false)
   const drag = useRef<{ id: number; x: number; y: number; phi: number; theta: number } | null>(null)
   const [hover, setHover] = useState<string | null>(null)
   const [unavailable, setUnavailable] = useState(false)
@@ -129,16 +131,25 @@ export function DashboardGlobe({
       if (!coordinate) return []
       const [lng, lat] = coordinate
       return [{
-        id: item.country_code.toLowerCase(), countryCode: item.country_code, name: item.region || item.country_code,
-        location: [lat, lng], count: item.count, size: 0.024 + Math.sqrt(item.count / max) * 0.03,
+        id: item.country_code.toLowerCase(),
+        countryCode: item.country_code,
+        name: formatRegionName(item.country_code, item.region, i18n.language),
+        location: [lat, lng],
+        count: item.count,
+        size: 0.024 + Math.sqrt(item.count / max) * 0.03,
       }]
     })
-  }, [distribution])
+  }, [distribution, i18n.language])
   const markers = useMemo<Marker[]>(() => locations.map(({ location, size }) => ({ location, size })), [locations])
   const focused = hover ?? selectedCountryCode
   const label = locations.find(item => item.countryCode === focused)
   const drawing = useRef({ appearance, locations, markers, focused, selectedCountryCode })
   useLayoutEffect(() => {
+    if (!initializedFromLocations.current && locations.length > 0 && !selectedCountryCode) {
+      initializedFromLocations.current = true
+      const [lat, lng] = locations[0].location
+      angle.current = { phi: -Math.PI / 2 - lng * DEG, theta: clampTilt(lat * DEG) }
+    }
     if (selectedCountryCode && drawing.current.selectedCountryCode !== selectedCountryCode) {
       const selected = locations.find(place => place.countryCode === selectedCountryCode)
       if (selected) {
@@ -151,9 +162,38 @@ export function DashboardGlobe({
   }, [appearance, locations, markers, focused, selectedCountryCode])
 
   useEffect(() => {
-    const el = canvas.current
+    const mount = canvasHost.current
     const root = host.current
-    if (!el || !root) return
+    if (!mount || !root) return
+    // Create a fresh canvas element per mount so React StrictMode remounts never reuse a destroyed WebGL2 context.
+    const el = document.createElement("canvas")
+    el.className = "size-full cursor-grab touch-none select-none active:cursor-grabbing"
+    el.setAttribute("aria-hidden", "true")
+    mount.replaceChildren(el)
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0 || !event.isPrimary) return
+      drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, ...angle.current }
+      el.setPointerCapture(event.pointerId)
+      render.current()
+    }
+    const onPointerMove = (event: PointerEvent) => {
+      const start = drag.current
+      if (!start || start.id !== event.pointerId) return
+      angle.current.phi = start.phi + (event.clientX - start.x) / 120
+      angle.current.theta = clampTilt(start.theta + (event.clientY - start.y) / 220)
+      render.current()
+    }
+    const onPointerRelease = () => {
+      drag.current = null
+      render.current()
+    }
+    el.addEventListener("pointerdown", onPointerDown)
+    el.addEventListener("pointermove", onPointerMove)
+    el.addEventListener("pointerup", onPointerRelease)
+    el.addEventListener("pointercancel", onPointerRelease)
+    el.addEventListener("lostpointercapture", onPointerRelease)
+
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)")
     let width = Math.max(1, root.clientWidth)
     let visible = false
@@ -254,43 +294,20 @@ export function DashboardGlobe({
       motion.removeEventListener("change", invalidate)
       observer.disconnect()
       resize.disconnect()
+      el.removeEventListener("pointerdown", onPointerDown)
+      el.removeEventListener("pointermove", onPointerMove)
+      el.removeEventListener("pointerup", onPointerRelease)
+      el.removeEventListener("pointercancel", onPointerRelease)
+      el.removeEventListener("lostpointercapture", onPointerRelease)
       globe.destroy()
-      const wrapper = el.parentElement
-      if (wrapper && wrapper !== root && wrapper.parentElement === root) {
-        root.insertBefore(el, wrapper)
-        wrapper.remove()
-      }
+      mount.replaceChildren()
     }
   }, [])
 
-  const release = () => {
-    drag.current = null
-    render.current()
-  }
   if (unavailable) return <p className="p-4 text-center text-sm text-muted-foreground">{t("globeFallback")}</p>
   return (
     <div className="console-globe" ref={host} role="group" aria-label={t("orbitGlobeLabel")}>
-      <canvas
-        ref={canvas}
-        className="size-full cursor-grab touch-none select-none active:cursor-grabbing"
-        aria-hidden="true"
-        onPointerDown={event => {
-          if (event.button !== 0 || !event.isPrimary) return
-          drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, ...angle.current }
-          event.currentTarget.setPointerCapture(event.pointerId)
-          render.current()
-        }}
-        onPointerMove={event => {
-          const start = drag.current
-          if (!start || start.id !== event.pointerId) return
-          angle.current.phi = start.phi + (event.clientX - start.x) / 120
-          angle.current.theta = clampTilt(start.theta + (event.clientY - start.y) / 220)
-          render.current()
-        }}
-        onPointerUp={release}
-        onPointerCancel={release}
-        onLostPointerCapture={release}
-      />
+      <div ref={canvasHost} className="size-full" />
       {locations.map(item => (
         <button
           key={item.id}

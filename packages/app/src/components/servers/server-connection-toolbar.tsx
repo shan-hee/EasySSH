@@ -1,8 +1,8 @@
-import { useRef, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { LayoutGrid, List, Search, X } from "lucide-react"
+import { LayoutGrid, List } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 export type ServerViewMode = "grid" | "list"
@@ -24,26 +24,22 @@ export function ServerConnectionToolbar({
   actions?: ReactNode
 }) {
   const { t } = useTranslation("servers")
-  const searchInput = useRef<HTMLInputElement>(null)
   return (
     <div className="max-h-[50%] min-h-0 shrink-0 space-y-2.5 overflow-auto px-0.5 py-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="relative min-w-0 grow basis-64 sm:max-w-md">
-          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            ref={searchInput}
-            aria-label={t("searchPlaceholder")}
-            placeholder={t("searchPlaceholder")}
-            className="px-9 text-foreground"
-            value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
-            disabled={disabled}
-          />
-          {search && <Button disabled={disabled} type="button" variant="ghost" size="icon-sm" className="absolute top-1/2 right-0.5 -translate-y-1/2"
-            aria-label={t("clearSearch")} title={t("clearSearch")} onClick={() => { onSearchChange(""); searchInput.current?.focus({ preventScroll: true }) }}><X /></Button>}
-        </div>
+        <SearchInput
+          id="terminal-server-search"
+          name="terminalServerSearch"
+          aria-label={t("searchPlaceholder")}
+          placeholder={t("searchPlaceholder")}
+          wrapperClassName="min-w-0 grow basis-64 sm:max-w-md"
+          value={search}
+          onValueChange={onSearchChange}
+          onClear={() => onSearchChange("")}
+          disabled={disabled}
+        />
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-          <div className="flex items-center gap-0.5">
+          <div className="inline-flex h-9 items-center gap-0.5 rounded-md border border-input bg-background p-0.5">
             {(["grid", "list"] as const).map((mode) => (
               <Tooltip key={mode}>
                 <TooltipTrigger asChild>
@@ -51,7 +47,7 @@ export function ServerConnectionToolbar({
                     type="button"
                     variant={viewMode === mode ? "secondary" : "ghost"}
                     size="icon-sm"
-                    className="size-8 pointer-coarse:size-10"
+                    className="size-7 rounded-[5px] pointer-coarse:size-9"
                     disabled={disabled}
                     onClick={() => onViewModeChange(mode)}
                     aria-label={t(mode === "grid" ? "viewGridTooltip" : "viewListTooltip")}

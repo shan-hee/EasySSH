@@ -159,8 +159,8 @@ export default function ConsolePreview() {
         onRefresh={() => { setMessage(""); setLoading(true) }}
         onResume={resume}
         onConnect={readOnly ? undefined : id => connect(inventory.find(host => host.id === id))}
-        hostActions={readOnly ? undefined : id => {
-          const host = inventory.find(item => item.id === id)
+        hostActions={readOnly ? undefined : server => {
+          const host = inventory.find(item => item.id === server.id)
           return host && (
             <div className="workspace-toolbar">
               <Button size="sm" variant="outline" onClick={() => setEditor(host)}>{t("reviewEdit")}</Button>

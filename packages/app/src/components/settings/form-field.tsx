@@ -141,7 +141,12 @@ export function FormSwitch<TFieldValues extends FieldValues>({
   const value = form.watch(name)
 
   return (
-    <div className={cn("flex min-w-0 items-start justify-between gap-4 py-1.5", className)}>
+    <div
+      className={cn(
+        "flex min-w-0 items-start justify-between gap-4 rounded-lg border border-divider bg-surface-hover/40 px-3.5 py-3 transition-colors hover:bg-surface-hover/70",
+        className,
+      )}
+    >
       <div className="min-w-0 space-y-1">
         <Label htmlFor={name}>{label}</Label>
         {description && <p id={`${name}-hint`} className="max-w-[52ch] text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">{description}</p>}

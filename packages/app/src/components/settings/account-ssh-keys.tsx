@@ -7,6 +7,7 @@ import { Key, Loader2, Trash2, Copy, Eye } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { SearchInput } from "@/components/ui/search-input"
 import { Textarea } from "@/components/ui/textarea"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -37,6 +38,7 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
   const effectiveLocale = getEffectiveLocale(user, config), effectiveTimezone = getEffectiveTimezone(user, config)
   // SSH密钥管理状态
   const [sshKeys, setSshKeys] = React.useState<sshKeysApi.SSHKey[]>([])
+  const [searchQuery, setSearchQuery] = React.useState("")
   const [sshKeysLoading, setSshKeysLoading] = React.useState(true)
   const [loadError, setLoadError] = React.useState("")
   const [revealed, setRevealed] = React.useState(false)
@@ -166,6 +168,13 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
     window.addEventListener("easyssh:sync-applied", refresh)
     return () => window.removeEventListener("easyssh:sync-applied", refresh)
   }, [loadSSHKeys])
+  const filteredKeys = React.useMemo(() => {
+    const keyword = searchQuery.trim().toLowerCase()
+    if (!keyword) return sshKeys
+    return sshKeys.filter((key) =>
+      [key.name, key.algorithm, key.fingerprint].some((field) => field?.toLowerCase().includes(keyword)),
+    )
+  }, [searchQuery, sshKeys])
   const oneTime = selectedKey !== null && "private_key" in selectedKey
   const closeKey = () => {
     setViewKeyDialogOpen(false)
@@ -179,12 +188,22 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
       <div className="space-y-4">
         <section>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="text-sm text-muted-foreground">
                 {tAccount("sshSectionDescription")}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {sshKeys.length > 0 && (
+                <SearchInput
+                  size="sm"
+                  value={searchQuery}
+                  onValueChange={setSearchQuery}
+                  placeholder={common("tableSearchPlaceholder")}
+                  aria-label={tAccount("navSSHKeys")}
+                  wrapperClassName="w-52"
+                />
+              )}
               {api.generate && <Button
                 size="sm"
                 onClick={() => setGenerateDialogOpen(true)}
@@ -221,15 +240,19 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
                 {tAccount(api.generate ? "sshEmptyDescription" : "sshEmptyImportDescription")}
               </p>
             </div>
+          ) : filteredKeys.length === 0 ? (
+            <div className="py-10 text-center text-sm text-muted-foreground">
+              {common("tableFilterEmpty")}
+            </div>
           ) : (
             <div className="divide-y divide-divider">
-              {sshKeys.map((key) => (
+              {filteredKeys.map((key) => (
                 <div key={key.id} className="py-3">
                   <div className="flex flex-wrap justify-between items-start gap-2">
                     <div className="min-w-0 flex-1 basis-52">
                       <div className="flex items-center gap-2 mb-1">
                         <p className="break-words text-sm font-medium">{key.name}</p>
-                        <span className="shrink-0 text-xs text-muted-foreground">
+                        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
                           {key.algorithm.toUpperCase()}
                           {key.key_size ? ` ${key.key_size}` : ""}
                         </span>
@@ -268,11 +291,12 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="text-muted-foreground hover:text-negative focus-visible:text-negative"
                         aria-label={tAccount("sshDeleteKeyButton")}
                         title={tAccount("sshDeleteKeyButton")}
                         onClick={() => handleDeleteKey(key.id, key.name)}
                       >
-                        <Trash2 className="size-4 text-negative" />
+                        <Trash2 className="size-4" />
                       </Button>
                     </div>
                   </div>

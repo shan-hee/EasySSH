@@ -499,11 +499,11 @@ export function SessionTabBar(props: SessionTabBarProps) {
     : availableProtocols[0] ?? "SFTP"
 
   const connectionActions = (
-    <div role="group" aria-label={tTerminal("connectionActions")} className="ml-1 flex shrink-0 items-center rounded-lg transition-colors hover:bg-surface-hover focus-within:bg-surface-hover">
+    <div role="group" aria-label={tTerminal("connectionActions")} className="ml-1 flex shrink-0 items-center gap-1.5">
       <Button
         variant="ghost"
         size="icon"
-        className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+        className="h-7 w-7 rounded-md text-muted-foreground hover:bg-surface-hover hover:text-foreground"
         onClick={onNewSession}
         aria-label={tTerminal("newSshSession")}
         title={tTerminal("newSshSession")}
@@ -511,30 +511,31 @@ export function SessionTabBar(props: SessionTabBarProps) {
         <Plus className="h-4 w-4" />
       </Button>
       {availableProtocols.length > 0 && (
-        <>
+        <div className="inline-flex h-7 items-center overflow-hidden rounded-md border border-border/80 bg-background">
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 w-16 rounded-lg px-2 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+            className="h-full rounded-none px-2.5 text-xs font-medium text-muted-foreground hover:bg-surface-hover hover:text-foreground"
             onClick={activeProtocol === "SFTP" ? onNewSftpSession : activeProtocol === "noVNC" ? onNewVncSession : onNewRdpSession}
             aria-label={tTerminal(activeProtocol === "SFTP" ? "sftpPickerActionLabel" : activeProtocol === "noVNC" ? "vncTitle" : "rdpTitle")}
             title={tTerminal(activeProtocol === "SFTP" ? "sftpPickerActionLabel" : activeProtocol === "noVNC" ? "vncTitle" : "rdpTitle")}
           >
             {activeProtocol}
           </Button>
+          <span aria-hidden="true" className="h-4 w-px bg-border/80" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-7 rounded-lg text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+                className="h-full w-6 rounded-none text-muted-foreground hover:bg-surface-hover hover:text-foreground"
                 aria-label={tTerminal("selectConnectionProtocol")}
                 title={tTerminal("selectConnectionProtocol")}
               >
                 <ChevronDown className="h-3.5 w-3.5" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="start" sideOffset={6}>
               <DropdownMenuRadioGroup value={activeProtocol} onValueChange={(value) => {
                 const next = availableProtocols.find(protocol => protocol === value)
                 if (next) setConnectionProtocol(next)
@@ -547,7 +548,7 @@ export function SessionTabBar(props: SessionTabBarProps) {
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-        </>
+        </div>
       )}
     </div>
   )
@@ -609,7 +610,7 @@ export function SessionTabBar(props: SessionTabBarProps) {
 
       {/* 页签栏（现代化设计） */}
       <div ref={tabBarRef} data-terminal-tab-bar className={
-        "w-full min-w-0 text-foreground transition-colors [--wails-draggable:drag]"
+        "w-full min-w-0 border-b border-divider text-foreground transition-colors [--wails-draggable:drag]"
       } onDragOver={handleSplitPaneDragOver} onDrop={handleSplitPaneDrop}>
         <div className={cn(
           "flex h-10 min-w-0 items-center gap-0 overflow-hidden [--wails-draggable:drag]",

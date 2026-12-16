@@ -38,6 +38,8 @@ interface NotificationCenterProps {
   onOpenTask: (runId?: string) => void
   /** 打开通知偏好设置（Web 所有者端提供）。 */
   onOpenSettings?: () => void
+  /** 可选：将消息中的原始服务器 UUID 解析为可读主机名。 */
+  formatMessage?: (message: string) => string
 }
 
 type NotificationFilter = "all" | "critical" | "unread"
@@ -85,7 +87,7 @@ function groupConsecutiveNotifications(items: NotificationCenterItem[]): Grouped
   return groups
 }
 
-export function NotificationCenter({ source, onOpenTask, onOpenSettings }: NotificationCenterProps) {
+export function NotificationCenter({ source, onOpenTask, onOpenSettings, formatMessage }: NotificationCenterProps) {
   const { t, i18n } = useTranslation("headerActions")
   const [open, setOpen] = React.useState(false)
   const [filter, setFilter] = React.useState<NotificationFilter>("all")
@@ -283,7 +285,7 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
           ))}
         </div>
 
-        <div role="region" aria-label={t("notificationsTitle")} className="scrollbar-custom min-h-28 max-h-[min(27.5rem,54dvh)] overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+        <div role="region" aria-label={t("notificationsTitle")} className="scrollbar-custom min-h-28 max-h-[min(27.5rem,54dvh)] overflow-y-auto overscroll-contain pb-2">
           {visibleGroups.length > 0 ? (
             <div className="divide-y divide-divider">
               {loadFailed && <div role="alert" className="px-3 py-2 text-xs text-muted-foreground">{t("notificationsLoadFailed")} <Button variant="link" size="sm" onClick={() => void load()}>{t("notificationsRetry")}</Button></div>}
@@ -292,7 +294,8 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
                 const Icon = severityIcons[item.severity] ?? Info
                 const unread = group.unreadIds.length > 0
                 const title = t(`notificationEvents.${item.event_type}`, { defaultValue: item.title })
-                const message = item.message?.trim()
+                const rawMessage = item.message?.trim() ?? ""
+                const message = rawMessage ? (formatMessage ? formatMessage(rawMessage) : rawMessage) : ""
                 const date = new Date(item.created_at)
                 return (
                   <div key={item.id} className="group relative flex gap-3 py-2.5 pl-4 pr-1.5 transition-colors hover:bg-surface-hover focus-within:bg-surface-hover">
@@ -321,7 +324,7 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
                       </span>
                       {message && message !== title.trim() ? <span className="mt-0.5 line-clamp-2 text-xs leading-5 text-muted-foreground">{message}</span> : null}
                     </button>
-                    <Button variant="ghost" size="icon-sm" className="size-7 shrink-0 text-muted-foreground hover:text-negative focus-visible:text-negative" onClick={event => { if (event.detail === 0) activeFilterRef.current?.focus({ preventScroll: true }); removeGroup(group) }} title={t("notificationsDelete")} aria-label={t("notificationsDelete") + " · " + title}>
+                    <Button variant="ghost" size="icon-sm" className="size-7 shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-negative focus-visible:opacity-100 focus-visible:text-negative group-hover:opacity-100 group-focus-within:opacity-100" onClick={event => { if (event.detail === 0) activeFilterRef.current?.focus({ preventScroll: true }); removeGroup(group) }} title={t("notificationsDelete")} aria-label={t("notificationsDelete") + " · " + title}>
                       <Trash2 className="size-3.5" />
                     </Button>
                   </div>

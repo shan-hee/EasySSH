@@ -137,7 +137,10 @@ function SettingsContent() {
     <>
       {confirmDialog}
       <PageHeader title={t("pageTitle")} />
-      <DashboardPageContent className="mx-auto min-h-0 w-full max-w-[76rem] gap-3 overflow-hidden lg:flex-row lg:items-start lg:gap-7 xl:gap-9">
+      <DashboardPageContent
+        maxWidth="wide"
+        className="min-h-0 gap-3 overflow-hidden lg:flex-row lg:items-start lg:gap-6 xl:gap-8"
+      >
         <div className="flex shrink-0 items-center gap-2 lg:hidden">
           <Select value={activeItem.id} onValueChange={selectSection} disabled={saving}>
             <SelectTrigger className="min-w-0 flex-1" aria-label={t("navigationTitle")}><SelectValue /></SelectTrigger>
@@ -156,7 +159,7 @@ function SettingsContent() {
           {failed.length === 0 && <SettingsHeaderActions compact />}
         </div>
 
-        <nav aria-label={t("navigationTitle")} className="scrollbar-custom hidden max-h-full w-52 shrink-0 space-y-4 overflow-y-auto pr-2 [scrollbar-gutter:stable] lg:block">
+        <nav aria-label={t("navigationTitle")} className="scrollbar-custom hidden max-h-full w-52 shrink-0 space-y-4 overflow-y-auto border-r border-divider pr-4 lg:block">
           {groups.map(group => (
             <section key={group.id} className="space-y-0.5">
               <h2 className="px-2 pb-1 text-xs font-medium text-muted-foreground">{t(group.nameKey)}</h2>
@@ -167,12 +170,20 @@ function SettingsContent() {
           ))}
         </nav>
         <section key={activeItem.id} aria-label={t(activeItem.nameKey)}
-          className="scrollbar-custom @container/settings min-h-0 w-full min-w-0 flex-1 overflow-y-auto scroll-pt-16 lg:h-full lg:[scrollbar-gutter:stable]">
+          className="scrollbar-custom @container/settings min-h-0 w-full min-w-0 flex-1 overflow-y-auto scroll-pt-16 lg:h-full">
           <div className={cn("w-full px-1 pb-8", activeItem.id !== "backup" && "max-w-[var(--reading-width)]")}>
-            <div className={cn("sticky top-0 z-10 mb-5 hidden min-h-12 items-center justify-between gap-3 border-b bg-background py-2 lg:flex", dirty || saving ? "border-divider" : "border-transparent")}>
+            <div className="sticky top-0 z-10 mb-5 hidden min-h-12 items-center justify-between gap-3 border-b border-divider bg-background py-2 lg:flex">
               <h2 className="workspace-section-heading min-w-0 [overflow-wrap:anywhere]">{t(activeItem.nameKey)}</h2>
               <div className="flex shrink-0 items-center gap-3">
-                <p role="status" className="text-xs text-muted-foreground">{saving ? common("saving") : dirty ? t("unsaved") : ""}</p>
+                <p role="status" className="text-xs text-muted-foreground">
+                  {saving
+                    ? common("saving")
+                    : dirty
+                      ? t("unsaved")
+                      : failed.length === 0 && activeItem.id !== "backup"
+                        ? t("saveBehaviorHint")
+                        : ""}
+                </p>
                 {failed.length === 0 && <SettingsHeaderActions />}
               </div>
             </div>

@@ -28,7 +28,10 @@ import { NotificationCenter, type NotificationCenterSource } from "@/components/
 import { ActiveTasksPopover } from "@/components/task-center/active-tasks-popover"
 import { inboxNotificationsApi } from "@/lib/api/inbox-notifications"
 import { subscribeRealtimeEvents } from "@/lib/api/realtime-events"
+import { serversApi } from "@/lib/api/servers"
 import { taskCenterApi } from "@/lib/api/task-center"
+import { useLogServerOptions } from "@/components/logs/log-server-filters"
+import { resolveServerIdsInText } from "@/lib/log-presentation"
 
 type SupportedLocale = "zh-CN" | "en-US"
 
@@ -60,6 +63,11 @@ export function DashboardHeaderActions() {
   useUpdateCheck(t)
 
   const locale = React.useMemo(() => getEffectiveLocale(user, config), [user, config])
+  const { serverNameMap } = useLogServerOptions(serversApi, isAuthenticated)
+  const formatNotificationMessage = React.useCallback(
+    (message: string) => resolveServerIdsInText(message, serverNameMap, locale),
+    [locale, serverNameMap],
+  )
 
   const handleLanguageChange = React.useCallback(
     async (nextLocale: SupportedLocale) => {
@@ -97,6 +105,7 @@ export function DashboardHeaderActions() {
 
       <NotificationCenter
         source={inboxNotificationSource}
+        formatMessage={formatNotificationMessage}
         onOpenTask={(runId) => navigate(runId ? `/dashboard/tasks?run=${encodeURIComponent(runId)}` : "/dashboard/tasks")}
         onOpenSettings={() => window.dispatchEvent(new CustomEvent("easyssh:open-account-settings", { detail: { section: "notifications" } }))}
       />

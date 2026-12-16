@@ -47,10 +47,12 @@ export function ActivityOverview({
   load = fetchActivityOverview,
   scope = "owner",
   server = null,
+  hideRefresh = false,
 }: {
   load?: (input: OverviewInput) => Promise<OverviewData>
   scope?: string
   server?: { id: string; name: string } | null
+  hideRefresh?: boolean
 }) {
   const { t } = useTranslation("activityOverview")
   const [range, setRange] = useState("today")
@@ -95,16 +97,18 @@ export function ActivityOverview({
               <SelectItem value="seven_days">{t("week")}</SelectItem>
             </SelectContent>
           </Select>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label={t("refresh")}
-            title={t("refresh")}
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCw className={cn("size-4", query.isFetching && "animate-spin")} />
-          </Button>
+          {!hideRefresh && (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={t("refresh")}
+              title={t("refresh")}
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              <RefreshCw className={cn("size-4", query.isFetching && "animate-spin")} />
+            </Button>
+          )}
         </div>
       </div>
       {query.isError && (

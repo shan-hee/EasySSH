@@ -6,6 +6,7 @@ import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
 import { formatDurationMs, isTaskActive, TaskStatusPill } from "./task-visuals"
 import type { TaskRunStatus } from "./task-center-contracts"
 import { Button } from "@/components/ui/button"
+import { Disclosure } from "@/components/ui/disclosure"
 
 interface ServerTargetResult {
   ServerID?: string
@@ -83,7 +84,7 @@ export function ExecutionResult({ raw }: { raw?: string }) {
   }, [raw])
 
   if (parsedResult.empty) return null
-  if ("text" in parsedResult) {
+  if ("text" in parsedResult && parsedResult.text !== undefined) {
     return (
       <TargetOutput content={parsedResult.text} />
     )
@@ -169,12 +170,11 @@ export function ExecutionResult({ raw }: { raw?: string }) {
           <p className="text-xs text-muted-foreground">{t("emptyOutput")}</p>
         )}
 
-        <details>
-          <summary className="cursor-pointer text-xs text-muted-foreground">{t("rawResultTitle", { defaultValue: "查看原始 JSON" })}</summary>
-          <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3 font-mono text-xs">
+        <Disclosure summary={t("rawResultTitle", { defaultValue: "查看原始 JSON" })}>
+          <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/60 p-3 font-mono text-xs [font-variant-ligatures:none]">
             {JSON.stringify(parsed, null, 2)}
           </pre>
-        </details>
+        </Disclosure>
       </section>
     )
   }
@@ -202,27 +202,23 @@ export function ExecutionResult({ raw }: { raw?: string }) {
       )}
       {paths.map((k) =>
         Array.isArray(details[k]) && (details[k] as unknown[]).length > 0 ? (
-          <details key={k} open={k !== "effects"}>
-            <summary className="cursor-pointer">
-              {t(k)} · {(details[k] as unknown[]).length}
-            </summary>
-            <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3 text-xs">
+          <Disclosure key={k} open={k !== "effects"} summary={`${t(k)} · ${(details[k] as unknown[]).length}`}>
+            <pre className="max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/60 p-3 font-mono text-xs [font-variant-ligatures:none]">
               {JSON.stringify(details[k], null, 2)}
             </pre>
-          </details>
+          </Disclosure>
         ) : null,
       )}
       {details.effects && !Array.isArray(details.effects) ? (
-        <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded bg-muted p-3 text-xs">
+        <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-muted/60 p-3 font-mono text-xs [font-variant-ligatures:none]">
           {JSON.stringify(details.effects, null, 2)}
         </pre>
       ) : null}
-      <details open={!structured}>
-        <summary className="cursor-pointer">{t("resultTitle")}</summary>
-        <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3 text-xs">
+      <Disclosure open={!structured} summary={t("resultTitle")}>
+        <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/60 p-3 font-mono text-xs [font-variant-ligatures:none]">
           {JSON.stringify(parsed, null, 2)}
         </pre>
-      </details>
+      </Disclosure>
     </div>
   )
 }

@@ -34,10 +34,13 @@ function NavigationLink({ item, active }: { item: NavigationItem; active: boolea
 }
 
 /** 侧边栏中的一组导航。 */
-export function NavMain({ items, label, hideLabel = false }: { label: string; items: readonly NavigationItem[]; hideLabel?: boolean }) {
+export function NavMain({ items, label, hideLabel = false, showCollapsedDivider = false }: { label: string; items: readonly NavigationItem[]; hideLabel?: boolean; showCollapsedDivider?: boolean }) {
   const { pathname } = useLocation()
   return (
     <SidebarGroup role="group" aria-label={label} className="py-0 group-data-[collapsible=icon]:py-0">
+      {showCollapsedDivider && (
+        <div aria-hidden="true" className="mx-auto mb-2 hidden h-px w-5 bg-sidebar-border group-data-[collapsible=icon]:block" />
+      )}
       {!hideLabel && <SidebarGroupLabel className="mb-0.5 group-data-[collapsible=icon]:mb-0">{label}</SidebarGroupLabel>}
       <SidebarMenu>
         {items.map((item) => (

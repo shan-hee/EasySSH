@@ -203,22 +203,22 @@ export function DataTable<TData, TValue = unknown>({
     0,
   )
 
+  const isCompactTable = !loading && table.getRowModel().rows.length > 0 && table.getRowModel().rows.length <= 8
+
   return (
-    // 作为纵向 flex 子项占满父容器剩余高度。只有行区域是弹性的：工具栏与分页始终完整显示，
-    // 表格主体保留最小可读高度，行区域内滚动。
-    <div className={cn("@container/data-table flex min-h-auto flex-1 flex-col gap-4", className)}>
-      <div className="flex min-h-80 flex-1 flex-col overflow-hidden">
+    // 作为纵向 flex 子项占满父容器剩余高度。长表行区域内滚动、分页固定在底；短表紧凑收束，避免分页孤悬视口底端。
+    <div className={cn("@container/data-table flex min-h-auto flex-col gap-3", !isCompactTable && "flex-1", className)}>
+      <div className={cn("flex flex-col overflow-hidden", !isCompactTable && "min-h-80 flex-1")}>
         {toolbar && toolbar(table)}
 
         {/* 可滚动内容区域（单表 + 吸顶表头，避免对不齐） */}
         <div
           ref={scrollContainerRef}
           aria-busy={loading}
-          // basis-0 是确定的 0px（flex-1 是 0%，在自适应高度下会按整表内容计算），
-          // 外层容器据此只把工具栏和分页计入内容高度，行再多也不会把页面撑高。
           className={cn(
-            "relative min-h-36 grow basis-0 bg-table scrollbar-custom [scrollbar-gutter:stable]",
-            loading ? "overflow-hidden" : "overflow-auto",
+            "relative bg-table scrollbar-custom",
+            isCompactTable ? "overflow-x-auto" : "min-h-36 grow basis-0",
+            !isCompactTable && (loading ? "overflow-hidden" : "overflow-auto"),
           )}
         >
           <Table

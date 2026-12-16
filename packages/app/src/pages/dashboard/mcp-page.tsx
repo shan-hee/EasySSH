@@ -8,13 +8,13 @@ import {
   ArrowRight,
   KeyRound,
   Loader2,
-  ChevronRight,
   Plus,
   Wrench,
 } from "lucide-react"
 import { toast } from "sonner"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { Button } from "@/components/ui/button"
+import { Disclosure } from "@/components/ui/disclosure"
 import { Progress } from "@/components/ui/progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PageHeader } from "@/components/page-header"
@@ -118,30 +118,31 @@ export default function MCPPage() {
     <>
       {confirmDialog}
       <PageHeader title={t("mcpTitle")} />
-      <DashboardPageContent className="mx-auto min-h-0 w-full max-w-6xl gap-6 overflow-y-auto [scrollbar-gutter:stable]">
+      <DashboardPageContent maxWidth="content" className="min-h-0 gap-6">
         <section className="shrink-0 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-medium">{t("endpointLabel")}</h2>
-            <div className="flex min-w-0 flex-1 basis-60 items-center gap-2 rounded-md bg-surface-hover pl-3 pr-1">
+            <div className="flex min-w-0 flex-1 basis-60 items-center gap-2 rounded-md border border-divider bg-surface-hover/70 pl-3 pr-1">
               <code className="min-w-0 flex-1 select-all truncate font-mono text-xs" title={endpoint}>{endpoint}</code>
               <CopyButton value={endpoint} label={t("copyEndpoint")} />
             </div>
             <Button onClick={() => setCreating(true)}><Plus />{t("createToken")}</Button>
           </div>
-          <details className="group max-w-[var(--reading-width)]">
-            <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-              <ChevronRight aria-hidden="true" className="size-4 transition-transform group-open:rotate-90" />{t("connectionTitle")}
-            </summary>
-            <p className="my-3 text-xs leading-5 text-muted-foreground">{t("connectionDescription")}</p>
+          <Disclosure
+            summary={t("connectionTitle")}
+            summaryClassName="w-fit text-sm font-normal"
+            contentClassName="mt-3 space-y-3"
+          >
+            <p className="text-xs leading-5 text-muted-foreground">{t("connectionDescription")}</p>
             <MCPConnection />
-          </details>
+          </Disclosure>
         </section>
 
         <Tabs value={activeTab} onValueChange={value => {
           if (value === "tokens" || value === "tools" || value === "runs") setActiveTab(value)
         }} className="min-w-0 shrink-0 gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <TabsList className="h-auto max-w-full flex-wrap">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-divider">
+            <TabsList variant="underline" className="border-b-0">
               <TabsTrigger value="tokens"><KeyRound className="hidden sm:block" />{t("tabs.tokens")}</TabsTrigger>
               <TabsTrigger value="tools"><Wrench className="hidden sm:block" />{t("tabs.tools")}</TabsTrigger>
               <TabsTrigger value="runs"><Activity className="hidden sm:block" />{t("tabs.runs")}</TabsTrigger>
@@ -151,6 +152,7 @@ export default function MCPPage() {
                 type="button"
                 variant="outline"
                 size="sm"
+                className="mb-1.5"
                 onClick={() => navigate("/dashboard/tasks")}
               >
                 {t("recentTasksViewAll")}

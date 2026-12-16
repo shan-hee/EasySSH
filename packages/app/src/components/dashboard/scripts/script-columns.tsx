@@ -143,10 +143,15 @@ export function createScriptColumns({
       header: t("colTags"),
       cell: ({ row }) => {
         const tags = row.original.tags || []
+        if (tags.length === 0) return <span className="text-xs text-muted-foreground">—</span>
         return (
-          <div className="flex w-full min-w-0 items-baseline gap-1.5 text-xs leading-5" title={tags.join(" · ")}>
-            <span className="min-w-0 truncate text-muted-foreground">{tags.slice(0, 2).join(" · ") || "—"}</span>
-            {tags.length > 2 && <span className="shrink-0 tabular-nums text-muted-foreground">+{tags.length - 2}</span>}
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-1" title={tags.join(" · ")}>
+            {tags.slice(0, 2).map((tag) => (
+              <span key={tag} className="max-w-24 truncate rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                {tag}
+              </span>
+            ))}
+            {tags.length > 2 && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">+{tags.length - 2}</span>}
           </div>
         )
       },

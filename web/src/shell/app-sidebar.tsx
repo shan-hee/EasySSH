@@ -79,10 +79,10 @@ export const AppSidebar = React.memo(function AppSidebar({
               <NavMain label={tNav("workbench")} items={navigationGroups.workbench} hideLabel />
             )}
             {navigationGroups.automation.length > 0 && (
-              <NavMain label={tNav("automation")} items={navigationGroups.automation} />
+              <NavMain label={tNav("automation")} items={navigationGroups.automation} showCollapsedDivider />
             )}
             {navigationGroups.systemOrg.length > 0 && (
-              <NavMain label={tNav("systemOrg")} items={navigationGroups.systemOrg} />
+              <NavMain label={tNav("systemOrg")} items={navigationGroups.systemOrg} showCollapsedDivider />
             )}
           </div>
           <div

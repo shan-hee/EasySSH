@@ -1,6 +1,6 @@
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ArrowRight, CircleStop, ListChecks, Loader2 } from "lucide-react"
+import { Activity, ArrowRight, CircleStop, Loader2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -147,7 +147,7 @@ export function ActiveTasksPopover({
               disabled={!enabled}
               aria-label={tooltipText}
             >
-              <ListChecks aria-hidden="true" />
+              <Activity aria-hidden="true" />
               {activeCount > 0 ? (
                 <span className="absolute right-0.5 top-0.5 flex min-h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground tabular-nums">
                   {activeCount > 99 ? "99+" : activeCount}

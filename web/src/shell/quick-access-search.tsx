@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next"
 import {
   CommandDialog,
   CommandEmpty,
+  CommandFooter,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -42,13 +43,14 @@ export function QuickAccessSearch() {
   const [attempt, setAttempt] = React.useState(0)
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
+  const [selectedValue, setSelectedValue] = React.useState("")
   const [results, setResults] = React.useState<ServerSearchState | null>(null)
   const search = query.trim()
   const request = attempt + ":" + search
   const current = open && canSearchServers && results?.request === request ? results : null
   const loading = open && canSearchServers && current === null
   const failed = current?.failed === true
-  const servers = current?.items ?? []
+  const servers = React.useMemo(() => current?.items ?? [], [current])
 
   const visibleCommands = React.useMemo<QuickCommand[]>(() => {
     if (!runtime) return []
@@ -84,7 +86,8 @@ export function QuickAccessSearch() {
     let cancelled = false
     const timer = window.setTimeout(async () => {
       try {
-        const response = await serversApi.list({ page: 1, limit: 8, search: search || undefined })
+        const limit = search ? 8 : 3
+        const response = await serversApi.list({ page: 1, limit, search: search || undefined })
         if (!cancelled) setResults({ request, items: Array.isArray(response?.data) ? response.data : [], failed: false })
       } catch {
         if (!cancelled) setResults({ request, items: [], failed: true })
@@ -108,10 +111,22 @@ export function QuickAccessSearch() {
     navigateTo(`/dashboard/terminal?serverId=${encodeURIComponent(server.id)}`)
   }, [navigateTo])
 
+  React.useEffect(() => {
+    if (!open) return
+    if (servers.length > 0) {
+      const first = servers[0]
+      const { label, address } = getServerIdentity(first)
+      setSelectedValue([label, address, first.group ?? "", first.id].join(" "))
+    } else if (visibleCommands.length > 0) {
+      setSelectedValue(`${visibleCommands[0].label} ${visibleCommands[0].href}`)
+    }
+  }, [open, servers, visibleCommands])
+
   const handleOpenChange = React.useCallback((nextOpen: boolean) => {
     setOpen(nextOpen)
     if (!nextOpen) {
       setQuery("")
+      setSelectedValue("")
       setResults(null)
     }
   }, [])
@@ -125,23 +140,34 @@ export function QuickAccessSearch() {
         aria-keyshortcuts={inTerminal ? undefined : "Control+k Meta+k"}
         onClick={() => handleOpenChange(true)}
         className={cn(
-          "flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground/80 outline-none transition-colors pointer-coarse:min-h-10 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center",
-          "hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          "flex h-9 w-full items-center gap-2 rounded-md border border-border/80 bg-background/80 px-2.5 text-left text-sm text-muted-foreground outline-none transition-colors pointer-coarse:min-h-10 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:px-0",
+          "hover:border-input hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         )}
       >
         <Search className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate group-data-[collapsible=icon]:hidden">{t("quickAccessSearchPlaceholder")}</span>
-        {!inTerminal && <kbd className="hidden text-[11px] font-sans tabular-nums md:inline group-data-[collapsible=icon]:hidden">Ctrl K</kbd>}
+        <span className="min-w-0 flex-1 truncate text-[13px] group-data-[collapsible=icon]:hidden">{t("quickAccessSearchPlaceholder")}</span>
+        {!inTerminal && (
+          <kbd className="hidden rounded border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] font-medium leading-none font-sans tabular-nums text-muted-foreground md:inline group-data-[collapsible=icon]:hidden">
+            Ctrl K
+          </kbd>
+        )}
       </button>
 
-      <CommandDialog dismissOnEscape open={open} onOpenChange={handleOpenChange} title={t("quickAccessLabel")}>
+      <CommandDialog
+        dismissOnEscape
+        open={open}
+        onOpenChange={handleOpenChange}
+        title={t("quickAccessLabel")}
+        value={selectedValue}
+        onValueChange={setSelectedValue}
+      >
         <CommandInput
           value={query}
           onValueChange={setQuery}
           aria-label={t("quickAccessSearchPlaceholder")}
           placeholder={t("quickAccessSearchPlaceholder")}
         />
-        <CommandList>
+        <CommandList className="max-h-[400px]">
           {!failed && !loading && <CommandEmpty>{t("quickAccessSearchEmpty")}</CommandEmpty>}
           {failed && (
             <div role="alert" className="flex items-center justify-between gap-2 border-b border-divider px-3 py-2 text-sm">
@@ -186,6 +212,7 @@ export function QuickAccessSearch() {
             })}
           </CommandGroup>
         </CommandList>
+        <CommandFooter />
       </CommandDialog>
     </>
   )

@@ -4,10 +4,36 @@ import { cjk } from "@streamdown/cjk"
 import { createCodePlugin, type ThemeInput } from "@streamdown/code"
 import { math } from "@streamdown/math"
 import { mermaid } from "./lazy-mermaid"
-import type { MermaidOptions } from "streamdown"
+import type { MermaidOptions, StreamdownTranslations } from "streamdown"
 import { useReducedMotion } from "motion/react"
 import { useAuiState } from "@assistant-ui/react"
+import { useTranslation } from "react-i18next"
 import { StreamingText, streamingTextAnimation } from "./streaming-text"
+
+export const STREAMDOWN_ZH_TRANSLATIONS: Partial<StreamdownTranslations> = {
+  close: "关闭",
+  copied: "已复制",
+  copyCode: "复制代码",
+  copyLink: "复制链接",
+  copyTable: "复制表格",
+  copyTableAsCsv: "复制为 CSV",
+  copyTableAsMarkdown: "复制为 Markdown",
+  copyTableAsTsv: "复制为 TSV",
+  downloadDiagram: "下载图表",
+  downloadDiagramAsMmd: "下载为 MMD",
+  downloadDiagramAsPng: "下载为 PNG",
+  downloadDiagramAsSvg: "下载为 SVG",
+  downloadFile: "下载文件",
+  downloadImage: "下载图片",
+  downloadTable: "下载表格",
+  downloadTableAsCsv: "下载为 CSV",
+  downloadTableAsMarkdown: "下载为 Markdown",
+  exitFullscreen: "退出全屏",
+  openExternalLink: "打开外部链接",
+  openLink: "打开链接",
+  resetView: "重置视图",
+  viewFullscreen: "全屏查看",
+}
 
 // CSS variables update already-highlighted code synchronously with the application theme.
 const syntaxTheme: ThemeInput = {
@@ -58,14 +84,18 @@ const diagramOptions: MermaidOptions = {
   }
 }
 export function MarkdownText() {
+  const { i18n } = useTranslation("aiAssistant")
   const reducedMotion = useReducedMotion()
   const streaming = useAuiState((s) => s.message.status?.type === "running")
+  const translations = i18n.language.toLowerCase().startsWith("zh") ? STREAMDOWN_ZH_TRANSLATIONS : undefined
   return (
     <StreamingText streaming={streaming}>
       <StreamdownTextPrimitive
         plugins={plugins}
         shikiTheme={syntaxThemes}
         mermaid={diagramOptions}
+        tableMaxHeight={0}
+        translations={translations}
         defer
         smooth={!reducedMotion}
         animated={streaming && !reducedMotion ? streamingTextAnimation : false}

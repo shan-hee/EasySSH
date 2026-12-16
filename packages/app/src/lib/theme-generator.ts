@@ -165,30 +165,30 @@ const DEFAULT_LIGHT_THEME_STYLES: ThemeStyleProps = {
   secondary: "oklch(0.95 0 0)",
   "secondary-foreground": "oklch(0.205 0 0)",
   muted: "oklch(0.965 0 0)",
-  "muted-foreground": "oklch(0.50 0 0)",
+  "muted-foreground": "oklch(0.49 0.014 258)",
   accent: "oklch(0.935 0 0)",
   "accent-foreground": "oklch(0.205 0 0)",
-  destructive: "oklch(0.577 0.245 27.325)",
-  border: "oklch(0.89 0 0)",
-  input: "oklch(0.88 0 0)",
-  ring: "oklch(0.64 0 0)",
+  destructive: "oklch(0.55 0.2 26)",
+  border: "oklch(0.912 0.004 80)",
+  input: "oklch(0.875 0.004 80)",
+  ring: "oklch(0.58 0.01 80)",
   "chart-1": "oklch(0.60 0.17 259)",
   "chart-2": "oklch(0.55 0.13 165)",
   "chart-3": "oklch(0.72 0.19 50)",
   "chart-4": "oklch(0.73 0.13 306)",
   "chart-5": "oklch(0.65 0.21 7)",
-  sidebar: "oklch(0.993 0.0015 90)",
+  sidebar: "oklch(0.985 0.002 88)",
   "sidebar-foreground": "oklch(0.23 0.006 80)",
   "sidebar-primary": "oklch(0.205 0 0)",
   "sidebar-primary-foreground": "oklch(0.985 0 0)",
-  "sidebar-accent": "oklch(0.955 0.002 85)",
+  "sidebar-accent": "oklch(0.945 0.003 85)",
   "sidebar-accent-foreground": "oklch(0.205 0 0)",
-  "sidebar-border": "oklch(0.955 0.003 80)",
-  "sidebar-ring": "oklch(0.64 0 0)",
+  "sidebar-border": "oklch(0.912 0.004 80)",
+  "sidebar-ring": "oklch(0.58 0.01 80)",
   "font-sans": DEFAULT_FONT_SANS,
   "font-serif": DEFAULT_FONT_SERIF,
   "font-mono": DEFAULT_FONT_MONO,
-  radius: "0.625rem",
+  radius: "0.5rem",
   "shadow-color": "oklch(0 0 0)",
   "shadow-opacity": "0.10",
   "shadow-blur": "3px",
@@ -213,27 +213,27 @@ const DEFAULT_DARK_THEME_STYLES: ThemeStyleProps = {
   "muted-foreground": "oklch(0.72 0 0)",
   accent: "oklch(0.285 0 0)",
   "accent-foreground": "oklch(0.985 0 0)",
-  destructive: "oklch(0.704 0.191 22.216)",
+  destructive: "oklch(0.74 0.16 24)",
   border: "oklch(1 0 0 / 14%)",
   input: "oklch(1 0 0 / 20%)",
-  ring: "oklch(0.60 0 0)",
+  ring: "oklch(0.64 0 0)",
   "chart-1": "oklch(0.60 0.17 259)",
   "chart-2": "oklch(0.55 0.13 165)",
   "chart-3": "oklch(0.72 0.19 50)",
   "chart-4": "oklch(0.73 0.13 306)",
   "chart-5": "oklch(0.65 0.21 7)",
-  sidebar: "oklch(0.145 0 0)",
+  sidebar: "oklch(0.162 0 0)",
   "sidebar-foreground": "oklch(0.985 0 0)",
   "sidebar-primary": "oklch(0.488 0.243 264.376)",
   "sidebar-primary-foreground": "oklch(0.985 0 0)",
-  "sidebar-accent": "oklch(0.187 0 0)",
+  "sidebar-accent": "oklch(0.21 0 0)",
   "sidebar-accent-foreground": "oklch(0.985 0 0)",
-  "sidebar-border": "oklch(1 0 0 / 8%)",
-  "sidebar-ring": "oklch(0.60 0 0)",
+  "sidebar-border": "oklch(1 0 0 / 11%)",
+  "sidebar-ring": "oklch(0.64 0 0)",
   "font-sans": DEFAULT_FONT_SANS,
   "font-serif": DEFAULT_FONT_SERIF,
   "font-mono": DEFAULT_FONT_MONO,
-  radius: "0.625rem",
+  radius: "0.5rem",
   "shadow-color": "oklch(0 0 0)",
   "shadow-opacity": "0.10",
   "shadow-blur": "3px",
@@ -295,7 +295,7 @@ const SHADCN_STUDIO_PRESET_LABELS: Record<(typeof SHADCN_STUDIO_PRESET_IDS)[numb
   summer: "Summer",
   "sunset-horizon": "Sunset Horizon",
   valorant: "Valorant",
-  "vs-code": "Vs Code",
+  "vs-code": "VS Code",
 }
 
 export const THEME_PRESETS: ThemePreset[] = [
@@ -839,6 +839,17 @@ function buildRuntimeVariables(styles: ThemeStyleProps): Record<string, string> 
     variables[key] = normalizeThemeStyleValue(key, styles[key])
   }
 
+  // Keep derived workspace tokens harmonized across all 24 presets.
+  variables.divider = `color-mix(in oklab, ${variables.border} 58%, ${variables.background})`
+  variables["surface-hover"] = `color-mix(in oklab, ${variables.background} 95%, ${variables.foreground})`
+  variables["surface-selected"] = `color-mix(in oklab, ${variables.background} 91%, ${variables.foreground})`
+  variables["danger-ink"] = variables.destructive
+  variables["focus-outline"] = variables.ring
+  variables.table = variables.background
+  variables["table-header"] = variables.background
+  variables["table-row-hover"] = variables["surface-hover"]
+  variables["table-row-selected"] = variables["surface-selected"]
+
   Object.assign(variables, getShadowMap(styles))
 
   return variables
@@ -948,6 +959,15 @@ function normalizeFontFamily(key: ThemeFontKey, value: string): string {
 
   if (key === "font-sans" && (lowered.includes("--font-geist") || getFirstFontFamily(lowered) === "geist")) {
     return DEFAULT_FONT_SANS
+  }
+
+  // Ensure external preset fonts gracefully fall back to loaded variable sans/CJK/mono stacks.
+  if (key === "font-sans" && !lowered.includes("--font-noto-sans-sc") && !lowered.includes("pingfang sc")) {
+    return `${normalized}, ${DEFAULT_FONT_SANS}`
+  }
+
+  if (key === "font-mono" && !lowered.includes("--font-jetbrains-mono") && !lowered.includes("jetbrains mono")) {
+    return `${normalized}, ${DEFAULT_FONT_MONO}`
   }
 
   return normalized

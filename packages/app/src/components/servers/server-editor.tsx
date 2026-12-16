@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Disclosure } from "@/components/ui/disclosure"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { authMethodLabelKey, normalizeSSHAuthMethod, requiresPassword, requiresPrivateKey, SSH_AUTH_METHODS } from "@/lib/ssh-auth-methods"
 import { getErrorMessage } from "@/lib/error-utils"
@@ -132,21 +133,22 @@ export function ServerEditor({ target, api, groups, tags, onSave, onClose, resto
               <div className="space-y-4 py-5">
                 <div className="grid grid-cols-[minmax(0,1fr)_5.25rem] gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
                   <div className="min-w-0 space-y-2">
-                    <Label htmlFor={`${id}-host`}>{t("quickFormHostLabel")}</Label>
+                    <Label htmlFor={`${id}-host`}>{t("quickFormHostLabel")} <span aria-hidden="true" className="text-negative">*</span></Label>
                     <Input id={`${id}-host`} spellCheck={false} autoCapitalize="none" autoComplete="off" className="font-mono"
                       placeholder={t("quickFormHostPlaceholder")} value={draft.host} aria-invalid={invalid === "host"}
                       onChange={event => patch({ host: event.target.value })} />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor={`${id}-port`}>{t("quickFormPortLabel")}</Label>
+                    <Label htmlFor={`${id}-port`}>{t("quickFormPortLabel")} <span aria-hidden="true" className="text-negative">*</span></Label>
                     <Input id={`${id}-port`} inputMode="numeric" className="tabular-nums" value={draft.port}
                       aria-invalid={invalid === "port"} onChange={event => patch({ port: event.target.value })} />
                   </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="min-w-0 space-y-2">
-                    <Label htmlFor={`${id}-username`}>{t("quickFormUsernameLabel")}</Label>
+                    <Label htmlFor={`${id}-username`}>{t("quickFormUsernameLabel")} <span aria-hidden="true" className="text-negative">*</span></Label>
                     <Input id={`${id}-username`} autoComplete="username" autoCapitalize="none" spellCheck={false}
+                      placeholder="root"
                       value={draft.username} aria-invalid={invalid === "username"}
                       onChange={event => patch({ username: event.target.value })} />
                   </div>
@@ -186,7 +188,7 @@ export function ServerEditor({ target, api, groups, tags, onSave, onClose, resto
               <div className="grid gap-4 py-5 sm:grid-cols-2">
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor={`${id}-name`}>{t("quickFormNameLabel")}</Label>
-                  <Input id={`${id}-name`} value={draft.name} onChange={event => patch({ name: event.target.value })} />
+                  <Input id={`${id}-name`} placeholder={t("quickFormNamePlaceholder", { defaultValue: "例如：新加坡生产节点" })} value={draft.name} onChange={event => patch({ name: event.target.value })} />
                 </div>
                 <div className="min-w-0 space-y-2">
                   <Label htmlFor={`${id}-group`}>{t("quickFormGroupLabel")}</Label>
@@ -208,8 +210,14 @@ export function ServerEditor({ target, api, groups, tags, onSave, onClose, resto
                   </button>)}
                 </div>}
               </div>
-              <details open={advanced} onToggle={event => setAdvanced(event.currentTarget.open)} className="space-y-4 py-4">
-                <summary className="cursor-pointer text-sm font-medium">{t("advancedConnection")}</summary>
+              <Disclosure
+                open={advanced}
+                onToggle={event => setAdvanced(event.currentTarget.open)}
+                className="py-4"
+                summaryClassName="text-sm font-medium text-foreground"
+                contentClassName="mt-4 space-y-4"
+                summary={t("advancedConnection")}
+              >
                 {advanced && <JumpServerSelector api={api} serverId={editing ? target.server.id : undefined}
                   value={draft.jumpServer} onChange={jumpServer => patch({ jumpServer })} />}
                 <div className="space-y-2">
@@ -217,7 +225,7 @@ export function ServerEditor({ target, api, groups, tags, onSave, onClose, resto
                   <Textarea id={`${id}-description`} rows={3} value={draft.description}
                     onChange={event => patch({ description: event.target.value })} />
                 </div>
-              </details>
+              </Disclosure>
             </fieldset>
           </div>
           <div className="shrink-0 space-y-2 border-t px-5 py-3">

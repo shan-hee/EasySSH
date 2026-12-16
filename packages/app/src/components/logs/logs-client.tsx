@@ -57,10 +57,19 @@ import {
 } from "./log-table-parts"
 import { queryKeys } from "@/lib/query-keys"
 import { auditLogsQueryOptions } from "@/lib/dashboard-query-options"
+import {
+  deduplicateAuditLogs,
+  formatSourceLabel,
+  isOpaqueIdentifier,
+  resolveHumanActionLabel,
+  resolveServerIdsInText,
+} from "@/lib/log-presentation"
 
 interface LogsClientProps {
   defaultAction?: string
   desktopMode?: boolean
+  /** 嵌入统一审计页签时跳过外层 DashboardPageContent 包装 */
+  embedded?: boolean
   /** 渲染在说明行上方的统计概览，与表格共用同一内容画布与滚动容器；参数为表格当前生效的服务器筛选。 */
   overview?: (context: { server: { id: string; name: string } | null }) => React.ReactNode
   /** 服务器筛选的数据源。 */
@@ -189,9 +198,9 @@ function filtersToParams(filters: LogFilterValues): Pick<AuditLogListParams, "ty
   }
 }
 
-export function LogsClient({ defaultAction, desktopMode = false, overview, servers, api }: LogsClientProps) {
+export function LogsClient({ defaultAction, desktopMode = false, embedded = false, overview, servers, api }: LogsClientProps) {
   const { ready } = useAuthReady()
-  const { t } = useTranslation("logsAudit")
+  const { t, i18n } = useTranslation("logsAudit")
   const { locale, timeZone } = useLogClock()
   const [page, setPage] = React.useState(1)
   const [pageSize, setPageSize] = React.useState(DEFAULT_TABLE_PAGE_SIZE)
@@ -199,7 +208,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
   const [isDetailDialogOpen, setIsDetailDialogOpen] = React.useState(false)
   const [appliedFilters, setAppliedFilters] = React.useState<LogFilterValues>(defaultFilters)
   const [sort, setSort] = React.useState<LogSortState>(defaultLogSort)
-  const { options: serverOptions, error: serverError, retry: retryServers } = useLogServerOptions(servers, ready)
+  const { options: serverOptions, serverNameMap, error: serverError, retry: retryServers } = useLogServerOptions(servers, ready)
   const filteredServer = React.useMemo(() => {
     const id = appliedFilters.server_id
     if (!id) return null
@@ -235,7 +244,10 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
       return status === "pending" || status === "running" ? 3_000 : false
     },
   })
-  const logs = React.useMemo(() => logsQuery.data?.logs ?? [], [logsQuery.data?.logs])
+  const logs = React.useMemo(
+    () => deduplicateAuditLogs(logsQuery.data?.logs ?? []),
+    [logsQuery.data?.logs],
+  )
   const totalPages = Math.max(1, logsQuery.data?.total_pages ?? 1)
   const totalRows = logsQuery.data?.total ?? 0
   const initialLoading = logsQuery.isPending
@@ -322,7 +334,8 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
       header: () => <LogSortHeader label={t("columnAction")} field="action" sort={sort} onSort={handleSort} />,
       cell: ({ row }: { row: Row<AuditLogSummary> }) => {
         const action = row.original.action
-        const label = actionLabel(t, action)
+        const mapped = actionLabel(t, action)
+        const label = resolveHumanActionLabel(action, mapped, i18n.language)
         return <span className="block truncate font-medium" title={label === action ? action : label}>{label === action ? t("actionOther") : label}</span>
       },
     },
@@ -333,11 +346,19 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
       minSize: 120,
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnResource")} field="resource" sort={sort} onSort={handleSort} />,
-      cell: ({ row }: { row: Row<AuditLogSummary> }) => (
-        <span className="block w-full truncate" title={row.original.resource || undefined}>
-          {row.original.resource || "-"}
-        </span>
-      ),
+      cell: ({ row }: { row: Row<AuditLogSummary> }) => {
+        const raw = row.original.resource?.trim() ?? ""
+        const resolved = raw
+          ? (resolveServerIdsInText(raw, serverNameMap, i18n.language)
+            || resolveHumanActionLabel(raw, actionLabel(t, raw), i18n.language))
+          : ""
+        const display = resolved && isOpaqueIdentifier(resolved) ? `${resolved.slice(0, 8)}…` : (resolved || "—")
+        return (
+          <span className="block w-full truncate" title={raw || undefined}>
+            {display}
+          </span>
+        )
+      },
     },
     {
       id: "server_name",
@@ -348,7 +369,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
       header: t("columnServer"),
       cell: ({ row }: { row: Row<AuditLogSummary> }) => (
         <span className="block w-full truncate" title={row.original.server_name || undefined}>
-          {row.original.server_name || "-"}
+          {row.original.server_name || "—"}
         </span>
       ),
     },
@@ -408,7 +429,9 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnSource")} field="source" sort={sort} onSort={handleSort} />,
       cell: ({ row }: { row: Row<AuditLogSummary> }) => (
-        <span className="block truncate text-xs text-muted-foreground" title={row.original.source || undefined}>{row.original.source || "—"}</span>
+        <span className="block truncate text-xs text-muted-foreground" title={row.original.source || undefined}>
+          {formatSourceLabel(row.original.source, i18n.language)}
+        </span>
       ),
     },
     {
@@ -471,7 +494,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
       },
     },
   ].filter((column) => !(desktopMode ? webOnlyColumns : desktopOnlyColumns).includes(column.id ?? ""))
-  }, [desktopMode, handleSort, sort, t])
+  }, [desktopMode, handleSort, i18n.language, serverNameMap, sort, t])
 
   const filterOptions = React.useMemo(() => {
     const typeOptions: ServerFilterOption[] = [
@@ -497,9 +520,8 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     return { typeOptions, categoryOptions, statusOptions }
   }, [desktopMode, t])
 
-  return (
-    // 内容画布填满可视高度，剩余高度交给表格行区域；固定部分本身放不下时才由外层页面滚动。
-    <DashboardPageContent className="min-h-auto gap-3 sm:gap-4">
+  const content = (
+    <>
       {overview?.({ server: filteredServer })}
       {serverError && (
         <LogLoadError message={t("serverOptionsFailed")} retry={() => void retryServers()} pending={false} />
@@ -522,13 +544,13 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
         emptyMessage={t("emptyMessage")}
         density="standard"
         getRowId={row => row.id}
-        initialColumnVisibility={{ category: false, source: false, ip: false, details: false }}
+        initialColumnVisibility={{ category: false, source: false, ip: false, details: false, username: false }}
         onRowClick={(log) => {
           setSelectedLogId(log.id)
           setIsDetailDialogOpen(true)
         }}
         getRowClassName={(log) => (
-          selectedSummary?.id === log.id ? "bg-muted hover:bg-muted" : undefined
+          selectedSummary?.id === log.id ? "bg-surface-selected hover:bg-surface-selected" : undefined
         )}
         toolbar={(table) => (
           <DataTableToolbar
@@ -567,7 +589,11 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
       }}>
         <DialogContent dismissOnEscape className="flex max-h-[90dvh] min-w-0 flex-col sm:max-w-3xl">
           <DialogHeader className="shrink-0">
-            <DialogTitle className="line-clamp-2 [overflow-wrap:anywhere]">{selectedLog?.action ? actionLabel(t, selectedLog.action) : detailTitle(t, selectedLog?.type)}</DialogTitle>
+            <DialogTitle className="line-clamp-2 [overflow-wrap:anywhere]">
+              {selectedLog?.action
+                ? resolveHumanActionLabel(selectedLog.action, actionLabel(t, selectedLog.action), i18n.language)
+                : detailTitle(t, selectedLog?.type)}
+            </DialogTitle>
             <DialogDescription asChild>
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                 {selectedLog ? <>
@@ -582,15 +608,15 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
               retry={() => void detailQuery.refetch()} pending={detailQuery.isFetching} />
           )}
           {selectedLog ? (
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2 scrollbar-custom [scrollbar-gutter:stable]">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2 scrollbar-custom">
               <ActivityLinks sourceTable={selectedLog.source_table} sourceId={selectedLog.source_id} resources={selectedLog.resources} />
               <div className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                 <LogDetailItem label={t("columnTime")} value={<LogTimestamp value={selectedLog.created_at} inline />} />
                 <LogDetailItem label={t("columnType")} value={typeLabel(t, selectedLog.type)} />
-                {selectedLog.resource && <LogDetailItem label={t("columnResource")} value={selectedLog.resource} />}
-                {selectedLog.source && <LogDetailItem label={t("columnSource")} value={selectedLog.source} />}
+                {selectedLog.resource && <LogDetailItem label={t("columnResource")} value={resolveServerIdsInText(selectedLog.resource, serverNameMap, i18n.language) || selectedLog.resource} />}
+                {selectedLog.source && <LogDetailItem label={t("columnSource")} value={formatSourceLabel(selectedLog.source, i18n.language)} />}
                 <LogDetailItem label={t("columnDuration")} value={formatLogDuration(selectedLog.duration)} />
-                <LogDetailItem label={t("columnServer")} value={selectedLog.server_name || selectedLog.server_id || "-"} />
+                <LogDetailItem label={t("columnServer")} value={selectedLog.server_name || (selectedLog.server_id ? serverNameMap.get(selectedLog.server_id) ?? selectedLog.server_id : "—")} />
                 {selectedLog.error_msg && <LogDetailItem label={t("detailError")} value={selectedLog.error_msg} />}
                 {detailQuery.data?.user_agent && <LogDetailItem label={t("detailUserAgent")} value={detailQuery.data.user_agent} />}
                 {!desktopMode ? (
@@ -615,6 +641,17 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
           )}
         </DialogContent>
       </Dialog>
+    </>
+  )
+
+  if (embedded) {
+    return <div className="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">{content}</div>
+  }
+
+  return (
+    // 内容画布填满可视高度，剩余高度交给表格行区域；固定部分本身放不下时才由外层页面滚动。
+    <DashboardPageContent className="min-h-auto gap-3 sm:gap-4">
+      {content}
     </DashboardPageContent>
   )
 }

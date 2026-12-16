@@ -4,7 +4,9 @@ import { scriptsApi } from "@/lib/api/scripts"
 import { systemInfoApi } from "@/lib/api/system-info"
 
 import { useEffect, useMemo, useRef } from "react"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { KeyRound } from "lucide-react"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
+import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
 import { SshWorkspace } from "@/components/ssh-workspace/ssh-workspace"
 import { defaultServerConnectionConfigsApi } from "@/components/servers/server-connection-configs"
@@ -32,6 +34,7 @@ function TerminalPageContent() {
   const { t } = useTranslation("terminal")
   const { t: tServers } = useTranslation("servers")
   const { t: tSftp } = useTranslation("sftp")
+  const { t: tNav } = useTranslation("nav")
   const consumedServerIdRef = useRef<string | null>(null)
   const consumedSftpOpenRef = useRef(false)
   const serverIdFromSearch = searchParams.get("serverId")?.trim() ?? ""
@@ -174,11 +177,22 @@ function TerminalPageContent() {
       layout="web"
     >
       <div className="flex min-h-0 flex-1 flex-col min-w-0 overflow-hidden">
-        <Workbench enableVnc enableRdp
+        <Workbench
+          unframed
+          enableVnc
+          enableRdp
           aiAssistantAdapters={{ ...webAIAssistantAdapters, aiSettings: webAISettingsAdapter }}
           workbench={workbench}
           serverApi={defaultServerConnectionConfigsApi}
           serversReady={ready}
+          serverToolbarActions={
+            <Button variant="outline" size="sm" className="h-9" asChild>
+              <Link to="/dashboard/ssh-keys">
+                <KeyRound className="size-4" />
+                <span className="hidden sm:inline">{tNav("sshKeys")}</span>
+              </Link>
+            </Button>
+          }
         />
       </div>
     </SshWorkspace>

@@ -31,5 +31,6 @@
   "discardTitle": "Discard your changes?",
   "discardHint": "Leaving this section will discard your unsaved changes.",
   "discard": "Discard and leave",
-  "unsaved": "Unsaved changes"
+  "unsaved": "Unsaved changes",
+  "saveBehaviorHint": "Save & reset appear here after changes"
 }

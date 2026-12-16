@@ -3,14 +3,15 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
 import {
-  AlertCircle, ArrowLeft, ArrowDown, Check, ChevronDown, ExternalLink, Loader2,
-  MessageSquare, Pencil, Plus, Search, Settings2, Trash2, Users, X,
+  AlertCircle, ArrowLeft, ArrowDown, Check, ChevronDown, ExternalLink,
+  MessageSquare, Plus, Settings2, Trash2, Users, X,
 } from "lucide-react"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/page-header"
 import { DashboardPageContent } from "@/components/dashboard-page-content"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
+import { StatusIndicator } from "@/components/ui/status-indicator"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
@@ -100,7 +101,10 @@ export default function ChatConnectionsPage() {
   return (
     <>
       <PageHeader title={t("title")} />
-      <DashboardPageContent className={cn("min-h-0", !activeConnection && "overflow-y-auto [scrollbar-gutter:stable]")}>
+      <DashboardPageContent
+        maxWidth={activeConnection ? "fluid" : "content"}
+        className="min-h-0"
+      >
         {connections.isPending && <PageLoading />}
 
         {connections.isError && (
@@ -113,8 +117,8 @@ export default function ChatConnectionsPage() {
         )}
 
         {connections.data?.length === 0 && (
-          <section className="mx-auto w-full max-w-[var(--reading-width)] space-y-5 py-5">
-            <h2 className="text-base font-semibold">{t("empty")}</h2>
+          <section className="w-full max-w-[var(--reading-width)] space-y-5 py-3">
+            <h2 className="workspace-section-heading">{t("empty")}</h2>
             <p className="text-sm text-muted-foreground">{t("emptyHelp")}</p>
             <div className="divide-y divide-divider">
               {(["telegram", "feishu"] as const).map(provider => (
@@ -134,12 +138,15 @@ export default function ChatConnectionsPage() {
         )}
 
         {connectionList.length > 0 && !activeConnection && (
-          <div className="@container/channels mx-auto w-full max-w-5xl space-y-4">
+          <div className="@container/channels w-full space-y-4">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="relative min-w-0 flex-1 basis-52 sm:max-w-xs">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input className="pl-9" type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={event => setQuery(event.target.value)} />
-              </div>
+              <SearchInput
+                wrapperClassName="min-w-0 flex-1 basis-52 sm:max-w-xs"
+                aria-label={t("search")}
+                placeholder={t("search")}
+                value={query}
+                onValueChange={setQuery}
+              />
               <Select value={filter} onValueChange={setFilter}>
                 <SelectTrigger className="w-fit" aria-label={t("filterStatus")}><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -164,7 +171,6 @@ export default function ChatConnectionsPage() {
                     connection={item}
                     onOpenChat={target => openChannelChat(item, target)}
                     onManage={() => setManaging(item.id)}
-                    onEdit={() => setEditor({ mode: "edit", connection: item })}
                   />
                 ))}
               </div>
@@ -173,7 +179,7 @@ export default function ChatConnectionsPage() {
         )}
         {/* 二级视图：沉浸式原生聊天气泡舞台 */}
         {activeConnection && (
-          <div className="flex min-h-0 flex-1 flex-col gap-3">
+          <div className="flex h-[calc(100svh-6.5rem)] min-h-[26rem] flex-col gap-3">
             {/* 顶部返回与渠道上下文栏 */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 pb-1">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -362,7 +368,7 @@ export default function ChatConnectionsPage() {
       </Sheet>
 
       <Dialog open={editor !== null} onOpenChange={(open) => { if (!open && !saving) setEditor(null) }}>
-        <DialogContent showCloseButton={!saving} className="flex h-[min(44rem,calc(100dvh-2rem))] min-w-0 sm:max-w-[var(--reading-width)] flex-col gap-0 overflow-hidden p-0">
+        <DialogContent showCloseButton={!saving} className="flex max-h-[min(44rem,calc(100dvh-2rem))] min-w-0 sm:max-w-[var(--reading-width)] flex-col gap-0 overflow-hidden p-0">
           {editor !== null && (
             <ConnectionForm
               key={editor.mode === "new" ? `new-${editor.provider ?? "telegram"}` : editor.connection.id}
@@ -385,12 +391,11 @@ export default function ChatConnectionsPage() {
 }
 
 function ChannelRow({
-  connection, onOpenChat, onManage, onEdit,
+  connection, onOpenChat, onManage,
 }: {
   connection: ChatConnection
   onOpenChat: (sessionId?: string | null) => void
   onManage: () => void
-  onEdit: () => void
 }) {
   const { t } = useTranslation("chatConnections")
   const queryClient = useQueryClient()
@@ -451,15 +456,14 @@ function ChannelRow({
             {requests.length > 0 && <span className="font-medium text-caution">{t("summaryPending", { count: requests.length })}</span>}
           </div>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          <Switch className="mr-2" checked={connection.enabled} disabled={toggling}
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <Switch className="mr-1.5" checked={connection.enabled} disabled={toggling}
             aria-label={`${connection.name} · ${t("enabled")}`} onCheckedChange={value => void toggle(value)} />
           <Button size="sm" variant="outline" onClick={() => onOpenChat()}><MessageSquare />{t("openChat")}</Button>
           <Button size="sm" variant="ghost" onClick={onManage}><Settings2 />{t("manage")}</Button>
-          <Button size="icon-sm" variant="ghost" onClick={onEdit} title={t("edit")} aria-label={t("edit")}><Pencil /></Button>
           <Button size="icon-sm" variant="ghost" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}
             title={t("latestSession")} aria-label={t("latestSession")}>
-            <ChevronDown className={expanded ? "rotate-180" : ""} />
+            <ChevronDown className={cn("transition-transform", expanded && "rotate-180")} />
           </Button>
         </div>
       </div>
@@ -496,21 +500,20 @@ function RetryRow({ onRetry }: { onRetry: () => void }) {
 
 function ConnectionStatus({ status }: { status: ChatConnection["status"] }) {
   const { t } = useTranslation("chatConnections")
-  const styles: Record<ChatConnection["status"], string> = {
-    connected: "text-positive",
-    connecting: "text-muted-foreground",
-    error: "text-negative",
-    disabled: "text-muted-foreground",
-  }
+  const tone =
+    status === "connected"
+      ? "positive"
+      : status === "error"
+        ? "negative"
+        : status === "connecting"
+          ? "active"
+          : "neutral"
   return (
-    <span className={cn("inline-flex shrink-0 items-center gap-1.5 text-xs font-medium", styles[status])}>
-      {status === "connecting" ? (
-        <Loader2 className="size-2.5 animate-spin" />
-      ) : (
-        <StatusDot status={status} />
-      )}
-      <span>{t(`connectionStatus.${status}`)}</span>
-    </span>
+    <StatusIndicator
+      tone={tone}
+      loading={status === "connecting"}
+      label={t(`connectionStatus.${status}`)}
+    />
   )
 }
 
@@ -642,7 +645,8 @@ const shortTime = (value: string) => {
 }
 
 function StatusDot({ status }: { status: ChatConnection["status"] }) {
-  return <span className={cn("size-2 shrink-0 rounded-full", status === "connected" ? "bg-positive" : status === "error" ? "bg-negative" : "bg-muted-foreground/40")} />
+  const tone = status === "connected" ? "positive" : status === "error" ? "negative" : "neutral"
+  return <StatusIndicator tone={tone} />
 }
 
 

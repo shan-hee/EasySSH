@@ -20,6 +20,7 @@ import { getServerDisplayName } from "@/lib/server-utils"
 import { cn } from "@/lib/utils"
 import { formatBytesString } from "@/lib/format-utils"
 import { useSessionDraftState } from "@/hooks/use-agent-composer-draft"
+import { STREAMDOWN_ZH_TRANSLATIONS } from "@/components/assistant-ui/elements/markdown-text"
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
 
 const Editor = lazy(() => import("@/components/sftp/local-monaco-editor"))
@@ -139,7 +140,7 @@ export function CopyIconButton({ value, tooltip, className }: { value: string; t
 }
 
 /** 命令输出：到底部时跟随新内容，向上滚动后停止跟随。 */
-export function CommandOutput({ task, className, viewportClassName }: { task: TaskView; className?: string; viewportClassName?: string }) {
+export function CommandOutput({ task, className, viewportClassName, wrap = false }: { task: TaskView; className?: string; viewportClassName?: string; wrap?: boolean }) {
   const { t } = useTranslation("aiAssistant")
   const viewport = useRef<HTMLDivElement>(null)
   const [follow, setFollow] = useState(true)
@@ -155,9 +156,9 @@ export function CommandOutput({ task, className, viewportClassName }: { task: Ta
         // A small upward scroll is deliberate; do not pull a reader back to the tail.
         setFollow(element.scrollHeight - element.scrollTop - element.clientHeight <= 3)
       }}
-      className={cn("scrollbar-custom overflow-auto overscroll-contain bg-muted/40 px-3 py-2.5 font-mono text-xs leading-5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring", viewportClassName)}>
+      className={cn("scrollbar-custom overflow-auto overscroll-contain bg-muted/40 px-3 py-2.5 font-mono text-xs leading-5 [font-variant-ligatures:none] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring", viewportClassName)}>
       {output
-        ? <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">{output}</pre>
+        ? <pre className={cn("[font-variant-ligatures:none]", wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre")}>{output}</pre>
         : <p className="text-muted-foreground">{t(task.status === "queued" ? "workspaceQueuedOutput" : task.status === "running" ? "workspaceWaitingOutput" : "workspaceNoOutput")}</p>}
     </div>
     {!follow && <Button type="button" variant="secondary" size="sm" className="absolute bottom-2 end-3 h-8 gap-1 border px-2 text-xs shadow-sm" onClick={() => setFollow(true)}><ChevronDown className="size-3" />{t("workspaceFollowOutput")}</Button>}
@@ -259,13 +260,14 @@ function WorkspaceContent() {
 function CommandDetail({ task }: { task: TaskView }) {
   const workspace = useContext(Context)!
   const { t } = useTranslation("aiAssistant")
+  const [wrapOutput, setWrapOutput] = useState(false)
   const command = String(task.arguments?.command ?? "")
   const result = commandResult(task)
   const server = workspace.serverName(taskServerId(task))
   return <div className="flex min-h-0 flex-1 flex-col">
-    <div className="shrink-0 space-y-2 px-4 py-3">
+    <div className="shrink-0 space-y-2 border-b border-divider px-4 py-3">
       <div className="flex items-start gap-2">
-        <pre tabIndex={0} className="scrollbar-custom max-h-[25dvh] min-w-0 flex-1 overflow-auto whitespace-pre-wrap break-all font-mono text-xs leading-5"><span className="select-none text-muted-foreground">$ </span>{command}</pre>
+        <pre tabIndex={0} className="scrollbar-custom max-h-[25dvh] min-w-0 flex-1 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-5 [font-variant-ligatures:none]"><span className="select-none text-muted-foreground">$ </span>{command}</pre>
         <CopyIconButton value={command} tooltip={t("commandCopy")} className="-my-1" />
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -279,8 +281,22 @@ function CommandDetail({ task }: { task: TaskView }) {
     {task.status === "waiting_confirm"
       ? <p className="p-4 text-xs text-muted-foreground">{t("workspaceWaitingApproval")}</p>
       : <div className="flex min-h-0 flex-1 flex-col">
-        <CommandOutput task={task} className="flex min-h-0 flex-1 flex-col" viewportClassName="min-h-0 flex-1 bg-muted/25 px-4" />
-        {result.output && <div className="flex shrink-0 justify-end border-t border-divider px-2 py-1"><CopyIconButton value={result.output} tooltip={t("commandCopyOutput")} /></div>}
+        <CommandOutput task={task} wrap={wrapOutput} className="flex min-h-0 flex-1 flex-col" viewportClassName="min-h-0 flex-1 bg-muted/25 px-4" />
+        {result.output && (
+          <div className="flex shrink-0 items-center justify-between border-t border-divider px-3 py-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-pressed={wrapOutput}
+              className="h-7 px-2 text-xs text-muted-foreground"
+              onClick={() => setWrapOutput((value) => !value)}
+            >
+              {wrapOutput ? t("workspaceDisableWrap", { defaultValue: "取消折行" }) : t("workspaceEnableWrap", { defaultValue: "自动折行" })}
+            </Button>
+            <CopyIconButton value={result.output} tooltip={t("commandCopyOutput")} />
+          </div>
+        )}
       </div>}
   </div>
 }
@@ -307,7 +323,7 @@ function FileDetail({ task }: { task: TaskView }) {
 function FilePreview({ task }: { task: TaskView }) {
   const workspace = useContext(Context)!
   const { sessionId, loadFile } = workspace
-  const { t } = useTranslation("aiAssistant")
+  const { t, i18n } = useTranslation("aiAssistant")
   const { resolvedTheme } = useTheme()
   const [file, setFile] = useState<AgentFileArtifact | null>(null)
   const [error, setError] = useState("")
@@ -360,7 +376,7 @@ function FilePreview({ task }: { task: TaskView }) {
         {tab === "diff" && file.before !== undefined ? <DiffEditor original={file.before} modified={file.content} language={language} theme={resolvedTheme === "dark" ? "vs-dark" : "light"} options={{ ...options, renderSideBySide: true, useInlineViewWhenSpaceIsLimited: true, originalEditable: false }} />
           : image ? <div className="flex h-full items-center justify-center overflow-auto p-4"><img src={`data:${file.media_type};base64,${file.content}`} alt={file.name} className="max-h-full max-w-full object-contain" /></div>
           : tab === "preview" && html ? <iframe title={file.name} sandbox="" referrerPolicy="no-referrer" srcDoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'">${file.content}`} className="h-full w-full border-0 bg-white" />
-          : tab === "preview" && markdown ? <div className="assistant-prose h-full overflow-auto p-5 text-sm [overflow-wrap:anywhere]"><Streamdown plugins={markdownPlugins} mode="static">{file.content}</Streamdown></div>
+          : tab === "preview" && markdown ? <div className="assistant-prose h-full overflow-auto p-5 text-sm [overflow-wrap:anywhere]"><Streamdown plugins={markdownPlugins} tableMaxHeight={0} translations={i18n.language.toLowerCase().startsWith("zh") ? STREAMDOWN_ZH_TRANSLATIONS : undefined} mode="static">{file.content}</Streamdown></div>
           : <Editor value={file.content} language={language} theme={resolvedTheme === "dark" ? "vs-dark" : "light"} options={options} />}
       </Suspense>
     </div>

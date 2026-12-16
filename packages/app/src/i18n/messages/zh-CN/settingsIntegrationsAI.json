@@ -19,6 +19,7 @@
   "clearModels": "清空",
   "modelSelectPlaceholder": "选择或搜索模型",
   "modelSelectSummary": "{availableCount} 个候选模型，已选择 {selectedCount} 个",
+  "modelSelectSelectedOnly": "已配置 {selectedCount} 个模型",
   "modelSelectNoOptions": "暂无候选模型，可先获取或手动输入",
   "modelSelectCreate": "添加自定义模型“{value}”",
   "probeModelsSuccess": "探测成功，获取到 {count} 个模型",

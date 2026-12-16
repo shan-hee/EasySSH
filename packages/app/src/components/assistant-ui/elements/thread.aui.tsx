@@ -489,7 +489,7 @@ const AssistantActionBar: FC = () => {
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
-      autohide="never"
+      autohide="not-last"
       className="aui-assistant-action-bar-root text-muted-foreground -ms-1 flex min-w-0 flex-wrap items-center gap-0.5"
     >
       <MessageCopyButton>
@@ -639,7 +639,7 @@ const UserActionBar: FC = () => {
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
-      autohide="never"
+      autohide="not-last"
       className="aui-user-action-bar-root flex flex-wrap items-center justify-end gap-1 text-muted-foreground"
     >
       <CurrentMessageTimestamp />

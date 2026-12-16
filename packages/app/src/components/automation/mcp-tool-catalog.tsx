@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { SearchInput } from "@/components/ui/search-input"
 import { automationApi, type MCPTool } from "@/lib/api/automation"
 import { queryKeys } from "@/lib/query-keys"
 import { PageLoading } from "@/components/page-loading"
@@ -41,10 +41,10 @@ function classifyTool(name: string): { category: ToolCategoryKey; safety: ToolSa
 }
 
 const SAFETY_STYLES: Record<ToolSafety, string> = {
-  readonly: "text-muted-foreground",
-  write: "text-caution",
-  execute: "text-negative",
-  unknown: "text-caution",
+  readonly: "bg-muted text-muted-foreground",
+  write: "bg-caution/12 text-caution",
+  execute: "bg-negative/10 text-negative",
+  unknown: "bg-caution/12 text-caution",
 }
 
 export function MCPToolCatalog() {
@@ -84,9 +84,15 @@ export function MCPToolCatalog() {
     </div>
   )
   return (
-    <div className="max-w-[var(--reading-width)] space-y-6">
+    <div className="space-y-6">
       <div className="space-y-2">
-        <Input type="search" className="sm:max-w-xs" value={query} placeholder={t("toolSearch")} aria-label={t("toolSearch")} onChange={event => setQuery(event.target.value)} />
+        <SearchInput
+          wrapperClassName="sm:max-w-xs"
+          value={query}
+          onValueChange={setQuery}
+          placeholder={t("toolSearch")}
+          aria-label={t("toolSearch")}
+        />
         <p className="text-xs text-muted-foreground">{t("toolsPermissionHelp")}</p>
       </div>
       {grouped.length === 0 && <p className="text-sm text-muted-foreground">{t(query ? "noMatch" : "noTools")}</p>}
@@ -107,7 +113,7 @@ export function MCPToolCatalog() {
                     </div>
                     <p className="break-words text-xs leading-5 text-muted-foreground">{t(`toolDescriptions.${tool.name}`, { defaultValue: tool.description })}</p>
                   </div>
-                  <span className={cn("shrink-0 text-xs font-medium", SAFETY_STYLES[safety])}>
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", SAFETY_STYLES[safety])}>
                     {safety === "unknown" ? t("unknownSafety") : t(`toolSafety.${safety}`)}
                   </span>
                 </li>

@@ -11,7 +11,7 @@ import { ColumnVisibility } from "@/components/ui/column-visibility"
 import { DataTable, DEFAULT_TABLE_PAGE_SIZE } from "@/components/ui/data-table"
 import { DataTableFacetedFilter } from "@/components/ui/data-table-faceted-filter"
 import { DataTableToolbar } from "@/components/ui/data-table-toolbar"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { useAuthReady } from "@/hooks/use-auth-ready"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import type { scriptsApi, serversApi, batchTasksApi, Script } from "@/lib/api"
@@ -153,13 +153,13 @@ export default function ScriptsPage({
                   isRefreshing={catalog.isFetching}
                   filterSlot={(
                     <>
-                      <Input
-                        type="search"
+                      <SearchInput
+                        size="sm"
                         aria-label={t("tableSearchPlaceholder")}
                         placeholder={t("tableSearchPlaceholder")}
-                        className="h-8 w-full sm:w-60 lg:w-72"
+                        wrapperClassName="w-full sm:w-60 lg:w-72"
                         value={search}
-                        onChange={event => { startFilter(); setSearch(event.target.value) }}
+                        onValueChange={value => { startFilter(); setSearch(value) }}
                       />
                       {!desktopMode && (
                         <DataTableFacetedFilter

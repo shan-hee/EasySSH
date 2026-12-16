@@ -171,7 +171,9 @@ export function AIConfigWrapper() {
             clear: t("clearModels"),
             selectPlaceholder: t("modelSelectPlaceholder"),
             selectSummary: (availableCount, selectedCount) =>
-              t("modelSelectSummary", { availableCount, selectedCount }),
+              availableCount === 0 && selectedCount > 0
+                ? t("modelSelectSelectedOnly", { selectedCount })
+                : t("modelSelectSummary", { availableCount, selectedCount }),
             noOptions: t("modelSelectNoOptions"),
             createModel: (value) => t("modelSelectCreate", { value }),
           }}

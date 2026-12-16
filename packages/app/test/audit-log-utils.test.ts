@@ -26,5 +26,6 @@ test("activity log preview and copy value share one fallback order", () => {
   assert.equal(auditLogDetailPreview(log({ details: "", error_msg: "error" })), "error")
   assert.equal(auditLogDetailPreview(log({ details: "", error_msg: "", resource: "/srv/app" })), "/srv/app")
   assert.equal(auditLogDetailPreview(log({ details: "", error_msg: "", resource: "", user_agent: "agent" })), "agent")
-  assert.equal(auditLogDetailPreview(log({ details: "", error_msg: "", resource: "", user_agent: "" })), "-")
+  assert.equal(auditLogDetailPreview(log({ details: "", error_msg: "", resource: "", user_agent: "" })), "—")
+  assert.equal(auditLogDetailPreview(log({ details: '{"server":"prod","ok":true}' })), '{\n  "server": "prod",\n  "ok": true\n}')
 })

@@ -19,6 +19,7 @@
   "clearModels": "Clear",
   "modelSelectPlaceholder": "Select or search models",
   "modelSelectSummary": "{availableCount} available, {selectedCount} selected",
+  "modelSelectSelectedOnly": "{selectedCount} configured",
   "modelSelectNoOptions": "No model options yet; fetch or enter one manually",
   "modelSelectCreate": "Add custom model \"{value}\"",
   "probeModelsSuccess": "Probe succeeded, found {count} models",

@@ -1,6 +1,7 @@
 import type { Column, ColumnDef } from "@tanstack/react-table"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { StatusIndicator } from "@/components/ui/status-indicator"
+import { Switch } from "@/components/ui/switch"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,8 +13,6 @@ import {
   ArrowUp,
   ArrowDown,
   Calendar,
-  Play,
-  Pause,
   Edit,
   History,
   Trash2,
@@ -101,8 +100,8 @@ export function createScheduledTaskColumns(
     {
       id: "task_name",
       accessorKey: "task_name",
-      size: 280,
-      minSize: 220,
+      size: 200,
+      minSize: 150,
       meta: meta({ align: "left", grow: true }),
       header: ({ column }) => <SortableHeader column={column} label={t("tableColTaskName")} />,
       cell: ({ row }) => {
@@ -122,8 +121,8 @@ export function createScheduledTaskColumns(
     {
       id: "task_type",
       accessorKey: "task_type",
-      size: 140,
-      minSize: 120,
+      size: 96,
+      minSize: 84,
       meta: meta({ align: "left" }),
       header: ({ column }) => <SortableHeader column={column} label={t("tableColType")} />,
       cell: ({ row }) => {
@@ -146,8 +145,8 @@ export function createScheduledTaskColumns(
     {
       id: "cron_expression",
       accessorKey: "cron_expression",
-      size: 160,
-      minSize: 140,
+      size: 138,
+      minSize: 120,
       meta: meta({ align: "left" }),
       header: t("tableColCron"),
       cell: ({ row }) => {
@@ -164,23 +163,27 @@ export function createScheduledTaskColumns(
     {
       id: "enabled",
       accessorKey: "enabled",
-      size: 120,
-      minSize: 100,
+      size: 92,
+      minSize: 82,
       meta: meta({ align: "left" }),
       header: ({ column }) => <SortableHeader column={column} label={t("tableColStatus")} />,
       cell: ({ row }) => {
         const task = row.original
-        return task.enabled
-          ? <Badge variant="outline" className="text-positive">{t("statusEnabled")}</Badge>
-          : <Badge variant="secondary">{t("statusDisabled")}</Badge>
+        return (
+          <StatusIndicator
+            compact
+            tone={task.enabled ? "positive" : "neutral"}
+            label={task.enabled ? t("statusEnabled") : t("statusDisabled")}
+          />
+        )
       },
     },
 
     {
       id: "last_run_at",
       accessorKey: "last_run_at",
-      size: 200,
-      minSize: 170,
+      size: 146,
+      minSize: 128,
       meta: meta({ align: "left" }),
       header: ({ column }) => <SortableHeader column={column} label={t("tableColLastRun")} />,
       cell: ({ row }) => {
@@ -199,8 +202,8 @@ export function createScheduledTaskColumns(
     {
       id: "next_run_at",
       accessorKey: "next_run_at",
-      size: 180,
-      minSize: 150,
+      size: 146,
+      minSize: 128,
       meta: meta({ align: "left" }),
       header: ({ column }) => <SortableHeader column={column} label={t("tableColNextRun")} />,
       cell: ({ row }) => {
@@ -212,9 +215,9 @@ export function createScheduledTaskColumns(
     {
       id: "run_count",
       accessorKey: "run_count",
-      size: 100,
-      minSize: 80,
-      meta: meta({ align: "center" }),
+      size: 84,
+      minSize: 72,
+      meta: meta({ align: "right" }),
       header: ({ column }) => <SortableHeader column={column} label={t("tableColRunCount")} />,
       cell: ({ row }) => {
         const count = row.original.run_count?.toLocaleString() ?? "—"
@@ -225,9 +228,9 @@ export function createScheduledTaskColumns(
     {
       id: "success_rate",
       accessorFn: (row) => calculateSuccessRateNumber(row),
-      size: 110,
-      minSize: 90,
-      meta: meta({ align: "center" }),
+      size: 84,
+      minSize: 72,
+      meta: meta({ align: "right" }),
       header: ({ column }) => <SortableHeader column={column} label={t("tableColSuccessRate")} />,
       cell: ({ row }) => {
         const rate = calculateSuccessRateNumber(row.original)
@@ -242,33 +245,25 @@ export function createScheduledTaskColumns(
     {
       id: "actions",
       meta: meta({ sticky: "right" }),
-      size: onViewRuns ? 174 : 136,
+      size: onViewRuns ? 168 : 132,
       header: () => t("tableColActions"),
       cell: ({ row }) => {
         const task = row.original
         return (
-          <div className="flex w-full items-center gap-1">
+          <div className="flex w-full items-center gap-1.5" onClick={(event) => event.stopPropagation()}>
+            <Switch
+              checked={task.enabled}
+              disabled={busy}
+              aria-label={task.enabled ? t("tooltipToggleDisable") : t("tooltipToggleEnable")}
+              title={task.enabled ? t("tooltipToggleDisable") : t("tooltipToggleEnable")}
+              onCheckedChange={() => onToggle(task.id, task.enabled)}
+            />
             <Button variant="ghost" size="icon-sm" title={t("actionEdit")} aria-label={t("actionEdit")}
               onClick={() => onEdit(task)}><Edit /></Button>
             {onViewRuns && (
               <Button variant="ghost" size="icon-sm" title={t("actionViewRuns")} aria-label={t("actionViewRuns")}
                 onClick={() => onViewRuns(task)}><History /></Button>
             )}
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              aria-label={task.enabled ? t("tooltipToggleDisable") : t("tooltipToggleEnable")}
-              onClick={() => onToggle(task.id, task.enabled)}
-              className="h-8 w-8 p-0"
-              title={task.enabled ? t("tooltipToggleDisable") : t("tooltipToggleEnable")}
-            >
-              {task.enabled ? (
-                <Pause className="h-4 w-4" />
-              ) : (
-                <Play className="h-4 w-4" />
-              )}
-            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm" disabled={busy} className="h-8 w-8 p-0" title={t("tableColActions")} aria-label={t("tableColActions")}>

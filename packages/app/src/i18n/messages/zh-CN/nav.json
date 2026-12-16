@@ -7,6 +7,7 @@
   "logs": "活动日志",
   "operationLogs": "操作日志",
   "terminal": "终端",
+  "sshKeys": "SSH 密钥",
   "systemSettings": "系统设置",
   "planPro": "专业版",
   "toggleSidebar": "切换侧边栏",

@@ -130,20 +130,22 @@
   --muted-foreground: oklch(0.49 0.014 258);
   --accent: oklch(0.935 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.55 0.2 26);
   --border: oklch(0.912 0.004 80);
-  --divider: oklch(0.955 0.003 80);
-  --input: oklch(0.88 0 0);
-  --ring: oklch(0.64 0 0);
+  --divider: oklch(0.945 0.003 80);
+  --input: oklch(0.875 0.004 80);
+  --ring: oklch(0.58 0.01 80);
   --chart-1: oklch(0.60 0.17 259);
   --chart-2: oklch(0.55 0.13 165);
   --chart-3: oklch(0.72 0.19 50);
   --chart-4: oklch(0.73 0.13 306);
   --chart-5: oklch(0.65 0.21 7);
   --radius: 0.5rem;
+  --sidebar-surface: oklch(0.985 0.002 88);
+  --sidebar-border-base: oklch(0.912 0.004 80);
   --sidebar-primary: oklch(0.205 0 0);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-ring: oklch(0.64 0 0);
+  --sidebar-ring: oklch(0.58 0.01 80);
   /* 状态色（固定，不随主题变化） */
   /* 连接: 稍沉的终端绿；警告: 柔和琥珀；危险: 稳定红 */
   --status-connected: oklch(0.809 0.174 142.0);
@@ -170,36 +172,37 @@
   --muted-foreground: oklch(0.72 0 0);
   --accent: oklch(0.285 0 0);
   --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
+  --destructive: oklch(0.74 0.16 24);
   --border: oklch(1 0 0 / 14%);
-  --divider: oklch(1 0 0 / 8%);
+  --divider: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 20%);
-  --ring: oklch(0.60 0 0);
+  --ring: oklch(0.64 0 0);
   --chart-1: oklch(0.60 0.17 259);
   --chart-2: oklch(0.55 0.13 165);
   --chart-3: oklch(0.72 0.19 50);
   --chart-4: oklch(0.73 0.13 306);
   --chart-5: oklch(0.65 0.21 7);
+  --sidebar-surface: oklch(0.162 0 0);
+  --sidebar-border-base: oklch(1 0 0 / 11%);
   --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-ring: oklch(0.60 0 0);
+  --sidebar-ring: oklch(0.64 0 0);
   /* 状态色（深色主题同样固定） */
   --status-connected: oklch(0.809 0.174 142.0);
   --status-warning: oklch(0.905 0.173 102.0);
   --status-danger: oklch(0.628 0.257 25.5);
 }
 
-/* A single canvas. The lightest rule is for lists and chrome; controls and
-   structural dividers keep --input and --border respectively. */
+/* Warm minimalist hierarchy: subtle tonal step between chrome and workspace. */
 :root,
 .dark {
   --surface-hover: color-mix(in oklab, var(--background) 95%, var(--foreground));
-  --surface-selected: color-mix(in oklab, var(--background) 92%, var(--foreground));
-  --sidebar: var(--background);
+  --surface-selected: color-mix(in oklab, var(--background) 91%, var(--foreground));
+  --sidebar: var(--sidebar-surface);
   --sidebar-foreground: var(--foreground);
   --sidebar-accent: var(--surface-selected);
   --sidebar-accent-foreground: var(--foreground);
-  --sidebar-border: var(--divider);
+  --sidebar-border: var(--sidebar-border-base);
   --table: var(--background);
   --table-header: var(--background);
   --table-row-hover: var(--surface-hover);
@@ -233,8 +236,9 @@
   .workspace-gutters { padding-inline: var(--workspace-gutter); }
   .workspace-reading { width: 100%; max-width: var(--reading-width); margin-inline: auto; }
   .workspace-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
-  .workspace-page-title { font-size: .9375rem; font-weight: 600; line-height: 1.5; }
-  .workspace-section-heading { font-size: .9375rem; font-weight: 600; line-height: 1.5; }
+  .workspace-page-title { font-size: 1rem; font-weight: 600; line-height: 1.45; letter-spacing: -0.01em; }
+  .workspace-section-heading { font-size: .875rem; font-weight: 600; line-height: 1.5; }
+  .workspace-subsection-heading { font-size: .8125rem; font-weight: 600; line-height: 1.45; }
   .workspace-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
   .workspace-filters:empty { display: none; }
 
@@ -858,16 +862,27 @@
     display: none; /* WebKit */
   }
 
-  /* 自定义滚动条 - 透明背景 */
-  :where(html, body, .scrollbar-custom) {
-    scrollbar-width: thin;
-    scrollbar-color: oklch(0.65 0 0 / 50%) transparent;
-    /* 不使用 scrollbar-gutter，避免浏览器按系统厚度(约14–17px)预留空间导致行高被撑大 */
+  /* 自定义滚动条 - 仅在不支持 ::-webkit-scrollbar 的浏览器启用标准 thin 规则，避免 Chrome/Windows 渲染 10px 带箭头轨道 */
+  @supports not selector(::-webkit-scrollbar) {
+    :where(html, body, .scrollbar-custom) {
+      scrollbar-width: thin;
+      scrollbar-color: oklch(0.65 0 0 / 45%) transparent;
+    }
+
+    :where(.dialog-scrollbar-root, .dialog-scrollbar-root *) {
+      scrollbar-width: thin;
+      scrollbar-color: oklch(0.65 0 0 / 45%) transparent;
+    }
+
+    .monitor-panel-scrollbar {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklab, var(--border) 80%, transparent) transparent;
+    }
   }
 
   :where(html, body, .scrollbar-custom)::-webkit-scrollbar {
     width: 6px;
-    height: 4px; /* 横向滚动条高度，配合 Tab 栏预留 4px */
+    height: 6px;
   }
 
   :where(html, body, .scrollbar-custom)::-webkit-scrollbar-track {
@@ -875,23 +890,18 @@
   }
 
   :where(html, body, .scrollbar-custom)::-webkit-scrollbar-thumb {
-    background-color: oklch(0.65 0 0 / 40%);
-    border-radius: 3px;
+    background-color: oklch(0.65 0 0 / 32%);
+    border-radius: 9999px;
   }
 
   :where(html, body, .scrollbar-custom)::-webkit-scrollbar-thumb:hover {
-    background-color: oklch(0.65 0 0 / 60%);
+    background-color: oklch(0.65 0 0 / 55%);
   }
 
-  /* 弹窗内所有滚动容器统一使用系统细滚动条 */
-  :where(.dialog-scrollbar-root, .dialog-scrollbar-root *) {
-    scrollbar-width: thin;
-    scrollbar-color: oklch(0.65 0 0 / 50%) transparent;
-  }
-
+  /* 弹窗内所有滚动容器统一使用细滚动条 */
   :where(.dialog-scrollbar-root, .dialog-scrollbar-root *)::-webkit-scrollbar {
     width: 6px;
-    height: 4px;
+    height: 6px;
   }
 
   :where(.dialog-scrollbar-root, .dialog-scrollbar-root *)::-webkit-scrollbar-track {
@@ -899,20 +909,15 @@
   }
 
   :where(.dialog-scrollbar-root, .dialog-scrollbar-root *)::-webkit-scrollbar-thumb {
-    background-color: oklch(0.65 0 0 / 40%);
-    border-radius: 3px;
+    background-color: oklch(0.65 0 0 / 32%);
+    border-radius: 9999px;
   }
 
   :where(.dialog-scrollbar-root, .dialog-scrollbar-root *)::-webkit-scrollbar-thumb:hover {
-    background-color: oklch(0.65 0 0 / 60%);
+    background-color: oklch(0.65 0 0 / 55%);
   }
 
   /* 监控面板滚动条样式 */
-  .monitor-panel-scrollbar {
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in oklab, var(--border) 80%, transparent) transparent;
-  }
-
   .monitor-panel-scrollbar::-webkit-scrollbar {
     width: 6px;
   }

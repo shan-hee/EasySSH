@@ -20,5 +20,6 @@ test("detail preview and copy value share the same fallback order", () => {
   assert.equal(operationRecordDetailPreview(record({ error_message: "error" })), "error")
   assert.equal(operationRecordDetailPreview(record({ resource: "/srv/app", user_agent: "agent" })), "/srv/app")
   assert.equal(operationRecordDetailPreview(record({ resource: "", user_agent: "agent" })), "agent")
-  assert.equal(operationRecordDetailPreview(record({ resource: "", user_agent: "" })), "-")
+  assert.equal(operationRecordDetailPreview(record({ resource: "", user_agent: "" })), "—")
+  assert.equal(operationRecordDetailPreview(record({ detail_json: '{"tool":"write_file"}' })), '{\n  "tool": "write_file"\n}')
 })

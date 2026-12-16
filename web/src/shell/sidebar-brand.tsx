@@ -31,7 +31,7 @@ export const SidebarBrand = React.memo(function SidebarBrand() {
         <div className="flex w-full items-center">
           <SidebarMenuButton
             size="lg"
-            className="group relative flex-1 group-data-[collapsible=icon]:cursor-ew-resize group-data-[collapsible=icon]:hover:bg-sidebar-accent/60 group-data-[state=expanded]:cursor-pointer group-data-[state=expanded]:hover:bg-sidebar-accent/60"
+            className="group/brand relative flex-1 group-data-[collapsible=icon]:cursor-ew-resize group-data-[collapsible=icon]:hover:bg-sidebar-accent/60 group-data-[state=expanded]:cursor-pointer group-data-[state=expanded]:hover:bg-sidebar-accent/60"
             aria-label={state === "expanded" ? t("console") : t("toggleSidebar")}
             onClick={handleBrandClick}
           >
@@ -41,10 +41,10 @@ export const SidebarBrand = React.memo(function SidebarBrand() {
                 alt={`${name} Logo`}
                 width={24}
                 height={24}
-                className="size-6 transition-opacity group-data-[collapsible=icon]:group-hover:opacity-0"
+                className="size-6 transition-opacity group-data-[collapsible=icon]:group-hover/brand:opacity-0"
               />
-              {/* 收起时悬停显示展开图标 */}
-              <PanelLeft className="absolute inset-0 m-auto size-4 opacity-0 transition-opacity group-data-[collapsible=icon]:group-hover:opacity-100" />
+              {/* 收起时仅悬停品牌按钮本身才显示展开图标 */}
+              <PanelLeft className="absolute inset-0 m-auto size-4 opacity-0 transition-opacity group-data-[collapsible=icon]:group-hover/brand:opacity-100" />
             </div>
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-semibold">{name}</span>

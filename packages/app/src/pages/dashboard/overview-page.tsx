@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react"
-import { FolderOpen, Terminal } from "lucide-react"
+import { Copy, FolderOpen, Plus, Terminal } from "lucide-react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Link, useNavigate } from "react-router-dom"
+import { toast } from "sonner"
 
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
@@ -10,6 +11,7 @@ import { useAuthReady } from "@/hooks/use-auth-ready"
 import { dashboardOverviewQueryOptions } from "@/lib/dashboard-query-options"
 import { queryKeys } from "@/lib/query-keys"
 import { serversApi } from "@/lib/api/servers"
+import { getServerIdentity } from "@/lib/server-utils"
 import { isRouteAllowed } from "@/shell/navigation/route-policy"
 import { useRuntime } from "@/shell/runtime/runtime-provider"
 import { useTerminalStore } from "@/stores/terminal-store"
@@ -64,6 +66,13 @@ export default function DashboardPage() {
       phase: session.status, failed: session.connectionPhase === "failed",
     })) : []
 
+  const copyServerTarget = (target: string) => {
+    void navigator.clipboard.writeText(target).then(
+      () => toast.success(t("copied", { defaultValue: "已复制连接地址" })),
+      () => toast.error(t("copyFailed", { defaultValue: "复制失败" })),
+    )
+  }
+
   return (
     <>
       <PageHeader title={t("title")} />
@@ -72,8 +81,16 @@ export default function DashboardPage() {
         overview={summary.data}
         sessions={tabs}
         inventory={(inventory.data?.data ?? []).map(server => ({
-          id: server.id, name: server.name, username: server.username, host: server.host, port: server.port,
-          lastConnected: server.last_connected, group: server.group, region: server.country || server.region,
+          id: server.id,
+          name: server.name,
+          username: server.username,
+          host: server.host,
+          port: server.port,
+          os: server.os,
+          countryCode: server.country_code,
+          lastConnected: server.last_connected,
+          group: server.group,
+          region: server.country || server.region,
         }))}
         total={total ?? 0}
         loading={usingRegion ? summary.isPending : inventory.isPending || inventory.isPlaceholderData || search !== query.trim()}
@@ -88,9 +105,35 @@ export default function DashboardPage() {
           navigate("/dashboard/terminal")
         }}
         onConnect={terminalAllowed ? id => navigate(`/dashboard/terminal?serverId=${encodeURIComponent(id)}`) : undefined}
+        onNavigateStat={statKey => {
+          if (statKey === "servers" && terminalAllowed) navigate("/dashboard/terminal")
+          if (statKey === "today" && canOpen("/dashboard/tasks")) navigate("/dashboard/tasks")
+        }}
+        hostActions={server => (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 text-xs"
+              onClick={() => copyServerTarget(getServerIdentity(server).address)}
+            >
+              <Copy className="size-3.5" />
+              {t("copyAddress", { defaultValue: "复制地址" })}
+            </Button>
+            {canOpen("/dashboard/sftp") && (
+              <Button size="sm" variant="outline" className="h-7 px-2 text-xs" asChild>
+                <Link to={`/dashboard/terminal?sftpPicker=1&serverId=${encodeURIComponent(server.id)}`}>
+                  <FolderOpen className="size-3.5" />
+                  SFTP
+                </Link>
+              </Button>
+            )}
+          </div>
+        )}
         actions={<>
           {terminalAllowed && <Button asChild><Link to="/dashboard/terminal"><Terminal />{t("openTerminal")}</Link></Button>}
-          {canOpen("/dashboard/sftp") && <Button asChild variant="ghost"><Link to="/dashboard/terminal?sftpPicker=1"><FolderOpen />{t("orbitOpenFiles")}</Link></Button>}
+          {canOpen("/dashboard/sftp") && <Button asChild variant="outline"><Link to="/dashboard/terminal?sftpPicker=1"><FolderOpen />{t("orbitOpenFiles")}</Link></Button>}
+          {terminalAllowed && <Button asChild variant="ghost"><Link to="/dashboard/terminal?addServer=1"><Plus />{t("addServer", { defaultValue: "添加服务器" })}</Link></Button>}
         </>}
       />
     </>

@@ -4,7 +4,7 @@ import {
   BotMessageSquare,
   Plug,
   ListChecks,
-  FileText,
+  KeyRound,
   History,
   Monitor,
   ScrollText,
@@ -60,6 +60,13 @@ const workbench: NavigationItemDefinition[] = [
     requiredCapabilities: ["servers", "terminal"],
   },
   {
+    titleKey: "sshKeys",
+    url: "/dashboard/ssh-keys",
+    icon: KeyRound,
+    profiles: ["web"],
+    requiredCapabilities: ["servers"],
+  },
+  {
     titleKey: "scripts",
     url: "/dashboard/scripts",
     icon: ScrollText,
@@ -99,13 +106,6 @@ const automation: NavigationItemDefinition[] = [
 ]
 
 const systemOrg: NavigationItemDefinition[] = [
-  {
-    titleKey: "logs",
-    url: "/dashboard/logs",
-    icon: FileText,
-    profiles: ["web"],
-    requiredCapabilities: ["audit"],
-  },
   {
     titleKey: "systemSettings",
     url: "/dashboard/settings",

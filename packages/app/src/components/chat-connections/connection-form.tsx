@@ -44,7 +44,7 @@ function CopyChip({ value, label }: { value: string; label: string }) {
 }
 
 function FormTab({ value, busy, children }: { value: string; busy: boolean; children: ReactNode }) {
-  return <TabsContent value={value} className="mt-4 min-h-0 overflow-y-auto pl-0.5 pr-1"><fieldset disabled={busy} className="min-w-0 space-y-4 px-1">{children}</fieldset></TabsContent>
+  return <TabsContent value={value} className="mt-4 min-h-0 overflow-y-auto pb-4 pl-0.5 pr-1"><fieldset disabled={busy} className="min-w-0 space-y-4 px-1">{children}</fieldset></TabsContent>
 }
 
 export function ConnectionForm({
@@ -141,7 +141,9 @@ export function ConnectionForm({
           <ChannelIcon provider={provider} size="md" />
           <div className="min-w-0 flex-1 text-left">
             <DialogTitle className="text-base">{connection ? t("edit") : t("create")}</DialogTitle>
-            <DialogDescription className="mt-0.5 text-xs">{t(`platformTagline.${provider}`)}</DialogDescription>
+            <DialogDescription className="mt-0.5 text-xs">
+              {connection ? t(`platformTagline.${provider}`) : t("createDescription")}
+            </DialogDescription>
           </div>
         </div>
       </DialogHeader>
@@ -218,9 +220,12 @@ export function ConnectionForm({
 
           {provider === "feishu" && !connection && <FeishuSteps />}
 
-          <div className="space-y-4 pt-2">
+          <div className="space-y-4 pt-1">
             <div className="space-y-1.5">
-              <Label htmlFor="chat-name" className="text-xs">{t("name")}</Label>
+              <Label htmlFor="chat-name" className="text-xs">
+                {t("name")}
+                <span aria-hidden="true" className="ml-0.5 text-negative">*</span>
+              </Label>
               <Input
                 id="chat-name"
                 value={name}
@@ -236,7 +241,10 @@ export function ConnectionForm({
             {provider === "telegram" ? (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="chat-token" className="text-xs">Bot Token</Label>
+                  <Label htmlFor="chat-token" className="text-xs">
+                    Bot Token
+                    {!connection && <span aria-hidden="true" className="ml-0.5 text-negative">*</span>}
+                  </Label>
                   <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
                     {t("openBotFather")}
                     <ExternalLink className="size-3" />
@@ -258,7 +266,10 @@ export function ConnectionForm({
               <div className="grid gap-3 sm:grid-cols-2">
                 {/* The application identifies the connection; switching apps needs a new connection. */}
                 <div className="space-y-1.5">
-                  <Label htmlFor="chat-app-id" className="text-xs">App ID</Label>
+                  <Label htmlFor="chat-app-id" className="text-xs">
+                    App ID
+                    <span aria-hidden="true" className="ml-0.5 text-negative">*</span>
+                  </Label>
                   <Input
                     id="chat-app-id"
                     value={appId}
@@ -270,7 +281,10 @@ export function ConnectionForm({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="chat-app-secret" className="text-xs">App Secret</Label>
+                  <Label htmlFor="chat-app-secret" className="text-xs">
+                    App Secret
+                    {!connection && <span aria-hidden="true" className="ml-0.5 text-negative">*</span>}
+                  </Label>
                   <Input
                     id="chat-app-secret"
                     type="password"

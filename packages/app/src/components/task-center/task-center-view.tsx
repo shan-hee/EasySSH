@@ -48,7 +48,7 @@ import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { DataTableFacetedFilter } from "@/components/ui/data-table-faceted-filter"
 import { Switch } from "@/components/ui/switch"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { Progress } from "@/components/ui/progress"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
@@ -64,7 +64,6 @@ import { getEffectiveLocale, getEffectiveTimezone } from "@/utils/datetime"
 
 type StatusFilter = "all" | "active" | "attention" | TaskRunStatus
 const DETAIL_STATUS_FILTERS: TaskRunStatus[] = ["queued", "running", "canceling", "failed", "partial_success", "timeout", "unknown", "canceled"]
-const workspaceTabClass = "h-9 rounded-none border-b-2 border-transparent px-1 pb-2 data-[state=active]:border-b-primary data-[state=active]:bg-transparent"
 
 const TRIGGERS: TaskRun["trigger_type"][] = ["manual", "scheduled", "api", "system"]
 const SPLIT_MIN_WIDTH = 360
@@ -539,9 +538,14 @@ export function TaskCenterView({
           ))}
         </div>
         <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 basis-72">
-          <Input type="search" value={keyword} aria-label={t("searchPlaceholder")}
-            placeholder={t("searchPlaceholder")} className="h-8 max-w-72"
-            onChange={event => { changePage(); setKeyword(event.target.value) }} />
+          <SearchInput
+            size="sm"
+            value={keyword}
+            aria-label={t("searchPlaceholder")}
+            placeholder={t("searchPlaceholder")}
+            wrapperClassName="w-full max-w-72"
+            onValueChange={value => { changePage(); setKeyword(value) }}
+          />
           <Button variant={advanced ? "secondary" : "outline"} size="sm" aria-expanded={advanced}
             title={t("moreFilters")} aria-label={t("moreFilters")} onClick={() => setAdvanced(!advanced)}>
             <SlidersHorizontal /><span className="hidden sm:inline">{t("moreFilters")}</span>
@@ -612,7 +616,7 @@ export function TaskCenterView({
       {/* 主工作区：宽屏左右 Master-Detail 分栏，窄屏单列列表 + 右侧滑出 Sheet */}
       <div
         ref={split.container}
-        className="flex min-h-72 flex-1 overflow-hidden"
+        className="flex min-h-72 grow basis-0 overflow-hidden border-t border-divider"
         style={{ "--task-list-width": `${split.width}px` } as CSSProperties}
       >
         {/* 左栏：筛选头 + 高密度任务流 + 底部分页 */}
@@ -620,12 +624,12 @@ export function TaskCenterView({
           className={cn(
             "relative flex min-h-0 min-w-0 flex-col",
             showInspector
-              ? "shrink-0 border-r lg:w-[min(var(--task-list-width),52%)]"
+              ? "shrink-0 border-r border-divider lg:w-[min(var(--task-list-width),52%)]"
               : "flex-1",
           )}
         >
           {/* 任务流主列表 */}
-          <div key={JSON.stringify(listParams)} className="scrollbar-custom min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]" aria-busy={loading || refreshing}>
+          <div key={JSON.stringify(listParams)} className="scrollbar-custom min-h-0 grow basis-0 overflow-y-auto" aria-busy={loading || refreshing}>
             {loading && runs.length === 0 ? (
               <PageLoading className="min-h-56" />
             ) : runs.length === 0 ? (
@@ -846,15 +850,15 @@ export function TaskCenterView({
     <>
       {confirmDialog}
       {!hidePageHeader ? <PageHeader title={t("title")} /> : null}
-      <DashboardPageContent className="min-h-auto gap-3">
+      <DashboardPageContent className="min-h-0 flex-1 gap-3 overflow-hidden">
         {schedulesContent ? (
           <Tabs value={currentTab} onValueChange={handleTabChange} className="flex min-h-0 flex-1 flex-col">
-            <TabsList className="h-auto shrink-0 gap-5 rounded-none border-b border-divider">
-              <TabsTrigger value="runs" className={workspaceTabClass}>{t("runsTab")}</TabsTrigger>
-              <TabsTrigger value="schedules" className={workspaceTabClass}>{t("schedulesTab")}</TabsTrigger>
+            <TabsList variant="underline" className="shrink-0">
+              <TabsTrigger value="runs">{t("runsTab")}</TabsTrigger>
+              <TabsTrigger value="schedules">{t("schedulesTab")}</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="runs" className="mt-2 min-h-0 flex-1 flex-col data-[state=active]:flex">
+            <TabsContent value="runs" className="mt-2 min-h-0 flex-1 flex-col overflow-hidden data-[state=active]:flex">
               {runsContent}
             </TabsContent>
 

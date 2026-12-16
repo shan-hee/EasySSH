@@ -12,11 +12,11 @@ const templates = [
 export function AgentSuggestions({ onUseTemplate }: { onUseTemplate: (prompt: string) => void }) {
   const { t } = useTranslation("aiAssistant")
   return (
-    <EmptyStateSuggestions className="mt-3 gap-x-3 gap-y-1">
+    <EmptyStateSuggestions className="mt-4 gap-2">
       {templates.map(({ name, icon: Icon }) => (
         <EmptyStateSuggestion
           key={name}
-          className="inline-flex items-center gap-1.5"
+          className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background/80 px-3 py-1.5 text-xs transition-colors hover:border-input hover:bg-surface-hover hover:text-foreground"
           title={t(`template${name}Desc`)}
           onClick={() => onUseTemplate(t(`template${name}Prompt`))}
         >

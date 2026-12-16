@@ -247,8 +247,10 @@ function ModelSelectorTrigger({
   size,
   children,
   onKeyDown,
+  "aria-label": ariaLabel,
   ...props
 }: ModelSelectorTriggerProps) {
+  const { t } = useTranslation("aiAssistant")
   const { setOpen } = useModelSelectorContext()
 
   return (
@@ -258,6 +260,7 @@ function ModelSelectorTrigger({
       data-size={size ?? "default"}
       role="combobox"
       aria-haspopup="listbox"
+      aria-label={ariaLabel ?? t("modelLabel")}
       className={cn(modelSelectorTriggerVariants({ variant, size }), className)}
       onKeyDown={(e) => {
         onKeyDown?.(e)

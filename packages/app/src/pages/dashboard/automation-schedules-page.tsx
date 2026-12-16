@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { FileText, Plus, Search } from "lucide-react"
+import { FileText, Plus } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -12,7 +12,7 @@ import { DataTable } from "@/components/ui/data-table"
 import { DataTableToolbar } from "@/components/ui/data-table-toolbar"
 import { DataTableFacetedFilter } from "@/components/ui/data-table-faceted-filter"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { useAuthReady } from "@/hooks/use-auth-ready"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { useSystemConfig } from "@/hooks/use-system-config"
@@ -311,8 +311,8 @@ export default function AutomationSchedulesPage({
             <DataTableToolbar isRefreshing={schedules.isFetching} onRefresh={() => void schedules.refetch()}
               filterSlot={(
                 <>
-                  <Input type="search" className="h-8 w-full sm:w-64" aria-label={t("searchPlaceholder")}
-                    placeholder={t("searchPlaceholder")} value={search} onChange={event => { setPage(1); setSearch(event.target.value) }} />
+                  <SearchInput size="sm" wrapperClassName="w-full sm:w-64" aria-label={t("searchPlaceholder")}
+                    placeholder={t("searchPlaceholder")} value={search} onValueChange={value => { setPage(1); setSearch(value) }} />
                   <DataTableFacetedFilter title={t("typeFilterPlaceholder")} values={types} onValuesChange={values => { setPage(1); setTypes(values) }}
                     options={[
                       { label: t("typeCommand"), value: "command" },
@@ -351,11 +351,12 @@ export default function AutomationSchedulesPage({
             <DialogTitle>{t("scriptLibraryTitle")}</DialogTitle>
             <DialogDescription className="sr-only">{t("scriptLibraryDescription")}</DialogDescription>
           </DialogHeader>
-          <div className="relative">
-            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input type="search" aria-label={t("scriptLibrarySearchPlaceholder")} placeholder={t("scriptLibrarySearchPlaceholder")}
-              className="pl-10" value={scriptSearch} onChange={event => setScriptSearch(event.target.value)} />
-          </div>
+          <SearchInput
+            aria-label={t("scriptLibrarySearchPlaceholder")}
+            placeholder={t("scriptLibrarySearchPlaceholder")}
+            value={scriptSearch}
+            onValueChange={setScriptSearch}
+          />
           <div className="scrollbar-custom min-h-0 max-h-[52dvh] divide-y divide-divider overflow-y-auto">
             {scripts.isPending ? <p role="status">{t("loading")}</p> : scripts.error ? (
               <Button variant="outline" onClick={() => void scripts.refetch()}>{common("retry")}</Button>

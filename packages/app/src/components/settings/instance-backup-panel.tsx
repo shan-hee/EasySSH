@@ -6,6 +6,8 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { SearchInput } from "@/components/ui/search-input"
+import { StatusIndicator } from "@/components/ui/status-indicator"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { SettingsSection } from "@/components/settings/settings-section"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
@@ -156,7 +158,14 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
         <h3 className="text-sm font-medium">{t("instanceHistory", { count: data.items.length })}</h3>
-        <Input className="max-w-xs" value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} placeholder={t("instanceSearch")} aria-label={t("instanceSearch")} />
+        <SearchInput
+          size="sm"
+          wrapperClassName="w-full sm:w-64"
+          value={query}
+          onValueChange={value => { setQuery(value); setPage(0) }}
+          placeholder={t("instanceSearch")}
+          aria-label={t("instanceSearch")}
+        />
       </div>
       <div className="scrollbar-custom overflow-x-auto" tabIndex={0} role="region" aria-label={t("instanceHistory", { count: filtered.length })}>
         <table className="w-full text-left text-sm">
@@ -167,13 +176,21 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
                 <td className="min-w-64 p-3"><div className="break-all font-medium">{record.name}</div><div className="mt-1 text-xs text-muted-foreground">{record.source === "uploaded" ? t("instanceSourceUploaded") : t("instanceSourceCreated")}{record.app_version ? ` · ${record.app_version} · ${record.driver}` : ""}</div>{record.restored_to && <div className="mt-2 max-w-lg break-all text-xs">{t(data.activation?.active_directory === record.restored_to ? "instanceActiveTo" : "instanceRestoredTo", { path: record.restored_to })}</div>}</td>
                 <td className="whitespace-nowrap p-3 text-xs tabular-nums">{new Date(record.created_at).toLocaleString(i18n.language)}</td>
                 <td className="whitespace-nowrap p-3 text-xs tabular-nums">{formatSize(record.size)}</td>
-                <td className="min-w-40 p-3"><span className={record.error ? "text-negative" : record.status === "ready" ? "text-positive" : undefined}>{t(`instanceState_${record.status}` as "instanceState_ready")}</span>{record.verified_at && <div className="mt-1 text-xs text-muted-foreground">{t("instanceVerifiedAt", { date: new Date(record.verified_at).toLocaleString(i18n.language) })}</div>}{record.error && <p className="mt-1 max-w-xs break-words text-xs text-destructive">{record.error}</p>}</td>
+                <td className="min-w-40 p-3">
+                  <StatusIndicator
+                    tone={record.error ? "negative" : record.status === "ready" ? "positive" : activeStatuses.has(record.status) ? "active" : "neutral"}
+                    loading={activeStatuses.has(record.status)}
+                    label={t(`instanceState_${record.status}` as "instanceState_ready")}
+                  />
+                  {record.verified_at && <div className="mt-1 text-xs text-muted-foreground">{t("instanceVerifiedAt", { date: new Date(record.verified_at).toLocaleString(i18n.language) })}</div>}
+                  {record.error && <p className="mt-1 max-w-xs break-words text-xs text-destructive">{record.error}</p>}
+                </td>
                 <td className="min-w-48 p-2"><div className="flex flex-wrap items-start gap-1">
                   <Button size="sm" variant="ghost" disabled={busy || record.size === 0 || activeStatuses.has(record.status)} onClick={() => void run(() => adapter.download(record))}><Download className="size-4" />{t("instanceDownload")}</Button>
                   <Button size="sm" variant="ghost" disabled={disabled || record.size === 0} onClick={() => open("inspect", record)}><ShieldCheck className="size-4" />{t("instanceInspect")}</Button>
                   <Button size="sm" variant="ghost" disabled={disabled || record.size === 0 || !data.restore_available} onClick={() => open("restore", record)}><ArchiveRestore className="size-4" />{t("instanceRestore")}</Button>
                   {data.activation?.available && adapter.activate && record.restored_to && <Button size="sm" variant="outline" disabled={disabled || record.status !== "ready" || data.activation.active_directory === record.restored_to} onClick={() => void activate(record)}><RefreshCw className="size-4" />{t("instanceActivate")}</Button>}
-                  <Button size="sm" variant="ghost" className="text-destructive" disabled={disabled} onClick={() => void (async () => { if (await confirm({ title: t("instanceDelete"), description: t("instanceDeleteConfirm", { name: record.name }), variant: "destructive" })) await run(() => adapter.remove(record.id)) })()}><Trash2 className="size-4" />{t("instanceDelete")}</Button>
+                  <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-negative" disabled={disabled} onClick={() => void (async () => { if (await confirm({ title: t("instanceDelete"), description: t("instanceDeleteConfirm", { name: record.name }), variant: "destructive" })) await run(() => adapter.remove(record.id)) })()}><Trash2 className="size-4" />{t("instanceDelete")}</Button>
                 </div></td>
               </tr>
             ))}

@@ -1,5 +1,5 @@
 {
-  "permissionSelectorLabel": "Execution permissions: {verb",
+  "permissionSelectorLabel": "Execution permissions: {verb}",
   "referenceServerOnline": "Online",
   "referenceServerOffline": "Offline",
   "referenceServerUnmeasured": "Status unavailable",
@@ -196,6 +196,7 @@
   "aiConfigClearModels": "Clear",
   "aiConfigModelSelectPlaceholder": "Select or search models",
   "aiConfigModelSelectSummary": "{availableCount} available, {selectedCount} selected",
+  "aiConfigModelSelectSelectedOnly": "{selectedCount} configured",
   "aiConfigModelSelectNoOptions": "No model options yet; fetch or enter one manually",
   "aiConfigModelSelectCreate": "Add custom model \"{value}\"",
   "aiConfigProbeModelsSuccess": "Fetched {count} available models",

@@ -1,25 +1,12 @@
 
-import { PageHeader } from "@/components/page-header"
-import { useSearchParams } from "react-router-dom"
-import { useTranslation } from "react-i18next"
-import { LogsClient } from "@/components/logs/logs-client"
-import { logsApi } from "@/lib/api/logs"
-import { serversApi } from "@/lib/api/servers"
+import { Navigate, useSearchParams } from "react-router-dom"
 
+/**
+ * 活动日志已合并至统一操作与审计日志页的「系统活动」标签，保留路由跳转以兼容历史书签与深链。
+ */
 export default function LogsPage() {
-  const { t } = useTranslation("logsAudit")
-
-  return (
-    <>
-      <PageHeader title={t("logsPageTitle")} />
-      <LogsPageContent />
-    </>
-  )
-}
-
-function LogsPageContent() {
   const [searchParams] = useSearchParams()
-  const action = searchParams.get("action") || undefined
-
-  return <LogsClient api={logsApi} servers={serversApi} defaultAction={action} />
+  const next = new URLSearchParams(searchParams)
+  next.set("tab", "activity")
+  return <Navigate to={`/dashboard/operation-logs?${next.toString()}`} replace />
 }

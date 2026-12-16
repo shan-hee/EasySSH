@@ -51,6 +51,12 @@ export const dashboardRouteRegistry: readonly DashboardRouteDefinition[] = [
     load: () => import("@easyssh/app/pages/dashboard/terminal-page"),
   },
   {
+    url: "/dashboard/ssh-keys",
+    namespaces: ["accountSettings", "servers"],
+    path: "ssh-keys",
+    load: () => import("@easyssh/app/pages/dashboard/ssh-keys-page"),
+  },
+  {
     url: "/dashboard/ai-assistant",
     namespaces: ["aiAssistant"],
     path: "ai-assistant",
@@ -71,7 +77,7 @@ export const dashboardRouteRegistry: readonly DashboardRouteDefinition[] = [
   },
   {
     url: "/dashboard/operation-logs",
-    namespaces: ["operationLogs", "activityOverview"],
+    namespaces: ["operationLogs", "logsAudit", "activityOverview"],
     path: "operation-logs",
     load: () => import("@easyssh/app/pages/dashboard/operation-logs-page"),
     loadData: (queryClient, url) => {

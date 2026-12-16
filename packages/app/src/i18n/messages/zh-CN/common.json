@@ -50,6 +50,6 @@
   "selectPage": "第 {page} 页",
   "loadingFailed": "加载失败，请重试。",
   "sidebarTitle": "主导航",
-  "toggleSidebar": "切换侧栏",
+  "toggleSidebar": "切换侧边栏",
   "filterChecked": "{name}，已选择"
 }

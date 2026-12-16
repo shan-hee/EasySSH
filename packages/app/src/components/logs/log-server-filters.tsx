@@ -13,6 +13,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import type { serversApi } from "@/lib/api/servers"
 import { queryKeys } from "@/lib/query-keys"
 import { getServerDisplayName, loadAllServers } from "@/lib/server-utils"
@@ -62,7 +63,11 @@ export function useLogServerOptions(api: LogServersApi, enabled: boolean) {
     () => (query.data ?? []).map((server) => ({ label: getServerDisplayName(server), value: server.id })),
     [query.data],
   )
-  return { options, error: query.isError, retry: query.refetch }
+  const serverNameMap = React.useMemo(
+    () => new Map(options.map((item) => [item.value, item.label])),
+    [options],
+  )
+  return { options, serverNameMap, error: query.isError, retry: query.refetch }
 }
 
 function parseDateValue(value: string) {
@@ -236,9 +241,15 @@ export function LogFilterBar({
   }
   return (
     <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-2">
-      <Input type="search" aria-label={t("filterKeywordPlaceholder")} value={draft.keyword}
-        placeholder={t("filterKeywordPlaceholder")} onChange={event => setDraft({ ...draft, keyword: event.target.value })}
-        onKeyDown={handleKeyDown} className="h-8 w-full sm:w-64" />
+      <SearchInput
+        size="sm"
+        aria-label={t("filterKeywordPlaceholder")}
+        value={draft.keyword}
+        placeholder={t("filterKeywordPlaceholder")}
+        onValueChange={(value) => setDraft({ ...draft, keyword: value })}
+        onKeyDown={handleKeyDown}
+        wrapperClassName="w-full sm:w-64"
+      />
       {optionFilter("status", t("filterStatusTitle"), statusOptions)}
       <Button type="button" variant={advanced ? "secondary" : "outline"} size="sm" aria-expanded={advanced}
         onClick={() => setAdvanced(!advanced)}><SlidersHorizontal />{t("moreFilters")}</Button>
@@ -258,10 +269,10 @@ export function LogFilterBar({
             clearLabel={t("clearServerFilters")} todayLabel={t("filterToday")} />
           {showOriginFilters && (
             <>
-              <Input aria-label={t("filterSourcePlaceholder")} value={draft.source} placeholder={t("filterSourcePlaceholder")}
+              <Input id="log-filter-source" name="logFilterSource" aria-label={t("filterSourcePlaceholder")} value={draft.source} placeholder={t("filterSourcePlaceholder")}
                 onChange={event => setDraft({ ...draft, source: event.target.value })}
                 onKeyDown={handleKeyDown} className="h-8 w-36 max-w-full" />
-              <Input aria-label={t("filterIpPlaceholder")} value={draft.ip} placeholder={t("filterIpPlaceholder")}
+              <Input id="log-filter-ip" name="logFilterIp" aria-label={t("filterIpPlaceholder")} value={draft.ip} placeholder={t("filterIpPlaceholder")}
                 onChange={event => setDraft({ ...draft, ip: event.target.value })}
                 onKeyDown={handleKeyDown} className="h-8 w-52 max-w-full font-mono" />
             </>

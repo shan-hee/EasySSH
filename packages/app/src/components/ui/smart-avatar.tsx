@@ -88,11 +88,14 @@ export const SmartAvatar = React.forwardRef<HTMLDivElement, SmartAvatarProps>(
       onAvatarLoad?.(event)
     }, [onAvatarLoad])
 
+    const isInlineSvgAvatar = Boolean(src && src.startsWith("data:image/svg+xml"))
+
     return (
-      <Avatar ref={ref} className={cn(className)} {...props}>
+      <Avatar ref={ref} className={cn("ring-1 ring-border/70 bg-muted/60", className)} {...props}>
         <AvatarImage
           src={src || undefined}
           alt={displayName || username || "User avatar"}
+          className={cn(isInlineSvgAvatar && "dark:invert dark:hue-rotate-180 dark:brightness-90 dark:contrast-95")}
           onError={handleError}
           onLoad={handleLoad}
         />
