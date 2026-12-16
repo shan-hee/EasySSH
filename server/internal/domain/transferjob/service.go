@@ -1247,7 +1247,9 @@ func dirSize(root string) (int64, error) {
 		if entry.IsDir() {
 			return nil
 		}
-		info, err := entry.Info()
+		// Directory listings on Windows may cache the pre-write size until
+		// close. Query the file itself; do not follow symlinks.
+		info, err := os.Lstat(item)
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {
 				return nil

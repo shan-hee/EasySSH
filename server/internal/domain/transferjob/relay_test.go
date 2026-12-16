@@ -24,8 +24,13 @@ func relayTestClient(t *testing.T) *sftp.Client {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return relayPipeClient(t, clientConn, serverConn, server.Serve)
+}
+
+func relayPipeClient(t *testing.T, clientConn, serverConn net.Conn, serve func() error) *sftp.Client {
+	t.Helper()
 	done := make(chan struct{})
-	go func() { defer close(done); _ = server.Serve() }()
+	go func() { defer close(done); _ = serve() }()
 	t.Cleanup(func() { _ = clientConn.Close(); _ = serverConn.Close(); <-done })
 	client, err := sftp.NewClientPipe(clientConn, clientConn)
 	if err != nil {
@@ -36,14 +41,25 @@ func relayTestClient(t *testing.T) *sftp.Client {
 }
 
 func TestRelayPlanBoundsTreeAndDoesNotFollowLinks(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "source")
-	if err := os.MkdirAll(filepath.Join(root, "nested"), 0700); err != nil {
+	// The relay walks a remote POSIX tree. Exercise real SFTP link metadata
+	// without requiring symlink privileges on the host running the tests.
+	clientConn, serverConn := net.Pipe()
+	server := sftp.NewRequestServer(serverConn, sftp.InMemHandler())
+	client := relayPipeClient(t, clientConn, serverConn, server.Serve)
+	const root = "/source"
+	if err := client.MkdirAll(root + "/nested"); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "nested", "payload"), []byte("data"), 0600); err != nil {
+	payload, err := client.Create(root + "/nested/payload")
+	if err != nil {
 		t.Fatal(err)
 	}
-	client := relayTestClient(t)
+	if _, err := payload.Write([]byte("data")); err != nil {
+		t.Fatal(err)
+	}
+	if err := payload.Close(); err != nil {
+		t.Fatal(err)
+	}
 	cfg := downloadConfig()
 	plan, err := planRelay(context.Background(), client, root, cfg)
 	if err != nil || len(plan.files) != 1 || len(plan.directories) != 2 || plan.bytes != 4 {
@@ -58,7 +74,7 @@ func TestRelayPlanBoundsTreeAndDoesNotFollowLinks(t *testing.T) {
 		t.Fatal("depth limit bypassed")
 	}
 	cfg.TransferMaxDepth = 10
-	if err := os.Symlink(filepath.Join(root, "nested", "payload"), filepath.Join(root, "link")); err != nil {
+	if err := client.Symlink(root+"/nested/payload", root+"/link"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := planRelay(context.Background(), client, root, cfg); err == nil {
@@ -79,8 +95,8 @@ func TestRelaySuffixAndCommitDoNotOverwrite(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	destination, err := relayDestination(ctx, client, root, "report.txt", 10)
-	if err != nil || destination != filepath.Join(root, "report (3).txt") {
+	destination, err := relayDestination(ctx, client, filepath.ToSlash(root), "report.txt", 10)
+	if err != nil || destination != filepath.ToSlash(filepath.Join(root, "report (3).txt")) {
 		t.Fatalf("destination=%s err=%v", destination, err)
 	}
 	info, err := client.Lstat(source)

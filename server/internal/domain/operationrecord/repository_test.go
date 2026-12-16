@@ -28,7 +28,56 @@ func newOperationRecordTestDB(t *testing.T) *gorm.DB {
 	if err := db.Exec("CREATE TABLE servers (id TEXT PRIMARY KEY, deleted_at DATETIME)").Error; err != nil {
 		t.Fatal(err)
 	}
+	// The activity projection reads inline results from their owning task
+	// until retention moves them into the activity record.
+	if err := db.Exec(`CREATE TABLE task_runs (
+		id TEXT PRIMARY KEY, actor_kind TEXT, actor_id TEXT,
+		actor_session_id TEXT, actor_grant_id TEXT, result_json TEXT
+	)`).Error; err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = sqlDB.Close() })
 	return db
+}
+
+func TestTaskDetailFollowsActorAndSurvivesRetention(t *testing.T) {
+	db := newOperationRecordTestDB(t)
+	repo := NewRepository(db, nil)
+	ctx, actor := activityTestContext(t)
+	record := &OperationRecord{Actor: actor, Type: TypeExecution, Action: "command", Status: StatusSuccess, SourceTable: "task_runs", SourceID: uuid.NewString()}
+	if err := repo.Upsert(ctx, record); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want string) {
+		t.Helper()
+		got, err := repo.GetByID(ctx, record.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.DetailJSON != want {
+			t.Fatalf("detail=%q, want %q", got.DetailJSON, want)
+		}
+	}
+	const result = `{"output":"task"}`
+	if err := db.Exec("INSERT INTO task_runs VALUES(?,?,?,?,?,?)", record.SourceID, actor.Kind, actor.ID, actor.SessionID, uuid.NewString(), result).Error; err != nil {
+		t.Fatal(err)
+	}
+	check("") // A different grant must not supply this task's result.
+	if err := db.Exec("UPDATE task_runs SET actor_grant_id=? WHERE id=?", actor.GrantID, record.SourceID).Error; err != nil {
+		t.Fatal(err)
+	}
+	check(result)
+	if err := db.Exec("UPDATE operation_records SET detail_json=? WHERE id=?", result, record.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("DELETE FROM task_runs WHERE id=?", record.SourceID).Error; err != nil {
+		t.Fatal(err)
+	}
+	check(result)
 }
 
 func TestListUsesSummaryAndDetailIsActorScoped(t *testing.T) {
