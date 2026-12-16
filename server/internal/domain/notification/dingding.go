@@ -1,162 +1,35 @@
 package notification
 
 import (
-	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
-	"fmt"
-	"net/http"
+	"errors"
 	"net/url"
+	"strconv"
 	"time"
 )
 
-// DingTalkService 钉钉通知服务接口
-type DingTalkService interface {
-	// SendTextMessage 发送文本消息
-	SendTextMessage(ctx context.Context, content string) error
-	// SendMarkdownMessage 发送 Markdown 消息
-	SendMarkdownMessage(ctx context.Context, title, text string) error
-}
-
-// DingTalkConfig 钉钉配置
-type DingTalkConfig struct {
-	WebhookURL string // Webhook URL
-	Secret     string // 签名密钥（可选）
-}
-
-type dingTalkService struct {
-	config *DingTalkConfig
-	client *http.Client
-}
-
-// NewDingTalkService 创建钉钉服务
-func NewDingTalkService(config *DingTalkConfig) (DingTalkService, error) {
-	if config.WebhookURL == "" {
-		return nil, fmt.Errorf("dingtalk webhook URL is required")
+// SendDingTalkText uses the same text payload and acknowledgement as WeCom,
+// with an optional timestamped signature on the request URL.
+func SendDingTalkText(ctx context.Context, endpoint, secret, content string) error {
+	if endpoint == "" {
+		return errors.New("dingtalk webhook URL is required")
 	}
-
-	return &dingTalkService{
-		config: config,
-		client: &http.Client{
-			Timeout: 10 * time.Second,
-		},
-	}, nil
-}
-
-// DingTalkMessage 钉钉消息结构
-type DingTalkMessage struct {
-	MsgType  string            `json:"msgtype"`
-	Text     *DingTalkText     `json:"text,omitempty"`
-	Markdown *DingTalkMarkdown `json:"markdown,omitempty"`
-}
-
-// DingTalkText 文本消息
-type DingTalkText struct {
-	Content string `json:"content"`
-}
-
-// DingTalkMarkdown Markdown 消息
-type DingTalkMarkdown struct {
-	Title string `json:"title"`
-	Text  string `json:"text"`
-}
-
-// SendTextMessage 发送文本消息
-func (s *dingTalkService) SendTextMessage(ctx context.Context, content string) error {
-	message := DingTalkMessage{
-		MsgType: "text",
-		Text: &DingTalkText{
-			Content: content,
-		},
-	}
-
-	return s.send(ctx, message)
-}
-
-// SendMarkdownMessage 发送 Markdown 消息
-func (s *dingTalkService) SendMarkdownMessage(ctx context.Context, title, text string) error {
-	message := DingTalkMessage{
-		MsgType: "markdown",
-		Markdown: &DingTalkMarkdown{
-			Title: title,
-			Text:  text,
-		},
-	}
-
-	return s.send(ctx, message)
-}
-
-// send 发送消息
-func (s *dingTalkService) send(ctx context.Context, message DingTalkMessage) error {
-	// 序列化消息
-	jsonData, err := json.Marshal(message)
-	if err != nil {
-		return fmt.Errorf("failed to marshal message: %w", err)
-	}
-
-	// 构建请求 URL（如果有签名）
-	requestURL := s.config.WebhookURL
-	if s.config.Secret != "" {
-		timestamp := time.Now().UnixMilli()
-		sign, err := s.generateSign(timestamp)
+	if secret != "" {
+		u, err := url.Parse(endpoint)
 		if err != nil {
-			return fmt.Errorf("failed to generate signature: %w", err)
+			return errors.New("invalid notification webhook URL")
 		}
-
-		// 添加签名参数
-		u, err := url.Parse(requestURL)
-		if err != nil {
-			return fmt.Errorf("invalid notification webhook URL")
-		}
+		timestamp := strconv.FormatInt(time.Now().UnixMilli(), 10)
+		mac := hmac.New(sha256.New, []byte(secret))
+		mac.Write([]byte(timestamp + "\n" + secret))
 		q := u.Query()
-		q.Set("timestamp", fmt.Sprintf("%d", timestamp))
-		q.Set("sign", sign)
+		q.Set("timestamp", timestamp)
+		q.Set("sign", base64.StdEncoding.EncodeToString(mac.Sum(nil)))
 		u.RawQuery = q.Encode()
-		requestURL = u.String()
+		endpoint = u.String()
 	}
-
-	// 创建请求
-	req, err := http.NewRequestWithContext(ctx, "POST", requestURL, bytes.NewBuffer(jsonData))
-	if err != nil {
-		return fmt.Errorf("failed to create notification request")
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	// 发送请求
-	resp, err := s.client.Do(req)
-	if err != nil {
-		return notificationRequestError(err)
-	}
-	defer resp.Body.Close()
-
-	return checkRobotResponse(resp)
-}
-
-// generateSign 生成钉钉签名
-// 签名算法：timestamp + "\n" + secret -> HMAC-SHA256 -> Base64
-func (s *dingTalkService) generateSign(timestamp int64) (string, error) {
-	stringToSign := fmt.Sprintf("%d\n%s", timestamp, s.config.Secret)
-
-	h := hmac.New(sha256.New, []byte(s.config.Secret))
-	h.Write([]byte(stringToSign))
-	signature := base64.StdEncoding.EncodeToString(h.Sum(nil))
-
-	return signature, nil
-}
-
-// TestDingTalkConnection 测试钉钉连接
-func TestDingTalkConnection(config *DingTalkConfig) error {
-	service, err := NewDingTalkService(config)
-	if err != nil {
-		return err
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	// 发送测试消息
-	return service.SendTextMessage(ctx, "【EasySSH 测试】\n这是来自 EasySSH 的测试消息，您的钉钉通知配置正常！")
+	return sendRobotText(ctx, endpoint, content)
 }

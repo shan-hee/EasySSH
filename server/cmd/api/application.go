@@ -185,7 +185,7 @@ func runApplication(cfg *config.Config, database *gorm.DB, launcher *instanceact
 	recycleBinService := newRecycleBin(database, contentService)
 	retentionService := newRetention(database, contentService, systemConfigService, recycleBinService, taskCenterService, operationRecordService)
 	inboxNotificationRepo := inboxnotification.NewRepository(database)
-	inboxNotificationService := inboxnotification.NewService(inboxNotificationRepo, authRepo, notificationConfigService, nil, realtimeHub)
+	inboxNotificationService := inboxnotification.NewService(inboxNotificationRepo, authRepo, notificationConfigService, realtimeHub)
 	defer inboxNotificationService.Stop()
 
 	taskExecutor := taskexecutor.NewExecutor(

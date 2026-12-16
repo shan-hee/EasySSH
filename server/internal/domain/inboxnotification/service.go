@@ -9,7 +9,6 @@ import (
 	"github.com/easyssh/shared/taskprotocol"
 	"gorm.io/gorm"
 	"log"
-	"strings"
 	"sync"
 	"time"
 
@@ -43,7 +42,6 @@ type service struct {
 	repo      Repository
 	ownerRepo auth.Repository
 	configs   notificationconfig.Service
-	email     notification.EmailService
 	events    *realtime.Hub
 
 	workerMu     sync.Mutex
@@ -72,8 +70,8 @@ type deliveryTaskView struct {
 	FinishedAt   *time.Time        `json:"finished_at,omitempty"`
 }
 
-func NewService(repo Repository, ownerRepo auth.Repository, configs notificationconfig.Service, email notification.EmailService, events *realtime.Hub) Service {
-	return &service{repo: repo, ownerRepo: ownerRepo, configs: configs, email: email, events: events, wake: make(chan struct{}, 1)}
+func NewService(repo Repository, ownerRepo auth.Repository, configs notificationconfig.Service, events *realtime.Hub) Service {
+	return &service{repo: repo, ownerRepo: ownerRepo, configs: configs, events: events, wake: make(chan struct{}, 1)}
 }
 
 func (s *service) Create(ctx context.Context, item *Notification) error {
@@ -129,14 +127,12 @@ func (s *service) Start(ctx context.Context) {
 
 func (s *service) Stop() {
 	s.workerMu.Lock()
-	cancel := s.workerCancel
-	s.workerCancel = nil
-	s.workerMu.Unlock()
-	if cancel == nil {
-		return
+	defer s.workerMu.Unlock()
+	if s.workerCancel != nil {
+		s.workerCancel()
+		s.workerWG.Wait()
+		s.workerCancel = nil
 	}
-	cancel()
-	s.workerWG.Wait()
 }
 
 func (s *service) prepareCompletion(ctx context.Context, pending *Delivery) error {
@@ -279,28 +275,26 @@ func (s *service) buildExternalDeliveries(ctx context.Context, owner *auth.Owner
 
 func (s *service) configuredChannels(ctx context.Context, hasEmail bool) ([]string, error) {
 	channels := make([]string, 0, 4)
-	emailEnabled := s.email != nil
 	if s.configs == nil {
-		if emailEnabled && hasEmail {
-			channels = append(channels, "email")
-		}
 		return channels, nil
 	}
 	config, err := s.configs.GetAllConfig(ctx)
 	if err != nil {
 		return nil, err
 	}
-	emailEnabled = config != nil && config.SMTP != nil && config.SMTP.Enabled
-	if emailEnabled && hasEmail {
+	if config == nil {
+		return channels, nil
+	}
+	if hasEmail && config.SMTP != nil && config.SMTP.Enabled {
 		channels = append(channels, "email")
 	}
-	if config != nil && config.Webhook != nil && config.Webhook.Enabled {
+	if config.Webhook != nil && config.Webhook.Enabled {
 		channels = append(channels, "webhook")
 	}
-	if config != nil && config.DingTalk != nil && config.DingTalk.Enabled {
+	if config.DingTalk != nil && config.DingTalk.Enabled {
 		channels = append(channels, "dingtalk")
 	}
-	if config != nil && config.WeCom != nil && config.WeCom.Enabled {
+	if config.WeCom != nil && config.WeCom.Enabled {
 		channels = append(channels, "wecom")
 	}
 	return channels, nil
@@ -440,6 +434,9 @@ func (s *service) deliver(ctx context.Context, delivery *Delivery) error {
 		return fmt.Errorf("解析通知投递数据失败: %w", err)
 	}
 	content := fmt.Sprintf("【EasySSH】%s\n%s", payload.Notification.Title, payload.Notification.Message)
+	if s.configs == nil {
+		return fmt.Errorf("通知配置服务不可用")
+	}
 	switch delivery.Channel {
 	case "email":
 		emailService, err := s.currentEmailService(ctx)
@@ -451,9 +448,6 @@ func (s *service) deliver(ctx context.Context, delivery *Delivery) error {
 		}
 		return emailService.SendAlertNotification(ctx, payload.Email, payload.Username, payload.Notification.Title, payload.Notification.Message, payload.Notification.CreatedAt)
 	case "webhook":
-		if s.configs == nil {
-			return fmt.Errorf("Webhook 配置服务不可用")
-		}
 		config, err := s.configs.GetWebhookConfig(ctx)
 		if err != nil {
 			return err
@@ -461,7 +455,7 @@ func (s *service) deliver(ctx context.Context, delivery *Delivery) error {
 		if config == nil || !config.Enabled {
 			return fmt.Errorf("Webhook 渠道未启用")
 		}
-		client, err := notification.NewWebhookService(&notification.WebhookConfig{URL: config.URL, Secret: config.Secret, Method: strings.ToUpper(config.Method)})
+		client, err := config.NewSender()
 		if err != nil {
 			return err
 		}
@@ -469,9 +463,6 @@ func (s *service) deliver(ctx context.Context, delivery *Delivery) error {
 			"event_id": delivery.NotificationID, "notification": payload.Notification, "task": payload.Task,
 		})
 	case "dingtalk":
-		if s.configs == nil {
-			return fmt.Errorf("钉钉配置服务不可用")
-		}
 		config, err := s.configs.GetDingTalkConfig(ctx)
 		if err != nil {
 			return err
@@ -479,15 +470,8 @@ func (s *service) deliver(ctx context.Context, delivery *Delivery) error {
 		if config == nil || !config.Enabled {
 			return fmt.Errorf("钉钉渠道未启用")
 		}
-		client, err := notification.NewDingTalkService(&notification.DingTalkConfig{WebhookURL: config.WebhookURL, Secret: config.Secret})
-		if err != nil {
-			return err
-		}
-		return client.SendTextMessage(ctx, content)
+		return notification.SendDingTalkText(ctx, config.WebhookURL, config.Secret, content)
 	case "wecom":
-		if s.configs == nil {
-			return fmt.Errorf("企业微信配置服务不可用")
-		}
 		config, err := s.configs.GetWeComConfig(ctx)
 		if err != nil {
 			return err
@@ -495,23 +479,13 @@ func (s *service) deliver(ctx context.Context, delivery *Delivery) error {
 		if config == nil || !config.Enabled {
 			return fmt.Errorf("企业微信渠道未启用")
 		}
-		client, err := notification.NewWeComService(&notification.WeComConfig{WebhookURL: config.WebhookURL})
-		if err != nil {
-			return err
-		}
-		return client.SendTextMessage(ctx, content)
+		return notification.SendWeComText(ctx, config.WebhookURL, content)
 	default:
 		return fmt.Errorf("不支持的通知渠道: %s", delivery.Channel)
 	}
 }
 
-func (s *service) currentEmailService(ctx context.Context) (notification.EmailService, error) {
-	if s.configs == nil {
-		if s.email == nil {
-			return nil, fmt.Errorf("邮件渠道未启用")
-		}
-		return s.email, nil
-	}
+func (s *service) currentEmailService(ctx context.Context) (*notification.EmailService, error) {
 	config, err := s.configs.GetSMTPConfig(ctx)
 	if err != nil {
 		return nil, err
@@ -519,8 +493,5 @@ func (s *service) currentEmailService(ctx context.Context) (notification.EmailSe
 	if config == nil || !config.Enabled {
 		return nil, fmt.Errorf("邮件渠道未启用")
 	}
-	return notification.NewEmailService(&notification.EmailConfig{
-		SMTPHost: config.Host, SMTPPort: config.Port, SMTPUsername: config.Username, SMTPPassword: config.Password,
-		FromEmail: config.FromEmail, FromName: config.FromName, UseTLS: config.UseTLS, SystemName: "EasySSH", CurrentYear: time.Now().Year(),
-	})
+	return config.NewEmailService("EasySSH")
 }

@@ -7,7 +7,6 @@ import (
 	"github.com/easyssh/server/internal/access"
 	"github.com/easyssh/server/internal/domain/auth"
 	"github.com/easyssh/server/internal/domain/grant"
-	"github.com/easyssh/server/internal/domain/notification"
 	"github.com/easyssh/server/internal/domain/notificationconfig"
 	"github.com/easyssh/server/internal/domain/security"
 	"github.com/easyssh/server/internal/domain/systemconfig"
@@ -26,22 +25,18 @@ func configureLogin(database *gorm.DB, authService *auth.Service, authRepo auth.
 		if err != nil {
 			return nil, err
 		}
-		if !config.Enabled {
+		if config == nil || !config.Enabled {
 			return nil, nil
 		}
 		sysConfig, err := systemConfigService.Get(ctx)
 		if err != nil {
 			return nil, err
 		}
-		systemName := "EasySSH"
-		if sysConfig != nil && sysConfig.SystemName != "" {
+		var systemName string
+		if sysConfig != nil {
 			systemName = sysConfig.SystemName
 		}
-		return notification.NewEmailService(&notification.EmailConfig{
-			SMTPHost: config.Host, SMTPPort: config.Port, SMTPUsername: config.Username, SMTPPassword: config.Password,
-			FromEmail: config.FromEmail, FromName: config.FromName, UseTLS: config.UseTLS,
-			SystemName: systemName, CurrentYear: time.Now().Year(),
-		})
+		return config.NewEmailService(systemName)
 	}
 	lockConfig := auth.AccountLockConfig{
 		Enabled:                cfg.AccountLockEnabled,

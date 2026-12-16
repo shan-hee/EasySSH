@@ -1,6 +1,7 @@
 package notification
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,7 +9,28 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"time"
 )
+
+var robotClient = &http.Client{Timeout: 10 * time.Second}
+
+func sendRobotText(ctx context.Context, endpoint, content string) error {
+	payload, err := json.Marshal(map[string]any{"msgtype": "text", "text": map[string]string{"content": content}})
+	if err != nil {
+		return fmt.Errorf("encode notification: %w", err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return errors.New("failed to create notification request")
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := robotClient.Do(req)
+	if err != nil {
+		return notificationRequestError(err)
+	}
+	defer resp.Body.Close()
+	return checkRobotResponse(resp)
+}
 
 // Both robot APIs acknowledge application errors with HTTP 200. A missing
 // errcode is not an acknowledgement; do not mark such deliveries successful.
