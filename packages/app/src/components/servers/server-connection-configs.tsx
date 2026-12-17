@@ -54,49 +54,44 @@ function readStoredViewMode(fallback: ServerViewMode): ServerViewMode {
   }
 }
 
-function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, last, onConnect, onEdit, onDelete, onMove }: {
+function ConnectionCard({ server, viewMode, drag, disabled, canSort, onConnect, children }: {
   server: Server
   viewMode: ServerViewMode
-  sharing?: boolean
-  disabled: boolean
-  canSort: boolean
-  first: boolean
-  last: boolean
+  drag?: ReturnType<typeof useSortable>
+  disabled?: boolean
+  canSort?: boolean
   onConnect?: (server: Server) => void
-  onEdit: (target: ServerEditorTarget, opener: HTMLButtonElement | null) => void
-  onDelete: (server: Server, opener: HTMLButtonElement | null) => void
-  onMove: (direction: number) => void
+  children?: ReactNode
 }) {
   const { t, i18n } = useTranslation("servers")
-  const { t: tSharing } = useTranslation("sharing")
-  const [shareOpen, setShareOpen] = useState(false)
-  const openingDialog = useRef(false)
-  const actionTrigger = useRef<HTMLButtonElement>(null)
-  const reduceMotion = useReducedMotion()
-  const drag = useSortable({ id: server.id, disabled: !canSort, transition: reduceMotion ? null : { duration: 250, easing: "ease" } })
   const { label: name, address, hasDistinctName } = getServerIdentity(server)
   const grid = viewMode === "grid"
   const tags = server.tags ?? []
   const regionLabel = formatRegionName(server.country_code, server.country || server.region, i18n.language)
   const connect = () => { if (!disabled) onConnect?.(server) }
-  const edit = (kind: "edit" | "duplicate") => {
-    openingDialog.current = true
-    onEdit({ kind, server }, actionTrigger.current)
-  }
 
   return (
-    <article ref={drag.setNodeRef} data-server-view={viewMode} className={cn(getServerItemClassName(viewMode, false), "@container/row",
-      grid ? "grid-cols-1 gap-1.5" : "grid-cols-1 sm:flex-row")}
-      style={{
+    <article ref={drag?.setNodeRef} data-server-view={viewMode} inert={!drag}
+      className={cn(getServerItemClassName(viewMode, false), "@container/row",
+        grid ? "grid-cols-1 gap-1.5" : "grid-cols-1 sm:flex-row",
+        drag ? "active:bg-surface-selected" : "pointer-events-none size-full bg-popover shadow-lg")}
+      style={drag ? {
         transform: CSS.Transform.toString(drag.transform),
         transition: drag.transition,
         opacity: drag.isDragging ? 0.35 : 1,
         animationDelay: `${Math.min(drag.index * 50, 180)}ms`,
-      }}>
-      <button ref={drag.setActivatorNodeRef} {...drag.attributes} {...drag.listeners}
+      } : undefined}>
+      {/* 网格的命中区覆盖整张卡片，右下角的操作按钮独立响应。 */}
+      <button ref={drag?.setActivatorNodeRef} {...drag?.attributes} {...drag?.listeners}
         type="button" disabled={disabled || !onConnect} aria-disabled={disabled || !onConnect}
         title={t("connectHint", { name })} aria-label={[t("connect"), name, hasDistinctName ? address : ""].filter(Boolean).join(" · ")}
-        className={cn("flex w-full min-w-0 flex-1 touch-pan-y items-center gap-2.5 rounded text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", canSort && "cursor-grab active:cursor-grabbing")}
+        className={cn(
+          "flex w-full min-w-0 flex-1 touch-pan-y select-none items-center gap-2.5 rounded text-left",
+          grid
+            ? "after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+            : "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          canSort && "cursor-grab active:cursor-grabbing",
+        )}
         onClick={event => { if (event.detail === 0 || window.matchMedia("(pointer: coarse)").matches) connect() }}
         onDoubleClick={() => { if (!window.matchMedia("(pointer: coarse)").matches) connect() }}>
         <span className={cn("grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5", grid ? "w-full" : "w-full sm:w-[clamp(10rem,40cqw,17rem)] sm:shrink-0")}>
@@ -124,11 +119,47 @@ function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, la
             )}
           </div>
         )}
-        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+        <div className="relative z-10 ml-auto flex shrink-0 items-center gap-0.5">
           {onConnect && <Button size="sm" variant="ghost" className="px-2 font-medium text-muted-foreground hover:bg-surface-selected hover:text-foreground pointer-coarse:min-h-10" onClick={connect} disabled={disabled}>
             <Terminal className="size-3.5" />{t("connect")}
           </Button>}
-          <DropdownMenu modal={false}>
+          {children ?? <span className="grid size-8 place-items-center text-muted-foreground pointer-coarse:size-10"><MoreHorizontal className="size-4" /></span>}
+        </div>
+      </div>
+    </article>
+  )
+}
+
+function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, last, onConnect, onEdit, onDelete, onMove }: {
+  server: Server
+  viewMode: ServerViewMode
+  sharing?: boolean
+  disabled: boolean
+  canSort: boolean
+  first: boolean
+  last: boolean
+  onConnect?: (server: Server) => void
+  onEdit: (target: ServerEditorTarget, opener: HTMLButtonElement | null) => void
+  onDelete: (server: Server, opener: HTMLButtonElement | null) => void
+  onMove: (direction: number) => void
+}) {
+  const { t } = useTranslation("servers")
+  const { t: tSharing } = useTranslation("sharing")
+  const [shareOpen, setShareOpen] = useState(false)
+  const openingDialog = useRef(false)
+  const actionTrigger = useRef<HTMLButtonElement>(null)
+  const reduceMotion = useReducedMotion()
+  const drag = useSortable({ id: server.id, disabled: !canSort, transition: reduceMotion ? null : { duration: 250, easing: "ease" } })
+  const { label: name } = getServerIdentity(server)
+  const edit = (kind: "edit" | "duplicate") => {
+    openingDialog.current = true
+    onEdit({ kind, server }, actionTrigger.current)
+  }
+
+  return (
+    <>
+      <ConnectionCard server={server} viewMode={viewMode} drag={drag} disabled={disabled} canSort={canSort} onConnect={onConnect}>
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <Button ref={actionTrigger} variant="ghost" size="icon-sm" disabled={disabled} className="text-muted-foreground pointer-coarse:size-10" aria-label={`${t("connectionActions")} · ${name}`} title={t("connectionActions")}><MoreHorizontal /></Button>
           </DropdownMenuTrigger>
@@ -149,15 +180,14 @@ function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, la
             <DropdownMenuItem variant="destructive" onSelect={() => { openingDialog.current = true; onDelete(server, actionTrigger.current) }}><Trash2 />{t("tooltipDelete")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        </div>
-      </div>
+      </ConnectionCard>
       {sharing && <GrantManagerDialog
         server={server}
         open={shareOpen}
         onOpenChange={setShareOpen}
         restoreFocus={() => actionTrigger.current?.focus({ preventScroll: true })}
       />}
-    </article>
+    </>
   )
 }
 
@@ -185,7 +215,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
   const editor = onCloseServerCreation ? createTarget : localEditor
   const [removing, setRemoving] = useState<Server | null>(null)
   const [view, setView] = useState(() => readStoredViewMode(defaultViewMode))
-  const [drag, setDrag] = useState<{ server: Server; width?: number; height?: number } | null>(null)
+  const [draggedServer, setDraggedServer] = useState<Server | null>(null)
   const [saving, setSaving] = useState(false)
   const isZh = i18n.language.toLowerCase().startsWith("zh")
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -199,7 +229,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
     dialogOpener.current = null
   }
   const removalIdentity = removing ? getServerIdentity(removing) : null
-  const busy = saving || !!drag || !!editor || !!removing
+  const busy = saving || !!draggedServer || !!editor || !!removing
   const list = useServerConnectionList({ api: serverApi, ready, search, group, busy })
   const { servers, statistics, loading, loadingMore, hasMore, error, loadMore, searchPending } = list
   const visible = servers.length > 0 || hasMore
@@ -323,8 +353,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
     const server = servers.find(item => item.id === event.active.id)
     if (!canSort || !server) return
     list.cancelPendingPage()
-    const bounds = event.active.rect.current.initial
-    setDrag({ server, width: bounds?.width, height: bounds?.height })
+    setDraggedServer(server)
   }
 
   async function move(from: number, to: number) {
@@ -349,7 +378,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
       <DashboardPageContent className="workspace-constrained min-h-0 gap-3">
         <ServerConnectionToolbar search={search} onSearchChange={setSearch} viewMode={view} onViewModeChange={setView}
           total={statistics?.total ?? (loading ? "—" : servers.length)} groups={groupFilters} activeGroup={group}
-          onGroupChange={setGroup} disabled={saving || !!drag} actions={<>
+          onGroupChange={setGroup} disabled={saving || !!draggedServer} actions={<>
             {toolbarActions}
             {serverApi.sharing && <GrantManager />}
             <Button ref={newServerButton} disabled={saving} onClick={() => {
@@ -376,9 +405,9 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
                 },
               } : undefined}
               onDragStart={startDrag}
-              onDragCancel={() => setDrag(null)}
+              onDragCancel={() => setDraggedServer(null)}
               onDragEnd={({ active, over }) => {
-                setDrag(null)
+                setDraggedServer(null)
                 if (over) void move(servers.findIndex(item => item.id === active.id), servers.findIndex(item => item.id === over.id))
               }}
             >
@@ -392,8 +421,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
                 </div>
               </SortableContext>
               {typeof document !== "undefined" && createPortal(<DragOverlay adjustScale={false} dropAnimation={reduceMotion ? null : undefined}>
-                {drag && <div aria-hidden className="pointer-events-none grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg border bg-popover p-3 shadow-sm"
-                  style={{ width: drag.width, height: drag.height }}><ServerConnectionSummary server={drag.server} icon={<ServerSystemIcon server={drag.server} size={20} />} /></div>}
+                {draggedServer && <ConnectionCard server={draggedServer} viewMode={view} onConnect={onConnect} />}
               </DragOverlay>, document.body)}
             </DndContext>
             {hasMore && !error && <div ref={loadMoreRef} className="flex min-h-12 items-center justify-center">
