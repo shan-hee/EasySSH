@@ -343,7 +343,7 @@ export default function AutomationSchedulesPage({
         {schedules.error && (
           <p role="alert" className="text-sm text-negative">{getErrorMessage(schedules.error, t("toastLoadFailed"))}</p>
         )}
-        <DataTable compactPage
+        <DataTable
           data={tasks} columns={columns} loading={schedules.isPending}
           emptyMessage={hasFilters ? common("tableFilterEmpty") : t("emptyAll")}
           selection={{

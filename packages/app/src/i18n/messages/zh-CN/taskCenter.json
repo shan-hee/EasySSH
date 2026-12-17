@@ -32,10 +32,6 @@
   "searchPlaceholder": "搜索任务、资源或错误...",
   "typeFilterPlaceholder": "类型筛选",
   "triggerFilterPlaceholder": "触发方式筛选",
-  "paginationTotal": "共 {count} 条",
-  "paginationPage": "第 {page} / {total} 页",
-  "previousPage": "上一页",
-  "nextPage": "下一页",
   "columnTask": "任务",
   "columnType": "类型",
   "columnStatus": "状态",
@@ -133,7 +129,6 @@
   "resetFilters": "重置筛选",
   "statusFilter": "细分状态",
   "moreFilters": "筛选",
-  "perPage": "每页记录数",
   "copyFailed": "复制失败，请检查剪贴板权限。",
   "confirmCancel": "取消「{name}」？已经完成的操作不会撤销。",
   "confirmRetry": "将重新执行「{name}」。确认前请检查目标和之前的执行结果，避免重复操作。"

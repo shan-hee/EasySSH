@@ -32,10 +32,6 @@
   "searchPlaceholder": "Search tasks, resources, or errors...",
   "typeFilterPlaceholder": "Type filter",
   "triggerFilterPlaceholder": "Trigger filter",
-  "paginationTotal": "{count} total",
-  "paginationPage": "Page {page} of {total}",
-  "previousPage": "Previous page",
-  "nextPage": "Next page",
   "columnTask": "Task",
   "columnType": "Type",
   "columnStatus": "Status",
@@ -133,7 +129,6 @@
   "resetFilters": "Reset filters",
   "statusFilter": "Status",
   "moreFilters": "Filters",
-  "perPage": "Runs per page",
   "copyFailed": "Unable to copy. Check clipboard permissions.",
   "confirmCancel": "Cancel “{name}”? Completed operations will not be undone.",
   "confirmRetry": "Run “{name}” again? Check its targets and previous results first to avoid repeating completed operations."

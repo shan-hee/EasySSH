@@ -130,7 +130,7 @@ export default function ScriptsPage({
             <Button variant="outline" size="sm" onClick={refresh} disabled={catalog.isFetching}>{common("retry")}</Button>
           </div>
         )}
-        <DataTable compactPage
+        <DataTable
           columns={columns}
           data={filtered}
           loading={catalog.isPending}

@@ -103,7 +103,7 @@ function SampleSchedules() {
     onDelete: () => {}, onEdit: () => {}, onTrigger: () => {},
     formatDate: value => value ? formatInTimezone(value, { second: undefined }, i18n.language.startsWith("zh") ? "zh-CN" : "en-US", "UTC") : "—",
   }).filter(column => column.id !== "actions")
-  return <DataTable compactPage data={items} columns={columns} />
+  return <DataTable data={items} columns={columns} />
 }
 
 export default function WorkspacePreview() {

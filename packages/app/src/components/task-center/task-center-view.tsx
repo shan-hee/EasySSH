@@ -2,8 +2,6 @@ import { ListScroll } from "@/components/ui/scroll-area"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
-  ChevronLeft,
-  ChevronRight,
   CircleStop,
   Inbox,
   Loader2,
@@ -59,7 +57,8 @@ import { taskCenterRunsQueryOptions } from "@/lib/dashboard-query-options"
 import { getErrorMessage } from "@/lib/error-utils"
 import { formatBytesString } from "@/lib/format-utils"
 import { queryKeys } from "@/lib/query-keys"
-import { DEFAULT_TABLE_PAGE_SIZE, TABLE_PAGE_SIZE_OPTIONS } from "@/lib/table-pagination"
+import { TablePagination } from "@/components/ui/table-pagination"
+import { DEFAULT_TABLE_PAGE_SIZE } from "@/lib/table-pagination"
 import { cn } from "@/lib/utils"
 import { getEffectiveLocale, getEffectiveTimezone } from "@/utils/datetime"
 
@@ -759,59 +758,15 @@ export function TaskCenterView({
             )}
           </ListScroll>
 
-          {/* 底部分页条 */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-divider px-2.5 pt-2 pb-1 text-xs text-muted-foreground">
-            <span className="tabular-nums">{t("paginationTotal", { count: totalRuns })}</span>
-            <div className="flex items-center gap-2">
-              <Select
-                value={String(pageSize)}
-                onValueChange={(value) => {
-                  changePage()
-                  setPageSize(Number(value))
-                }}
-              >
-                <SelectTrigger size="sm" aria-label={t("perPage")} className="h-8 w-[72px] text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent align="end">
-                  {TABLE_PAGE_SIZE_OPTIONS.map((size) => (
-                    <SelectItem key={size} value={String(size)} className="text-xs">
-                      {size}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <span className="whitespace-nowrap tabular-nums">
-                {t("paginationPage", { page, total: totalPages })}
-              </span>
-              <div className="flex items-center gap-0.5">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="size-7"
-                  disabled={page <= 1}
-                  title={t("previousPage")}
-                  aria-label={t("previousPage")}
-                  onClick={() => changePage(Math.max(1, page - 1))}
-                >
-                  <ChevronLeft className="size-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="size-7"
-                  disabled={page >= totalPages}
-                  title={t("nextPage")}
-                  aria-label={t("nextPage")}
-                  onClick={() => changePage(Math.min(totalPages, page + 1))}
-                >
-                  <ChevronRight className="size-3.5" />
-                </Button>
-              </div>
-            </div>
-          </div>
+          <TablePagination
+            className="px-2.5 pt-2 pb-1"
+            page={page}
+            totalPages={totalPages}
+            totalItems={totalRuns}
+            pageSize={pageSize}
+            onPageChange={changePage}
+            onPageSizeChange={size => { changePage(); setPageSize(size) }}
+          />
 
           {/* 宽屏可拖拽分栏手柄 */}
           {showInspector ? (
