@@ -116,7 +116,7 @@ export default function MCPPage() {
     <>
       {confirmDialog}
       <PageHeader title={t("mcpTitle")} />
-      <DashboardPageContent className="mx-auto min-h-auto w-full max-w-[var(--dashboard-width)] gap-6">
+      <DashboardPageContent className="workspace-constrained min-h-auto">
         <section className="shrink-0 space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-medium">{t("endpointLabel")}</h2>

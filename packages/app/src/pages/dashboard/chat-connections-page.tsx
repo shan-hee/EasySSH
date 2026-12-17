@@ -100,7 +100,7 @@ export default function ChatConnectionsPage() {
   return (
     <>
       <PageHeader title={t("title")} />
-      <DashboardPageContent className={activeConnection ? "min-h-0" : "mx-auto min-h-auto w-full max-w-[var(--dashboard-width)]"}>
+      <DashboardPageContent className={cn("workspace-constrained", activeConnection ? "min-h-0" : "min-h-auto")}>
         {connections.isPending && <PageLoading />}
 
         {connections.isError && (
@@ -113,7 +113,7 @@ export default function ChatConnectionsPage() {
         )}
 
         {connections.data?.length === 0 && (
-          <section className="mx-auto w-full max-w-[var(--reading-width)] space-y-5 py-5">
+          <section className="space-y-5">
             <h2 className="workspace-section-heading">{t("empty")}</h2>
             <p className="text-sm text-muted-foreground">{t("emptyHelp")}</p>
             <div className="divide-y divide-divider">

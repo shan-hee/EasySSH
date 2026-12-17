@@ -210,7 +210,17 @@ function DirectoryRow({
   )
 }
 
-export function DashboardDirectory({
+export function DashboardDirectory(props: DirectoryProps) {
+  return (
+    <div className="workspace-frame-inset">
+      <div className="workspace-frame scrollbar-custom min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+        <DirectoryContent {...props} />
+      </div>
+    </div>
+  )
+}
+
+function DirectoryContent({
   overview, inventory, total, sessions, filter, actions, loading, refreshing, failed,
   onRefresh, onResume, onConnect, onOpenServers, onOpenTasks, hostActions, showReachability = false,
 }: DirectoryProps) {

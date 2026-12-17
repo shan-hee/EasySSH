@@ -12,7 +12,7 @@ export default function SSHKeysPage() {
   return (
     <>
       <PageHeader title={t("navSSHKeys")} />
-      <DashboardPageContent className="min-h-auto w-full max-w-[var(--dashboard-width)]">
+      <DashboardPageContent className="workspace-constrained min-h-auto">
         <AccountSSHKeys api={sshKeyManagerApi} />
       </DashboardPageContent>
     </>

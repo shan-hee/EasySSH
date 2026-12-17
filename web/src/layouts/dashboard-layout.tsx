@@ -84,10 +84,10 @@ function DashboardLayoutContent() {
   const { pathname } = useLocation()
   const { authStatus, error, isLoading, refreshConfig } = useSystemConfig()
   const { runtime, isLoading: isRuntimeLoading } = useRuntime()
-  const usesViewportWorkspace = ["/dashboard/terminal", "/dashboard/ai-assistant", "/dashboard/tasks"].some(
-    (route) => pathname === route || pathname.startsWith(`${route}/`),
-  )
-  const usesPageManagedScroll = usesViewportWorkspace || pathname === "/dashboard/settings"
+  const usesViewportWorkspace = pathname.replace(/\/$/, "") === "/dashboard" ||
+    ["/dashboard/terminal", "/dashboard/ai-assistant", "/dashboard/tasks", "/dashboard/settings"].some(
+      (route) => pathname === route || pathname.startsWith(`${route}/`),
+    )
   useLayoutEffect(() => {
     if (pageScrollRef.current) {
       pageScrollRef.current.scrollTop = 0
@@ -154,7 +154,7 @@ function DashboardLayoutContent() {
                   ref={pageScrollRef}
                   className={cn(
                     "flex min-h-0 min-w-0 flex-1 flex-col scrollbar-custom",
-                    usesPageManagedScroll
+                    usesViewportWorkspace
                       ? "overflow-hidden"
                       : "overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable]",
                   )}

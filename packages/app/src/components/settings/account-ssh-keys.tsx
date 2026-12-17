@@ -2,10 +2,10 @@ import { PrivateKeyInput } from "@/components/servers/private-key-input"
 
 import * as React from "react"
 
-import { Key, Loader2, Trash2, Copy, Eye } from "lucide-react"
+import { Key, Loader2, Trash2, Copy, Eye, Plus } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Input, SearchInput } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 
@@ -37,6 +37,11 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
   const effectiveLocale = getEffectiveLocale(user, config), effectiveTimezone = getEffectiveTimezone(user, config)
   // SSH密钥管理状态
   const [sshKeys, setSshKeys] = React.useState<sshKeysApi.SSHKey[]>([])
+  const [query, setQuery] = React.useState("")
+  const search = query.trim().toLowerCase()
+  const visibleKeys = search
+    ? sshKeys.filter(key => [key.name, key.algorithm, key.fingerprint].some(value => value.toLowerCase().includes(search)))
+    : sshKeys
   const [sshKeysLoading, setSshKeysLoading] = React.useState(true)
   const [loadError, setLoadError] = React.useState("")
   const [revealed, setRevealed] = React.useState(false)
@@ -91,6 +96,7 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
       setSelectedKey(newKey)
       setViewKeyDialogOpen(true)
       setGenerateDialogOpen(false)
+      setQuery("")
       setGenerateForm({ name: "", algorithm: "ed25519", key_size: 2048 })
       loadSSHKeys() // 刷新列表
     } catch (error: unknown) {
@@ -116,6 +122,7 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
       await api.import(importForm)
       toast.success(tAccount("sshKeyToastImportSuccess"))
       setImportDialogOpen(false)
+      setQuery("")
       setImportForm({ name: "", private_key: "", passphrase: "" })
       loadSSHKeys() // 刷新列表
     } catch (error: unknown) {
@@ -179,21 +186,20 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
       <div className="space-y-4">
         <section>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-sm text-muted-foreground">
-                {tAccount("sshSectionDescription")}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {api.generate && <Button
-                size="sm"
-                onClick={() => setGenerateDialogOpen(true)}
-              >
-                {tAccount("sshGenerateButton")}
+            <SearchInput
+              className="h-9 flex-1 basis-52 sm:max-w-xs"
+              aria-label={tAccount("sshSearch")}
+              placeholder={tAccount("sshSearch")}
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              clearAction={{ label: common("clearSearch"), onClear: () => setQuery("") }}
+            />
+            <div className="ml-auto flex flex-wrap gap-2">
+              {api.generate && <Button onClick={() => setGenerateDialogOpen(true)}>
+                <Plus />{tAccount("sshGenerateButton")}
               </Button>}
               <Button
                 variant={api.generate ? "outline" : "default"}
-                size="sm"
                 onClick={() => setImportDialogOpen(true)}
               >
                 {tAccount("sshImportButton")}
@@ -221,11 +227,16 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
                 {tAccount(api.generate ? "sshEmptyDescription" : "sshEmptyImportDescription")}
               </p>
             </div>
+          ) : visibleKeys.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-center gap-3 py-10 text-sm text-muted-foreground">
+              {tAccount("sshNoMatch")}
+              <Button variant="outline" size="sm" onClick={() => setQuery("")}>{common("clearSearch")}</Button>
+            </div>
           ) : (
             <div className="divide-y divide-divider">
-              {sshKeys.map((key) => (
+              {visibleKeys.map((key) => (
                 <div key={key.id} className="py-3">
-                  <div className="flex flex-wrap justify-between items-start gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0 flex-1 basis-52">
                       <div className="flex items-center gap-2 mb-1">
                         <p className="break-words text-sm font-medium">{key.name}</p>

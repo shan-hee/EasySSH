@@ -132,7 +132,7 @@ export function QuickAccessSearch() {
         aria-keyshortcuts={inTerminal ? undefined : "Control+k Meta+k"}
         onClick={() => handleOpenChange(true)}
         className={cn(
-          "flex h-9 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground/80 outline-none transition-colors pointer-coarse:min-h-10 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center",
+          "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground/80 outline-none transition-colors pointer-coarse:min-h-10 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center",
           "hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         )}
       >

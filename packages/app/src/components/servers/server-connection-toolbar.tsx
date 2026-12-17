@@ -26,13 +26,13 @@ export function ServerConnectionToolbar({
   const { t } = useTranslation("servers")
   return (
     <div className="max-h-[50%] min-h-0 shrink-0 space-y-2.5 overflow-auto px-0.5 py-1">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <SearchInput
           id="terminal-server-search"
           name="terminalServerSearch"
           aria-label={t("searchPlaceholder")}
           placeholder={t("searchPlaceholder")}
-          className="h-9 min-w-0 grow basis-64 sm:max-w-md"
+          className="h-9 flex-1 basis-52 sm:max-w-xs"
           value={search}
           onChange={event => onSearchChange(event.target.value)}
           clearAction={{ label: t("clearSearch"), onClear: () => onSearchChange("") }}

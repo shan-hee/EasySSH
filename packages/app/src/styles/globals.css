@@ -230,7 +230,25 @@
 }
 
 @layer components {
+  @media (min-width: 48rem) {
+    [data-slot="sidebar-wrapper"] { --header-height: 4rem; }
+    [data-slot="sidebar-wrapper"]:has([data-slot="sidebar"][data-collapsible="icon"]) {
+      --header-height: 3rem;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      [data-slot="sidebar-wrapper"][data-ready="true"] :is([data-slot="sidebar-header"], [data-slot="page-header"]) {
+        transition: height 200ms ease-in-out;
+      }
+    }
+  }
+
+  .workspace-frame-inset {
+    @apply flex min-h-0 min-w-0 flex-1 flex-col px-3 pb-3;
+    @media (min-width: 40rem) { @apply px-4 pb-4; }
+  }
+  .workspace-frame { @apply rounded-[14px] bg-background/70 text-foreground shadow-2xl; }
   .workspace-gutters { padding-inline: var(--workspace-gutter); }
+  .workspace-constrained { width: 100%; max-width: var(--dashboard-width); margin-inline: auto; }
   .workspace-reading { width: 100%; max-width: var(--reading-width); margin-inline: auto; }
   .workspace-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
   .workspace-page-title { font-size: 1rem; font-weight: 600; line-height: 1.5; }

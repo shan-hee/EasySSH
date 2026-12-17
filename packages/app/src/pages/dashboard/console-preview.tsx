@@ -135,8 +135,8 @@ export default function ConsolePreview() {
   const matches = inventory.filter(item => matchesDirectorySearch(item, filter.query))
   const start = (filter.page - 1) * DIRECTORY_PAGE_SIZE
   return (
-    <main className="fixed inset-0 scrollbar-custom overflow-y-auto bg-background text-foreground">
-      <header className="workspace-gutters flex h-(--header-height) items-center justify-between gap-2">
+    <main className="fixed inset-0 flex flex-col overflow-hidden bg-background text-foreground">
+      <header className="workspace-gutters flex h-(--header-height) shrink-0 items-center justify-between gap-2 md:h-16">
         <span className="workspace-page-title min-w-0 truncate">{t("reviewTitle")}</span>
         <div className="workspace-toolbar">
           <Button variant="ghost" size="sm" asChild><a href="/_preview/workspace">{i18n.language.startsWith("zh") ? "任务" : "Tasks"}</a></Button>

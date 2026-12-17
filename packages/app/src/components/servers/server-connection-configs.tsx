@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { DndContext, DragOverlay, PointerSensor, closestCenter, useSensor, useSensors, type DragStartEvent } from "@dnd-kit/core"
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
+import { DashboardPageContent } from "@/components/dashboard-page-content"
 import { Button } from "@/components/ui/button"
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -336,8 +337,8 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
   }
 
   return <>
-    <div data-server-connection-configs className="flex h-full min-w-0 flex-col overflow-hidden bg-background px-(--workspace-gutter) py-4 text-foreground sm:py-5">
-      <div className="flex min-h-0 w-full max-w-[112rem] flex-1 flex-col gap-3">
+    <div data-server-connection-configs className="flex h-full min-w-0 flex-col overflow-hidden bg-background text-foreground">
+      <DashboardPageContent className="workspace-constrained min-h-0 gap-3">
         <ServerConnectionToolbar search={search} onSearchChange={setSearch} viewMode={view} onViewModeChange={setView}
           total={statistics?.total ?? (loading ? "—" : servers.length)} groups={groupFilters} activeGroup={group}
           onGroupChange={setGroup} disabled={saving || !!drag} actions={<>
@@ -402,7 +403,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
           {t(filtered ? "emptyFilteredTitle" : "emptyAllTitle")}
           {filtered && <Button variant="outline" size="sm" onClick={() => { setSearch(""); setGroup("all") }}>{t("filterResetButton")}</Button>}
         </div>}
-      </div>
+      </DashboardPageContent>
     </div>
     {editor && <ServerEditor target={editor} api={serverApi} onSave={saveServer} onClose={onCloseServerCreation ?? (() => setEditor(null))} restoreFocus={restoreFocus}
       groups={groups.map(item => item.name).sort((a, b) => a.localeCompare(b, i18n.language))}
