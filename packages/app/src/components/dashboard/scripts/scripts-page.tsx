@@ -158,7 +158,6 @@ export default function ScriptsPage({
           toolbar={(table, multiSelect) => (
             <DataTableToolbar
               onRefresh={refresh}
-              isRefreshing={catalog.isFetching}
               filterSlot={(
                 <>
                   <SearchInput

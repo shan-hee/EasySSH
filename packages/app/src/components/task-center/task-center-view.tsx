@@ -1,12 +1,11 @@
 import { ListScroll } from "@/components/ui/scroll-area"
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   CircleStop,
   Inbox,
   Loader2,
   PanelRightOpen,
-  RefreshCw,
   RotateCcw,
   SlidersHorizontal,
   X,
@@ -44,6 +43,7 @@ import {
   triggerTypeLabel,
 } from "@/components/task-center/task-visuals"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
+import { RefreshButton } from "@/components/ui/refresh-button"
 import { Button } from "@/components/ui/button"
 import { DataTableFacetedFilter } from "@/components/ui/data-table-faceted-filter"
 import { Switch } from "@/components/ui/switch"
@@ -187,14 +187,15 @@ export function TaskCenterView({
   const loading = runsQuery.isPending
   const refreshing = runsQuery.isFetching && !loading
 
-  // 宽屏分栏模式下，首次进入自动高亮第一条任务，让右侧实时检查器开箱即用；窄屏保持关闭避免误弹抽屉。
-  const effectiveSelectedRunId = useMemo(() => {
-    if (selectedRunId) return selectedRunId
-    if (isWideSplit && !inspectorCollapsed && runs.length > 0) {
-      return runs[0].id
-    }
-    return null
-  }, [inspectorCollapsed, isWideSplit, runs, selectedRunId])
+  // 新任务插入首行时保留正在阅读的详情。自动选择只对当前查询的宽屏分栏有效。
+  const listScope = JSON.stringify(listParams)
+  const [preview, setPreview] = useState<{ scope: string; id: string } | null>(null)
+  const previousId = preview?.scope === listScope ? preview.id : null
+  const previewId = previousId && runs.some(run => run.id === previousId) ? previousId : runs[0]?.id
+  const effectiveSelectedRunId = selectedRunId ?? (isWideSplit && !inspectorCollapsed ? previewId ?? null : null)
+  if (!selectedRunId && effectiveSelectedRunId && previousId !== effectiveSelectedRunId) {
+    setPreview({ scope: listScope, id: effectiveSelectedRunId })
+  }
 
   const showInspector = isWideSplit && !inspectorCollapsed && (effectiveSelectedRunId !== null || loading)
   const reopenInspectorRef = useRef<HTMLButtonElement>(null)
@@ -315,17 +316,18 @@ export function TaskCenterView({
     }
   }, [currentTab, queryClient, refetchAll, subscribeEvents])
 
-  const openDetails = useCallback((runId: string) => {
-    setSelectedRunId(runId)
-    setInspectorCollapsed(false)
-  }, [])
-
   const requestedRunID = externalRequestedRunID ?? null
   const clearRequestedRun = useCallback(() => {
     if (!requestedRunID) return
     handledRequestedRunRef.current = requestedRunID
     onClearRequestedRun?.()
   }, [onClearRequestedRun, requestedRunID])
+
+  const openDetails = useCallback((runId: string) => {
+    clearRequestedRun()
+    setSelectedRunId(runId)
+    setInspectorCollapsed(false)
+  }, [clearRequestedRun])
 
   useEffect(() => {
     if (!requestedRunID) {
@@ -514,8 +516,7 @@ export function TaskCenterView({
         downloadingArtifact={downloadingArtifactId === selected.run.id}
         onDownloadArtifact={canDownload ? () => void handleDownloadArtifact(selected.run) : undefined}
         onAction={runAction}
-        onRefresh={() => void detailQuery.refetch()}
-        refreshing={detailQuery.isFetching && !detailQuery.isPending}
+        onRefresh={() => detailQuery.refetch({ cancelRefetch: false })}
         onClose={onClose}
         t={t}
         formatTimestamp={formatTimestamp}
@@ -545,13 +546,10 @@ export function TaskCenterView({
             title={t("moreFilters")} aria-label={t("moreFilters")} onClick={() => setAdvanced(!advanced)}>
             <SlidersHorizontal /><span className="hidden sm:inline">{t("moreFilters")}</span>
           </Button>
-          <Button variant="ghost" size="icon-sm" disabled={refreshing || loading} aria-label={t("refresh")}
-            title={t("refresh")} onClick={() => {
-              void refetchAll()
-              if (effectiveSelectedRunId && !inspectorCollapsed) void detailQuery.refetch()
-            }}>
-            <RefreshCw className={cn(refreshing && "animate-spin")} />
-          </Button>
+          <RefreshButton label={t("refresh")} disabled={loading} onRefresh={() => Promise.all([
+            refetchRuns({ cancelRefetch: false }),
+            effectiveSelectedRunId && !inspectorCollapsed && detailQuery.refetch({ cancelRefetch: false }),
+          ])} />
           {isWideSplit && inspectorCollapsed && (
             <Button ref={reopenInspectorRef} variant="outline" size="icon-sm" aria-label={t("inspectorOpen")} title={t("inspectorOpen")}
               onClick={() => setInspectorCollapsed(false)}><PanelRightOpen /></Button>
@@ -624,7 +622,7 @@ export function TaskCenterView({
           )}
         >
           {/* 任务流主列表 */}
-          <ListScroll key={JSON.stringify(listParams)} className="flex-1" aria-busy={loading || refreshing}>
+          <ListScroll key={listScope} className="flex-1" aria-busy={loading || refreshing}>
             {loading && runs.length === 0 ? (
               <PageLoading className="min-h-56" />
             ) : runs.length === 0 ? (
@@ -641,119 +639,18 @@ export function TaskCenterView({
               </div>
             ) : (
               <div className="divide-y divide-divider">
-                {runs.map((run) => {
-                  const active = isTaskActive(run.status)
-                  const isSelected = effectiveSelectedRunId === run.id && (!isWideSplit || !inspectorCollapsed)
-                  const duration = !active && formatRunDuration(run.started_at, run.finished_at)
-                  const hasBytes = run.bytes_total > 0 || run.bytes_processed > 0
-                  const title = formatTaskListTitle(run, t)
-                  const resource = formatTaskResourcePreview(run, t)
-                  const type = formatTaskTypeLabel(run.task_type, t)
-                  const facts = [
-                    resource !== "—" && resource !== title && resource,
-                    run.trigger_type !== "manual" && triggerTypeLabel(run.trigger_type, t),
-                    type.toLowerCase() !== title.toLowerCase() && !resource.startsWith(type + " · ") && type,
-                    hasBytes ? formatBytesString(run.bytes_total > 0 ? run.bytes_total : run.bytes_processed)
-                      : run.total_count > 1 ? t("targetsProgress", { success: run.success_count, total: run.total_count }) : "",
-                  ].filter((value): value is string => typeof value === "string" && Boolean(value))
-                  const pendingAction = pendingActions[run.id]
-                  const canCancel = run.cancelable && (run.status === "queued" || run.status === "running")
-                  const canRetry = run.retryable && ["failed", "partial_success", "canceled", "timeout"].includes(run.status)
-
-                  return (
-                    <div
-                      key={run.id}
-                      className={cn(
-                        "relative flex items-start gap-2.5 px-2.5 py-3 text-left transition-colors hover:bg-surface-hover focus-within:bg-surface-hover",
-                        isSelected && "bg-surface-selected hover:bg-surface-selected focus-within:bg-surface-selected before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-r-md before:bg-muted-foreground/60",
-                      )}
-                    >
-                      <TaskTypeAvatar taskType={run.task_type} active={active} size="md" />
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <button type="button" title={run.title} aria-current={isSelected ? "true" : undefined}
-                            className={cn(
-                              "block w-full min-w-0 cursor-pointer truncate text-left text-sm font-medium after:absolute after:inset-0 [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring",
-                              (run.task_type === "command" || run.task_type === "command_execute") && "font-mono text-[13px] leading-5",
-                            )}
-                            onClick={() => { clearRequestedRun(); openDetails(run.id) }}>
-                            {title}
-                          </button>
-                        </div>
-
-                        {facts.length > 0 && (
-                          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs leading-5 text-muted-foreground dark:text-detail-foreground">
-                            {facts.map((value, index) => (
-                              <span key={index} className="flex min-w-0 items-baseline gap-1.5">
-                                {index > 0 && <span aria-hidden="true" className="shrink-0">·</span>}
-                                <span className="truncate tabular-nums" title={value}>{value}</span>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {active ? (
-                          <div className="mt-1.5 flex items-center gap-2">
-                            <Progress aria-label={t("detailProgress")} value={run.progress} className="h-1 flex-1" />
-                            <span className="w-8 text-right font-mono text-xs tabular-nums text-muted-foreground dark:text-detail-foreground">
-                              {run.progress}%
-                            </span>
-                          </div>
-                        ) : run.status !== "succeeded" && run.error_message ? (
-                          <p className="mt-1 truncate text-xs text-destructive/90" title={run.error_message}>
-                            {run.error_message}
-                          </p>
-                        ) : null}
-                      </div>
-
-                      <div className="flex shrink-0 flex-col items-end gap-1.5">
-                        <div className="flex items-center gap-1">
-                          {canCancel ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              className="relative z-[1] size-7 text-muted-foreground hover:text-destructive"
-                              disabled={Boolean(pendingAction)}
-                              title={t("cancelTask")}
-                              aria-label={t("cancelTask")}
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                void runAction("cancel", run)
-                              }}
-                            >
-                              {pendingAction === "cancel" ? <Loader2 className="size-3 animate-spin" /> : <CircleStop className="size-3.5" />}
-                            </Button>
-                          ) : canRetry ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              className="relative z-[1] size-7 text-muted-foreground hover:text-foreground"
-                              disabled={Boolean(pendingAction)}
-                              title={t("retryTask")}
-                              aria-label={t("retryTask")}
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                void runAction("retry", run)
-                              }}
-                            >
-                              {pendingAction === "retry" ? <Loader2 className="size-3 animate-spin" /> : <RotateCcw className="size-3.5" />}
-                            </Button>
-                          ) : null}
-                          <TaskStatusPill status={run.status} t={t} compact />
-                        </div>
-                        <div className="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
-                          <time dateTime={run.created_at} title={formatTimestamp(run.created_at)} className="whitespace-nowrap">
-                            {formatShortTimestamp(run.created_at)}
-                          </time>
-                          {duration && <span className="hidden whitespace-nowrap sm:inline">{duration}</span>}
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
+                {runs.map(run => (
+                  <TaskRunRow
+                    key={run.id}
+                    run={run}
+                    isSelected={effectiveSelectedRunId === run.id && (!isWideSplit || !inspectorCollapsed)}
+                    pendingAction={pendingActions[run.id]}
+                    openDetails={openDetails}
+                    runAction={runAction}
+                    formatTimestamp={formatTimestamp}
+                    formatShortTimestamp={formatShortTimestamp}
+                  />
+                ))}
               </div>
             )}
           </ListScroll>
@@ -849,6 +746,128 @@ export function TaskCenterView({
     </>
   )
 }
+
+const TaskRunRow = memo(function TaskRunRow({
+  run, isSelected, pendingAction, openDetails, runAction, formatTimestamp, formatShortTimestamp,
+}: {
+  run: TaskRun
+  isSelected: boolean
+  pendingAction?: "cancel" | "retry"
+  openDetails: (id: string) => void
+  runAction: (action: "cancel" | "retry", run: TaskRun) => void
+  formatTimestamp: (value: string) => string
+  formatShortTimestamp: (value: string) => string
+}) {
+  const { t } = useTranslation("taskCenter")
+  const active = isTaskActive(run.status)
+  const duration = !active && formatRunDuration(run.started_at, run.finished_at)
+  const hasBytes = run.bytes_total > 0 || run.bytes_processed > 0
+  const title = formatTaskListTitle(run, t)
+  const resource = formatTaskResourcePreview(run, t)
+  const type = formatTaskTypeLabel(run.task_type, t)
+  const facts = [
+    resource !== "—" && resource !== title && resource,
+    run.trigger_type !== "manual" && triggerTypeLabel(run.trigger_type, t),
+    type.toLowerCase() !== title.toLowerCase() && !resource.startsWith(type + " · ") && type,
+    hasBytes ? formatBytesString(run.bytes_total > 0 ? run.bytes_total : run.bytes_processed)
+      : run.total_count > 1 ? t("targetsProgress", { success: run.success_count, total: run.total_count }) : "",
+  ].filter((value): value is string => typeof value === "string" && Boolean(value))
+  const canCancel = run.cancelable && (run.status === "queued" || run.status === "running")
+  const canRetry = run.retryable && ["failed", "partial_success", "canceled", "timeout"].includes(run.status)
+
+  return (
+    <div
+      className={cn(
+        "relative flex items-start gap-2.5 px-2.5 py-3 text-left transition-colors hover:bg-surface-hover focus-within:bg-surface-hover",
+        isSelected && "bg-surface-selected hover:bg-surface-selected focus-within:bg-surface-selected before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-r-md before:bg-muted-foreground/60",
+      )}
+    >
+      <TaskTypeAvatar taskType={run.task_type} active={active} size="md" />
+
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <button type="button" title={run.title} aria-current={isSelected ? "true" : undefined}
+            className={cn(
+              "block w-full min-w-0 cursor-pointer truncate text-left text-sm font-medium after:absolute after:inset-0 [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring",
+              (run.task_type === "command" || run.task_type === "command_execute") && "font-mono text-[13px] leading-5",
+            )}
+            onClick={() => openDetails(run.id)}>
+            {title}
+          </button>
+        </div>
+
+        {facts.length > 0 && (
+          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs leading-5 text-muted-foreground dark:text-detail-foreground">
+            {facts.map((value, index) => (
+              <span key={index} className="flex min-w-0 items-baseline gap-1.5">
+                {index > 0 && <span aria-hidden="true" className="shrink-0">·</span>}
+                <span className="truncate tabular-nums" title={value}>{value}</span>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {active ? (
+          <div className="mt-1.5 flex items-center gap-2">
+            <Progress aria-label={t("detailProgress")} value={run.progress} className="h-1 flex-1" />
+            <span className="w-8 text-right font-mono text-xs tabular-nums text-muted-foreground dark:text-detail-foreground">
+              {run.progress}%
+            </span>
+          </div>
+        ) : run.status !== "succeeded" && run.error_message ? (
+          <p className="mt-1 truncate text-xs text-destructive/90" title={run.error_message}>
+            {run.error_message}
+          </p>
+        ) : null}
+      </div>
+
+      <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <div className="flex items-center gap-1">
+          {canCancel ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="relative z-[1] size-7 text-muted-foreground hover:text-destructive"
+              disabled={Boolean(pendingAction)}
+              title={t("cancelTask")}
+              aria-label={t("cancelTask")}
+              onClick={(event) => {
+                event.stopPropagation()
+                void runAction("cancel", run)
+              }}
+            >
+              {pendingAction === "cancel" ? <Loader2 className="size-3 animate-spin" /> : <CircleStop className="size-3.5" />}
+            </Button>
+          ) : canRetry ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="relative z-[1] size-7 text-muted-foreground hover:text-foreground"
+              disabled={Boolean(pendingAction)}
+              title={t("retryTask")}
+              aria-label={t("retryTask")}
+              onClick={(event) => {
+                event.stopPropagation()
+                void runAction("retry", run)
+              }}
+            >
+              {pendingAction === "retry" ? <Loader2 className="size-3 animate-spin" /> : <RotateCcw className="size-3.5" />}
+            </Button>
+          ) : null}
+          <TaskStatusPill status={run.status} t={t} compact />
+        </div>
+        <div className="flex flex-wrap items-baseline justify-end gap-x-2 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
+          <time dateTime={run.created_at} title={formatTimestamp(run.created_at)} className="whitespace-nowrap">
+            {formatShortTimestamp(run.created_at)}
+          </time>
+          {duration && <span className="hidden whitespace-nowrap sm:inline">{duration}</span>}
+        </div>
+      </div>
+    </div>
+  )
+})
 
 function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(() => {

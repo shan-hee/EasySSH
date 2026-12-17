@@ -2,6 +2,8 @@ import { ListScroll } from "@/components/ui/scroll-area"
 import React from "react"
 import {
   ColumnDef,
+  type Column,
+  type Row,
   SortingState,
   VisibilityState,
   flexRender,
@@ -88,6 +90,27 @@ function getDensityClasses(density: TableDensity) {
       }
   }
 }
+
+// TanStack 在数据数组变化时会重建 Row。按原始记录和可见列判断，
+// 刷新状态、悬浮栏和复选框的变更无需重绘业务单元格。
+function RowCells<T>({ row, cellClass }: {
+  row: Row<T>
+  columns: Column<T>[]
+  cellClass: string
+}) {
+  return row.getVisibleCells().map(cell => (
+    <TableCell key={cell.id} className={cn(cellClass, resolveColumnClass(cell.column.columnDef, "cell"))}>
+      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+    </TableCell>
+  ))
+}
+
+const StableRowCells = React.memo(RowCells, (previous, next) =>
+  previous.row.original === next.row.original &&
+  previous.row.id === next.row.id &&
+  previous.columns === next.columns &&
+  previous.cellClass === next.cellClass
+) as typeof RowCells
 
 export function DataTable<TData, TValue = unknown>(props: DataTableProps<TData, TValue>) {
   return <DataTableView key={props.selection?.tableId} {...props} />
@@ -282,20 +305,7 @@ function DataTableView<TData, TValue>({
                     )}
                   >
                     {multi.enabled && <TableCell data-selection-cell className={cn(densityClasses.cell, "cursor-default px-0 text-center")}>{multi.checkbox(row.original)}</TableCell>}
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell
-                        key={cell.id}
-                        className={cn(
-                          densityClasses.cell,
-                          resolveColumnClass(cell.column.columnDef, "cell")
-                        )}
-                      >
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </TableCell>
-                    ))}
+                    <StableRowCells row={row} columns={visibleColumns} cellClass={densityClasses.cell} />
                   </TableRow>
                 ))
               ) : (

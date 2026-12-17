@@ -137,14 +137,15 @@ export function ScriptLibraryPopover({
             className="pl-9"
           />
         </div>
-        {scriptsQuery.isPending ? (
-          <PageLoading className="min-h-0 py-8" />
-        ) : scriptsQuery.isError ? (
-          <div role="alert" className="space-y-3 p-6 text-center text-sm">
+        {scriptsQuery.isError && (
+          <div role="alert" className="flex items-center justify-center gap-2 p-2 text-sm">
             <p className="text-destructive">{t("scriptLibraryLoadFailed")}</p>
             <Button variant="outline" size="sm" disabled={scriptsQuery.isFetching} onClick={() => void refreshScripts()}>{t("common:retry")}</Button>
           </div>
-        ) : scripts.length === 0 ? (
+        )}
+        {scriptsQuery.isPending ? (
+          <PageLoading className="min-h-0 py-8" />
+        ) : !scriptsQuery.data ? null : scripts.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted-foreground">
             {t(search.trim() ? "scriptLibraryNoResults" : "scriptLibraryEmpty")}
           </p>

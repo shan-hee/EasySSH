@@ -140,12 +140,12 @@ export default function AutomationSchedulesPage({
       : result
   }, [filter, schedules.data, search, types])
 
-  function edit(task?: ScheduledTask) {
+  const edit = useCallback((task?: ScheduledTask) => {
     setEditingId(task?.id ?? null)
     const value = taskDraft(timezone, task)
     setInitial(value)
     setDraft(value)
-  }
+  }, [timezone])
 
   async function closeEditor() {
     if (saving) return
@@ -226,10 +226,11 @@ export default function AutomationSchedulesPage({
     }
   }
 
-  async function act(id: string, action: "delete" | "trigger" | "toggle", enabled?: boolean) {
-    if (pendingId || batching) return
-    const task = schedules.data?.find(item => item.id === id)
-    if (!task) return
+  const { refetch: refreshSchedules } = schedules
+  const busy = Boolean(pendingId) || batching
+  const act = useCallback(async (task: ScheduledTask, action: "delete" | "trigger" | "toggle") => {
+    if (busy) return
+    const { id, enabled } = task
     if (action !== "toggle" && !await confirm({
       title: task.task_name,
       description: t(action === "delete" ? "toastDeleteConfirm" : "triggerConfirm"),
@@ -252,14 +253,14 @@ export default function AutomationSchedulesPage({
           action: { label: t("toastTriggerViewRun"), onClick: () => openWorkspaceTask(runId) },
         } : undefined)
       }
-      await schedules.refetch()
+      await refreshSchedules()
     } catch (error) {
       const key = action === "delete" ? "toastDeleteFailed" : action === "toggle" ? "toastToggleFailed" : "toastTriggerFailed"
       toast.error(getErrorMessage(error, t(key)))
     } finally {
       setPendingId(null)
     }
-  }
+  }, [busy, confirm, queryClient, refreshSchedules, t])
 
   async function changeSchedules(tasks: ScheduledTask[], enabled: boolean, complete: (remaining?: ScheduledTask[]) => void) {
     const changes = tasks.filter(task => task.enabled !== enabled)
@@ -303,15 +304,15 @@ export default function AutomationSchedulesPage({
     }
   }
 
-  const columns = createScheduledTaskColumns(t, {
-    onToggle: (id, active) => void act(id, "toggle", active),
-    onTrigger: id => void act(id, "trigger"),
+  const columns = useMemo(() => createScheduledTaskColumns(t, {
+    onToggle: task => void act(task, "toggle"),
+    onTrigger: task => void act(task, "trigger"),
     onEdit: edit,
-    onDelete: id => void act(id, "delete"),
-    busy: Boolean(pendingId) || batching,
+    onDelete: task => void act(task, "delete"),
+    busy,
     onViewRuns,
     formatDate,
-  })
+  }), [act, busy, edit, formatDate, onViewRuns, t])
   const hasFilters = Boolean(search || types.length || filter !== "all")
   const choices: { value: Filter; label: string }[] = [
     { value: "all", label: t("all") },
@@ -351,7 +352,7 @@ export default function AutomationSchedulesPage({
             scope: JSON.stringify([filter, search, types]),
             rowId: task => task.id,
             rowLabel: task => task.task_name,
-            busy: batching || !!pendingId,
+            busy,
             actions: (selected, complete) => [true, false].map(enabled => ({
               label: t(enabled ? "batchEnable" : "batchDisable"),
               icon: enabled ? Power : PowerOff,
@@ -365,7 +366,7 @@ export default function AutomationSchedulesPage({
           onPageSizeChange={size => { setPageSize(size); setPage(1) }}
           onRowClick={batching ? undefined : edit}
           toolbar={(table, multiSelect) => (
-            <DataTableToolbar isRefreshing={schedules.isFetching} onRefresh={() => void schedules.refetch()}
+            <DataTableToolbar onRefresh={() => refreshSchedules({ cancelRefetch: false })}
               filterSlot={(
                 <>
                   <SearchInput className="h-8 w-full sm:w-64" aria-label={t("searchPlaceholder")}

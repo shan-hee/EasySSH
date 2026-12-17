@@ -443,7 +443,7 @@ export function useSftpSession(
    * 刷新当前目录
    */
   const refresh = useCallback(() => {
-    void loadDirectory(currentPathRef.current, { force: true, overlay: true });
+    void loadDirectory(currentPathRef.current, { force: true });
   }, [loadDirectory]);
 
   /**

@@ -1,9 +1,8 @@
 import { useState } from "react"
-import { RefreshCw } from "lucide-react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { formatLogBytes } from "@/components/logs/log-table-parts"
-import { Button } from "@/components/ui/button"
+import { RefreshButton } from "@/components/ui/refresh-button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { apiFetch } from "@/lib/api-client"
 import { cn } from "@/lib/utils"
@@ -95,16 +94,7 @@ export function ActivityOverview({
               <SelectItem value="seven_days">{t("week")}</SelectItem>
             </SelectContent>
           </Select>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label={t("refresh")}
-            title={t("refresh")}
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCw className={cn("size-4", query.isFetching && "animate-spin")} />
-          </Button>
+          <RefreshButton label={t("refresh")} onRefresh={() => query.refetch({ cancelRefetch: false })} />
         </div>
       </div>
       {query.isError && (

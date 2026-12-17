@@ -235,7 +235,7 @@ function DirectoryContent({
   const number = (value?: number) => value == null ? "—" : value.toLocaleString(i18n.language)
   const regions = useMemo(() => (overview?.distribution ?? [])
     .filter(item => item.country_code.trim() && item.country_code.trim().toUpperCase() !== "LAN" && item.count > 0)
-    .sort((a, b) => b.count - a.count || a.country_code.localeCompare(b.country_code)), [overview])
+    .sort((a, b) => b.count - a.count || a.country_code.localeCompare(b.country_code)), [overview?.distribution])
   const region = regions.find(item => item.country_code === country)
   const activeRegionLabel = country ? formatRegionName(country, region?.region, i18n.language) : null
   const regionalHosts = useMemo(() => !country ? undefined : (region?.servers ?? [])

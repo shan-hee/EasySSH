@@ -192,7 +192,6 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
   const totalPages = Math.max(1, logsQuery.data?.total_pages ?? 1)
   const totalRows = logsQuery.data?.total ?? 0
   const initialLoading = logsQuery.isPending
-  const tableLoading = logsQuery.isFetching && !logsQuery.isPending
 
   React.useEffect(() => {
     if (logsQuery.data && page > totalPages) setPage(totalPages)
@@ -205,10 +204,10 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
   const selectedLog = detailQuery.data ?? selectedSummary
   const detailPreviewValue = auditLogDetailPreview(detailQuery.data)
 
-  const handleRefresh = () => {
-    void logsQuery.refetch()
-    if (isDetailDialogOpen && selectedLogId) void detailQuery.refetch()
-  }
+  const handleRefresh = () => Promise.all([
+    logsQuery.refetch({ cancelRefetch: false }),
+    isDetailDialogOpen && selectedLogId && detailQuery.refetch({ cancelRefetch: false }),
+  ])
 
   const handlePageChange = (nextPage: number) => {
     setPage(nextPage)
@@ -505,7 +504,6 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
               />
             }
             onRefresh={handleRefresh}
-            isRefreshing={tableLoading}
           >
             <span className="text-xs tabular-nums text-muted-foreground">
               {t("lastUpdated", { time: logsQuery.dataUpdatedAt ? formatLogTime(new Date(logsQuery.dataUpdatedAt).toISOString(), locale, timeZone) : "—" })}

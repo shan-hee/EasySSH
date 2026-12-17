@@ -37,7 +37,8 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
   const { config } = useSystemConfig()
   const effectiveLocale = getEffectiveLocale(user, config), effectiveTimezone = getEffectiveTimezone(user, config)
   // SSH密钥管理状态
-  const [sshKeys, setSshKeys] = React.useState<sshKeysApi.SSHKey[]>([])
+  const [loadedKeys, setSshKeys] = React.useState<sshKeysApi.SSHKey[] | null>(null)
+  const sshKeys = loadedKeys ?? []
   const [query, setQuery] = React.useState("")
   const search = query.trim().toLowerCase()
   const visibleKeys = search
@@ -66,9 +67,9 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
   const [importLoading, setImportLoading] = React.useState(false)
 
   // 加载SSH密钥列表
-  const loadSSHKeys = React.useCallback(async (background = false) => {
+  const loadSSHKeys = React.useCallback(async () => {
     const request = ++revision.current
-    if (!background) setSshKeysLoading(true)
+    setSshKeysLoading(true)
     try {
       const keys = await api.list()
       if (revision.current !== request) return
@@ -99,7 +100,7 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
       setGenerateDialogOpen(false)
       setQuery("")
       setGenerateForm({ name: "", algorithm: "ed25519", key_size: 2048 })
-      loadSSHKeys() // 刷新列表
+      void loadSSHKeys()
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, tAccount("sshKeyToastGenerateFailed")))
     } finally {
@@ -125,7 +126,7 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
       setImportDialogOpen(false)
       setQuery("")
       setImportForm({ name: "", private_key: "", passphrase: "" })
-      loadSSHKeys() // 刷新列表
+      void loadSSHKeys()
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, tAccount("sshKeyToastImportFailed")))
     } finally {
@@ -145,8 +146,9 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
 
     try {
       await api.delete(keyId)
+      setSshKeys(current => current?.filter(key => key.id !== keyId) ?? null)
       toast.success(tAccount("sshKeyToastDeleteSuccess"))
-      loadSSHKeys() // 刷新列表
+      void loadSSHKeys()
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, tAccount("sshKeyToastDeleteFailed")))
     }
@@ -169,7 +171,7 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
   React.useEffect(() => {
     const refresh = (event: Event) => {
       if (event instanceof CustomEvent && event.detail?.serversChanged === false) return
-      void loadSSHKeys(true)
+      void loadSSHKeys()
     }
     window.addEventListener("easyssh:sync-applied", refresh)
     return () => window.removeEventListener("easyssh:sync-applied", refresh)
@@ -214,7 +216,7 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
               <Button variant="outline" size="sm" disabled={sshKeysLoading} onClick={() => void loadSSHKeys()}>{common("retry")}</Button>
             </div>
           )}
-          {sshKeysLoading ? (
+          {sshKeysLoading && loadedKeys === null ? (
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
             </div>
@@ -234,7 +236,7 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
               <Button variant="outline" size="sm" onClick={() => setQuery("")}>{common("clearSearch")}</Button>
             </div>
           ) : (
-            <ListScroll outside key={query} className="min-h-44 grow basis-0" contentClassName="divide-y divide-divider">
+            <ListScroll outside aria-busy={sshKeysLoading} key={query} className="min-h-44 grow basis-0" contentClassName="divide-y divide-divider">
               {visibleKeys.map((key) => (
                 <div key={key.id} className="py-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">

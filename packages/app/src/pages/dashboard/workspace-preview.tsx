@@ -99,7 +99,7 @@ function SampleSchedules() {
   })))
   const columns = createScheduledTaskColumns(t, {
     busy: false,
-    onToggle: id => setItems(rows => rows.map(row => row.id === id ? { ...row, enabled: !row.enabled } : row)),
+    onToggle: ({ id }) => setItems(rows => rows.map(row => row.id === id ? { ...row, enabled: !row.enabled } : row)),
     onDelete: () => {}, onEdit: () => {}, onTrigger: () => {},
     formatDate: value => value ? formatInTimezone(value, { second: undefined }, i18n.language.startsWith("zh") ? "zh-CN" : "en-US", "UTC") : "—",
   }).filter(column => column.id !== "actions")

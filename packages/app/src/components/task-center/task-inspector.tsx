@@ -12,7 +12,6 @@ import {
   Download,
   Loader2,
   PanelRightClose,
-  RefreshCw,
   RotateCcw,
 } from "lucide-react"
 
@@ -29,6 +28,7 @@ import {
   triggerTypeLabel,
   TaskTypeAvatar,
 } from "@/components/task-center/task-visuals"
+import { RefreshButton } from "@/components/ui/refresh-button"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { formatBytesString } from "@/lib/format-utils"
@@ -44,8 +44,7 @@ export interface TaskInspectorProps {
   downloadingArtifact?: boolean
   onDownloadArtifact?: () => void
   onAction: (action: "cancel" | "retry", run: TaskRun) => void
-  onRefresh?: () => void
-  refreshing?: boolean
+  onRefresh?: () => Promise<unknown>
   refreshError?: string
   onClose?: () => void
   t: TFunction
@@ -63,7 +62,6 @@ export function TaskInspector({
   onDownloadArtifact,
   onAction,
   onRefresh,
-  refreshing,
   refreshError,
   onClose,
   t,
@@ -118,20 +116,10 @@ export function TaskInspector({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            {onRefresh ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="size-7 text-muted-foreground"
-                disabled={refreshing}
-                title={t("refresh")}
-                aria-label={t("refresh")}
-                onClick={onRefresh}
-              >
-                <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
-              </Button>
-            ) : null}
+            {onRefresh && (
+              <RefreshButton label={t("refresh")} onRefresh={onRefresh}
+                className="size-7 text-muted-foreground [&_svg]:size-3.5" />
+            )}
             {onClose ? (
               <Button
                 type="button"

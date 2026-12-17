@@ -187,13 +187,14 @@ export default function MCPPage() {
 
           <TabsContent value="runs" className="mt-0 min-h-0 flex-col data-[state=active]:flex gap-3">
             <p className="text-xs text-muted-foreground">{t("recentTasksDescription")}</p>
-            {recentTasks.isPending ? (
-              <PageLoading className="min-h-0 py-10" />
-            ) : recentTasks.isError ? (
+            {recentTasks.isError && (
               <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-negative">
                 {t("loadFailed")}<Button size="sm" variant="outline" disabled={recentTasks.isFetching} onClick={() => void recentTasks.refetch()}>{t("retry")}</Button>
               </div>
-            ) : mcpRuns.length === 0 ? (
+            )}
+            {recentTasks.isPending ? (
+              <PageLoading className="min-h-0 py-10" />
+            ) : !recentTasks.data ? null : mcpRuns.length === 0 ? (
               <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
                 <div className="text-muted-foreground">
                   <Activity className="size-5" />
@@ -250,7 +251,7 @@ export default function MCPPage() {
                           variant="ghost"
                           size="icon-sm"
                           className="text-muted-foreground hover:text-negative focus-visible:text-negative"
-                          disabled={cancelingId !== null}
+                          disabled={recentTasks.isError || cancelingId !== null}
                           title={tTask("cancelTask")}
                           aria-label={tTask("cancelTask") + " · " + title}
                           onClick={() => void handleCancelTask(run)}

@@ -132,6 +132,8 @@ export default function OperationLogsPage() {
   )
 }
 
+type OperationLogRow = OperationRecordSummary & { groupedTargets?: OperationRecordSummary[] }
+
 export function OperationLogsContent({ api, servers, overview }: {
   api: Pick<typeof operationRecordsApi, "list" | "getById">
   servers: Pick<typeof serversApi, "list">
@@ -219,11 +221,18 @@ export function OperationLogsContent({ api, servers, overview }: {
     () => recordsQuery.data?.records ?? [],
     [recordsQuery.data?.records],
   )
-  const { rows, targets } = React.useMemo(() => groupTargetResults(records), [records])
+  const { rows, targets } = React.useMemo(() => {
+    const grouped = groupTargetResults(records)
+    // 聚合信息属于对应行，避免一条日志变化就替换所有列的渲染函数。
+    const rows: OperationLogRow[] = grouped.rows.map(record => {
+      const groupedTargets = grouped.targets.get(record.id)
+      return groupedTargets ? { ...record, groupedTargets } : record
+    })
+    return { rows, targets: grouped.targets }
+  }, [records])
   const totalPages = Math.max(1, recordsQuery.data?.total_pages ?? 1)
   const totalRows = recordsQuery.data?.total ?? 0
   const loading = recordsQuery.isPending
-  const refreshing = recordsQuery.isFetching && !recordsQuery.isPending
 
   React.useEffect(() => {
     if (recordsQuery.data && page > totalPages) setPage(totalPages)
@@ -255,10 +264,10 @@ export function OperationLogsContent({ api, servers, overview }: {
     setPage(1)
   }
 
-  const handleRefresh = () => {
-    void recordsQuery.refetch()
-    if (isDetailDialogOpen && selectedId) void detailQuery.refetch()
-  }
+  const handleRefresh = () => Promise.all([
+    recordsQuery.refetch({ cancelRefetch: false }),
+    isDetailDialogOpen && selectedId && detailQuery.refetch({ cancelRefetch: false }),
+  ])
 
   const handleApplyFilters = (values: LogFilterValues) => {
     setPage(1)
@@ -278,7 +287,7 @@ export function OperationLogsContent({ api, servers, overview }: {
     setPage(1)
   }, [sort])
 
-  const recordColumns = React.useMemo<ColumnDef<OperationRecordSummary>[]>(() => {
+  const recordColumns = React.useMemo<ColumnDef<OperationLogRow>[]>(() => {
     const meta = (m: DataTableColumnMeta): DataTableColumnMeta => m
     return [
     {
@@ -351,7 +360,7 @@ export function OperationLogsContent({ api, servers, overview }: {
       header: () => <LogSortHeader label={t("columnServer")} field="server_name" sort={sort} onSort={handleSort} />,
       cell: ({ row }) => {
         const { resources, server_name } = row.original
-        const children = targets.get(row.original.id)
+        const children = row.original.groupedTargets
         const count = resources?.length || children?.length || 0
         const label = count > 1 ? t("hostCount", { count })
           : resources?.[0]?.name || server_name || children?.[0]?.server_name || "—"
@@ -464,7 +473,7 @@ export function OperationLogsContent({ api, servers, overview }: {
         )
       },
     },
-  ]}, [categoryLabels, handleSort, sort, statusLabels, t, targets, typeLabels])
+  ]}, [categoryLabels, handleSort, sort, statusLabels, t, typeLabels])
 
   const filterOptions = React.useMemo(() => {
     const typeOptions: ServerFilterOption[] = [
@@ -510,7 +519,7 @@ export function OperationLogsContent({ api, servers, overview }: {
           rowLabel: row => `${actionLabel(t, row.action)} · ${row.id}`,
           actions: selected => [
             { label: common("tableExportSelection"), icon: Download, onSelect: () => {
-              const source = selected.flatMap(row => [row, ...(targets.get(row.id) ?? [])])
+              const source = selected.flatMap(({ groupedTargets, ...record }) => [record, ...(groupedTargets ?? [])])
               downloadJson(source, "operation-records-selected")
             } },
             copySelection(common("tableCopyIds"), selected.map(row => row.id)),
@@ -538,7 +547,6 @@ export function OperationLogsContent({ api, servers, overview }: {
               />
             }
             onRefresh={handleRefresh}
-            isRefreshing={refreshing}
           >
             <span className="text-xs tabular-nums text-muted-foreground">
               {t("lastUpdated", { time: recordsQuery.dataUpdatedAt ? formatLogTime(new Date(recordsQuery.dataUpdatedAt).toISOString(), locale, timeZone) : "—" })}

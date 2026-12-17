@@ -28,10 +28,10 @@ import type { DataTableColumnMeta } from "@/components/ui/column-meta"
 
 interface ScheduledTaskColumnsOptions {
   busy: boolean
-  onToggle: (taskId: string, enabled: boolean) => void
-  onTrigger: (taskId: string) => void
+  onToggle: (task: ScheduledTask) => void
+  onTrigger: (task: ScheduledTask) => void
   onEdit: (task: ScheduledTask) => void
-  onDelete: (taskId: string) => void
+  onDelete: (task: ScheduledTask) => void
   onViewRuns?: (task: ScheduledTask) => void
   formatDate: (dateString: string | undefined) => string
 }
@@ -170,7 +170,7 @@ export function createScheduledTaskColumns(
         const task = row.original
         const label = t(task.enabled ? "tooltipToggleDisable" : "tooltipToggleEnable")
         return <Switch checked={task.enabled} disabled={busy} title={label}
-          aria-label={[label, task.task_name].join(" · ")} onCheckedChange={() => onToggle(task.id, task.enabled)} />
+          aria-label={[label, task.task_name].join(" · ")} onCheckedChange={() => onToggle(task)} />
       },
     },
 
@@ -259,12 +259,12 @@ export function createScheduledTaskColumns(
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => onTrigger(task.id)}>
+                <DropdownMenuItem onClick={() => onTrigger(task)}>
                   <Play className="mr-2 h-4 w-4" />
                   {t("actionImmediateRun")}
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  onClick={() => onDelete(task.id)}
+                  onClick={() => onDelete(task)}
                   variant="destructive"
                 >
                   <Trash2 className="mr-2 h-4 w-4" />
