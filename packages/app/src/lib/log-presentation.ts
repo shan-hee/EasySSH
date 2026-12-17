@@ -80,6 +80,7 @@ const SOURCE_LABELS_ZH: Record<string, string> = {
   web: "Web 控制台",
   desktop: "桌面端",
   mcp: "MCP 接入",
+  automation: "自动化接口",
   api: "API 调用",
   ai: "AI 助手",
   agent: "Agent 渠道",
@@ -94,6 +95,7 @@ const SOURCE_LABELS_EN: Record<string, string> = {
   web: "Web console",
   desktop: "Desktop",
   mcp: "MCP",
+  automation: "Automation",
   api: "API",
   ai: "AI assistant",
   agent: "Agent channel",
@@ -353,7 +355,11 @@ function enrichOperationRecordServer(
 /**
  * 合并活动日志中同一秒双写的单机父子记录，并回填可读资源/服务器名称。
  */
-export function deduplicateAuditLogs(logs: readonly AuditLogSummary[]): AuditLogSummary[] {
+export function deduplicateAuditLogs(
+  logs: readonly AuditLogSummary[],
+  serverNameMap?: ReadonlyMap<string, string>,
+  locale?: string,
+): AuditLogSummary[] {
   if (logs.length <= 1) return [...logs]
 
   const parentIds = new Set<string>()
@@ -372,22 +378,42 @@ export function deduplicateAuditLogs(logs: readonly AuditLogSummary[]): AuditLog
     })
   }
 
+  const resolveKey = (log: AuditLogSummary) => {
+    const server = log.server_name?.trim()
+    if (server) return server
+    const resource = log.resource?.trim() ?? ""
+    if (!resource) return ""
+    return serverNameMap ? resolveServerIdsInText(resource, serverNameMap, locale) : resource
+  }
+
+  const secondBucket = (iso: string) => {
+    const ms = Date.parse(iso)
+    return Number.isFinite(ms) ? Math.floor(ms / 1000) : iso.slice(0, 19)
+  }
+
   const result: AuditLogSummary[] = []
   for (let i = 0; i < logs.length; i += 1) {
     const current = logs[i]
     const next = logs[i + 1]
-    if (
-      next &&
-      current.created_at === next.created_at &&
-      current.action === next.action &&
-      current.resource === next.resource &&
-      current.type === next.type &&
-      current.status === next.status &&
-      current.duration === next.duration
-    ) {
-      result.push(current)
-      i += 1
-      continue
+    if (next) {
+      const sameAction = current.action === next.action
+      const sameType = current.type === next.type
+      const sameStatus = current.status === next.status
+      const t1 = secondBucket(current.created_at)
+      const t2 = secondBucket(next.created_at)
+      const nearInTime =
+        typeof t1 === "number" && typeof t2 === "number" ? Math.abs(t1 - t2) <= 1 : t1 === t2
+      const sameTarget = resolveKey(current) === resolveKey(next)
+      if (sameAction && sameType && sameStatus && nearInTime && sameTarget && current.type === "execution") {
+        // 保留信息更完整的一条（优先含 server_name 或更长 resource）
+        const preferred =
+          (!current.server_name?.trim() && next.server_name?.trim())
+            ? { ...current, server_name: next.server_name }
+            : current
+        result.push(preferred)
+        i += 1
+        continue
+      }
     }
     result.push(current)
   }

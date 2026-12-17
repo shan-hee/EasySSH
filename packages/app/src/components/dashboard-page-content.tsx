@@ -7,7 +7,7 @@ type DashboardPageWidth = "fluid" | "wide" | "content" | "reading"
 const WIDTH_CLASSES: Record<DashboardPageWidth, string> = {
   fluid: "w-full",
   wide: "w-full max-w-[var(--dashboard-width)]",
-  content: "w-full max-w-6xl",
+  content: "w-full max-w-[var(--dashboard-width)]",
   reading: "w-full max-w-[var(--reading-width)]",
 }
 

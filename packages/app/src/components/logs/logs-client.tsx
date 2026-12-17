@@ -245,8 +245,8 @@ export function LogsClient({ defaultAction, desktopMode = false, embedded = fals
     },
   })
   const logs = React.useMemo(
-    () => deduplicateAuditLogs(logsQuery.data?.logs ?? []),
-    [logsQuery.data?.logs],
+    () => deduplicateAuditLogs(logsQuery.data?.logs ?? [], serverNameMap, i18n.language),
+    [i18n.language, logsQuery.data?.logs, serverNameMap],
   )
   const totalPages = Math.max(1, logsQuery.data?.total_pages ?? 1)
   const totalRows = logsQuery.data?.total ?? 0
@@ -348,13 +348,28 @@ export function LogsClient({ defaultAction, desktopMode = false, embedded = fals
       header: () => <LogSortHeader label={t("columnResource")} field="resource" sort={sort} onSort={handleSort} />,
       cell: ({ row }: { row: Row<AuditLogSummary> }) => {
         const raw = row.original.resource?.trim() ?? ""
-        const resolved = raw
-          ? (resolveServerIdsInText(raw, serverNameMap, i18n.language)
-            || resolveHumanActionLabel(raw, actionLabel(t, raw), i18n.language))
-          : ""
-        const display = resolved && isOpaqueIdentifier(resolved) ? `${resolved.slice(0, 8)}…` : (resolved || "—")
+        const explicitServer = row.original.server_name?.trim() ?? ""
+        let display = "—"
+        if (raw) {
+          const withServers = resolveServerIdsInText(raw, serverNameMap, i18n.language)
+          if (withServers !== raw) {
+            display = withServers
+          } else if (isOpaqueIdentifier(raw)) {
+            display = explicitServer || "—"
+          } else {
+            const humanResource = resolveHumanActionLabel(raw, actionLabel(t, raw), i18n.language)
+            const humanAction = resolveHumanActionLabel(row.original.action, actionLabel(t, row.original.action), i18n.language)
+            if (humanResource === humanAction) {
+              display = explicitServer || formatSourceLabel(row.original.source, i18n.language)
+            } else {
+              display = humanResource || raw
+            }
+          }
+        } else if (explicitServer) {
+          display = explicitServer
+        }
         return (
-          <span className="block w-full truncate" title={raw || undefined}>
+          <span className="block w-full truncate" title={raw || explicitServer || undefined}>
             {display}
           </span>
         )

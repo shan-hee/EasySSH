@@ -24,11 +24,19 @@ export function formatRegionName(
   locale: string,
 ): string {
   const code = countryCode?.trim().toUpperCase()
+  const fallback = fallbackRegion?.trim() ?? ""
+  const fallbackLower = fallback.toLowerCase()
+  const isZh = (locale || "zh-CN").toLowerCase().startsWith("zh")
+
+  if (code === "LAN" || fallbackLower === "private network" || fallbackLower === "lan") {
+    return isZh ? "内网" : "Private network"
+  }
+
   if (code && /^[A-Z]{2}$/.test(code)) {
     const formatted = getRegionDisplayNames(locale)?.of(code)
     if (formatted && formatted.toUpperCase() !== code) {
       return formatted
     }
   }
-  return fallbackRegion?.trim() || code || ""
+  return fallback || code || ""
 }

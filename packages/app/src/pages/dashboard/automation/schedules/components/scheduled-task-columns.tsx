@@ -182,8 +182,8 @@ export function createScheduledTaskColumns(
     {
       id: "last_run_at",
       accessorKey: "last_run_at",
-      size: 146,
-      minSize: 128,
+      size: 137,
+      minSize: 120,
       meta: meta({ align: "left" }),
       header: ({ column }) => <SortableHeader column={column} label={t("tableColLastRun")} />,
       cell: ({ row }) => {
@@ -202,8 +202,8 @@ export function createScheduledTaskColumns(
     {
       id: "next_run_at",
       accessorKey: "next_run_at",
-      size: 146,
-      minSize: 128,
+      size: 137,
+      minSize: 120,
       meta: meta({ align: "left" }),
       header: ({ column }) => <SortableHeader column={column} label={t("tableColNextRun")} />,
       cell: ({ row }) => {
@@ -215,8 +215,8 @@ export function createScheduledTaskColumns(
     {
       id: "run_count",
       accessorKey: "run_count",
-      size: 84,
-      minSize: 72,
+      size: 102,
+      minSize: 96,
       meta: meta({ align: "right" }),
       header: ({ column }) => <SortableHeader column={column} label={t("tableColRunCount")} />,
       cell: ({ row }) => {

@@ -243,7 +243,7 @@ function WorkspaceContent() {
         return <li key={task.id}>
           <button type="button" aria-current={selected?.id === task.id ? "true" : undefined} onClick={() => workspace.select(task.id)} className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-surface-hover", selected?.id === task.id && "bg-surface-selected hover:bg-surface-selected")}>
             {task.file ? <FileCode2 className="size-3.5 shrink-0 text-muted-foreground" /> : <SquareTerminal className="size-3.5 shrink-0 text-muted-foreground" />}
-            <span className={cn("min-w-0 flex-1 truncate", !task.file && "font-mono")} title={task.file?.path ?? String(task.arguments?.command ?? "")}>{task.file?.name ?? String(task.arguments?.command ?? task.tool_name)}</span>
+            <span className={cn("min-w-0 flex-1 truncate", !task.file && "font-mono [font-variant-ligatures:none]")} title={task.file?.path ?? String(task.arguments?.command ?? "")}>{task.file?.name ?? String(task.arguments?.command ?? task.tool_name)}</span>
             {server && <span className="hidden max-w-28 shrink-0 truncate text-muted-foreground @min-[26rem]:inline">{server}</span>}
             {durationMs !== undefined && <span className="shrink-0 tabular-nums text-muted-foreground">{formatToolDuration(durationMs)}</span>}
             <TaskStatusBadge task={task} />

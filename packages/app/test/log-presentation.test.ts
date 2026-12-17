@@ -25,8 +25,8 @@ function opRecord(overrides: Partial<OperationRecordSummary> = {}): OperationRec
   return {
     id: "op-1",
     username: "",
-    type: "task",
-    category: "execution",
+    type: "execution",
+    category: "activity",
     action: "write_file",
     status: "success",
     server_name: "",
@@ -54,9 +54,9 @@ function auditRow(overrides: Partial<AuditLogSummary> = {}): AuditLogSummary {
   return {
     id: "log-1",
     username: "",
-    type: "task",
+    type: "execution",
     action: "write_file",
-    category: "execution",
+    category: "activity",
     resource: "/etc/nginx/nginx.conf",
     source: "mcp",
     status: "success",
@@ -117,6 +117,36 @@ test("deduplicates paired single-host task_runs and task_target_runs records whi
   ])
   assert.equal(mergedAudit.length, 1)
   assert.equal(mergedAudit[0].id, "a1")
+
+  // Fallback deduplication when backend summary omits source_table/source_id and timestamps differ by sub-seconds
+  const fallbackMerged = deduplicateAuditLogs(
+    [
+      auditRow({
+        id: "f1",
+        type: "execution",
+        action: "command",
+        source_table: undefined,
+        source_id: undefined,
+        server_name: "",
+        resource: SERVER_UUID_1,
+        created_at: "2026-12-16T08:00:00.120Z",
+      }),
+      auditRow({
+        id: "f2",
+        type: "execution",
+        action: "command",
+        source_table: undefined,
+        source_id: undefined,
+        server_name: "prod-hk-01",
+        resource: "prod-hk-01",
+        created_at: "2026-12-16T08:00:00.490Z",
+      }),
+    ],
+    SERVER_MAP,
+    "zh-CN",
+  )
+  assert.equal(fallbackMerged.length, 1)
+  assert.equal(fallbackMerged[0].server_name, "prod-hk-01")
 })
 
 test("pretty-prints JSON payloads and normalizes empty dash values", () => {

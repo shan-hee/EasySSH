@@ -110,7 +110,7 @@
   --font-jetbrains-mono: "JetBrains Mono Variable";
   --workspace-gutter: clamp(1rem, 2.35vw, 2rem);
   --reading-width: 50rem;
-  --dashboard-width: 88rem;
+  --dashboard-width: 112rem;
   --header-height: 3.5rem;
   --focus-outline: oklch(0.52 0.15 248);
   --positive-ink: oklch(0.46 0.11 157);
