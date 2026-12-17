@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { ListScroll } from "@/components/ui/scroll-area"
 import type { ReactNode } from "react"
 import { ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpDown } from "lucide-react"
@@ -65,7 +66,7 @@ export function TransferListPopover({
           {showLabel && title}
           {activeCount > 0 && (
             <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-medium leading-none text-primary-foreground tabular-nums">
-              {activeCount > 99 ? "99+" : activeCount}
+              <RollingNumber value={activeCount > 99 ? "99+" : activeCount} />
             </span>
           )}
         </Button>
@@ -96,7 +97,7 @@ interface TransferListRowProps {
   tone: TransferRowTone
   /** 仅在进行中且进度可知时显示进度条。 */
   progress?: number
-  status: string
+  status: ReactNode
   meta?: string
   error?: string
   actions?: ReactNode
@@ -114,7 +115,9 @@ export function TransferListRow({ type, typeLabel, name, location, tone, progres
       {location && <p className="mt-0.5 truncate pl-6.5 font-mono text-xs text-muted-foreground" title={location}>{location}</p>}
       {progress !== undefined && Number.isFinite(progress) && <Progress aria-label={`${typeLabel} · ${name}`} value={Math.min(100, Math.max(0, progress))} className="mt-2 ml-6.5 h-1 w-auto" />}
       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pl-6.5 text-xs [overflow-wrap:anywhere]">
-        <span className={cn("min-w-0 tabular-nums", toneClassNames[tone])}>{status}</span>
+        <span className={cn("min-w-0 tabular-nums", toneClassNames[tone])}>
+          {progress !== undefined && typeof status === "string" ? <RollingNumber value={status} /> : status}
+        </span>
         {meta && <span className="min-w-0 tabular-nums text-muted-foreground">{meta}</span>}
       </div>
       {error && <p className="mt-1 max-h-28 overflow-auto pl-6.5 text-xs whitespace-pre-wrap text-negative [overflow-wrap:anywhere]">{error}</p>}

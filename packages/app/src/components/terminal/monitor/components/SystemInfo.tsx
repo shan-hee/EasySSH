@@ -4,6 +4,7 @@
  * 支持点击复制功能
  */
 
+import { RollingNumber } from "@/components/motion/rolling-number"
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from "react-i18next"
 import { Check, Copy } from 'lucide-react';
@@ -23,10 +24,12 @@ const InfoRow = React.memo(function InfoRow({
   label,
   value,
   monospace = false,
+  uptime = false,
 }: {
   label: string;
   value: string;
   monospace?: boolean;
+  uptime?: boolean;
 }) {
   const { t } = useTranslation("terminalMonitor");
   const [copied, setCopied] = useState(false);
@@ -77,7 +80,9 @@ const InfoRow = React.memo(function InfoRow({
           monospace && "font-mono text-[11px]",
           copied && "text-status-connected"
         )}>
-          {value}
+          {uptime ? value.split(" ").map((part, index) => (
+            <RollingNumber key={index} value={index ? ` ${part}` : part} />
+          )) : value}
         </span>
         {copied ? (
           <Check className="size-3 shrink-0 text-status-connected" aria-hidden="true" />
@@ -112,7 +117,7 @@ export const SystemInfo: React.FC<SystemInfoProps> = React.memo(({ data, density
       return [
         { label: t("labelHost"), value: data.hostname, monospace: true },
         { label: "OS", value: data.os },
-        { label: t("labelUptime"), value: data.uptime, monospace: true },
+        { label: t("labelUptime"), value: data.uptime, monospace: true, uptime: true },
       ];
     }
 
@@ -122,7 +127,7 @@ export const SystemInfo: React.FC<SystemInfoProps> = React.memo(({ data, density
       { label: "CPU", value: data.cpu },
       { label: t("labelArch"), value: data.arch, monospace: true },
       { label: t("labelLoad"), value: data.load, monospace: true },
-      { label: t("labelUptime"), value: data.uptime, monospace: true },
+      { label: t("labelUptime"), value: data.uptime, monospace: true, uptime: true },
     ];
   }, [data, density, t]);
 
@@ -141,6 +146,7 @@ export const SystemInfo: React.FC<SystemInfoProps> = React.memo(({ data, density
             label={row.label}
             value={row.value}
             monospace={row.monospace}
+            uptime={"uptime" in row && row.uptime}
           />
         ))}
       </div>

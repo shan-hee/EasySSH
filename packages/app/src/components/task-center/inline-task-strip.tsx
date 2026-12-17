@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { AlertTriangle, CheckCircle2, CircleStop, ExternalLink, Loader2, X, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
@@ -47,7 +48,7 @@ export function InlineTaskStrip({
                 <div className="mt-1 flex items-center gap-2">
                   <Progress value={task.progress} className="h-1 flex-1" />
                   <span className="w-8 text-right text-[11px] tabular-nums text-muted-foreground">
-                    {task.progress}%
+                    <RollingNumber value={task.progress} />%
                   </span>
                 </div>
               )}

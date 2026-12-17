@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { ListScroll } from "@/components/ui/scroll-area"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -151,7 +152,7 @@ export function ActiveTasksPopover({
               <ListChecks aria-hidden="true" />
               {activeCount > 0 ? (
                 <span className="absolute right-0.5 top-0.5 flex min-h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground tabular-nums">
-                  {activeCount > 99 ? "99+" : activeCount}
+                  <RollingNumber value={activeCount > 99 ? "99+" : activeCount} />
                 </span>
               ) : null}
             </Button>
@@ -165,7 +166,7 @@ export function ActiveTasksPopover({
             <span className="text-sm font-semibold">{t("activeTasksTitle", { defaultValue: "运行中的任务" })}</span>
             {activeCount > 0 && (
               <span className="text-xs font-medium tabular-nums text-muted-foreground">
-                {activeCount}
+                <RollingNumber value={activeCount} />
               </span>
             )}
           </div>
@@ -217,7 +218,7 @@ export function ActiveTasksPopover({
                       {facts && <p className="mt-0.5 truncate text-xs text-muted-foreground" title={facts}>{facts}</p>}
                       {run.status !== "queued" && <div className="mt-1 flex items-center gap-2">
                         <Progress value={run.progress} aria-label={tTask("detailProgress")} className="h-1 flex-1" />
-                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{run.progress}%</span>
+                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground"><RollingNumber value={run.progress} />%</span>
                       </div>}
                     </button>
                     {canCancel && (

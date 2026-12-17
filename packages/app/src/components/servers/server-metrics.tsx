@@ -1,4 +1,5 @@
 
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -94,7 +95,7 @@ export function ServerMetrics({ metrics, serverName }: ServerMetricsProps) {
             <Cpu className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{metrics.cpu.usage}%</div>
+            <div className="text-2xl font-bold"><RollingNumber value={metrics.cpu.usage} />%</div>
             <div className="flex items-center gap-2 mt-2">
               <Progress
                 value={metrics.cpu.usage}
@@ -123,7 +124,7 @@ export function ServerMetrics({ metrics, serverName }: ServerMetricsProps) {
             <MemoryStick className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{metrics.memory.usage}%</div>
+            <div className="text-2xl font-bold"><RollingNumber value={metrics.memory.usage} />%</div>
             <div className="flex items-center gap-2 mt-2">
               <Progress
                 value={metrics.memory.usage}
@@ -149,7 +150,7 @@ export function ServerMetrics({ metrics, serverName }: ServerMetricsProps) {
             <HardDrive className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{metrics.disk.usage}%</div>
+            <div className="text-2xl font-bold"><RollingNumber value={metrics.disk.usage} />%</div>
             <div className="flex items-center gap-2 mt-2">
               <Progress
                 value={metrics.disk.usage}

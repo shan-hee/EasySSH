@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -87,7 +88,7 @@ export function DashboardRegionPanel({ regions, totalServers, country, onSelect 
                         <span className="block h-full rounded-full bg-foreground/30" style={{ width: `${ratio}%` }} />
                       </span>
                     </span>
-                    <span className="text-end tabular-nums">{item.count.toLocaleString(i18n.language)}</span>
+                    <span className="text-end tabular-nums"><RollingNumber value={item.count.toLocaleString(i18n.language)} /></span>
                   </button>
                 </li>
               )
@@ -96,7 +97,7 @@ export function DashboardRegionPanel({ regions, totalServers, country, onSelect 
               <li className="console-region-row text-muted-foreground">
                 <span aria-hidden="true" className="text-xs">—</span>
                 <span>{t("unlocatedRegion")}</span>
-                <span className="text-end tabular-nums">{unlocated.toLocaleString(i18n.language)}</span>
+                <span className="text-end tabular-nums"><RollingNumber value={unlocated.toLocaleString(i18n.language)} /></span>
               </li>
             )}
           </ul>

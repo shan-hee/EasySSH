@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
 import type * as React from "react"
 import { useTranslation } from "react-i18next"
@@ -136,11 +137,13 @@ export function LogStatusCell({
 }) {
   return (
     <div className="flex min-w-0 items-center gap-1.5">
-      <InlineStatusBadge label={label} status={status} />
+      <InlineStatusBadge label={label} status={status}>
+        {status === "running" ? <RollingNumber value={label} /> : label}
+      </InlineStatusBadge>
       {retries > 0 ? (
         <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-muted-foreground tabular-nums" title={retryLabel}>
           <RotateCw className="size-3" />
-          {retries}
+          <RollingNumber value={retries} />
         </span>
       ) : null}
     </div>
@@ -161,17 +164,16 @@ export function LogProgressCell({
 }) {
   const hasBytes = bytesTotal > 0 || bytesProcessed > 0
   if (!hasBytes && progress <= 0) return "—"
-  const label = !hasBytes
-    ? `${progress}%`
-    : bytesTotal > 0
-      ? `${formatLogBytes(bytesProcessed)} / ${formatLogBytes(bytesTotal)}`
-      : formatLogBytes(bytesProcessed)
+  const current = hasBytes ? formatLogBytes(bytesProcessed) : `${progress}%`
+  const total = bytesTotal > 0 ? ` / ${formatLogBytes(bytesTotal)}` : ""
 
   return (
     <div className="flex h-5 w-full min-w-0 flex-col justify-center" title={`${progress}%`}>
-      <span className="truncate text-xs leading-3.5 tabular-nums">{label}</span>
+      <span className="truncate text-xs leading-3.5 tabular-nums">
+        <RollingNumber value={current} />{total}
+      </span>
       <Progress
-        aria-label={label}
+        aria-label={current + total}
         value={Math.max(0, Math.min(100, progress))}
         className="mt-0.5 h-1"
         indicatorClassName={failed ? "bg-negative" : undefined}
@@ -195,9 +197,9 @@ export function LogFilesCell({
   if (total <= 0 && success <= 0 && failed <= 0) return "—"
   return (
     <span className="whitespace-nowrap font-mono text-xs tabular-nums">
-      {success}/{total}
+      <RollingNumber value={success} />/{total}
       {failed > 0 ? (
-        <span className="ml-1 text-negative" title={failedLabel}>✕{failed}</span>
+        <span className="ml-1 text-negative" title={failedLabel}>✕<RollingNumber value={failed} /></span>
       ) : null}
     </span>
   )

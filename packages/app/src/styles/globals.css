@@ -255,6 +255,20 @@
     }
   }
 
+  /* 数位沿用原行高与基线，移出的旧字形不参与布局、复制或朗读。 */
+  .rolling-number [data-place] {
+    position: relative;
+    text-align: center;
+  }
+  .rolling-number [data-from]::before {
+    content: attr(data-from) / "";
+    position: absolute;
+    inset: 0;
+    transform: translateY(var(--digit-offset));
+    pointer-events: none;
+    user-select: none;
+  }
+
   .workspace-frame-inset {
     /* 页头下方的工作区会裁剪溢出，给顶部阴影留出淡出空间。 */
     @apply flex min-h-0 min-w-0 flex-1 flex-col px-3 pt-2 pb-3;

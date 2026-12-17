@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { ListScroll } from "@/components/ui/scroll-area"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -236,7 +237,7 @@ export default function MCPPage() {
                           <div className="mt-1.5 flex max-w-sm items-center gap-2">
                             <Progress value={run.progress} aria-label={tTask("detailProgress")} className="h-1 flex-1" />
                             <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                              {run.progress}%
+                              <RollingNumber value={run.progress} />%
                             </span>
                           </div>
                         ) : run.status !== "succeeded" && run.error_message ? (

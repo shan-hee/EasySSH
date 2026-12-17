@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -109,7 +110,7 @@ export function ActivityOverview({
             <div key={key} className="min-w-0">
               <dt className="text-xs text-muted-foreground">{t(key)}</dt>
               <dd className={cn("mt-1 text-base font-semibold tabular-nums [overflow-wrap:anywhere] @4xl:text-lg", alert && "text-negative")}>
-                {display(key)}
+                <RollingNumber key={JSON.stringify([range, server?.id, scope])} value={display(key)} />
               </dd>
             </div>
           )

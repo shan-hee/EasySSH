@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import type { Column, ColumnDef } from "@tanstack/react-table"
 import { Button } from "@/components/ui/button"
 import { ArrowUpDown, ArrowUp, ArrowDown, Edit, LoaderCircle, Play, Trash2 } from "lucide-react"
@@ -166,7 +167,7 @@ export function createScriptColumns({
       header: ({ column }) => <SortableHeader column={column} label={t("colExecutions")} />,
       cell: ({ row }) => {
         const count = row.original.executions?.toLocaleString(locale) ?? "—"
-        return <span title={count} className="block truncate tabular-nums">{count}</span>
+        return <span title={count} className="block truncate tabular-nums"><RollingNumber value={count} /></span>
       },
     },
     {

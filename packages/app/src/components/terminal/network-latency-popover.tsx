@@ -1,4 +1,5 @@
 
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { useMemo } from "react"
 import { Globe, Monitor, Server, Wifi } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -134,7 +135,7 @@ export function NetworkLatencyPopover({ sessionId }: NetworkLatencyPopoverProps)
               RTT
             </span>
             <span className={`text-[11px] leading-3 tabular-nums font-medium ${status.textColor}`}>
-              {formatTotalLatency()}
+              <RollingNumber key={sessionId} value={formatTotalLatency()} />
             </span>
           </div>
         </Button>
@@ -148,7 +149,7 @@ export function NetworkLatencyPopover({ sessionId }: NetworkLatencyPopoverProps)
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h4 className="text-sm font-medium">{t("latencyTitle")}</h4>
             <span className={`${status.textColor} text-xs tabular-nums`}>
-              {currentLatency === null ? formatTotalLatency() : `${status.label} · ${formatTotalLatency()}`}
+              {currentLatency !== null && `${status.label} · `}<RollingNumber key={sessionId} value={formatTotalLatency()} />
             </span>
           </div>
           <ol className="divide-y border-y">
@@ -160,7 +161,7 @@ export function NetworkLatencyPopover({ sessionId }: NetworkLatencyPopoverProps)
                   <span className="min-w-0 flex-1 break-all">{node.name}</span>
                   {index > 0 && (
                     <span className={`${getLatencyStatus(segment).textColor} tabular-nums`}>
-                      {formatLatency(segment)}
+                      <RollingNumber key={sessionId} value={formatLatency(segment)} />
                     </span>
                   )}
                 </li>

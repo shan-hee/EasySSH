@@ -1,4 +1,5 @@
 
+import { RollingNumber } from "@/components/motion/rolling-number"
 import React from 'react';
 import { useTranslation } from "react-i18next"
 import type { EChartsOption } from "echarts";
@@ -35,17 +36,17 @@ const Usage: React.FC<Omit<CPUChartProps, "history" | "density" | "chartHeight">
       {currentWait > 0 && (
         <span className="flex items-center gap-1 text-muted-foreground" title={`${t("cpuIowaitLabel")} + ${t("cpuStealLabel")}`}>
           <span className="size-1.5 rounded-full" style={{ backgroundColor: chartTheme.cpuWait }} />
-          {t("cpuWaitLabel")} {currentWait}%
+          {t("cpuWaitLabel")} <span><RollingNumber value={currentWait} />%</span>
         </span>
       )}
       {peakCore && (
         <span className={cn("flex items-center gap-1", usageClassName(peakCore.usage))} title={t("cpuPeakCoreLabel")}>
           <span className="size-1.5 rounded-full" style={{ backgroundColor: chartTheme.cpu }} />
-          C{peakCore.index} {peakCore.usage}%
+          C{peakCore.index} <span><RollingNumber key={peakCore.index} value={peakCore.usage} />%</span>
         </span>
       )}
       <span className={cn("motion-safe:transition-colors motion-safe:duration-500", usageClassName(currentUsage))}>
-        {currentUsage}%
+        <RollingNumber value={currentUsage} />%
       </span>
     </div>
   );

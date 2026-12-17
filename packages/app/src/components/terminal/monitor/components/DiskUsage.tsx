@@ -1,4 +1,5 @@
 
+import { RollingNumber } from "@/components/motion/rolling-number"
 import React from 'react';
 import { useTranslation } from "react-i18next"
 import type { DiskData, MonitorPanelDensity } from '../types/metrics';
@@ -31,7 +32,7 @@ const MiniDiskUsage: React.FC<{ disk?: DiskData }> = ({ disk }) => {
       <div className="flex justify-between items-center h-6 gap-2">
         <span className="min-w-0 truncate text-xs font-semibold">{disk?.name ?? t("diskLabel")}</span>
         <span className={cn("text-xs font-mono font-semibold tabular-nums motion-safe:transition-colors motion-safe:duration-500", percentClassName(percent))}>
-          {disk ? `${percent}%` : "—"}
+          {disk ? <RollingNumber key={disk.name} value={`${percent}%`} /> : "—"}
         </span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -122,9 +123,9 @@ const FullDiskUsage: React.FC<DiskUsageProps> = ({
     <div className="space-y-1">
       <MonitorSectionHeader section="disk" title={disk?.name ?? t("diskLabel")} expandable={expandable} density={density}>
         {disk && (
-          <div className="flex items-center gap-2 text-xs font-mono font-semibold tabular-nums">
-            <span className="text-muted-foreground">{shortBytes(disk.usedBytes)} / {shortBytes(disk.totalBytes)}</span>
-            <span className={cn("motion-safe:transition-colors motion-safe:duration-500", percentClassName(disk.percent))}>{disk.percent}%</span>
+          <div key={disk.name} className="flex items-center gap-2 text-xs font-mono font-semibold tabular-nums">
+            <span className="text-muted-foreground"><RollingNumber value={shortBytes(disk.usedBytes)} /> / {shortBytes(disk.totalBytes)}</span>
+            <span className={cn("motion-safe:transition-colors motion-safe:duration-500", percentClassName(disk.percent))}><RollingNumber value={disk.percent} />%</span>
           </div>
         )}
       </MonitorSectionHeader>
@@ -133,7 +134,7 @@ const FullDiskUsage: React.FC<DiskUsageProps> = ({
         <>
           <DiskWaffle disk={disk} />
           {diskInode !== null && (
-            <div className={cn("text-[11px] font-mono tabular-nums", percentClassName(diskInode))}>inode {diskInode}%</div>
+            <div className={cn("text-[11px] font-mono tabular-nums", percentClassName(diskInode))}>inode <RollingNumber key={disk.name} value={diskInode} />%</div>
           )}
         </>
       ) : (
@@ -157,13 +158,13 @@ const FullDiskUsage: React.FC<DiskUsageProps> = ({
               >
                 <span className="min-w-0 max-w-full truncate" title={item.name}>{item.name}</span>
                 {itemInode !== null && (
-                  <span className={cn("shrink-0 font-mono tabular-nums", percentClassName(itemInode))}>inode {itemInode}%</span>
+                  <span className={cn("shrink-0 font-mono tabular-nums", percentClassName(itemInode))}>inode <RollingNumber value={itemInode} />%</span>
                 )}
                 <span className="ml-auto shrink-0 font-mono tabular-nums text-muted-foreground">
-                  {shortBytes(item.usedBytes)} / {shortBytes(item.totalBytes)}
+                  <RollingNumber value={shortBytes(item.usedBytes)} /> / {shortBytes(item.totalBytes)}
                 </span>
                 <span className={cn("w-8 shrink-0 text-right font-mono font-semibold tabular-nums", percentClassName(item.percent))}>
-                  {item.percent}%
+                  <RollingNumber value={item.percent} />%
                 </span>
               </button>
             );

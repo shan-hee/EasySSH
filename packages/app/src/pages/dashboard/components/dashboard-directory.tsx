@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, Terminal, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -284,9 +285,9 @@ function DirectoryContent({
               {item.open ? (
                 <button type="button" onClick={item.open} aria-label={`${item.label} ${item.value}`}
                   className="cursor-pointer after:absolute after:-inset-1.5 after:rounded-md hover:after:bg-foreground/5 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring">
-                  {item.value}
+                  <RollingNumber value={item.value} />
                 </button>
-              ) : item.value}
+              ) : <RollingNumber value={item.value} />}
             </dd>
           </div>
         ))}

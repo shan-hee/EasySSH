@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { useState } from "react"
 import { ChevronLeft, ChevronRight, CornerDownLeft, Ellipsis } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -68,7 +69,7 @@ export function TablePagination({
   rangeLabel, onPageChange, onPageSizeChange, className,
 }: TablePaginationProps) {
   const { t } = useTranslation("common")
-  const total = t("tableTotal", { total: totalItems })
+  const total = <RollingNumber value={t("tableTotal", { total: totalItems })} />
   const multiple = totalPages > 1
   return (
     <nav aria-label={t("tablePagination")} className={cn(

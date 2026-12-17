@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { ListScroll } from "@/components/ui/scroll-area"
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
@@ -811,7 +812,7 @@ const TaskRunRow = memo(function TaskRunRow({
           <div className="mt-1.5 flex items-center gap-2">
             <Progress aria-label={t("detailProgress")} value={run.progress} className="h-1 flex-1" />
             <span className="w-8 text-right font-mono text-xs tabular-nums text-muted-foreground dark:text-detail-foreground">
-              {run.progress}%
+              <RollingNumber value={run.progress} />%
             </span>
           </div>
         ) : run.status !== "succeeded" && run.error_message ? (

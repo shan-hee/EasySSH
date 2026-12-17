@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { LayoutGrid, List } from "lucide-react"
@@ -77,7 +78,7 @@ export function ServerConnectionToolbar({
             onClick={() => onGroupChange?.(id)}
             disabled={disabled}
           >
-            <span className="truncate">{label}</span><span className="text-xs tabular-nums text-muted-foreground dark:text-detail-foreground">{count}</span>
+            <span className="truncate">{label}</span><span className="text-xs tabular-nums text-muted-foreground dark:text-detail-foreground"><RollingNumber value={count} /></span>
           </Button>
         ))}
       </div>

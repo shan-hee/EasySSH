@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { ListScroll } from "@/components/ui/scroll-area"
 import type { ReactNode } from "react"
 import { toast } from "sonner"
@@ -141,7 +142,7 @@ export function TaskInspector({
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="truncate text-muted-foreground">{stage ?? t("detailProgress")}</span>
               <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-muted-foreground">
-                {run.progress}%
+                <RollingNumber value={run.progress} />%
               </span>
             </div>
             <Progress aria-label={t("detailProgress")} value={run.progress} className="mt-1.5 h-1.5" />
@@ -197,16 +198,15 @@ export function TaskInspector({
           <MetaTile label={hasBytes ? t("detailTransferBytes") : `${t("detailSucceeded")} / ${t("detailFailed")}`}>
             {hasBytes ? (
               <span className="tabular-nums">
-                {run.bytes_total > 0
-                  ? `${formatBytesString(run.bytes_processed)} / ${formatBytesString(run.bytes_total)}`
-                  : formatBytesString(run.bytes_processed)}
+                <RollingNumber value={formatBytesString(run.bytes_processed)} />
+                {run.bytes_total > 0 && ` / ${formatBytesString(run.bytes_total)}`}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 tabular-nums">
-                <span className="text-positive">{run.success_count}</span>
+                <span className="text-positive"><RollingNumber value={run.success_count} /></span>
                 <span className="text-muted-foreground/60">/</span>
                 <span className={run.failure_count > 0 ? "text-destructive" : "text-muted-foreground"}>
-                  {run.failure_count}
+                  <RollingNumber value={run.failure_count} />
                 </span>
               </span>
             )}

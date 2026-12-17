@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
 import type { Column, ColumnDef } from "@tanstack/react-table"
 import { Switch } from "@/components/ui/switch"
@@ -216,7 +217,7 @@ export function createScheduledTaskColumns(
       header: ({ column }) => <SortableHeader column={column} label={t("tableColRunCount")} />,
       cell: ({ row }) => {
         const count = row.original.run_count?.toLocaleString() ?? "—"
-        return <span title={count} className="block truncate tabular-nums text-sm">{count}</span>
+        return <span title={count} className="block truncate tabular-nums text-sm"><RollingNumber value={count} /></span>
       },
     },
 
@@ -231,7 +232,7 @@ export function createScheduledTaskColumns(
         const rate = calculateSuccessRateNumber(row.original)
         return (
           <span className="block tabular-nums text-sm text-muted-foreground">
-            {rate < 0 ? "—" : `${rate.toFixed(1)}%`}
+            <RollingNumber value={rate < 0 ? "—" : `${rate.toFixed(1)}%`} />
           </span>
         )
       },

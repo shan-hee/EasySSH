@@ -1,4 +1,5 @@
 
+import { RollingNumber } from "@/components/motion/rolling-number"
 import React from 'react';
 import { useTranslation } from "react-i18next"
 import type { EChartsOption } from "echarts";
@@ -35,7 +36,7 @@ const MiniMemoryChart: React.FC<Pick<MemoryChartProps, "data">> = ({ data }) => 
                 <span className="font-medium" style={{ color: item.color }}>{item.label}</span>
               </div>
               <span className="min-w-0 truncate font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
-                {item.value.percent}% · {item.value.value} {item.value.unit}
+                <RollingNumber value={item.value.percent} />% · <RollingNumber value={item.value.formatted} />
               </span>
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -61,10 +62,10 @@ const MemoryLegend: React.FC<{
     <div className="flex items-center gap-1.5">
       <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
       <span className="font-medium" style={{ color }}>{label}</span>
-      <span className="text-xs font-mono font-semibold tabular-nums" style={{ color }}>{value.percent}%</span>
+      <span className="text-xs font-mono font-semibold tabular-nums" style={{ color }}><RollingNumber value={value.percent} />%</span>
     </div>
     <div className="truncate whitespace-nowrap text-muted-foreground font-mono tabular-nums text-[11px] pl-3.5">
-      {value.value} {value.unit} / {value.total} {value.totalUnit}
+      <RollingNumber value={value.formatted} /> / {value.total} {value.totalUnit}
     </div>
     {children}
   </div>
@@ -164,7 +165,7 @@ const FullMemoryChart: React.FC<MemoryChartProps> = ({
               <div className="flex items-center gap-1.5 pl-3.5 text-[11px] text-muted-foreground">
                 <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: cacheColor }} />
                 <span>{t("memoryCacheLabel")}</span>
-                <span className="font-mono tabular-nums">{formatBytes(data.ram.cacheBytes).formatted}</span>
+                <span className="font-mono tabular-nums"><RollingNumber value={formatBytes(data.ram.cacheBytes).formatted} /></span>
               </div>
             )}
           </MemoryLegend>
