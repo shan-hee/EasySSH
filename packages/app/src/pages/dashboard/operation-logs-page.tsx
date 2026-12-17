@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
 import { actionLabel } from "@/components/logs/action-label"
 import { cn } from "@/lib/utils"
@@ -560,7 +561,7 @@ export function OperationLogsContent({ api, servers, overview }: {
               retry={() => void detailQuery.refetch()} pending={detailQuery.isFetching} />
           )}
           {selectedRecord ? (
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2 scrollbar-custom [scrollbar-gutter:stable]">
+            <ListScroll outside className="flex-1" contentClassName="space-y-4 px-1 py-2">
               {selectedRecord.source_table === "task_target_runs" && Array.from(targets).map(([id, children]) =>
                 children.some(child => child.id === selectedRecord.id)
                   ? <Button key={id} variant="ghost" size="sm" onClick={() => setSelectedId(id)}>← {t("actionRun")}</Button>
@@ -607,7 +608,7 @@ export function OperationLogsContent({ api, servers, overview }: {
                 copyLabel={t("copy")}
                 copyFailed={t("copyFailed")}
               />
-            </div>
+            </ListScroll>
           ) : detailQuery.isPending ? (
             <PageLoading className="min-h-56" />
           ) : (

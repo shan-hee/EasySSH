@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -117,7 +118,7 @@ export function ScriptExecutionDialog({
           <DialogTitle>{t("executeDialogTitle")}</DialogTitle>
           <DialogDescription>{script.name}</DialogDescription>
         </DialogHeader>
-        <div className="scrollbar-custom min-h-0 min-w-0 space-y-3 overflow-auto p-0.5 [scrollbar-gutter:stable]">
+        <ListScroll outside className="shrink" contentClassName="space-y-3 p-0.5">
           <details className="min-w-0 text-sm">
             <summary className="cursor-pointer font-medium">{t("reviewScript")} · {script.language || "bash"}</summary>
             <pre tabIndex={0} className="mt-2 max-h-48 overflow-auto rounded-md bg-muted p-3 font-mono text-xs leading-5">{script.content}</pre>
@@ -136,7 +137,7 @@ export function ScriptExecutionDialog({
               {t(allVisible ? "executeUnselectAll" : "executeSelectAll")}
             </Button>
           </div>
-          <div className="scrollbar-custom max-h-[min(34dvh,21rem)] min-h-12 divide-y divide-divider overflow-y-auto rounded-md border [scrollbar-gutter:stable]">
+          <ListScroll className="max-h-[min(34dvh,21rem)] min-h-12 rounded-md border" contentClassName="divide-y divide-divider">
             {servers.error ? (
               <div className="grid justify-items-start gap-2 p-4 text-sm" role="alert">
                 {getErrorMessage(servers.error, t("toastLoadServersFailed"))}
@@ -162,7 +163,7 @@ export function ScriptExecutionDialog({
                 </label>
               )
             })}
-          </div>
+          </ListScroll>
           {selected.size > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <details className="min-w-0 flex-1 text-xs">
@@ -186,7 +187,7 @@ export function ScriptExecutionDialog({
             <Label htmlFor="parallel"><RadioGroupItem value="parallel" id="parallel" />{t("executeModeParallel")}</Label>
             <Label htmlFor="sequential"><RadioGroupItem value="sequential" id="sequential" />{t("executeModeSequential")}</Label>
           </RadioGroup>
-        </div>
+        </ListScroll>
         {error && <div role="alert" className="max-h-28 shrink-0 overflow-auto text-sm text-negative [overflow-wrap:anywhere]">
           {unconfirmed && <p className="mb-1 font-medium">{t("startUnconfirmed", { id: unconfirmed })}</p>}
           {error}

@@ -2,7 +2,7 @@ import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { ListScroll } from "@/components/ui/scroll-area"
 import { getCountryCoord } from "@/lib/country-coords"
 import { formatRegionName } from "@/lib/region-display"
 import type { OverviewRegionCount } from "@/lib/api/dashboard"
@@ -63,7 +63,7 @@ export function DashboardRegionPanel({ regions, totalServers, country, onSelect 
           </Suspense>
         )}
 
-        <ScrollArea variant="list" className="console-regions">
+        <ListScroll outside className="console-regions">
           <ul id={listId}>
             {visible.map((item, index) => {
               const label = formatRegionName(item.country_code, item.region, i18n.language)
@@ -121,7 +121,7 @@ export function DashboardRegionPanel({ regions, totalServers, country, onSelect 
           {totalServers != null && !regions.length && !unlocated && (
             <p className="px-1.5 text-sm text-muted-foreground">{t("noLocatedHosts")}</p>
           )}
-        </ScrollArea>
+        </ListScroll>
       </div>
     </section>
   )

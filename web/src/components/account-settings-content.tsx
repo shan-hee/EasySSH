@@ -1,3 +1,4 @@
+import { ListScroll } from "@easyssh/app/components/ui/scroll-area"
 import { lazy, Suspense } from "react"
 import { Bell, Lock, User, Monitor, Info, RefreshCw } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -30,19 +31,21 @@ export default function AccountSettingsContent({ active, onSelect }: {
   const selected = items.find(item => item.id === active) ?? items[0]
   return (
     <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-      <nav aria-label={t("selectPlaceholder")} className="scrollbar-custom hidden w-44 shrink-0 space-y-0.5 overflow-y-auto border-r border-divider p-3 [scrollbar-gutter:stable] md:block lg:w-48">
-        {items.map(item => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onSelect(item.id)}
-            aria-current={active === item.id ? "page" : undefined}
-            className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-surface-selected aria-[current=page]:font-medium aria-[current=page]:text-foreground"
-          >
-            <item.icon aria-hidden="true" className="size-4 shrink-0" />
-            <span className="min-w-0 [overflow-wrap:anywhere]">{t(item.label)}</span>
-          </button>
-        ))}
+      <nav aria-label={t("selectPlaceholder")} className="hidden w-44 shrink-0 border-r border-divider md:block lg:w-48">
+        <ListScroll className="h-full" contentClassName="space-y-0.5 py-3 pl-3">
+          {items.map(item => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelect(item.id)}
+              aria-current={active === item.id ? "page" : undefined}
+              className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-muted-foreground hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-surface-selected aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+            >
+              <item.icon aria-hidden="true" className="size-4 shrink-0" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{t(item.label)}</span>
+            </button>
+          ))}
+        </ListScroll>
       </nav>
       <div className="shrink-0 px-4 pt-3 md:hidden">
         <Select value={active} onValueChange={id => {
@@ -55,16 +58,18 @@ export default function AccountSettingsContent({ active, onSelect }: {
           </SelectContent>
         </Select>
       </div>
-      <section key={active} aria-label={t(selected.label)} className="scrollbar-custom @container/account min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto p-4 [scrollbar-gutter:stable] sm:p-6">
-        <h3 className="workspace-section-heading hidden md:block">{t(selected.label)}</h3>
-        <Suspense fallback={<SettingsLoading />}>
-          {active === "profile" && <AccountProfile />}
-          {active === "security" && <Security />}
-          {active === "devices" && <Devices />}
-          {active === "notifications" && <Notifications />}
-          {active === "sync" && <Sync adapter={webSyncAdapter} desktopMode={false} />}
-          {active === "about" && <About />}
-        </Suspense>
+      <section key={active} aria-label={t(selected.label)} className="@container/account min-h-0 min-w-0 flex-1">
+        <ListScroll className="h-full" contentClassName="space-y-5 p-4 sm:p-6">
+          <h3 className="workspace-section-heading hidden md:block">{t(selected.label)}</h3>
+          <Suspense fallback={<SettingsLoading />}>
+            {active === "profile" && <AccountProfile />}
+            {active === "security" && <Security />}
+            {active === "devices" && <Devices />}
+            {active === "notifications" && <Notifications />}
+            {active === "sync" && <Sync adapter={webSyncAdapter} desktopMode={false} />}
+            {active === "about" && <About />}
+          </Suspense>
+        </ListScroll>
       </section>
     </div>
   )

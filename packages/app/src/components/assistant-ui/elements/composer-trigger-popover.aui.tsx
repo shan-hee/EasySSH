@@ -1,5 +1,6 @@
 "use client"
 
+import { ListScroll } from "@/components/ui/scroll-area"
 import { Fragment, memo, useRef, type ComponentPropsWithoutRef, type FC, type ReactNode } from "react"
 import {
   ComposerPrimitive,
@@ -113,7 +114,7 @@ const Categories: FC<CategoriesProps> = ({ iconMap, fallbackIcon, emptyLabel }) 
   return (
     <ComposerPrimitive.Unstable_TriggerPopoverCategories>
       {(categories) => (
-        <div ref={listRef} data-slot="composer-trigger-popover-categories" className="scrollbar-custom flex max-h-[min(18rem,40dvh)] flex-col overflow-y-auto overscroll-contain scroll-auto [overflow-anchor:none] p-1">
+        <ListScroll ref={listRef} data-slot="composer-trigger-popover-categories" className="max-h-[min(18rem,40dvh)]" viewportClassName="scroll-auto [overflow-anchor:none]" contentClassName="flex flex-col p-1">
           {categories.map((cat) => {
             const Icon = resolveIcon(cat.id, iconMap, fallbackIcon)
             return (
@@ -133,7 +134,7 @@ const Categories: FC<CategoriesProps> = ({ iconMap, fallbackIcon, emptyLabel }) 
           {categories.length === 0 && (
             <div className="text-muted-foreground px-3 py-2 text-sm">{emptyLabel}</div>
           )}
-        </div>
+        </ListScroll>
       )}
     </ComposerPrimitive.Unstable_TriggerPopoverCategories>
   )
@@ -178,7 +179,7 @@ const Items: FC<ItemsProps> = ({ iconMap, fallbackIcon, backLabel, emptyLabel, l
             {backLabel}
           </ComposerPrimitive.Unstable_TriggerPopoverBack>
 
-          <div ref={listRef} className="scrollbar-custom max-h-[min(18rem,36dvh)] overflow-y-auto overscroll-contain scroll-auto [overflow-anchor:none] p-1">
+          <ListScroll ref={listRef} className="max-h-[min(18rem,36dvh)]" viewportClassName="scroll-auto [overflow-anchor:none]" contentClassName="p-1">
             {items.map((item, index) => {
               const iconKey = typeof item.metadata?.icon === "string" ? item.metadata.icon : undefined
               const Icon = resolveIcon(iconKey, iconMap, fallbackIcon)
@@ -214,7 +215,7 @@ const Items: FC<ItemsProps> = ({ iconMap, fallbackIcon, backLabel, emptyLabel, l
                 ? <div role="status" className="flex items-center justify-center gap-2 px-3 py-5 text-sm text-muted-foreground"><Spinner />{loadingLabel}</div>
                 : <div role="status" className="px-3 py-5 text-center text-sm text-muted-foreground">{emptyLabel}</div>
             )}
-          </div>
+          </ListScroll>
           {navigationHint && items.length > 0 && (
             <div className="border-t border-divider px-3 py-1.5 text-xs text-muted-foreground">{navigationHint}</div>
           )}

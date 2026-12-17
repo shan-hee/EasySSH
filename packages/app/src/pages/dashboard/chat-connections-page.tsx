@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -134,7 +135,7 @@ export default function ChatConnectionsPage() {
         )}
 
         {connectionList.length > 0 && !activeConnection && (
-          <div className="@container/channels w-full space-y-4">
+          <div className="@container/channels flex w-full flex-1 flex-col gap-4">
             <div className="flex flex-wrap items-center gap-3">
               <SearchInput className="h-9 flex-1 basis-52 sm:max-w-xs" aria-label={t("search")}
                 placeholder={t("search")} value={query} onChange={event => setQuery(event.target.value)} />
@@ -155,7 +156,7 @@ export default function ChatConnectionsPage() {
                 <Button variant="outline" size="sm" onClick={() => { setQuery(""); setFilter("all") }}>{t("clearFilters")}</Button>
               </div>
             ) : (
-              <div className="divide-y divide-divider">
+              <ListScroll outside key={JSON.stringify([query, filter])} className="min-h-44 grow basis-0" contentClassName="divide-y divide-divider">
                 {visible.map(item => (
                   <ChannelRow
                     key={item.id}
@@ -165,7 +166,7 @@ export default function ChatConnectionsPage() {
                     onEdit={() => setEditor({ mode: "edit", connection: item })}
                   />
                 ))}
-              </div>
+              </ListScroll>
             )}
           </div>
         )}
@@ -257,7 +258,7 @@ export default function ChatConnectionsPage() {
               style={{ "--chat-sidebar": `${sidebar.width}px` } as CSSProperties}
             >
               <aside className={cn("relative w-full shrink-0 flex-col @2xl/chat:flex @2xl/chat:w-[min(var(--chat-sidebar),calc(100%-20rem))] @2xl/chat:border-r", mobileChat ? "hidden" : "flex")}>
-                <div className="scrollbar-custom min-h-0 flex-1 overflow-y-auto">
+                <ListScroll className="flex-1">
                   {detail.isError && <RetryRow onRetry={() => void detail.refetch()} />}
                   {sessions.isError && <RetryRow onRetry={() => void sessions.refetch()} />}
                   {requests.length > 0 && <BindRequests connection={activeConnection} requests={requests} />}
@@ -291,7 +292,7 @@ export default function ChatConnectionsPage() {
                       </span>
                     </button>
                   ))}
-                </div>
+                </ListScroll>
                 <div
                   role="separator"
                   aria-orientation="vertical"
@@ -337,7 +338,7 @@ export default function ChatConnectionsPage() {
               {managed ? `${t(`providers.${managed.provider}`)} · ${botLabel(managed)} · ${t(`connectionStatus.${managed.status}`)}` : ""}
             </SheetDescription>
           </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto p-5">
+          <ListScroll className="flex-1" contentClassName="p-5">
             {managed && (
               <ConnectionDetail
                 key={managed.id}
@@ -355,7 +356,7 @@ export default function ChatConnectionsPage() {
                 }}
               />
             )}
-          </div>
+          </ListScroll>
         </SheetContent>
       </Sheet>
 
@@ -666,7 +667,7 @@ function ChatTranscript({ connection, session, onBack }: { connection: ChatConne
       </div>
       <Button size="sm" variant="ghost" asChild><Link to={`/dashboard/ai-assistant?session=${encodeURIComponent(session.id)}`}>{t("openSession")}<ExternalLink className="size-3" /></Link></Button>
     </header>
-    <div ref={viewport} className="scrollbar-custom min-h-0 flex-1 overflow-y-auto px-4 py-3" onScroll={event => {
+    <ListScroll ref={viewport} className="flex-1" contentClassName="px-4 py-3" onScroll={event => {
       const el = event.currentTarget
       setFollowing(el.scrollHeight - el.clientHeight - el.scrollTop < 24)
     }}>
@@ -694,7 +695,7 @@ function ChatTranscript({ connection, session, onBack }: { connection: ChatConne
           </Fragment>
         })}
       </div>
-    </div>
+    </ListScroll>
     {!following && <Button size="sm" variant="outline" className="absolute bottom-3 left-1/2 -translate-x-1/2 bg-background shadow-sm"
       onClick={() => setFollowing(true)}><ArrowDown />{t("latest")}</Button>}
   </section>

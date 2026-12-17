@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -128,7 +129,7 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
         </div>
       </DialogHeader>
 
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+      <ListScroll className="flex-1" contentClassName="space-y-5 px-6 py-5">
         {sources.isError && (
           <div role="alert" className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/[0.06] px-3.5 py-2.5 text-xs text-destructive">
             <span>{t("loadFailed")}</span>
@@ -247,7 +248,7 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
             </div>
           </CollapsibleContent>
         </Collapsible>
-      </div>
+      </ListScroll>
 
       <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-3 border-t px-5 py-3 sm:justify-between">
         <div className="flex min-w-0 items-center gap-2 text-xs">
@@ -301,9 +302,9 @@ function TokenCreated({ token, onDone }: { token: string; onDone: () => void }) 
           </div>
         </div>
       </DialogHeader>
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+      <ListScroll className="flex-1" contentClassName="space-y-5 px-6 py-5">
         <TokenSecretView token={token} />
-      </div>
+      </ListScroll>
       <DialogFooter className="shrink-0 border-t bg-muted/20 px-6 py-3.5">
         <Button type="button" size="sm" onClick={onDone}>
           {t("done")}

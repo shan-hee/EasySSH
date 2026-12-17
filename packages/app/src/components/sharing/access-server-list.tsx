@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Activity, Container, FolderOpen, Monitor, MoreHorizontal, Terminal, X } from "lucide-react"
@@ -45,7 +46,7 @@ export function AccessServerList({ resources, defaultContent, mode, opening, onC
           onGroupChange={onClearMode}
           actions={mode && <Button variant="outline" size="sm" onClick={onClearMode}>{t(mode)}<X className="size-3.5" /></Button>}
         />
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1 scrollbar-custom">
+        <ListScroll outside className="flex-1">
           <div className={viewMode === "grid" ? SERVER_GRID_CLASSNAME : "space-y-2"}>
             {visible.map(resource => {
               const modes = (Object.keys(accessModeActions) as AccessResourceMode[])
@@ -88,7 +89,7 @@ export function AccessServerList({ resources, defaultContent, mode, opening, onC
               {needle && <Button size="sm" variant="outline" onClick={() => setSearch("")}>{t("clearSearch")}</Button>}
             </div>
           )}
-        </div>
+        </ListScroll>
       </div>
     </div>
   )

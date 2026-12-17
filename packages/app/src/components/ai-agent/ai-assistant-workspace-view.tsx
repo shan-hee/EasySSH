@@ -654,7 +654,7 @@ export function AIAssistantWorkspaceView({
                   assistantLoadingState={assistantLoadingState}
                   className="h-full w-full"
                   contentClassName={cn(conversationColumnClass, String.raw`px-0 py-6 [&_[data-slot=aui\_assistant-message-content]]:px-0`)}
-                  viewportClassName="[scrollbar-gutter:stable_both-edges]"
+                  viewportClassName="ms-(--scroll-rail) w-[calc(100%-2*var(--scroll-rail))]"
                 />
               )}
             </div>

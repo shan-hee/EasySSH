@@ -5,27 +5,56 @@ import { cn } from "@/lib/utils"
 
 const ScrollArea = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & {
-    variant?: "default" | "list"
-    viewportRef?: React.Ref<HTMLDivElement>
-  }
->(({ className, children, variant, viewportRef, ...props }, ref) => (
-  <ScrollAreaPrimitive.Root
-    ref={ref}
-    type={variant === "list" ? "auto" : "hover"}
-    className={cn("relative overflow-hidden", variant === "list" && "list-scroll", className)}
-    {...props}
-  >
-    <ScrollAreaPrimitive.Viewport ref={viewportRef} className="h-full w-full rounded-[inherit]">
+  React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root>
+>(({ className, children, ...props }, ref) => (
+  <ScrollAreaPrimitive.Root ref={ref} className={cn("relative overflow-hidden", className)} {...props}>
+    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit]">
       {children}
     </ScrollAreaPrimitive.Viewport>
-    <ScrollBar className={variant === "list"
-      ? "w-(--scroll-rail) border-l-0 py-0.5 pr-[3px] pl-1 transition-opacity motion-reduce:transition-none [&>div]:bg-foreground/25 hover:[&>div]:bg-foreground/40"
-      : undefined} />
+    <ScrollBar />
     <ScrollAreaPrimitive.Corner />
   </ScrollAreaPrimitive.Root>
 ))
 ScrollArea.displayName = ScrollAreaPrimitive.Root.displayName
+
+type ListScrollProps = React.ComponentPropsWithoutRef<"div"> & {
+  /** 相邻区块之间至少有一条滑轨宽度的留白时使用。 */
+  outside?: boolean
+  horizontal?: boolean
+  viewportClassName?: string
+  contentClassName?: string
+}
+
+// 布局尺寸交给外层，ref、键盘事件、ARIA 和滚动监听始终指向同一个原生视口。
+export const ListScroll = React.forwardRef<HTMLDivElement, ListScrollProps>(function ListScroll(
+  { className, children, outside, horizontal, viewportClassName, contentClassName, ...props }, ref,
+) {
+  return (
+    <ScrollAreaPrimitive.Root
+      type="auto"
+      className={cn(
+        "list-scroll relative grid grid-cols-1 grid-rows-1 overflow-hidden",
+        outside && "list-scroll-outside",
+        className,
+      )}
+    >
+      <ScrollAreaPrimitive.Viewport
+        ref={ref}
+        className={cn("h-full rounded-[inherit]", viewportClassName)}
+        {...props}
+      >
+        {contentClassName ? <div className={contentClassName}>{children}</div> : children}
+      </ScrollAreaPrimitive.Viewport>
+      <ScrollBar className="list-scroll-bar w-(--scroll-rail) border-l-0 py-0.5 pr-[3px] pl-1 transition-opacity motion-reduce:transition-none" />
+      {horizontal && (
+        <ScrollBar
+          orientation="horizontal"
+          className="list-scroll-bar h-(--scroll-rail) border-t-0 px-0.5 pt-1 pb-[3px] transition-opacity motion-reduce:transition-none"
+        />
+      )}
+    </ScrollAreaPrimitive.Root>
+  )
+})
 
 const ScrollBar = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>,
@@ -44,7 +73,7 @@ const ScrollBar = React.forwardRef<
     )}
     {...props}
   >
-    <ScrollAreaPrimitive.ScrollAreaThumb className="relative flex-1 rounded-full bg-border" />
+    <ScrollAreaPrimitive.ScrollAreaThumb className="relative flex-1 rounded-full bg-[color:var(--scroll-thumb,var(--border))]" />
   </ScrollAreaPrimitive.ScrollAreaScrollbar>
 ))
 ScrollBar.displayName = ScrollAreaPrimitive.ScrollAreaScrollbar.displayName

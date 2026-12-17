@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
 import { actionLabel } from "@/components/logs/action-label"
 import { resourceLabel } from "@/lib/resource-label"
@@ -527,7 +528,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
               retry={() => void detailQuery.refetch()} pending={detailQuery.isFetching} />
           )}
           {selectedLog ? (
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2 scrollbar-custom [scrollbar-gutter:stable]">
+            <ListScroll outside className="flex-1" contentClassName="space-y-4 px-1 py-2">
               <ActivityLinks sourceTable={selectedLog.source_table} sourceId={selectedLog.source_id} resources={selectedLog.resources} />
               <div className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                 <LogDetailItem label={t("columnTime")} value={<LogTimestamp value={selectedLog.created_at} inline />} />
@@ -554,7 +555,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
                 copyLabel={t("copy")}
                 copyFailed={t("copyFailed")}
               />
-            </div>
+            </ListScroll>
           ) : (
             <div className="py-10 text-center text-sm text-muted-foreground">{t(desktopMode ? "emptyMessage" : "auditEmpty")}</div>
           )}

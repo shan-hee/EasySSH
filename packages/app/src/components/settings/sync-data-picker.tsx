@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Check, Search } from "lucide-react"
@@ -79,7 +80,7 @@ export function SyncDataPicker({ candidates, spaceID, sessionsEnabled, disabled,
             {t("syncSelectVisible", { count: items.length })}
           </Label>
         )}
-        <div className="scrollbar-custom max-h-72 divide-y overflow-y-auto">
+        <ListScroll className="max-h-72" contentClassName="divide-y">
           {items.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">
               {query ? t("syncNoMatch") : view === "enrolled" ? t("syncNoEnrolled") : t("syncNoLocalRecords")}
@@ -103,7 +104,7 @@ export function SyncDataPicker({ candidates, spaceID, sessionsEnabled, disabled,
               </div>
             </div>
           ))}
-        </div>
+        </ListScroll>
       </div>
       {view === "available" && selectedKeys.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3">

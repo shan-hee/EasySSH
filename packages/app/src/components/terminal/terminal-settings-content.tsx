@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { memo, useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Download, Upload } from "lucide-react"
@@ -242,7 +243,7 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                 </TabsTrigger>
               ))}
             </TabsList>
-            <div key={activeTab} className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 pb-6 pr-1 scrollbar-custom">
+            <ListScroll key={activeTab} className="flex-1" contentClassName="pt-4 pb-6">
               <TabsContent value="appearance" className="m-0 space-y-5">
                 <div className="space-y-2">
                   <Label htmlFor="fontSize">
@@ -518,7 +519,7 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                   </>
                 )}
               </TabsContent>
-            </div>
+            </ListScroll>
           </Tabs>
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-6">
             <Button

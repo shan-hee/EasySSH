@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { PrivateKeyInput } from "@/components/servers/private-key-input"
 
 import * as React from "react"
@@ -183,8 +184,8 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
   return (
     <>
       {confirmDialog}
-      <div className="space-y-4">
-        <section>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <section className="flex min-w-0 flex-1 flex-col">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <SearchInput
               className="h-9 flex-1 basis-52 sm:max-w-xs"
@@ -233,7 +234,7 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
               <Button variant="outline" size="sm" onClick={() => setQuery("")}>{common("clearSearch")}</Button>
             </div>
           ) : (
-            <div className="divide-y divide-divider">
+            <ListScroll outside key={query} className="min-h-44 grow basis-0" contentClassName="divide-y divide-divider">
               {visibleKeys.map((key) => (
                 <div key={key.id} className="py-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -290,7 +291,7 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
                   </div>
                 </div>
               ))}
-            </div>
+            </ListScroll>
           )}
         </section>
 

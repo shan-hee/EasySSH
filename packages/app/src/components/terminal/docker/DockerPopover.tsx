@@ -6,6 +6,7 @@
  * - 数据缓存：关闭弹窗后保留数据，再次打开显示缓存
  */
 
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { DockerIcon } from './components/DockerIcon'
@@ -449,56 +450,62 @@ function DockerPopoverContent({
         </TabsList>
 
         {/* 容器页签 */}
-        <TabsContent value="containers" className="mt-3 max-h-[min(55dvh,24rem)] overflow-y-auto overscroll-contain scrollbar-custom">
-          {containersLoading && !containersData ? (
-            <DockerSkeleton />
-          ) : containersError && !containersData ? (
-            <DockerErrorState error={containersError} onRetry={fetchContainersData} isLoading={containersLoading} />
-          ) : (
-            <ContainerList
-              containers={containersData?.containers ?? []}
-              serverId={serverId}
-              sessionId={sessionId}
-              dockerClient={dockerClient}
-              onRefresh={fetchContainersData}
-              isLoading={containersLoading}
-            />
-          )}
+        <TabsContent value="containers" className="mt-3">
+          <ListScroll className="max-h-[min(55dvh,24rem)]">
+            {containersLoading && !containersData ? (
+              <DockerSkeleton />
+            ) : containersError && !containersData ? (
+              <DockerErrorState error={containersError} onRetry={fetchContainersData} isLoading={containersLoading} />
+            ) : (
+              <ContainerList
+                containers={containersData?.containers ?? []}
+                serverId={serverId}
+                sessionId={sessionId}
+                dockerClient={dockerClient}
+                onRefresh={fetchContainersData}
+                isLoading={containersLoading}
+              />
+            )}
+          </ListScroll>
         </TabsContent>
 
         {/* 镜像页签 */}
-        <TabsContent value="images" className="mt-3 max-h-[min(55dvh,24rem)] overflow-y-auto overscroll-contain scrollbar-custom">
-          {imagesLoading && !imagesData ? (
-            <DockerSkeleton />
-          ) : imagesError && !imagesData ? (
-            <DockerErrorState error={imagesError} onRetry={fetchImagesData} isLoading={imagesLoading} />
-          ) : (
-            <ImageList
-              images={imagesData?.images ?? []}
-              containers={containersData?.containers ?? []}
-              onRefresh={fetchImagesData}
-              isLoading={imagesLoading}
-            />
-          )}
+        <TabsContent value="images" className="mt-3">
+          <ListScroll className="max-h-[min(55dvh,24rem)]">
+            {imagesLoading && !imagesData ? (
+              <DockerSkeleton />
+            ) : imagesError && !imagesData ? (
+              <DockerErrorState error={imagesError} onRetry={fetchImagesData} isLoading={imagesLoading} />
+            ) : (
+              <ImageList
+                images={imagesData?.images ?? []}
+                containers={containersData?.containers ?? []}
+                onRefresh={fetchImagesData}
+                isLoading={imagesLoading}
+              />
+            )}
+          </ListScroll>
         </TabsContent>
 
         {/* 资源页签 */}
-        <TabsContent value="resources" className="mt-3 max-h-[min(55dvh,24rem)] overflow-y-auto overscroll-contain scrollbar-custom">
-          {resourcesLoading && !resourcesData ? (
-            <DockerSkeleton />
-          ) : resourcesError && !resourcesData ? (
-            <DockerErrorState error={resourcesError} onRetry={fetchResourcesData} isLoading={resourcesLoading} />
-          ) : (
-            <DockerOverview
-              systemInfo={resourcesData?.systemInfo ?? null}
-              stats={resourcesData?.stats ?? []}
-              statsTruncated={resourcesData?.statsTruncated}
-              statsLimit={resourcesData?.statsLimit}
-              runningStatsTotal={resourcesData?.runningStatsTotal}
-              onRefresh={fetchResourcesData}
-              isLoading={resourcesLoading}
-            />
-          )}
+        <TabsContent value="resources" className="mt-3">
+          <ListScroll className="max-h-[min(55dvh,24rem)]">
+            {resourcesLoading && !resourcesData ? (
+              <DockerSkeleton />
+            ) : resourcesError && !resourcesData ? (
+              <DockerErrorState error={resourcesError} onRetry={fetchResourcesData} isLoading={resourcesLoading} />
+            ) : (
+              <DockerOverview
+                systemInfo={resourcesData?.systemInfo ?? null}
+                stats={resourcesData?.stats ?? []}
+                statsTruncated={resourcesData?.statsTruncated}
+                statsLimit={resourcesData?.statsLimit}
+                runningStatsTotal={resourcesData?.runningStatsTotal}
+                onRefresh={fetchResourcesData}
+                isLoading={resourcesLoading}
+              />
+            )}
+          </ListScroll>
         </TabsContent>
       </Tabs>
     </div>

@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Check, Minus, Search, X } from "lucide-react"
@@ -89,14 +90,14 @@ export function ServerScopePicker({ servers, value, loading = false, disabled = 
       </PopoverContent>
     </Popover>
     {limitError && <p role="alert" className="text-xs text-destructive">{t("serverPicker.tooMany", { count: limit })}</p>}
-    {value.length > 0 && <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto" aria-label={t("serverPicker.selected")}>
+    {value.length > 0 && <ListScroll className="max-h-28" contentClassName="flex flex-wrap gap-1.5" aria-label={t("serverPicker.selected")}>
       {value.map(serverId => <Badge key={serverId} variant="secondary" className="max-w-full gap-1 pr-1 font-normal">
         <span className="truncate">{serverName(serverId)}</span>
         <button type="button" disabled={disabled} className="rounded-sm opacity-60 hover:opacity-100" aria-label={t("serverPicker.remove", { name: serverName(serverId) })} onClick={() => apply(value.filter(item => item !== serverId))}>
           <X className="size-3" />
         </button>
       </Badge>)}
-    </div>}
+    </ListScroll>}
   </div>
 }
 

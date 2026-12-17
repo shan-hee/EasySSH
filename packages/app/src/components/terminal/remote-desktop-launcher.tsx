@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useEffect, useId, useState } from "react"
 import { ArrowLeft, ChevronRight } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -154,21 +155,23 @@ export default function RemoteDesktopLauncher({ protocol, serverApi, onConnect, 
               <Button size="sm" variant="outline" onClick={() => retry(n => n + 1)}>{t("common:retry")}</Button>
             </div>
           ) : !selected ? (
-            <ul className="max-h-[48dvh] divide-y overflow-y-auto overscroll-contain" aria-label={t(`${protocol}SelectServer`)}>
-              {!hosts.length && <li className="py-6 text-center text-sm text-muted-foreground">{t("common:tableFilterEmpty")}</li>}
-              {hosts.map(host => (
-                <li key={host.id}>
-                  <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-2.5 text-left text-sm hover:bg-muted"
-                    onClick={() => { setLoading(true); setSelected(host) }}>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium" title={getServerShortName(host)}>{getServerShortName(host)}</span>
-                      <span className="block truncate font-mono text-xs text-muted-foreground" title={host.host}>{host.host}{host.group && ` · ${host.group}`}</span>
-                    </span>
-                    <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <ListScroll className="max-h-[48dvh]">
+              <ul className="divide-y" aria-label={t(`${protocol}SelectServer`)}>
+                {!hosts.length && <li className="py-6 text-center text-sm text-muted-foreground">{t("common:tableFilterEmpty")}</li>}
+                {hosts.map(host => (
+                  <li key={host.id}>
+                    <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-2.5 text-left text-sm hover:bg-muted"
+                      onClick={() => { setLoading(true); setSelected(host) }}>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium" title={getServerShortName(host)}>{getServerShortName(host)}</span>
+                        <span className="block truncate font-mono text-xs text-muted-foreground" title={host.host}>{host.host}{host.group && ` · ${host.group}`}</span>
+                      </span>
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </ListScroll>
           ) : config && (
             <fieldset className="min-w-0 space-y-4" disabled={busy}>
               <Label className="flex items-center justify-between gap-3">

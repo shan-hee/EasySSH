@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useMarkdownOptions } from "@/components/assistant-ui/elements/use-markdown-options"
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Check, ChevronDown, CircleAlert, CircleCheck, CirclePause, CircleSlash, CircleX, Clock3, Copy, Download, FileCode2, PanelRight, Server, SquareTerminal, X } from "lucide-react"
@@ -236,21 +237,23 @@ function WorkspaceContent() {
       <span className="text-xs tabular-nums text-muted-foreground">{tasks.length}</span>
       <TooltipIconButton type="button" className="ms-auto size-7" tooltip={t("workspaceClose")} onClick={workspace.close}><X className="size-4" /></TooltipIconButton>
     </div>
-    <ul className="scrollbar-custom max-h-[min(30dvh,12rem)] shrink-0 space-y-0.5 overflow-y-auto border-b border-divider p-2">
-      {tasks.map((task) => {
-        const server = workspace.serverName(taskServerId(task))
-        const durationMs = task.file ? undefined : commandResult(task).durationMs
-        return <li key={task.id}>
-          <button type="button" aria-current={selected?.id === task.id ? "true" : undefined} onClick={() => workspace.select(task.id)} className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-surface-hover", selected?.id === task.id && "bg-surface-selected hover:bg-surface-selected")}>
-            {task.file ? <FileCode2 className="size-3.5 shrink-0 text-muted-foreground" /> : <SquareTerminal className="size-3.5 shrink-0 text-muted-foreground" />}
-            <span className={cn("min-w-0 flex-1 truncate", !task.file && "font-mono")} title={task.file?.path ?? String(task.arguments?.command ?? "")}>{task.file?.name ?? String(task.arguments?.command ?? task.tool_name)}</span>
-            {server && <span className="hidden max-w-28 shrink-0 truncate text-muted-foreground @min-[26rem]:inline">{server}</span>}
-            {durationMs !== undefined && <span className="shrink-0 tabular-nums text-muted-foreground">{formatToolDuration(durationMs)}</span>}
-            <TaskStatusBadge task={task} />
-          </button>
-        </li>
-      })}
-    </ul>
+    <ListScroll className="max-h-[min(30dvh,12rem)] shrink-0 border-b border-divider">
+      <ul className="space-y-0.5 p-2">
+        {tasks.map((task) => {
+          const server = workspace.serverName(taskServerId(task))
+          const durationMs = task.file ? undefined : commandResult(task).durationMs
+          return <li key={task.id}>
+            <button type="button" aria-current={selected?.id === task.id ? "true" : undefined} onClick={() => workspace.select(task.id)} className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-xs hover:bg-surface-hover", selected?.id === task.id && "bg-surface-selected hover:bg-surface-selected")}>
+              {task.file ? <FileCode2 className="size-3.5 shrink-0 text-muted-foreground" /> : <SquareTerminal className="size-3.5 shrink-0 text-muted-foreground" />}
+              <span className={cn("min-w-0 flex-1 truncate", !task.file && "font-mono")} title={task.file?.path ?? String(task.arguments?.command ?? "")}>{task.file?.name ?? String(task.arguments?.command ?? task.tool_name)}</span>
+              {server && <span className="hidden max-w-28 shrink-0 truncate text-muted-foreground @min-[26rem]:inline">{server}</span>}
+              {durationMs !== undefined && <span className="shrink-0 tabular-nums text-muted-foreground">{formatToolDuration(durationMs)}</span>}
+              <TaskStatusBadge task={task} />
+            </button>
+          </li>
+        })}
+      </ul>
+    </ListScroll>
     {selected && (selected.file
       ? <FileDetail key={`${workspace.sessionId}:${selected.id}`} task={selected} />
       : <CommandDetail key={`${workspace.sessionId}:${selected.id}`} task={selected} />)}

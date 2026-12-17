@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
 
 import * as React from "react"
@@ -112,7 +113,7 @@ function ActivityLogPaneContent({ compact, adapter }: {
             )}
           </Button>
         </div>
-        <div className="max-h-[min(20rem,55dvh)] overflow-y-auto p-2 [scrollbar-gutter:stable]" aria-busy={loading}>
+        <ListScroll className="max-h-[min(20rem,55dvh)]" contentClassName="p-2" aria-busy={loading}>
           {loadFailed && <p role="alert" className="px-2 py-2 text-xs text-negative">{t("toastLoadFailed")}</p>}
           {loading && items.length === 0 ? (
             <PageLoading className="h-24 min-h-0" />
@@ -139,7 +140,7 @@ function ActivityLogPaneContent({ compact, adapter }: {
               })}
             </div>
           )}
-        </div>
+        </ListScroll>
       </PopoverContent>
     </Popover>
   )

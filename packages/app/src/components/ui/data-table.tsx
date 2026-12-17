@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import React from "react"
 import {
   ColumnDef,
@@ -212,20 +213,17 @@ export function DataTable<TData, TValue = unknown>({
     // 作为纵向 flex 子项占满父容器剩余高度。只有行区域是弹性的：工具栏与分页始终完整显示，
     // 表格主体保留最小可读高度，行区域内滚动。
     <div className={cn("@container/data-table flex min-h-auto flex-1 flex-col gap-4", className)}>
-      <div className={cn("flex flex-col overflow-hidden", shortPage ? "min-h-36 shrink" : "min-h-80 flex-1")}>
+      <div className={cn("flex min-w-0 flex-col", shortPage ? "min-h-36 shrink" : "min-h-80 flex-1")}>
         {toolbar && toolbar(table)}
 
         {/* 可滚动内容区域（单表 + 吸顶表头，避免对不齐） */}
-        <div
+        <ListScroll
           ref={scrollContainerRef}
+          horizontal
+          outside
           aria-busy={loading}
-          // basis-0 是确定的 0px（flex-1 是 0%，在自适应高度下会按整表内容计算），
-          // 外层容器据此只把工具栏和分页计入内容高度，行再多也不会把页面撑高。
-          className={cn(
-            "relative min-h-36 bg-table scrollbar-custom [scrollbar-gutter:stable]",
-            shortPage ? "shrink" : "grow basis-0",
-            loading ? "overflow-hidden" : "overflow-auto",
-          )}
+          className={cn("min-h-36", shortPage ? "shrink" : "grow basis-0")}
+          viewportClassName="bg-table"
         >
           <Table
             fixedLayout
@@ -333,7 +331,7 @@ export function DataTable<TData, TValue = unknown>({
               ))}
             </div>
           )}
-        </div>
+        </ListScroll>
       </div>
 
       {/* 分页控件：按表格自身宽度折叠页码与跳转，而不是按视口 */}

@@ -1,4 +1,5 @@
 
+import { ListScroll } from "@/components/ui/scroll-area"
 import * as React from "react"
 import { type DialogProps } from "@radix-ui/react-dialog"
 import { MagnifyingGlassIcon } from "@radix-ui/react-icons"
@@ -66,7 +67,7 @@ CommandInput.displayName = CommandPrimitive.Input.displayName
 const CommandList = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.List>
->(({ className, ...props }, ref) => {
+>(({ className, children, ...props }, ref) => {
   const listRef = React.useRef<HTMLDivElement>(null)
   const selectedValue = useCommandState((state) => state.value)
   const setListRef = React.useCallback((element: HTMLDivElement | null) => {
@@ -78,11 +79,11 @@ const CommandList = React.forwardRef<
   useSynchronousSelectedItemScroll({ listRef, selectedKey: selectedValue })
 
   return (
-    <CommandPrimitive.List
-      ref={setListRef}
-      className={cn("max-h-[300px] overflow-y-auto overflow-x-hidden overscroll-contain scroll-auto [overflow-anchor:none] bg-popover scrollbar-custom [scrollbar-gutter:stable]", className)}
-      {...props}
-    />
+    <CommandPrimitive.List {...props} ref={setListRef} asChild>
+      <ListScroll className={cn("max-h-[300px] bg-popover", className)} viewportClassName="scroll-auto [overflow-anchor:none]">
+        {children}
+      </ListScroll>
+    </CommandPrimitive.List>
   )
 })
 

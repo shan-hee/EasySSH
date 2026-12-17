@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { Suspense, useEffect } from "react"
 import { Navigate, useBlocker, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
@@ -138,18 +139,20 @@ function SettingsContent() {
       {confirmDialog}
       <PageHeader title={t("pageTitle")} />
       <DashboardPageContent className="workspace-constrained min-h-0 overflow-hidden lg:flex-row lg:items-start lg:gap-7 xl:gap-9">
-        <nav aria-label={t("navigationTitle")} className="scrollbar-custom hidden max-h-full w-52 shrink-0 space-y-4 overflow-y-auto pr-2 [scrollbar-gutter:stable] lg:block">
-          {groups.map(group => (
-            <section key={group.id} className="space-y-0.5">
-              <h2 className="px-2 pb-1 text-xs font-medium text-muted-foreground">{t(group.nameKey)}</h2>
-              {group.items.map(item => (
-                <NavigationButton key={item.id} item={item} active={item.id === activeSection} disabled={saving} onClick={() => void selectSection(item.id)} />
-              ))}
-            </section>
-          ))}
+        <nav aria-label={t("navigationTitle")} className="hidden h-full w-52 shrink-0 lg:block">
+          <ListScroll outside className="h-full" contentClassName="space-y-4 pr-2">
+            {groups.map(group => (
+              <section key={group.id} className="space-y-0.5">
+                <h2 className="px-2 pb-1 text-xs font-medium text-muted-foreground">{t(group.nameKey)}</h2>
+                {group.items.map(item => (
+                  <NavigationButton key={item.id} item={item} active={item.id === activeSection} disabled={saving} onClick={() => void selectSection(item.id)} />
+                ))}
+              </section>
+            ))}
+          </ListScroll>
         </nav>
         <section aria-label={t(activeItem.nameKey)} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:h-full lg:gap-5">
-          <div className="scrollbar-custom flex h-12 shrink-0 items-center gap-3 overflow-hidden px-1 [scrollbar-gutter:stable]">
+          <div className="flex h-12 shrink-0 items-center gap-3 overflow-hidden px-1">
             <h2 className="workspace-section-heading hidden min-w-0 flex-1 truncate lg:block">{t(activeItem.nameKey)}</h2>
             <Select value={activeItem.id} onValueChange={selectSection} disabled={saving}>
               <SelectTrigger className="min-w-0 flex-1 lg:hidden" aria-label={t("navigationTitle")}><SelectValue /></SelectTrigger>
@@ -169,7 +172,7 @@ function SettingsContent() {
             </span>
             {failed.length === 0 && <SettingsHeaderActions />}
           </div>
-          <div key={activeItem.id} className="scrollbar-custom @container/settings min-h-0 flex-1 overflow-y-auto px-1 pb-8 [scrollbar-gutter:stable]">
+          <ListScroll outside key={activeItem.id} className="@container/settings flex-1" contentClassName="px-1 pb-8">
             {["access-control", "notification-config", "backup"].includes(activeItem.id) && (
               <p className="mb-5 text-sm leading-6 text-muted-foreground">{t(`${activeItem.nameKey}Description`)}</p>
             )}
@@ -186,7 +189,7 @@ function SettingsContent() {
                 </Suspense>
               </ResourceBoundary>
             </div>
-          </div>
+          </ListScroll>
         </section>
       </DashboardPageContent>
     </>

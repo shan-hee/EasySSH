@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -98,7 +99,7 @@ export function TokenTable({
   }
 
   return (
-    <div className="@container/tokens space-y-3">
+    <div className="@container/tokens flex min-h-0 flex-1 flex-col gap-3">
       {confirmDialog}
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput className="h-9 flex-1 basis-52 sm:max-w-xs" value={query} onChange={event => setQuery(event.target.value)}
@@ -119,7 +120,7 @@ export function TokenTable({
           <Button size="sm" variant="outline" onClick={() => { setFilter("all"); setQuery("") }}>{t("clearFilters")}</Button>
         </div>
       )}
-      <div className="divide-y divide-divider">
+      <ListScroll outside key={JSON.stringify([query, filter])} className="min-h-36 grow basis-0" contentClassName="divide-y divide-divider">
         {rows.map(token => {
           const soon = isExpiringSoon(token)
           const editable = token.active && token.editable
@@ -175,7 +176,7 @@ export function TokenTable({
             </article>
           )
         })}
-      </div>
+      </ListScroll>
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { MoreHorizontal } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -24,11 +25,11 @@ export function SftpFileActionDropdown({ file, onAction }: SftpFileActionDropdow
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        <div className="max-h-40 space-y-1 overflow-auto px-2 py-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+        <ListScroll className="max-h-40" contentClassName="space-y-1 px-2 py-1.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
           <p className="font-medium text-foreground">{file.name}</p>
           <p className="tabular-nums">{file.type === "directory" ? t("itemTypeFolder") : file.size} · {file.modified}</p>
           <p className="font-mono">{file.permissions}</p>
-        </div>
+        </ListScroll>
         <DropdownMenuSeparator />
         <FileActionMenu file={file} mode="dropdown" onAction={onAction} />
       </DropdownMenuContent>

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 import { SearchInput } from "@/components/ui/input"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { ListScroll } from "@/components/ui/scroll-area"
 import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
 import { ServerSystemIcon } from "@/components/servers/server-system-icon"
 import { formatRegionName } from "@/lib/region-display"
@@ -297,7 +297,7 @@ function DirectoryContent({
           {sessions.length > 0 && (
             <section aria-label={t("continueSession")}>
               <h2 className="workspace-section-heading">{t("continueSession")}</h2>
-              <ScrollArea variant="list" className="console-sessions mt-3">
+              <ListScroll outside className="console-sessions mt-3">
                 <ul className="space-y-0.5">
                   {sessions.map(session => (
                     <li key={session.id}>
@@ -313,7 +313,7 @@ function DirectoryContent({
                     </li>
                   ))}
                 </ul>
-              </ScrollArea>
+              </ListScroll>
             </section>
           )}
 
@@ -354,7 +354,7 @@ function DirectoryContent({
                   <span>SSH</span>
                 </div>
               </div>
-              <ScrollArea variant="list" viewportRef={hostsViewport} className="console-host-scroll">
+              <ListScroll outside ref={hostsViewport} className="console-host-scroll">
                 <ul aria-busy={pending} className="console-host-list min-w-0">
                   {pending ? (
                     Array.from({ length: pendingRows }, (_, index) => (
@@ -387,7 +387,7 @@ function DirectoryContent({
                     />
                   ))}
                 </ul>
-              </ScrollArea>
+              </ListScroll>
               {count > DIRECTORY_PAGE_SIZE && (
                 <div className="mt-2.5 flex shrink-0 items-center justify-end gap-2 px-1 py-1 text-xs tabular-nums">
                   <span aria-live="polite" className="mr-auto text-muted-foreground">{pending

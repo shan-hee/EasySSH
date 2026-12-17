@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useWorkspaceAction } from "@/components/ssh-workspace/use-workspace-action"
 import { Button } from "@/components/ui/button"
 import { SessionWorkspaceToolbar } from "@/components/tabs/session-workspace-toolbar"
@@ -651,12 +652,12 @@ export function SftpManager(props: SftpManagerProps) {
             <AlertDialogDescription>{tSftp(deleteConfirmDialog.targets.some(item => item.type === "directory")
               ? "deleteConfirmDescriptionDirectory" : "deleteConfirmDescription")}</AlertDialogDescription>
           </AlertDialogHeader>
-          <div className="max-h-[35dvh] overflow-auto rounded-md border p-3 text-sm [overflow-wrap:anywhere]">
+          <ListScroll className="max-h-[35dvh] rounded-md border" contentClassName="p-3 text-sm [overflow-wrap:anywhere]">
             <p className="mb-2 font-medium">{serverName} · <code>{deleteConfirmDialog.path}</code></p>
             <ul className="space-y-1 font-mono text-xs">
               {deleteConfirmDialog.targets.map(item => <li key={item.name}>{item.name}{item.type === "directory" && "/"}</li>)}
             </ul>
-          </div>
+          </ListScroll>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>{tSftp("unsavedCancel")}</AlertDialogCancel>
             <Button variant="destructive" disabled={deleting || isLoading || !can("files.delete")} onClick={() => void confirmDelete()}>

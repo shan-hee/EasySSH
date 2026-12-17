@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { GrantResourcesEditor } from "./grant-resources-editor"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
@@ -279,7 +280,7 @@ function GrantManagerContent({
   }, [initialGrantId, inspect])
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="scrollbar-custom min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6">
+      <ListScroll className="flex-1" contentClassName="space-y-5 px-4 py-5 sm:px-6">
         {reviewServer && (
           <p className="text-xs text-muted-foreground">{t("affectedHint")}</p>
         )}
@@ -702,7 +703,7 @@ function GrantManagerContent({
             </details>
           </form>
         )}
-      </div>
+      </ListScroll>
       {form && (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-5 py-3">
           <span className="text-xs text-muted-foreground">

@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { AlertCircle, KeyRound } from "lucide-react"
@@ -47,7 +48,7 @@ function TokenSecret({ token, value }: ShownToken) {
           </div>
         </div>
       </DialogHeader>
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+      <ListScroll className="flex-1" contentClassName="space-y-5 px-6 py-5">
         {secret ? (
           <TokenSecretView token={secret} />
         ) : !token.viewable ? (
@@ -64,7 +65,7 @@ function TokenSecret({ token, value }: ShownToken) {
         ) : (
           <PageLoading className="min-h-0 py-10" />
         )}
-      </div>
+      </ListScroll>
     </>
   )
 }

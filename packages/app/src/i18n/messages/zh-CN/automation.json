@@ -28,6 +28,10 @@
   "loadFailed": "加载失败，请重试。",
   "retry": "重试",
   "columns": {
+    "tool": "工具",
+    "purpose": "用途",
+    "category": "分类",
+    "operation": "操作类型",
     "name": "名称",
     "status": "状态",
     "lastUsed": "最近使用",

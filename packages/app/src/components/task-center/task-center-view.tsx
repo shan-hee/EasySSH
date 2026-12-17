@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -591,7 +592,7 @@ export function TaskCenterView({
         </div>
       )}
       {chips.length > 0 && (
-        <div className="scrollbar-custom flex max-h-28 shrink-0 flex-wrap items-center gap-1 overflow-y-auto">
+        <ListScroll className="max-h-28 shrink-0" contentClassName="flex flex-wrap items-center gap-1">
           {chips.map(chip => chip.remove ? (
             <Button key={chip.key} size="sm" variant="secondary" className="max-w-full" title={chip.label}
               aria-label={t("clearFilter") + ": " + chip.label} onClick={() => { changePage(); chip.remove?.() }}>
@@ -599,7 +600,7 @@ export function TaskCenterView({
             </Button>
           ) : <span key={chip.key} className="truncate text-sm">{chip.label}</span>)}
           <Button variant="ghost" size="sm" onClick={resetAllFilters}>{t("resetFilters")}</Button>
-        </div>
+        </ListScroll>
       )}
       {runsQuery.error && (
         <div role="alert" className="flex items-center justify-between gap-2 text-sm text-destructive">
@@ -624,7 +625,7 @@ export function TaskCenterView({
           )}
         >
           {/* 任务流主列表 */}
-          <div key={JSON.stringify(listParams)} className="scrollbar-custom min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]" aria-busy={loading || refreshing}>
+          <ListScroll key={JSON.stringify(listParams)} className="flex-1" aria-busy={loading || refreshing}>
             {loading && runs.length === 0 ? (
               <PageLoading className="min-h-56" />
             ) : runs.length === 0 ? (
@@ -756,7 +757,7 @@ export function TaskCenterView({
                 })}
               </div>
             )}
-          </div>
+          </ListScroll>
 
           {/* 底部分页条 */}
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-divider px-2.5 pt-2 pb-1 text-xs text-muted-foreground">

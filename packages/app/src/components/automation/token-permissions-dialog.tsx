@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -106,7 +107,7 @@ function TokenPermissions({ token, onEdit }: { token: AccessToken; onEdit?: () =
         </div>
       </DialogHeader>
 
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 py-4">
+      <ListScroll className="flex-1" contentClassName="space-y-3 px-6 py-4">
         {detail.isPending && <PageLoading className="min-h-0 py-10" />}
         {detail.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-negative">
           {t("loadFailed")}<Button variant="outline" size="sm" disabled={detail.isFetching} onClick={() => void detail.refetch()}>{t("retry")}</Button>
@@ -161,7 +162,7 @@ function TokenPermissions({ token, onEdit }: { token: AccessToken; onEdit?: () =
             </div>
           )
         })}
-      </div>
+      </ListScroll>
 
       {onEdit ? (
         <DialogFooter className="shrink-0 border-t bg-muted/20 px-6 py-3">

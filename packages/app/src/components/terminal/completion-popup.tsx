@@ -224,7 +224,7 @@ export function CompletionPopup({
         value={selectedCommandValue}
       >
         <CommandList
-          className="max-h-[240px] overflow-y-auto scrollbar-custom"
+          className="max-h-[240px]"
         >
           <CommandGroup className="p-0">
             {displayItems.map((item, displayIndex) => {

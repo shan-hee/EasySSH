@@ -1,3 +1,4 @@
+import { ListScroll } from "@easyssh/app/components/ui/scroll-area"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation } from "react-router-dom"
@@ -70,20 +71,19 @@ export const AppSidebar = React.memo(function AppSidebar({
           className="relative min-h-0 w-full flex-1"
         >
           {/* inert 同时禁用焦点和辅助技术访问，避免 aria-hidden 隐藏仍持有焦点的导航。 */}
-          <div
-            inert={showAI}
-            className="absolute inset-0 flex flex-col gap-2 overflow-y-auto overflow-x-hidden scrollbar-custom group-data-[collapsible=icon]:scrollbar-none"
-          >
-            <QuickAccess />
-            {navigationGroups.workbench.length > 0 && (
-              <NavMain label={tNav("workbench")} items={navigationGroups.workbench} />
-            )}
-            {navigationGroups.automation.length > 0 && (
-              <NavMain label={tNav("automation")} items={navigationGroups.automation} />
-            )}
-            {navigationGroups.systemOrg.length > 0 && (
-              <NavMain label={tNav("systemOrg")} items={navigationGroups.systemOrg} />
-            )}
+          <div inert={showAI} className="absolute inset-0">
+            <ListScroll className="h-full group-data-[collapsible=icon]:[--scroll-rail:0px] group-data-[collapsible=icon]:[&>.list-scroll-bar]:hidden" contentClassName="flex flex-col gap-2">
+              <QuickAccess />
+              {navigationGroups.workbench.length > 0 && (
+                <NavMain label={tNav("workbench")} items={navigationGroups.workbench} />
+              )}
+              {navigationGroups.automation.length > 0 && (
+                <NavMain label={tNav("automation")} items={navigationGroups.automation} />
+              )}
+              {navigationGroups.systemOrg.length > 0 && (
+                <NavMain label={tNav("systemOrg")} items={navigationGroups.systemOrg} />
+              )}
+            </ListScroll>
           </div>
           <div
             inert={!showAI}

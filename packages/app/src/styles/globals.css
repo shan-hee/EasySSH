@@ -269,24 +269,37 @@
     box-shadow: 0 -1px 7px -2px rgb(0 0 0 / 38%), 0 2px 5px -2px rgb(0 0 0 / 30%), 0 6px 14px -5px rgb(0 0 0 / 42%);
   }
 
-  /* 滑块使用列表与相邻列之间的留白，出现时不挤压正文或覆盖行尾按钮。 */
+  /* 独立滑轨宽度固定，工作区可借用列间留白。 */
   .list-scroll {
     --scroll-rail: .75rem;
-    margin-inline-end: calc(-1 * var(--scroll-rail));
     min-width: 0;
     min-height: 0;
   }
+  .list-scroll-outside { margin-inline-end: calc(-1 * var(--scroll-rail)); }
   .list-scroll > [data-radix-scroll-area-viewport] {
+    width: calc(100% - var(--scroll-rail));
     max-height: inherit;
+    min-height: inherit;
+  }
+  .list-scroll:has(> [data-orientation="vertical"]) > [data-radix-scroll-area-viewport] {
     overscroll-behavior-y: contain;
   }
   .list-scroll > [data-radix-scroll-area-viewport] > div {
     /* Radix 默认用 table 测量内容，长地址会撑宽整个列表。 */
     display: block !important;
-    padding-inline-end: var(--scroll-rail);
+    min-height: 100%;
+  }
+  .list-scroll:has(> [data-orientation="horizontal"]) > [data-radix-scroll-area-viewport] {
+    padding-block-end: var(--scroll-rail);
+  }
+  .list-scroll-bar {
+    --scroll-thumb: color-mix(in srgb, var(--foreground) 25%, transparent);
+  }
+  .list-scroll-bar:hover {
+    --scroll-thumb: color-mix(in srgb, var(--foreground) 40%, transparent);
   }
   @media (hover: hover) and (pointer: fine) {
-    .list-scroll:not(:hover, :focus-within) > [data-orientation="vertical"] { opacity: 0; }
+    .list-scroll:not(:hover, :focus-within) > .list-scroll-bar { opacity: 0; }
   }
   .workspace-gutters { padding-inline: var(--workspace-gutter); }
   .workspace-constrained { width: 100%; max-width: var(--dashboard-width); margin-inline: auto; }
@@ -1015,30 +1028,6 @@
 
   :where(.dialog-scrollbar-root, .dialog-scrollbar-root *)::-webkit-scrollbar-thumb:hover {
     background-color: oklch(0.65 0 0 / 60%);
-  }
-
-  /* 监控面板滚动条样式 */
-  .monitor-panel-scrollbar {
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in oklab, var(--border) 80%, transparent) transparent;
-  }
-
-  .monitor-panel-scrollbar::-webkit-scrollbar {
-    width: 6px;
-  }
-
-  .monitor-panel-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .monitor-panel-scrollbar::-webkit-scrollbar-thumb {
-    background: color-mix(in oklab, var(--border) 80%, transparent);
-    border-radius: 3px;
-    transition: background 0.2s ease-in-out;
-  }
-
-  .monitor-panel-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in oklab, var(--muted-foreground) 50%, transparent);
   }
 
   /* 隐藏滚动条样式别名 */

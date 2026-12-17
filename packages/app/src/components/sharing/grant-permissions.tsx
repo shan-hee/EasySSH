@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
@@ -61,7 +62,7 @@ export function ApprovedScriptsField({ value, scripts, disabled, onChange }: {
   const id = useId()
   return <fieldset disabled={disabled} className="min-w-0 space-y-3 border-t pt-3" aria-labelledby={id}>
     <p id={id} className="text-sm font-medium">{t("approvedScripts")}</p>
-    <div className="scrollbar-custom max-h-44 space-y-2 overflow-y-auto">
+    <ListScroll className="max-h-44" contentClassName="space-y-2">
       {scripts.map(script => <label key={script.id} className="flex items-center gap-2 text-sm">
         <Checkbox disabled={disabled} checked={value.some(item => item.script_id === script.id)} onCheckedChange={checked => onChange(checked === true
           ? [...value, { script_id: script.id, version: script.version, parameters: {} }]
@@ -69,7 +70,7 @@ export function ApprovedScriptsField({ value, scripts, disabled, onChange }: {
         <span className="truncate" title={script.description}>{script.name}</span>
       </label>)}
       {!scripts.length && <p className="text-sm text-muted-foreground">{t("noScripts")}</p>}
-    </div>
+    </ListScroll>
     {value.map(allowed => {
       const script = scripts.find(item => item.id === allowed.script_id)
       return <div key={allowed.script_id} className="space-y-2 border-t pt-3">

@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -149,7 +150,7 @@ function TokenEditForm({
   return (
     <form onSubmit={(event) => void submit(event)} className="flex min-h-0 flex-1 flex-col">
       {header}
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+      <ListScroll className="flex-1" contentClassName="space-y-5 px-6 py-5">
         {!uniform && (
           <div className="flex items-start gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
@@ -245,7 +246,7 @@ function TokenEditForm({
             </div>
           </CollapsibleContent>
         </Collapsible>
-      </div>
+      </ListScroll>
 
       <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-3 border-t px-5 py-3 sm:justify-between">
         <div className="flex min-w-0 items-center gap-2 text-xs">

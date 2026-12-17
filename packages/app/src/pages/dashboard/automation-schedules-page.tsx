@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useCallback, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { FileText, Plus } from "lucide-react"
@@ -353,7 +354,7 @@ export default function AutomationSchedulesPage({
           </DialogHeader>
           <SearchInput aria-label={t("scriptLibrarySearchPlaceholder")} placeholder={t("scriptLibrarySearchPlaceholder")}
             className="h-9" value={scriptSearch} onChange={event => setScriptSearch(event.target.value)} />
-          <div className="scrollbar-custom min-h-0 max-h-[52dvh] divide-y divide-divider overflow-y-auto">
+          <ListScroll className="max-h-[52dvh]" contentClassName="divide-y divide-divider">
             {scripts.isPending ? <p role="status">{t("loading")}</p> : scripts.error ? (
               <Button variant="outline" onClick={() => void scripts.refetch()}>{common("retry")}</Button>
             ) : !pickerItems.length ? (
@@ -369,7 +370,7 @@ export default function AutomationSchedulesPage({
                 </span>
               </button>
             ))}
-          </div>
+          </ListScroll>
         </DialogContent>
       </Dialog>
     </>

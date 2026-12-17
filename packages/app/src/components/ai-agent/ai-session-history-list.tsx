@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import type { TFunction } from "i18next"
 import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
@@ -5,7 +6,6 @@ import { ThreadList } from "@/components/assistant-ui/elements/thread-list"
 import { ErrorState } from "@/components/assistant-ui/elements/error-state"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { cn } from "@/lib/utils"
 import type { AISessionHistoryState } from "@/hooks/use-ai-session-history"
 import { Spinner } from "@/components/ui/spinner"
 
@@ -63,9 +63,9 @@ export function AISessionHistoryList({
   )
 
   return (
-    <div
+    <ListScroll
       ref={scrollRef}
-      className={cn("min-h-0 overflow-y-auto overscroll-contain scrollbar-custom", className)}
+      className={className}
       aria-busy={history.loading || history.loadingMore}
     >
       {history.items.length === 0 && errorState}
@@ -114,6 +114,6 @@ export function AISessionHistoryList({
           )}
         </div>
       )}
-    </div>
+    </ListScroll>
   )
 }

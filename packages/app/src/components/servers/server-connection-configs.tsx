@@ -9,7 +9,7 @@ import { SortableContext, arrayMove, rectSortingStrategy, useSortable, verticalL
 import { CSS } from "@dnd-kit/utilities"
 import { DashboardPageContent } from "@/components/dashboard-page-content"
 import { Button } from "@/components/ui/button"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { ListScroll } from "@/components/ui/scroll-area"
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { GrantManager, GrantManagerDialog } from "@/components/sharing/grant-manager"
@@ -392,7 +392,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
         </div>}
         {loading && <PageLoading className="min-h-28 flex-none py-6" label={t("loadingList")} />}
         {!loading && visible && (
-          <ScrollArea variant="list" viewportRef={scrollRef} aria-busy={loadingMore || searchPending} className="flex-1">
+          <ListScroll outside ref={scrollRef} aria-busy={loadingMore || searchPending} className="flex-1">
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
@@ -429,7 +429,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
               {loadingMore ? <Spinner aria-label={t("loadingList")} /> :
                 <Button variant="ghost" size="sm" disabled={busy || searchPending} onClick={() => void loadMore()}>{t("loadMore")}</Button>}
             </div>}
-          </ScrollArea>
+          </ListScroll>
         )}
         {!!error && <div role="alert" className="flex max-h-32 shrink-0 items-center justify-center gap-3 overflow-auto py-3 text-sm text-negative">
           <span className="min-w-0 [overflow-wrap:anywhere]">{getErrorMessage(error, t("toastLoadFailed"))}</span>

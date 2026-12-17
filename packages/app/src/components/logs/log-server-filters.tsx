@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
 import { CalendarIcon, Search, SlidersHorizontal, X } from "lucide-react"
@@ -269,7 +270,7 @@ export function LogFilterBar({
         </div>
       )}
       {chips.length > 0 && (
-        <div className="scrollbar-custom flex max-h-28 min-w-0 basis-full flex-wrap items-center gap-1 overflow-auto">
+        <ListScroll className="max-h-28 basis-full" contentClassName="flex flex-wrap items-center gap-1">
           {chips.map(chip => (
             <Button key={chip.key} size="sm" variant="secondary" disabled={dirty} className="max-w-full" title={chip.label}
               aria-label={t("clearServerFilters") + ": " + chip.label}
@@ -278,7 +279,7 @@ export function LogFilterBar({
             </Button>
           ))}
           <Button variant="ghost" size="sm" onClick={onReset}>{t("clearServerFilters")}</Button>
-        </div>
+        </ListScroll>
       )}
     </div>
   )

@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import * as React from "react"
 import { AlertTriangle, Bell, CheckCheck, CircleCheck, Eraser, Info, Settings, Trash2, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -285,7 +286,7 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
           ))}
         </div>
 
-        <div role="region" aria-label={t("notificationsTitle")} className="scrollbar-custom min-h-28 max-h-[min(27.5rem,54dvh)] pb-2 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+        <ListScroll role="region" aria-label={t("notificationsTitle")} className="min-h-28 max-h-[min(27.5rem,54dvh)]" contentClassName="pb-2">
           {visibleGroups.length > 0 ? (
             <div className="divide-y divide-divider">
               {loadFailed && <div role="alert" className="px-3 py-2 text-xs text-muted-foreground">{t("notificationsLoadFailed")} <Button variant="link" size="sm" onClick={() => void load()}>{t("notificationsRetry")}</Button></div>}
@@ -353,7 +354,7 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
                   : t("notificationsEmpty")}
             </div>
           )}
-        </div>
+        </ListScroll>
         <div className="border-t border-divider p-1">
           <Button variant="ghost" size="sm" className="w-full text-xs text-muted-foreground" onClick={() => {
             setOpen(false)

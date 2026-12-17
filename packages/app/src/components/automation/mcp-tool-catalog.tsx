@@ -1,9 +1,11 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { SearchInput } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { automationApi, type MCPTool } from "@/lib/api/automation"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { automationApi } from "@/lib/api/automation"
 import { queryKeys } from "@/lib/query-keys"
 import { PageLoading } from "@/components/page-loading"
 import { cn } from "@/lib/utils"
@@ -56,25 +58,22 @@ export function MCPToolCatalog() {
     staleTime: Infinity,
   })
 
-  const grouped = useMemo(() => {
-    const map: Record<ToolCategoryKey, Array<{ tool: MCPTool; safety: ToolSafety }>> = {
-      servers: [],
-      files: [],
-      execution: [],
-      tasks: [],
-      other: [],
-    }
+  const rows = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase()
-    for (const tool of tools.data ?? []) {
-      if (![tool.name, t(`toolNames.${tool.name}`, { defaultValue: tool.name }), t(`toolDescriptions.${tool.name}`, { defaultValue: tool.description })]
-        .some(value => value?.toLocaleLowerCase().includes(needle))) continue
+    return (tools.data ?? []).map(tool => {
       const { category, safety } = classifyTool(tool.name)
-      map[category].push({ tool, safety })
-    }
-    return CATEGORY_ORDER.filter((key) => map[key].length > 0).map((key) => ({
-      key,
-      items: map[key],
-    }))
+      return {
+        name: tool.name,
+        label: t(`toolNames.${tool.name}`, { defaultValue: tool.name }),
+        description: t(`toolDescriptions.${tool.name}`, { defaultValue: tool.description }),
+        category,
+        group: category === "other" ? t("otherTools") : t(`toolCategories.${category}`),
+        safety,
+        operation: safety === "unknown" ? t("unknownSafety") : t(`toolSafety.${safety}`),
+      }
+    }).filter(row => [row.name, row.label, row.description, row.group, row.operation]
+      .some(value => value?.toLocaleLowerCase().includes(needle)))
+      .sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category))
   }, [query, t, tools.data])
 
   if (tools.isPending) return <PageLoading className="min-h-0 py-8" />
@@ -84,38 +83,51 @@ export function MCPToolCatalog() {
     </div>
   )
   return (
-    <div className="min-w-0 space-y-6">
-      <div className="space-y-2">
+    <div className="@container/catalog flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
         <SearchInput className="sm:max-w-xs" value={query} placeholder={t("toolSearch")} aria-label={t("toolSearch")} onChange={event => setQuery(event.target.value)} />
         <p className="text-xs text-muted-foreground">{t("toolsPermissionHelp")}</p>
       </div>
-      {grouped.length === 0 && <p className="text-sm text-muted-foreground">{t(query ? "noMatch" : "noTools")}</p>}
-      {grouped.map(({ key, items }) => (
-        <section key={key} className="space-y-2">
-          <h3 className="text-sm font-semibold">{key === "other" ? t("otherTools") : t(`toolCategories.${key}`)}
-            <span className="ml-2 text-xs font-normal tabular-nums text-muted-foreground">{items.length}</span>
-          </h3>
-          <ul className="divide-y divide-divider">
-            {items.map(({ tool, safety }) => {
-              const label = t(`toolNames.${tool.name}`, { defaultValue: tool.name })
-              return (
-                <li key={tool.name} className="flex min-w-0 items-start gap-3 py-3">
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <p className="break-words text-sm font-medium">{label}</p>
-                      {label !== tool.name && <code className="break-all font-mono text-xs text-muted-foreground">{tool.name}</code>}
-                    </div>
-                    <p className="break-words text-xs leading-5 text-muted-foreground">{t(`toolDescriptions.${tool.name}`, { defaultValue: tool.description })}</p>
-                  </div>
-                  <span className={cn("shrink-0 text-xs font-medium", SAFETY_STYLES[safety])}>
-                    {safety === "unknown" ? t("unknownSafety") : t(`toolSafety.${safety}`)}
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      ))}
+      <ListScroll
+        outside
+        key={query}
+        className="min-h-36 grow basis-0"
+        tabIndex={0}
+        role="region"
+        aria-label={t("tabs.tools")}
+        viewportClassName="focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      >
+        <Table fixedLayout aria-label={t("tabs.tools")}>
+          <TableHeader className="sticky top-0 z-10">
+            <TableRow className="hover:bg-table-header">
+              <TableHead className="@2xl/catalog:w-[30%]">{t("columns.tool")}</TableHead>
+              <TableHead className="hidden @2xl/catalog:table-cell">{t("columns.purpose")}</TableHead>
+              <TableHead className="hidden w-28 @2xl/catalog:table-cell">{t("columns.category")}</TableHead>
+              <TableHead className="w-24 text-right">{t("columns.operation")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.length === 0 && (
+              <TableRow><TableCell colSpan={4} className="h-24 text-center text-muted-foreground">{t(query ? "noMatch" : "noTools")}</TableCell></TableRow>
+            )}
+            {rows.map(row => (
+              <TableRow key={row.name}>
+                <TableCell className="space-y-1 whitespace-normal [overflow-wrap:anywhere]">
+                  <p className="font-medium">{row.label}</p>
+                  {row.label !== row.name && <code className="block text-xs text-muted-foreground dark:text-detail-foreground">{row.name}</code>}
+                  <p className="text-xs leading-5 text-muted-foreground @2xl/catalog:hidden">{row.description}</p>
+                </TableCell>
+                <TableCell className="hidden whitespace-normal text-[13px] leading-5 [overflow-wrap:anywhere] @2xl/catalog:table-cell">{row.description}</TableCell>
+                <TableCell className="hidden text-xs text-muted-foreground @2xl/catalog:table-cell">{row.group}</TableCell>
+                <TableCell className="text-right text-xs">
+                  <span className={cn("font-medium", SAFETY_STYLES[row.safety])}>{row.operation}</span>
+                  <span className="mt-1 block text-muted-foreground @2xl/catalog:hidden">{row.group}</span>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </ListScroll>
     </div>
   )
 }

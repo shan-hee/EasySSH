@@ -1,4 +1,5 @@
 
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -161,119 +162,121 @@ export function SessionList({
             </p>
           </div>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("colStatus")}</TableHead>
-                <TableHead>{t("colServer")}</TableHead>
-                <TableHead>{t("colConnectionInfo")}</TableHead>
-                <TableHead>{t("colConnectedAt")}</TableHead>
-                <TableHead>{t("colDuration")}</TableHead>
-                <TableHead>{t("colActivity")}</TableHead>
-                <TableHead>{t("colActions")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredSessions.map((session) => (
-                <TableRow key={session.id}>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      {getActivityIcon(session.status)}
-                      {getStatusBadge(session.status)}
-                    </div>
-                  </TableCell>
-
-                  <TableCell>
-                    <div>
-                      <div className="font-medium">{session.serverName}</div>
-                      <div className="text-sm text-muted-foreground">
-                        ID: {session.serverId}
-                      </div>
-                    </div>
-                  </TableCell>
-
-                  <TableCell>
-                    <div className="font-mono text-sm">
-                      <div>{session.username}@{session.host}:{session.port}</div>
-                      <div className="text-muted-foreground">
-                        会话: {session.id}
-                      </div>
-                    </div>
-                  </TableCell>
-
-                  <TableCell>
-                    <div className="text-sm font-mono">
-                      {formatInTimezone(session.startTime, {}, effectiveLocale, effectiveTimezone)}
-                    </div>
-                  </TableCell>
-
-                  <TableCell>
-                    <div className="text-sm">
-                      {session.duration}
-                    </div>
-                  </TableCell>
-
-                  <TableCell>
-                    <div className="text-sm">
-                      <div>
-                        {t("fieldCommandsLabel")}: {session.commandsCount}
-                      </div>
-                      <div className="text-muted-foreground">
-                        {t("fieldDataTransferredLabel")}: {session.dataTransferred}
-                      </div>
-                      <div className="text-muted-foreground">
-                        {t("fieldLastActivityLabel")}:{" "}
-                        {formatInTimezone(
-                          session.lastActivity,
-                          {},
-                          effectiveLocale,
-                          effectiveTimezone,
-                        )}
-                      </div>
-                    </div>
-                  </TableCell>
-
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => onViewDetails(session.id)}>
-                          {t("actionViewDetails")}
-                        </DropdownMenuItem>
-
-                        {session.status === "connected" && (
-                          <>
-                            <DropdownMenuItem onClick={() => onDisconnect(session.id)}>
-                              <Unplug className="h-4 w-4 mr-2" />
-                              {t("actionDisconnect")}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => onForceDisconnect(session.id)}
-                              className="text-destructive"
-                            >
-                              {t("actionForceDisconnect")}
-                            </DropdownMenuItem>
-                          </>
-                        )}
-
-                        {session.status === "disconnected" && (
-                          <DropdownMenuItem onClick={() => onReconnect(session.id)}>
-                            <RefreshCw className="h-4 w-4 mr-2" />
-                            {t("actionReconnect")}
-                          </DropdownMenuItem>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
+          <ListScroll horizontal outside className="max-h-[60dvh]">
+            <Table>
+              <TableHeader className="sticky top-0 z-10">
+                <TableRow>
+                  <TableHead>{t("colStatus")}</TableHead>
+                  <TableHead>{t("colServer")}</TableHead>
+                  <TableHead>{t("colConnectionInfo")}</TableHead>
+                  <TableHead>{t("colConnectedAt")}</TableHead>
+                  <TableHead>{t("colDuration")}</TableHead>
+                  <TableHead>{t("colActivity")}</TableHead>
+                  <TableHead>{t("colActions")}</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {filteredSessions.map((session) => (
+                  <TableRow key={session.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        {getActivityIcon(session.status)}
+                        {getStatusBadge(session.status)}
+                      </div>
+                    </TableCell>
+
+                    <TableCell>
+                      <div>
+                        <div className="font-medium">{session.serverName}</div>
+                        <div className="text-sm text-muted-foreground">
+                          ID: {session.serverId}
+                        </div>
+                      </div>
+                    </TableCell>
+
+                    <TableCell>
+                      <div className="font-mono text-sm">
+                        <div>{session.username}@{session.host}:{session.port}</div>
+                        <div className="text-muted-foreground">
+                          会话: {session.id}
+                        </div>
+                      </div>
+                    </TableCell>
+
+                    <TableCell>
+                      <div className="text-sm font-mono">
+                        {formatInTimezone(session.startTime, {}, effectiveLocale, effectiveTimezone)}
+                      </div>
+                    </TableCell>
+
+                    <TableCell>
+                      <div className="text-sm">
+                        {session.duration}
+                      </div>
+                    </TableCell>
+
+                    <TableCell>
+                      <div className="text-sm">
+                        <div>
+                          {t("fieldCommandsLabel")}: {session.commandsCount}
+                        </div>
+                        <div className="text-muted-foreground">
+                          {t("fieldDataTransferredLabel")}: {session.dataTransferred}
+                        </div>
+                        <div className="text-muted-foreground">
+                          {t("fieldLastActivityLabel")}:{" "}
+                          {formatInTimezone(
+                            session.lastActivity,
+                            {},
+                            effectiveLocale,
+                            effectiveTimezone,
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => onViewDetails(session.id)}>
+                            {t("actionViewDetails")}
+                          </DropdownMenuItem>
+
+                          {session.status === "connected" && (
+                            <>
+                              <DropdownMenuItem onClick={() => onDisconnect(session.id)}>
+                                <Unplug className="h-4 w-4 mr-2" />
+                                {t("actionDisconnect")}
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => onForceDisconnect(session.id)}
+                                className="text-destructive"
+                              >
+                                {t("actionForceDisconnect")}
+                              </DropdownMenuItem>
+                            </>
+                          )}
+
+                          {session.status === "disconnected" && (
+                            <DropdownMenuItem onClick={() => onReconnect(session.id)}>
+                              <RefreshCw className="h-4 w-4 mr-2" />
+                              {t("actionReconnect")}
+                            </DropdownMenuItem>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </ListScroll>
         )}
       </CardContent>
 

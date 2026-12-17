@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import type { RegisterSftpDragItem } from "./use-sftp-drag-drop-controller"
 
 import { useLayoutEffect, useMemo, useState, useRef, type ChangeEvent, type FocusEvent, type MouseEvent, type Ref, type RefObject } from "react"
@@ -261,7 +262,7 @@ export function SftpFileBrowserPane({
       />
 
       {viewMode === "grid" ? (
-          <div ref={gridScrollRef} onScroll={(event) => rememberScroll(event.currentTarget)} className="overflow-auto h-full scrollbar-custom">
+          <ListScroll ref={gridScrollRef} onScroll={(event) => rememberScroll(event.currentTarget)} className="h-full">
             <div
               className="p-3 motion-safe:animate-overlay-content-in"
               style={{
@@ -315,9 +316,9 @@ export function SftpFileBrowserPane({
                 </div>
               )}
             </div>
-          </div>
+          </ListScroll>
         ) : (
-          <div ref={listScrollRef} onScroll={(event) => rememberScroll(event.currentTarget)} className="@container/files h-full overflow-auto scrollbar-custom">
+          <ListScroll ref={listScrollRef} onScroll={(event) => rememberScroll(event.currentTarget)} horizontal className="@container/files h-full">
             <Table fixedLayout className={cn(
               "sftp-table min-w-56 text-xs motion-safe:animate-overlay-content-in [&_th]:h-9 [&_th]:px-2 [&_th]:text-xs [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-middle",
               "[&_tr>:nth-child(2)]:hidden @sm/files:[&_tr>:nth-child(2)]:table-cell",
@@ -370,7 +371,7 @@ export function SftpFileBrowserPane({
                 )}
               </TableBody>
             </Table>
-          </div>
+          </ListScroll>
         )}
 
       <input

@@ -67,7 +67,7 @@ export function AISessionSidebar({
         onRestore={onRestore}
         t={t}
         compact
-        className="-mx-2 flex-1 px-2 group-data-[collapsible=icon]:hidden"
+        className="-mr-2 flex-1 group-data-[collapsible=icon]:hidden"
       />
     </section>
   )

@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
@@ -158,9 +159,9 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
         <h3 className="text-sm font-medium">{t("instanceHistory", { count: data.items.length })}</h3>
         <SearchInput className="max-w-xs" value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} placeholder={t("instanceSearch")} aria-label={t("instanceSearch")} />
       </div>
-      <div className="scrollbar-custom overflow-x-auto" tabIndex={0} role="region" aria-label={t("instanceHistory", { count: filtered.length })}>
+      <ListScroll horizontal key={currentPage} className="max-h-[52dvh]" tabIndex={0} role="region" aria-label={t("instanceHistory", { count: filtered.length })}>
         <table className="w-full text-left text-sm">
-          <thead className="border-b"><tr>{["instanceFile", "instanceCreatedAt", "instanceSize", "instanceStatus", "instanceActions"].map(key => <th key={key} scope="col" className="whitespace-nowrap p-3 text-xs font-medium text-muted-foreground">{t(key as "instanceFile")}</th>)}</tr></thead>
+          <thead className="sticky top-0 z-10 border-b bg-table-header"><tr>{["instanceFile", "instanceCreatedAt", "instanceSize", "instanceStatus", "instanceActions"].map(key => <th key={key} scope="col" className="whitespace-nowrap p-3 text-xs font-medium text-muted-foreground">{t(key as "instanceFile")}</th>)}</tr></thead>
           <tbody className="divide-y divide-divider">
             {rows.map(record => (
               <tr key={record.id} className="align-top hover:bg-surface-hover">
@@ -180,7 +181,7 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
             {!loadError && !rows.length && <tr><td colSpan={5} className="p-8 text-center text-muted-foreground">{!loaded ? <PageLoading className="min-h-0" /> : query ? t("instanceNoMatch") : t("instanceEmpty")}</td></tr>}
           </tbody>
         </table>
-      </div>
+      </ListScroll>
       {filtered.length > 10 && <div className="flex items-center justify-end gap-3 text-sm"><Button size="sm" variant="outline" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>{t("instancePrevious")}</Button><span className="tabular-nums">{currentPage + 1} / {maxPage + 1}</span><Button size="sm" variant="outline" disabled={currentPage >= maxPage} onClick={() => setPage(currentPage + 1)}>{t("instanceNext")}</Button></div>}
       <Dialog open={Boolean(dialog)} onOpenChange={value => { if (!value && !busy) { setDialog(null); setPassword(""); setRepeatPassword("") } }}>
         <DialogContent><DialogHeader><DialogTitle>{dialog?.action === "create" ? t("instanceCreate") : dialog?.action === "restore" ? t("instanceRestore") : t("instanceInspect")}</DialogTitle><DialogDescription>{dialog?.action === "restore" ? t("instanceRestoreConfirm") : t("instancePasswordNote")}</DialogDescription></DialogHeader>

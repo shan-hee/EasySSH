@@ -1,5 +1,6 @@
 "use client"
 
+import { ListScroll } from "@/components/ui/scroll-area"
 import { Slot } from "@radix-ui/react-slot"
 import { useActionBarCopy } from "@assistant-ui/core/react"
 import { writeClipboardText } from "@/lib/clipboard"
@@ -188,7 +189,12 @@ export const Thread: FC<ThreadProps> = ({ components = {}, ...options }) => {
               scrollToBottomOnRunStart={false}
               tabIndex={0}
               aria-label={t("panelAriaHistoryLabel")}
-              className={cn("scrollbar-custom relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring [scrollbar-gutter:stable]", viewportClassName)}
+              render={
+                <ListScroll
+                  className="flex-1"
+                  viewportClassName={cn("relative focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring", viewportClassName)}
+                />
+              }
             >
               <div
                 role="log"

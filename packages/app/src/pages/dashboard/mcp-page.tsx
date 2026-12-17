@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -137,7 +138,7 @@ export default function MCPPage() {
 
         <Tabs value={activeTab} onValueChange={value => {
           if (value === "tokens" || value === "tools" || value === "runs") setActiveTab(value)
-        }} className="min-w-0 shrink-0 gap-4">
+        }} className="flex-1 min-h-64 min-w-0 gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <TabsList variant="underline">
               <TabsTrigger value="tokens">{t("tabs.tokens")}</TabsTrigger>
@@ -157,7 +158,7 @@ export default function MCPPage() {
             ) : null}
           </div>
 
-          <TabsContent value="tokens" className="mt-0">
+          <TabsContent value="tokens" className="mt-0 min-h-0 flex-col data-[state=active]:flex">
             {tokens.isPending && <PageLoading className="min-h-0 py-10" />}
             {tokens.isError && (
               <div role="alert" className="flex flex-wrap items-center gap-3 py-2 text-sm text-destructive">
@@ -180,11 +181,11 @@ export default function MCPPage() {
               ))}
           </TabsContent>
 
-          <TabsContent value="tools" className="mt-0">
+          <TabsContent value="tools" className="mt-0 min-h-0 flex-col data-[state=active]:flex">
             <MCPToolCatalog />
           </TabsContent>
 
-          <TabsContent value="runs" className="mt-0 space-y-3">
+          <TabsContent value="runs" className="mt-0 min-h-0 flex-col data-[state=active]:flex gap-3">
             <p className="text-xs text-muted-foreground">{t("recentTasksDescription")}</p>
             {recentTasks.isPending ? (
               <PageLoading className="min-h-0 py-10" />
@@ -201,7 +202,7 @@ export default function MCPPage() {
                 <p className="max-w-md text-xs text-muted-foreground">{t("recentTasksEmptyHint")}</p>
               </div>
             ) : (
-              <div className="divide-y divide-divider">
+              <ListScroll outside className="min-h-36 grow basis-0" contentClassName="divide-y divide-divider">
                 {mcpRuns.map((run) => {
                   const active = isTaskActive(run.status)
                   const canCancel = run.cancelable && (run.status === "queued" || run.status === "running")
@@ -260,7 +261,7 @@ export default function MCPPage() {
                     </div>
                   )
                 })}
-              </div>
+              </ListScroll>
             )}
           </TabsContent>
         </Tabs>

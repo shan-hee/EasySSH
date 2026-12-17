@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useMemo, useRef, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { FileCode2, Play, RefreshCw, Search, TextCursorInput, X } from "lucide-react"
@@ -149,7 +150,7 @@ export function ScriptLibraryPopover({
           </p>
         ) : (
           <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] border-t sm:grid-cols-2 sm:grid-rows-1">
-            <div className="max-h-[360px] overflow-y-auto overscroll-contain border-b p-1.5 sm:border-r sm:border-b-0" aria-label={t("scriptLibraryTitle")}>
+            <ListScroll className="max-h-[360px] border-b sm:border-r sm:border-b-0" contentClassName="p-1.5" aria-label={t("scriptLibraryTitle")}>
               {scripts.map((script) => {
                 const isMultiline = /[\r\n]/.test(script.content.trimEnd())
                 const disabled = !canExecute || !script.content.trim() || scriptsQuery.isError
@@ -211,9 +212,9 @@ export function ScriptLibraryPopover({
                   </div>
                 )
               })}
-            </div>
+            </ListScroll>
             {selected && (
-              <div className="flex max-h-[360px] min-w-0 flex-col gap-2 overflow-y-auto overscroll-contain p-3">
+              <ListScroll className="max-h-[360px]" contentClassName="flex flex-col gap-2 p-3">
                 <div className="break-words text-sm font-medium">{selected.name}</div>
                 {selected.description && <p className="break-words text-xs text-muted-foreground">{selected.description}</p>}
                 {selected.tags.length > 0 && (
@@ -222,7 +223,7 @@ export function ScriptLibraryPopover({
                   </div>
                 )}
                 <pre tabIndex={0} className="min-h-24 shrink-0 overflow-x-auto rounded-md bg-muted/60 p-2.5 font-mono text-xs leading-relaxed"><code>{selected.content}</code></pre>
-              </div>
+              </ListScroll>
             )}
           </div>
         )}

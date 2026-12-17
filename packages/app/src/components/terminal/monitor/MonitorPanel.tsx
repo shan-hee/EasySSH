@@ -5,6 +5,7 @@
  * 使用 WebSocket + Protobuf 二进制传输获取真实监控数据
  */
 
+import { ListScroll } from '@/components/ui/scroll-area';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { createMonitorViewData } from './monitor-view-data';
@@ -211,18 +212,19 @@ const MonitorPanelComponent: React.FC<MonitorPanelProps> = ({
         className
       )}
     >
-      <div
-        className={cn(
-          "h-full min-h-0 overflow-y-auto overscroll-contain monitor-panel-scrollbar",
+      <ListScroll
+        horizontal={horizontal}
+        className="h-full"
+        contentClassName={cn(
           horizontal
-            ? "grid grid-cols-[repeat(5,minmax(200px,1fr))] items-start gap-4 overflow-x-auto px-3 py-2"
+            ? "grid grid-cols-[repeat(5,minmax(200px,1fr))] items-start gap-4 px-3 py-2"
             : twoColumns
               ? cn("grid grid-cols-2 content-start items-start", layout.gridClassName)
               : layout.contentClassName
         )}
       >
         {panelContent}
-      </div>
+      </ListScroll>
     </div>
   );
 };

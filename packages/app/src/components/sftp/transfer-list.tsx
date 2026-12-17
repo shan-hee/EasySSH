@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import type { ReactNode } from "react"
 import { ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -76,7 +77,7 @@ export function TransferListPopover({
         </div>
         {notice}
         {items.length > 0 ? (
-          <div className="min-h-20 max-h-[min(26rem,60dvh)] divide-y overflow-y-auto overscroll-contain scrollbar-custom">{items}</div>
+          <ListScroll className="min-h-20 max-h-[min(26rem,60dvh)]" contentClassName="divide-y">{items}</ListScroll>
         ) : (
           <div className="px-3 py-10 text-center text-sm text-muted-foreground">{empty}</div>
         )}

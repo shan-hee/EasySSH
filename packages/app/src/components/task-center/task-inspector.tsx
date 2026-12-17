@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import type { ReactNode } from "react"
 import { toast } from "sonner"
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
@@ -161,7 +162,7 @@ export function TaskInspector({
       </div>
 
       {/* 中间可滚动检查区 */}
-      <div className="scrollbar-custom min-h-0 min-w-0 flex-1 space-y-6 overflow-y-auto px-4 pt-2.5 pb-4 [overflow-wrap:anywhere] [scrollbar-gutter:stable] sm:px-5">
+      <ListScroll className="flex-1" contentClassName="space-y-6 px-4 pt-2.5 pb-4 [overflow-wrap:anywhere] sm:px-5">
         {refreshError && <p role="alert" className="text-sm text-negative">{refreshError}</p>}
         {executionText && (
           <section className="min-w-0">
@@ -312,7 +313,7 @@ export function TaskInspector({
             </div>
           )}
         </section>
-      </div>
+      </ListScroll>
 
       {/* 底部吸底操作栏 */}
       {hasFooterActions ? (

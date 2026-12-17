@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useEffect, useId, useRef } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { ChevronRight, File, Folder, FolderOpen, LoaderCircle, CircleAlert } from "lucide-react"
@@ -54,13 +55,13 @@ export function SftpFileTreePane({ source, currentPath, editorPath, showHidden, 
     if (node) { tree.setFocusPath(node.path); virtualizer.scrollToIndex(Math.max(0, tree.nodes.indexOf(node)), { align: "auto" }) }
   }
 
-  return <div
+  return <ListScroll horizontal
     ref={scrollRef}
     role="tree"
     aria-label={t("treeLabel")}
     aria-activedescendant={activeIndex === undefined ? undefined : `${id}-${activeIndex}`}
     tabIndex={visible ? 0 : -1}
-    className="h-full min-h-0 overflow-auto py-1 outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+    className="h-full" contentClassName="py-1" viewportClassName="outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
     onScroll={(event) => { if (visible) savedScroll.current = event.currentTarget.scrollTop }}
     onKeyDown={(event) => {
       event.stopPropagation()
@@ -145,5 +146,5 @@ export function SftpFileTreePane({ source, currentPath, editorPath, showHidden, 
         </div>
       })}
     </div>
-  </div>
+  </ListScroll>
 }

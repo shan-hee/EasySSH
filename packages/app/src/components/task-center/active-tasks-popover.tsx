@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { ArrowRight, CircleStop, ListChecks, Loader2 } from "lucide-react"
@@ -183,7 +184,7 @@ export function ActiveTasksPopover({
           </Button>
         </div>
 
-        <div className="scrollbar-custom max-h-[min(22.5rem,55dvh)] overflow-y-auto overscroll-contain [scrollbar-gutter:stable]" aria-busy={activeQuery.isPending}>
+        <ListScroll className="max-h-[min(22.5rem,55dvh)]" aria-busy={activeQuery.isPending}>
           {activeQuery.isError && (
             <div className="flex items-center justify-between gap-2 px-3 py-3 text-sm" role="alert">
               {tCommon("loadingFailed")}
@@ -244,7 +245,7 @@ export function ActiveTasksPopover({
               {t("activeTasksEmpty", { defaultValue: "当前没有正在运行的后台任务" })}
             </div>
           )}
-        </div>
+        </ListScroll>
 
       </PopoverContent>
       {confirmDialog}
