@@ -211,7 +211,7 @@ function SessionTab({
       data-session-tab-id={session.id}
       onAuxClick={(event) => onAuxClick(event, session.id, session.pinned)}
       className={cn(
-        "flex h-8 shrink-0 select-none items-center rounded-md text-xs font-medium",
+        "flex h-8 shrink-0 select-none items-center rounded-md text-xs font-medium motion-safe:transition-colors motion-safe:duration-150",
         isActive ? "bg-surface-selected text-foreground" : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
         isDetached && "italic",
         isCrossSessionFileDragOver && "bg-primary/10 text-primary ring-2 ring-inset ring-primary",
@@ -232,7 +232,7 @@ function SessionTab({
       {canClose && (
         <button
           type="button"
-          className="mr-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-negative/10 hover:text-negative focus-visible:text-negative focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:size-7"
+          className="mr-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground motion-safe:transition-colors hover:bg-negative/10 hover:text-negative focus-visible:text-negative focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:size-7"
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => { event.stopPropagation(); onCloseSession(session.id) }}
           aria-label={`${t("ariaCloseTab")} · ${session.serverName}`}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
+import { useReducedMotion } from "motion/react"
 import { useTranslation } from "react-i18next"
 import { ArrowDown, ArrowUp, Copy, Edit, MoreHorizontal, Plus, Search, Server as ServerIcon, Share2, Terminal, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -71,7 +72,8 @@ function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, la
   const [shareOpen, setShareOpen] = useState(false)
   const openingDialog = useRef(false)
   const actionTrigger = useRef<HTMLButtonElement>(null)
-  const drag = useSortable({ id: server.id, disabled: !canSort, transition: { duration: 140, easing: "ease-out" } })
+  const reduceMotion = useReducedMotion()
+  const drag = useSortable({ id: server.id, disabled: !canSort, transition: reduceMotion ? null : { duration: 250, easing: "ease" } })
   const { label: name, address, hasDistinctName } = getServerIdentity(server)
   const grid = viewMode === "grid"
   const tags = server.tags ?? []
@@ -85,7 +87,12 @@ function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, la
   return (
     <article ref={drag.setNodeRef} data-server-view={viewMode} className={cn(getServerItemClassName(viewMode, false), "@container/row",
       grid ? "grid-cols-1 gap-1.5" : "grid-cols-1 sm:flex-row")}
-      style={{ transform: CSS.Transform.toString(drag.transform), transition: drag.transition, opacity: drag.isDragging ? 0.35 : 1 }}>
+      style={{
+        transform: CSS.Transform.toString(drag.transform),
+        transition: drag.transition,
+        opacity: drag.isDragging ? 0.35 : 1,
+        animationDelay: `${Math.min(drag.index * 50, 180)}ms`,
+      }}>
       <button ref={drag.setActivatorNodeRef} {...drag.attributes} {...drag.listeners}
         type="button" disabled={disabled || !onConnect} aria-disabled={disabled || !onConnect}
         title={t("connectHint", { name })} aria-label={[t("connect"), name, hasDistinctName ? address : ""].filter(Boolean).join(" · ")}
@@ -167,6 +174,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
   const { t, i18n } = useTranslation("servers")
   const { t: tSharing } = useTranslation("sharing")
   const authReady = useAuthReady()
+  const reduceMotion = useReducedMotion()
   const ready = externalReady ?? authReady.ready
   const [search, setSearch] = useState("")
   const [group, setGroup] = useState("all")
@@ -337,7 +345,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
   }
 
   return <>
-    <div data-server-connection-configs className="flex h-full min-w-0 flex-col overflow-hidden bg-background text-foreground">
+    <div data-server-connection-configs className="flex h-full min-w-0 flex-col overflow-hidden bg-background text-foreground motion-safe:transition-colors">
       <DashboardPageContent className="workspace-constrained min-h-0 gap-3">
         <ServerConnectionToolbar search={search} onSearchChange={setSearch} viewMode={view} onViewModeChange={setView}
           total={statistics?.total ?? (loading ? "—" : servers.length)} groups={groupFilters} activeGroup={group}
@@ -383,7 +391,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
                     onDelete={(target, opener) => { dialogOpener.current = opener; setRemoving(target) }} />)}
                 </div>
               </SortableContext>
-              {typeof document !== "undefined" && createPortal(<DragOverlay adjustScale={false} dropAnimation={null}>
+              {typeof document !== "undefined" && createPortal(<DragOverlay adjustScale={false} dropAnimation={reduceMotion ? null : undefined}>
                 {drag && <div aria-hidden className="pointer-events-none grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg border bg-popover p-3 shadow-sm"
                   style={{ width: drag.width, height: drag.height }}><ServerConnectionSummary server={drag.server} icon={<ServerSystemIcon server={drag.server} size={20} />} /></div>}
               </DragOverlay>, document.body)}

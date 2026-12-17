@@ -44,7 +44,7 @@ const Usage: React.FC<Omit<CPUChartProps, "history" | "density" | "chartHeight">
           C{peakCore.index} {peakCore.usage}%
         </span>
       )}
-      <span className={cn("motion-safe:transition-colors motion-safe:duration-150", usageClassName(currentUsage))}>
+      <span className={cn("motion-safe:transition-colors motion-safe:duration-500", usageClassName(currentUsage))}>
         {currentUsage}%
       </span>
     </div>
@@ -63,7 +63,7 @@ const MiniCPUChart: React.FC<Omit<CPUChartProps, "history" | "density" | "chartH
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full rounded-full motion-safe:transition-[width,background-color] motion-safe:duration-150"
+          className="h-full rounded-full motion-safe:transition-[width,background-color] motion-safe:duration-500"
           style={{
             width: `${Math.max(0, Math.min(100, props.currentUsage))}%`,
             backgroundColor: chartTheme.cpu,

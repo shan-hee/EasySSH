@@ -251,7 +251,7 @@ export function ImageList({
     return (
       <div
         key={`${project || 'plain'}:${imageRowKey}`}
-        className="min-w-0 border-b px-1 py-2 last:border-b-0"
+        className="min-w-0 border-b px-1 py-2 last:border-b-0 hover:bg-surface-hover focus-within:bg-surface-hover motion-safe:transition-colors"
       >
         {/* 仓库:标签 */}
         <div className="flex items-center gap-2 mb-1">

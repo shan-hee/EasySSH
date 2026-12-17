@@ -263,7 +263,7 @@ export function SftpFileBrowserPane({
       {viewMode === "grid" ? (
           <div ref={gridScrollRef} onScroll={(event) => rememberScroll(event.currentTarget)} className="overflow-auto h-full scrollbar-custom">
             <div
-              className="p-3"
+              className="p-3 motion-safe:animate-overlay-content-in"
               style={{
                 height: shouldVirtualize ? `${gridVirtualizer.virtualizer.getTotalSize() + 24}px` : "auto",
                 position: "relative",
@@ -319,7 +319,7 @@ export function SftpFileBrowserPane({
         ) : (
           <div ref={listScrollRef} onScroll={(event) => rememberScroll(event.currentTarget)} className="@container/files h-full overflow-auto scrollbar-custom">
             <Table fixedLayout className={cn(
-              "sftp-table min-w-56 text-xs [&_th]:h-9 [&_th]:px-2 [&_th]:text-xs [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-middle",
+              "sftp-table min-w-56 text-xs motion-safe:animate-overlay-content-in [&_th]:h-9 [&_th]:px-2 [&_th]:text-xs [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-middle",
               "[&_tr>:nth-child(2)]:hidden @sm/files:[&_tr>:nth-child(2)]:table-cell",
               "[&_tr>:nth-child(3)]:hidden @xl/files:[&_tr>:nth-child(3)]:table-cell",
               "[&_tr>:nth-child(4)]:hidden @3xl/files:[&_tr>:nth-child(4)]:table-cell",

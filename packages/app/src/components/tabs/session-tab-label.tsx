@@ -33,7 +33,7 @@ export function SessionTabLabel({ session }: { session: TerminalSession }) {
       {protocol && <>
         <span aria-hidden="true" className="grid size-3 shrink-0 place-items-center">
           {failed ? <X className="size-3 text-negative" /> :
-            waiting ? <Clock3 className="size-3 text-caution" /> :
+            waiting ? <Clock3 className="size-3 text-caution motion-safe:animate-pulse" /> :
             connected ? <span className="size-1.5 rounded-full bg-positive" /> :
             <span className="size-1.5 rounded-full border border-muted-foreground" />}
         </span>

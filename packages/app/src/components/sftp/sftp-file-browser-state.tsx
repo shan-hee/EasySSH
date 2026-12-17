@@ -24,7 +24,7 @@ export function SftpFileBrowserState({
   const dragOverlay = isDragging ? (
     <div className="absolute inset-0 z-50 flex items-center justify-center bg-primary/10 backdrop-blur-[2px] border-2 border-dashed border-primary/60 m-1 rounded-lg pointer-events-none animate-in fade-in-0 duration-200">
       <div className="text-center">
-        <Upload className="mx-auto mb-3 size-6 text-primary" />
+        <Upload className="mx-auto mb-3 size-6 text-primary motion-safe:animate-bounce" />
         <p className="text-base font-semibold text-primary">
           {tSftp("overlayDropTitle")}
         </p>

@@ -171,7 +171,7 @@ export function ContainerItem({
   const state = container.state
 
   return (
-    <div role="group" aria-label={displayName} className="min-w-0 border-b px-1 py-2 last:border-b-0">
+    <div role="group" aria-label={displayName} className="min-w-0 border-b px-1 py-2 last:border-b-0 hover:bg-surface-hover focus-within:bg-surface-hover motion-safe:transition-colors">
       {/* 头部：状态 + 名称 + 状态文本 */}
       <div className="flex items-center gap-2 mb-1">
         <span

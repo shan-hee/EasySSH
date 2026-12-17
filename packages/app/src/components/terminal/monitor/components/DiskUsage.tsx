@@ -30,13 +30,13 @@ const MiniDiskUsage: React.FC<{ disk?: DiskData }> = ({ disk }) => {
     <div className="space-y-2">
       <div className="flex justify-between items-center h-6 gap-2">
         <span className="min-w-0 truncate text-xs font-semibold">{disk?.name ?? t("diskLabel")}</span>
-        <span className={cn("text-xs font-mono font-semibold tabular-nums motion-safe:transition-colors motion-safe:duration-150", percentClassName(percent))}>
+        <span className={cn("text-xs font-mono font-semibold tabular-nums motion-safe:transition-colors motion-safe:duration-500", percentClassName(percent))}>
           {disk ? `${percent}%` : "—"}
         </span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full rounded-full motion-safe:transition-[width,background-color] motion-safe:duration-150"
+          className="h-full rounded-full motion-safe:transition-[width,background-color] motion-safe:duration-500"
           style={{ width: `${Math.max(0, Math.min(100, percent))}%`, backgroundColor: chartTheme.disk }}
         />
       </div>
@@ -86,7 +86,7 @@ const DiskWaffle: React.FC<{ disk: DiskData }> = ({ disk }) => {
           {Array.from({ length: 100 }, (_, index) => (
             <span
               key={index}
-              className="aspect-square rounded-[2px] motion-safe:transition-colors motion-safe:duration-150"
+              className="aspect-square rounded-[2px] motion-safe:transition-colors motion-safe:duration-500"
               style={{ backgroundColor: index < filled ? color : chartTheme.freeSegmentStrong }}
             />
           ))}
@@ -124,7 +124,7 @@ const FullDiskUsage: React.FC<DiskUsageProps> = ({
         {disk && (
           <div className="flex items-center gap-2 text-xs font-mono font-semibold tabular-nums">
             <span className="text-muted-foreground">{shortBytes(disk.usedBytes)} / {shortBytes(disk.totalBytes)}</span>
-            <span className={cn("motion-safe:transition-colors motion-safe:duration-150", percentClassName(disk.percent))}>{disk.percent}%</span>
+            <span className={cn("motion-safe:transition-colors motion-safe:duration-500", percentClassName(disk.percent))}>{disk.percent}%</span>
           </div>
         )}
       </MonitorSectionHeader>

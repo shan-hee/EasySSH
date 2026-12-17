@@ -246,7 +246,14 @@
     @apply flex min-h-0 min-w-0 flex-1 flex-col px-3 pb-3;
     @media (min-width: 40rem) { @apply px-4 pb-4; }
   }
-  .workspace-frame { @apply rounded-lg bg-background/70 text-foreground shadow-2xl; }
+  .workspace-frame {
+    @apply rounded-lg bg-background/70 text-foreground;
+    /* 在 12–16px 的外围留白内淡出，避免阴影被侧栏边缘截成竖线。 */
+    box-shadow: 0 2px 5px -2px rgb(0 0 0 / 12%), 0 6px 14px -5px rgb(0 0 0 / 18%);
+  }
+  .dark .workspace-frame {
+    box-shadow: 0 2px 5px -2px rgb(0 0 0 / 30%), 0 6px 14px -5px rgb(0 0 0 / 42%);
+  }
   .workspace-gutters { padding-inline: var(--workspace-gutter); }
   .workspace-constrained { width: 100%; max-width: var(--dashboard-width); margin-inline: auto; }
   .workspace-reading { width: 100%; max-width: var(--reading-width); margin-inline: auto; }
@@ -447,8 +454,20 @@
   background-color: var(--terminal-glass-panel);
 }
 
-.terminal-workspace-glass .server-connection-item {
-  transition: background-color var(--motion-duration-state) ease;
+/* 视图切换只动条目，保留工具栏、滚动容器和拖拽节点。 */
+@keyframes server-grid-in {
+  from { opacity: 0; translate: 0 10px; scale: .95; }
+}
+@keyframes server-list-in {
+  from { opacity: 0; translate: 0 8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-server-connection-configs] .server-connection-item {
+    animation: server-list-in 300ms ease-out backwards;
+  }
+  [data-server-connection-configs] .server-connection-item[data-server-view="grid"] {
+    animation-name: server-grid-in;
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -499,12 +518,6 @@
 .terminal-workspace-glass [data-server-group-selected="true"],
 .terminal-workspace-glass [data-server-group-selected="true"]:hover {
   background-color: var(--terminal-glass-selected);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .terminal-workspace-glass .server-connection-item {
-    transition: none;
-  }
 }
 
 @layer components {
