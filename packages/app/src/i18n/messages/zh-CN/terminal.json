@@ -81,6 +81,8 @@
   "sftpRecentlyUsed": "最近使用",
   "sftpOpenCurrent": "在 SFTP 页签中打开",
   "sftpPickerTitle": "选择 SFTP 服务器",
+  "sftpSelectHint": "选择",
+  "sftpOpenHint": "打开",
   "sftpPickerPlaceholder": "搜索服务器名称、主机或用户...",
   "sftpPickerServers": "服务器",
   "sftpPickerLoading": "正在搜索...",

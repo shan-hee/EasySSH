@@ -15,8 +15,8 @@ import {
   Upload,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { useSearchParams } from "react-router-dom"
-import { PageHeader } from "@/components/page-header"
+import { Navigate, useSearchParams } from "react-router-dom"
+import { LogPageHeader } from "@/components/logs/log-page-header"
 import { DashboardPageContent } from "@/components/dashboard-page-content"
 import { Button } from "@/components/ui/button"
 import {
@@ -115,11 +115,16 @@ function filtersToParams(filters: LogFilterValues): Pick<OperationRecordListPara
 }
 
 export default function OperationLogsPage() {
-  const { t } = useTranslation("operationLogs")
+  const [params] = useSearchParams()
+  if (params.get("tab") === "activity") {
+    const next = new URLSearchParams(params)
+    next.delete("tab")
+    return <Navigate replace to={{ pathname: "/dashboard/logs", search: next.toString() }} />
+  }
 
   return (
     <>
-      <PageHeader title={t("pageTitle")} />
+      <LogPageHeader />
       <OperationLogsContent api={operationRecordsApi} servers={serversApi} overview={server => <ActivityOverview server={server} />} />
     </>
   )

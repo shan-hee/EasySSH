@@ -211,6 +211,7 @@ export interface TerminalComponentProps {
   serverApi: ServerConnectionConfigsApi
   serverConfigsReady?: boolean
   serverToolbarActions?: ReactNode
+  onCloseServerCreation?: () => void
   aiAssistantAdapters?: AIAssistantWorkspaceAdapters
   hidePageHeader?: boolean
   unframed?: boolean
@@ -248,6 +249,7 @@ export function TerminalComponent({
   serverApi,
   serverConfigsReady,
   serverToolbarActions,
+  onCloseServerCreation,
   aiAssistantAdapters,
   hidePageHeader = false,
   unframed = false,
@@ -1289,7 +1291,7 @@ export function TerminalComponent({
             isGlassTheme && "terminal-workspace-glass",
             unframed
               ? "bg-background text-foreground"
-              : "rounded-xl bg-background/70 text-foreground shadow-2xl"
+              : "rounded-lg border border-border bg-background text-foreground"
           )}
         >
           {hasWorkspaceBackground && (
@@ -1386,13 +1388,14 @@ export function TerminalComponent({
               )
             })}
 
-            {isConnectionConfigVisible && (
+            {(isConnectionConfigVisible || onCloseServerCreation) && (
               <div className="absolute inset-0 z-20 min-h-0 min-w-0 overflow-hidden">
                 <ServerConnectionConfigs
                   onConnect={handleConnectFromHome}
                   serverApi={serverApi}
                   ready={serverConfigsReady}
                   toolbarActions={serverToolbarActions}
+                  onCloseServerCreation={onCloseServerCreation}
                 />
               </div>
             )}

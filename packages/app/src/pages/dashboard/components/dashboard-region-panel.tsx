@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { getCountryCoord } from "@/lib/country-coords"
+import { formatRegionName } from "@/lib/region-display"
 import type { OverviewRegionCount } from "@/lib/api/dashboard"
 
 const Globe = lazy(() => import("./dashboard-globe").then(module => ({ default: module.DashboardGlobe })))
@@ -23,6 +24,7 @@ export function DashboardRegionPanel({ regions, totalServers, country, onSelect 
   const [expanded, setExpanded] = useState(false)
   const collapsible = regions.length - COMPACT_REGION_COUNT >= MIN_HIDDEN_REGIONS
   const visible = collapsible && !expanded ? regions.slice(0, COMPACT_REGION_COUNT) : regions
+  const maxCount = Math.max(1, ...regions.map(item => item.count))
   const assigned = regions.reduce((total, item) => total + item.count, 0)
   // Total and distribution are taken from the same, unfiltered overview snapshot.
   const unlocated = totalServers != null && totalServers >= assigned ? totalServers - assigned : 0
@@ -63,21 +65,27 @@ export function DashboardRegionPanel({ regions, totalServers, country, onSelect 
         <div className="min-w-0">
           <ul id={listId} className="console-regions">
             {visible.map((item, index) => {
-              const label = item.region || item.country_code
+              const label = formatRegionName(item.country_code, item.region, i18n.language)
               const hint = getCountryCoord(item.country_code) ? label : `${label} · ${t("regionWithoutMarker")}`
+              const ratio = Math.max(12, Math.round((item.count / maxCount) * 100))
               return (
                 <li key={item.country_code}>
                   <button
                     type="button"
                     ref={index === COMPACT_REGION_COUNT ? firstExtra : undefined}
-                    className="console-region-row w-full rounded-md text-left hover:bg-surface-hover aria-pressed:bg-surface-selected aria-pressed:font-medium"
+                    className="console-region-row w-full cursor-pointer rounded-md text-left transition-colors hover:bg-surface-hover aria-pressed:bg-surface-selected aria-pressed:font-medium"
                     aria-pressed={country === item.country_code}
                     aria-controls="dashboard-region-servers"
                     aria-label={`${hint} · ${item.count.toLocaleString(i18n.language)}`}
                     onClick={event => select(country === item.country_code ? null : item.country_code, event.detail === 0)}
                   >
                     <span className="font-mono text-xs text-muted-foreground" aria-hidden="true">{item.country_code}</span>
-                    <span className="min-w-0 truncate" title={hint}>{label}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate" title={hint}>{label}</span>
+                      <span aria-hidden="true" className="hidden h-1 w-10 shrink-0 overflow-hidden rounded-full bg-muted sm:block">
+                        <span className="block h-full rounded-full bg-foreground/30" style={{ width: `${ratio}%` }} />
+                      </span>
+                    </span>
                     <span className="text-end tabular-nums">{item.count.toLocaleString(i18n.language)}</span>
                   </button>
                 </li>

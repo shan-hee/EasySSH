@@ -4,7 +4,9 @@ import { scriptsApi } from "@/lib/api/scripts"
 import { systemInfoApi } from "@/lib/api/system-info"
 
 import { useEffect, useMemo, useRef } from "react"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { KeyRound } from "lucide-react"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
+import { Button } from "@/components/ui/button"
 import { toast } from "@/components/ui/sonner"
 import { SshWorkspace } from "@/components/ssh-workspace/ssh-workspace"
 import { defaultServerConnectionConfigsApi } from "@/components/servers/server-connection-configs"
@@ -25,13 +27,14 @@ import { useWorkbenchSessions } from "@/workbench/use-workbench-sessions"
 function TerminalPageContent() {
   const { ready } = useAuthReady()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { config: systemConfig } = useSystemConfig()
   const { runtime } = useRuntime()
   const { t: tCommon } = useTranslation("common")
   const { t } = useTranslation("terminal")
   const { t: tServers } = useTranslation("servers")
   const { t: tSftp } = useTranslation("sftp")
+  const { t: tNav } = useTranslation("nav")
   const consumedServerIdRef = useRef<string | null>(null)
   const consumedSftpOpenRef = useRef(false)
   const serverIdFromSearch = searchParams.get("serverId")?.trim() ?? ""
@@ -44,7 +47,7 @@ function TerminalPageContent() {
     canUseSftp: workspaceCapabilities.sftp !== false,
     inactiveReminderLimit: systemConfig?.tab_session?.inactive_minutes ?? 60,
   })
-  const { openSftpPicker, startConnection } = workbench
+  const { openSftpPicker, createSftpTab, startConnection } = workbench
 
   const workspaceSessionStore = useMemo(() => createTerminalWorkspaceSessionStoreAdapter(), [])
   const workspaceSessionController = useMemo(() => createTerminalWorkspaceSessionControllerAdapter(), [])
@@ -96,7 +99,7 @@ function TerminalPageContent() {
   }), [tCommon, t, tSftp, systemConfig?.download_exclude_patterns, workspacePreferences, workspaceSessionController, workspaceSessionStore])
 
   useEffect(() => {
-    if (!shouldOpenSftpFromSearch) {
+    if (!shouldOpenSftpFromSearch || serverIdFromSearch) {
       consumedSftpOpenRef.current = false
       return
     }
@@ -107,10 +110,10 @@ function TerminalPageContent() {
     const url = new URL(window.location.href)
     url.searchParams.delete("sftpPicker")
     navigate(`${url.pathname}${url.search}${url.hash}`, { replace: true })
-  }, [navigate, openSftpPicker, ready, shouldOpenSftpFromSearch])
+  }, [navigate, openSftpPicker, ready, serverIdFromSearch, shouldOpenSftpFromSearch])
 
-  const startConnectionRef = useRef(startConnection)
-  startConnectionRef.current = startConnection
+  const connectionActions = useRef({ startConnection, createSftpTab })
+  connectionActions.current = { startConnection, createSftpTab }
 
   useEffect(() => {
     if (!serverIdFromSearch) {
@@ -136,6 +139,7 @@ function TerminalPageContent() {
       const url = new URL(window.location.href)
       if (url.searchParams.get("serverId")?.trim() !== serverIdFromSearch) return
       url.searchParams.delete("serverId")
+      url.searchParams.delete("sftpPicker")
       navigate(`${url.pathname}${url.search}${url.hash}`, { replace: true })
     }
 
@@ -146,7 +150,8 @@ function TerminalPageContent() {
           return
         }
 
-        startConnectionRef.current(server)
+        if (shouldOpenSftpFromSearch) connectionActions.current.createSftpTab(server)
+        else connectionActions.current.startConnection(server)
         cleanSearchParam()
       } catch (error) {
         if (cancelled) return
@@ -165,7 +170,7 @@ function TerminalPageContent() {
         consumedServerIdRef.current = null
       }
     }
-  }, [ready, navigate, serverIdFromSearch, tServers])
+  }, [ready, navigate, serverIdFromSearch, shouldOpenSftpFromSearch, tServers])
 
   return (
     <SshWorkspace
@@ -174,18 +179,33 @@ function TerminalPageContent() {
       layout="web"
     >
       <div className="flex min-h-0 flex-1 flex-col min-w-0 overflow-hidden">
-        <Workbench unframed enableVnc enableRdp
+        <Workbench
+          onCloseServerCreation={ready && searchParams.get("addServer") === "1" ? () => {
+            const next = new URLSearchParams(searchParams)
+            next.delete("addServer")
+            setSearchParams(next, { replace: true })
+          } : undefined}
+          enableVnc
+          enableRdp
           aiAssistantAdapters={{ ...webAIAssistantAdapters, aiSettings: webAISettingsAdapter }}
           workbench={workbench}
           serverApi={defaultServerConnectionConfigsApi}
           serversReady={ready}
+          serverToolbarActions={
+            <Button variant="outline" size="sm" className="h-9" asChild>
+              <Link to="/dashboard/ssh-keys" aria-label={tNav("sshKeys")}>
+                <KeyRound className="size-4" />
+                <span className="hidden sm:inline">{tNav("sshKeys")}</span>
+              </Link>
+            </Button>
+          }
         />
       </div>
     </SshWorkspace>
   )
 }
 
-/** Web 终端页：页头显示当前会话与活动，工作台与导航共享画布。 */
+/** Web 终端页：页头显示当前会话与活动，工作台在页面内留出边距。 */
 export default function TerminalPage() {
   return (
     <ViewportWorkspaceTransition>

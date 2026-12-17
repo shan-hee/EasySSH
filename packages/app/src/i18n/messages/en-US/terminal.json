@@ -81,6 +81,8 @@
   "sftpRecentlyUsed": "Recent",
   "sftpOpenCurrent": "Open in SFTP tab",
   "sftpPickerTitle": "Choose SFTP server",
+  "sftpSelectHint": "Select",
+  "sftpOpenHint": "Open",
   "sftpPickerPlaceholder": "Search server name, host, or user...",
   "sftpPickerServers": "Servers",
   "sftpPickerLoading": "Searching...",

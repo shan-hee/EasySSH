@@ -13,6 +13,7 @@ import { preloadDashboardRoute } from "../lib/dashboard-route-preload"
 import { DASHBOARD_PATH } from "./workspace-routes"
 
 function isActivePath(pathname: string, url: string) {
+  if (url === "/dashboard/operation-logs" && pathname === "/dashboard/logs") return true
   return pathname === url || (url !== DASHBOARD_PATH && pathname.startsWith(`${url}/`))
 }
 

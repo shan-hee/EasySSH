@@ -75,6 +75,7 @@ export default function ScriptsPage({
     authors: options((catalog.data ?? []).map(script => script.author)),
     tags: options((catalog.data ?? []).flatMap(script => script.tags ?? [])),
   }), [catalog.data])
+  const showAuthors = !desktopMode && (available.authors.length > 1 || authors.length > 0)
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase()
     return (catalog.data ?? []).filter(script =>
@@ -108,14 +109,14 @@ export default function ScriptsPage({
       }
     },
     t,
-  }).filter(column => !(desktopMode && column.id === "author")),
-  [adapters.scripts, confirm, deletingId, desktopMode, refresh, i18n.language, t])
+  }).filter(column => showAuthors || column.id !== "author"),
+  [adapters.scripts, confirm, deletingId, showAuthors, refresh, i18n.language, t])
 
   return (
     <>
       {confirmDialog}
       {!hidePageHeader && <PageHeader title={t("pageTitle")} />}
-      <DashboardPageContent className="mx-auto min-h-auto w-full max-w-[88rem] gap-3">
+      <DashboardPageContent className="min-h-auto gap-3">
         {onReturnToTerminal && (
           <Button className="self-start" size="sm" variant="ghost" onClick={onReturnToTerminal}>
             <ArrowLeft />{t("back")}
@@ -156,11 +157,12 @@ export default function ScriptsPage({
                       <SearchInput
                         aria-label={t("tableSearchPlaceholder")}
                         placeholder={t("tableSearchPlaceholder")}
-                        className="h-8 w-full sm:w-60 lg:w-72"
+                        className="w-full sm:w-60 lg:w-72"
                         value={search}
                         onChange={event => { startFilter(); setSearch(event.target.value) }}
+                        clearAction={{ label: common("clearSearch"), onClear: () => { startFilter(); setSearch("") } }}
                       />
-                      {!desktopMode && (
+                      {showAuthors && (
                         <DataTableFacetedFilter
                           title={t("filterAuthorTitle")}
                           options={available.authors}
@@ -191,7 +193,7 @@ export default function ScriptsPage({
                     { id: "description", label: t("cvDescription") },
                     { id: "content", label: t("cvContent") },
                     { id: "tags", label: t("cvTags") },
-                    ...(!desktopMode ? [{ id: "author", label: t("cvAuthor") }] : []),
+                    ...(showAuthors ? [{ id: "author", label: t("cvAuthor") }] : []),
                     { id: "updated_at", label: t("cvUpdatedAt") },
                     { id: "executions", label: t("cvExecutions") },
                   ].map(item => {

@@ -1,5 +1,5 @@
 import * as React from "react"
-import { FolderOpen, KeyRound, Loader2, Search, SquareArrowOutUpRight } from "lucide-react"
+import { FolderOpen, Loader2, Search, SquareArrowOutUpRight } from "lucide-react"
 import { useNavigate, useLocation } from "react-router-dom"
 import { buildNavigationGroups } from "@easyssh/app/shell/navigation/navigation-registry"
 import { useTranslation } from "react-i18next"
@@ -56,12 +56,18 @@ export function QuickAccessSearch() {
     const commands = [...groups.workbench, ...groups.automation, ...groups.systemOrg].map(item => ({
       label: item.title, href: item.url, icon: item.icon ?? SquareArrowOutUpRight,
     }))
+    if (search && runtime.capabilities.audit) {
+      const logs = commands.find(item => item.href === "/dashboard/operation-logs")
+      if (logs) {
+        logs.label = tNav("operationLogs")
+        commands.push({ label: tNav("logs"), href: "/dashboard/logs", icon: logs.icon })
+      }
+    }
     if (canSearchServers && runtime.capabilities.sftp) {
       commands.splice(2, 0, { label: t("quickAccessCommandSftp"), href: "/dashboard/terminal?sftpPicker=1", icon: FolderOpen })
     }
-    commands.splice(3, 0, { label: t("quickAccessSSHKeys"), href: "?account_settings=sshKeys", icon: KeyRound })
     return commands
-  }, [canSearchServers, runtime, t, tNav])
+  }, [canSearchServers, runtime, search, t, tNav])
 
   React.useEffect(() => {
     if (inTerminal || open) return
@@ -102,10 +108,6 @@ export function QuickAccessSearch() {
     setOpen(false)
     setQuery("")
     setResults(null)
-    if (href === "?account_settings=sshKeys") {
-      window.dispatchEvent(new CustomEvent("easyssh:open-account-settings", { detail: { section: "sshKeys" } }))
-      return
-    }
     navigate(href)
   }, [navigate])
 

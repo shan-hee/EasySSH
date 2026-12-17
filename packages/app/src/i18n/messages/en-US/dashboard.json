@@ -1,7 +1,8 @@
 {
   "copyAddress": "Copy address",
   "addressCopyFailed": "Could not copy address",
-  "quickAccessSSHKeys": "SSH keys",
+  "addServer": "Add server",
+  "copied": "Address copied",
   "title": "Console",
   "orbitDataUnavailable": "Some data could not be loaded. Refresh to retry.",
   "openTerminal": "Open terminal",

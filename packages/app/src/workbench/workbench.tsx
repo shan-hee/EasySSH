@@ -17,7 +17,7 @@ const RemoteDesktopLauncher = lazy(() => import("@/components/terminal/remote-de
 
 type TerminalPresentationProps = Pick<
   TerminalComponentProps,
-  "aiAssistantAdapters" | "hidePageHeader" | "unframed" | "settingsDialogOpen" | "onSettingsDialogOpenChange" | "tabBarEndContent" | "serverToolbarActions"
+  "aiAssistantAdapters" | "hidePageHeader" | "unframed" | "settingsDialogOpen" | "onSettingsDialogOpenChange" | "tabBarEndContent" | "serverToolbarActions" | "onCloseServerCreation"
 >
 
 export interface WorkbenchProps extends TerminalPresentationProps {

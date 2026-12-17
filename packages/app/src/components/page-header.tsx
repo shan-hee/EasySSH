@@ -24,8 +24,9 @@ const routeTitles = [
   { path: "/dashboard/chat-connections", navKey: "chatConnections", namespace: "chatConnections", key: "title" },
   { path: "/dashboard/ai-assistant", navKey: "aiAssistant", namespace: "nav", key: "aiAssistant" },
   { path: "/dashboard/terminal", navKey: "terminal", namespace: "nav", key: "terminal" },
-  { path: "/dashboard/logs", navKey: "logs", namespace: "logsAudit", key: "logsPageTitle" },
-  { path: "/dashboard/operation-logs", navKey: "operationLogs", namespace: "operationLogs", key: "pageTitle" },
+  { path: "/dashboard/ssh-keys", navKey: "sshKeys", namespace: "accountSettings", key: "navSSHKeys" },
+  { path: "/dashboard/logs", navKey: "logCenter", namespace: "nav", key: "logCenter" },
+  { path: "/dashboard/operation-logs", navKey: "logCenter", namespace: "nav", key: "logCenter" },
   { path: "/dashboard/scripts", navKey: "scripts", namespace: "scripts", key: "pageTitle" },
   { path: "/dashboard/tasks", navKey: "tasks", namespace: "taskCenter", key: "title" },
   { path: "/dashboard/mcp", navKey: "mcp", namespace: "automation", key: "mcpTitle" },
@@ -45,7 +46,7 @@ export function PageHeaderHost({ children }: React.PropsWithChildren) {
   const { t: tNav } = useTranslation("nav")
   const routeTitle = route ? (ready ? t(route.key) : tNav(route.navKey)) : ""
 
-  return <WorkspaceHeaderHost compact={route?.path === "/dashboard/terminal"} fallbackTitle={routeTitle}>{children}</WorkspaceHeaderHost>
+  return <WorkspaceHeaderHost fallbackTitle={routeTitle}>{children}</WorkspaceHeaderHost>
 }
 
 /** 共用页头布局；独立分享窗口无需路由或账户上下文。 */
@@ -54,12 +55,10 @@ export function WorkspaceHeaderHost({
   fallbackTitle = "",
   actions = <DashboardHeaderActions />,
   showSidebarTrigger = true,
-  compact = false,
 }: React.PropsWithChildren<{
   fallbackTitle?: string
   actions?: React.ReactNode
   showSidebarTrigger?: boolean
-  compact?: boolean
 }>) {
   const { t: tNav } = useTranslation("nav")
   const [titleTarget, setTitleTarget] = React.useState<HTMLDivElement | null>(null)
@@ -82,7 +81,7 @@ export function WorkspaceHeaderHost({
 
   return (
     <PageHeaderContext.Provider value={targets}>
-      <header data-slot="page-header" className={`workspace-gutters scrollbar-custom overflow-hidden [scrollbar-gutter:stable] z-30 flex shrink-0 items-center justify-between gap-2 bg-background ${compact ? "h-12" : "h-(--header-height)"}`}>
+      <header data-slot="page-header" className="workspace-gutters scrollbar-custom overflow-hidden [scrollbar-gutter:stable] z-30 flex h-(--header-height) shrink-0 items-center justify-between gap-2 bg-background">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {showSidebarTrigger && (
             <SidebarTrigger

@@ -5,6 +5,8 @@
   "tasks": "Task Management",
   "fileManager": "File Manager",
   "logs": "Audit logs",
+  "logCenter": "Logs",
+  "sshKeys": "SSH Keys",
   "operationLogs": "Operation Logs",
   "terminal": "Terminal",
   "systemSettings": "System Settings",

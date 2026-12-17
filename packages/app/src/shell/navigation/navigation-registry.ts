@@ -4,7 +4,7 @@ import {
   BotMessageSquare,
   Plug,
   ListChecks,
-  FileText,
+  KeyRound,
   History,
   Monitor,
   ScrollText,
@@ -60,6 +60,13 @@ const workbench: NavigationItemDefinition[] = [
     requiredCapabilities: ["servers", "terminal"],
   },
   {
+    titleKey: "sshKeys",
+    url: "/dashboard/ssh-keys",
+    icon: KeyRound,
+    profiles: ["web"],
+    requiredCapabilities: ["servers"],
+  },
+  {
     titleKey: "scripts",
     url: "/dashboard/scripts",
     icon: ScrollText,
@@ -73,7 +80,7 @@ const workbench: NavigationItemDefinition[] = [
     requiredCapabilities: ["automation"],
   },
   {
-    titleKey: "operationLogs",
+    titleKey: "logCenter",
     url: "/dashboard/operation-logs",
     icon: History,
     profiles: ["web"],
@@ -100,13 +107,6 @@ const automation: NavigationItemDefinition[] = [
 
 const systemOrg: NavigationItemDefinition[] = [
   {
-    titleKey: "logs",
-    url: "/dashboard/logs",
-    icon: FileText,
-    profiles: ["web"],
-    requiredCapabilities: ["audit"],
-  },
-  {
     titleKey: "systemSettings",
     url: "/dashboard/settings",
     icon: Settings,
@@ -123,7 +123,11 @@ export function buildNavigationGroups({
   t: NavigationTranslation
 }): NavigationGroups {
   return {
-    workbench: translateNavigationItems(workbench, runtime, t),
+    workbench: translateNavigationItems(workbench, runtime, t).concat(
+      runtime?.profile === "web" && runtime.capabilities.audit && !runtime.capabilities.activity_log
+        ? [{ title: t("logs"), url: "/dashboard/logs", icon: History }]
+        : [],
+    ),
     automation: translateNavigationItems(automation, runtime, t),
     systemOrg: translateNavigationItems(systemOrg, runtime, t),
   }

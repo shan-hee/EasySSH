@@ -45,7 +45,13 @@ Web 开发服务的 `/_preview/workspace` 使用正式任务与日志组件和�
 
 在 `overview-page.tsx` 的映射层接入正式字段。若采纳连接选项，在 `server-editor.tsx` 和对应宿主的保存/恢复流程接入。删除 `console-preview.tsx`、`workspace-preview.tsx`、`packages/app/package.json` 中对应子路径、`web/src/main.tsx` 的开发入口判断及两种语言 `dashboard.json` 的 `review*` 文案。保留 `web-entry.tsx` 的正式传输安装与路由初始化、共享目录和地球。无需移除模拟服务、改认证开关或清理真实记录。
 
-## v3 前端展示与待对接数据
+## Web 工作区入口
+
+- 侧栏、终端和全局搜索共用 `/dashboard/ssh-keys`。旧的 `account_settings=sshKeys` 链接跳转到独立页。密钥管理继续使用已有的 SSH 密钥接口。
+- 日志共用一个侧栏入口。操作日志走 `/dashboard/operation-logs`，审计日志走 `/dashboard/logs`。两者保留独立的路由能力判断、查询、筛选和分页。旧的 `/dashboard/operation-logs?tab=activity` 链接跳转至审计日志。
+- 终端入口只带 `serverId` 时打开 SSH，只带 `sftpPicker=1` 时打开选择器，同时带两者时为目标主机打开 SFTP。`addServer=1` 打开新增表单，关闭后清除参数。
+
+## 前端展示与待对接数据
 
 - **任务详情**使用与运行 ID 匹配的 `TaskBody.execution_text`（可选）作为可核对的执行原文。当前批量任务未保证返回该字段。请在权限及脱敏规则允许时单独提供，禁止从标题、摘要、参数或事件猜测原文。未提供时不显示执行内容复制按钮。
 - **日志范围**由 Web 查询传入 `category=activity` 或 `category=audit`，分别进入操作和审计列表。桌面活动日志保留宿主数据源。需确认生产事件分类覆盖账户、密钥、令牌及授权变更。审计摘要应返回可读对象、操作者和历史主机名称，原始标识放在详情。

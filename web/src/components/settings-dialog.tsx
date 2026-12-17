@@ -8,7 +8,7 @@ import { ResourceBoundary } from "@easyssh/app/components/resource-boundary"
 
 const AccountSettingsContent = lazy(() => import("./account-settings-content"))
 
-const sections = ["profile", "security", "notifications", "sshKeys", "devices", "sync", "about"] as const
+const sections = ["profile", "security", "notifications", "devices", "sync", "about"] as const
 export type AccountSection = typeof sections[number]
 
 // The mobile sidebar unmounts while closed; it cannot own a deep-linked dialog.
@@ -27,6 +27,10 @@ export function SettingsDialog() {
     const params = new URLSearchParams(search)
     const requested = params.get("account_settings")
     if (!requested) return
+    if (requested === "sshKeys") {
+      navigate("/dashboard/ssh-keys", { replace: true })
+      return
+    }
     if (sections.some(id => id === requested)) open(requested)
     params.delete("account_settings")
     navigate({ pathname, search: params.toString(), hash }, { replace: true })

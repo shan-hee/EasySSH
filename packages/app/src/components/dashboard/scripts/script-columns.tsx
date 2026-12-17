@@ -40,9 +40,9 @@ function SortableHeader<TValue>({
       variant="ghost"
       size="sm"
       onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      className="h-7 gap-1.5 px-0 text-xs font-medium text-muted-foreground hover:bg-transparent hover:text-foreground"
+      className="h-7 max-w-full gap-1 px-0 text-xs font-medium text-muted-foreground hover:bg-transparent hover:text-foreground has-[>svg]:px-0"
     >
-      <span>{label}</span>
+      <span className="truncate">{label}</span>
       <Icon aria-hidden="true" className={column.getIsSorted() ? "size-3.5 text-foreground" : "size-3.5 text-muted-foreground/75"} />
     </Button>
   )
@@ -143,10 +143,15 @@ export function createScriptColumns({
       header: t("colTags"),
       cell: ({ row }) => {
         const tags = row.original.tags || []
+        if (tags.length === 0) return <span className="text-xs text-muted-foreground">—</span>
         return (
-          <div className="flex w-full min-w-0 items-baseline gap-1.5 text-xs leading-5" title={tags.join(" · ")}>
-            <span className="min-w-0 truncate text-muted-foreground">{tags.slice(0, 2).join(" · ") || "—"}</span>
-            {tags.length > 2 && <span className="shrink-0 tabular-nums text-muted-foreground">+{tags.length - 2}</span>}
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-1" title={tags.join(" · ")}>
+            {tags.slice(0, 2).map((tag) => (
+              <span key={tag} className="max-w-24 truncate rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                {tag}
+              </span>
+            ))}
+            {tags.length > 2 && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">+{tags.length - 2}</span>}
           </div>
         )
       },
@@ -185,7 +190,7 @@ export function createScriptColumns({
       accessorKey: "executions",
       size: 110,
       minSize: 110,
-      meta: meta({ align: "right" }),
+      meta: meta({ align: "right", headerClassName: "[&>button]:flex-row-reverse" }),
       header: ({ column }) => <SortableHeader column={column} label={t("colExecutions")} />,
       cell: ({ row }) => {
         const count = row.original.executions?.toLocaleString(locale) ?? "—"
@@ -194,7 +199,11 @@ export function createScriptColumns({
     },
     {
       id: "actions",
-      meta: meta({ sticky: "right" }),
+      meta: meta({
+        sticky: "right",
+        headerClassName: "@sm/data-table:shadow-[inset_0_-1px_var(--border)]",
+        cellClassName: "@sm/data-table:shadow-none",
+      }),
       size: 140,
       minSize: 132,
       header: () => t("colActions"),

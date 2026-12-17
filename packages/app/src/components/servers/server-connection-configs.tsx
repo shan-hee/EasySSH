@@ -22,6 +22,7 @@ import { getErrorMessage } from "@/lib/error-utils"
 import { useAuthReady } from "@/hooks/use-auth-ready"
 import { useServerConnectionList } from "@/hooks/use-server-connection-list"
 import { preloadTerminalConnection } from "@/lib/terminal-preload"
+import { formatRegionName } from "@/lib/region-display"
 import { ServerSystemIcon } from "./server-system-icon"
 import { ServerConnectionToolbar, type ServerViewMode } from "./server-connection-toolbar"
 import { SERVER_GRID_CLASSNAME, ServerConnectionSummary, getServerItemClassName } from "./server-connection-item"
@@ -64,7 +65,7 @@ function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, la
   onDelete: (server: Server, opener: HTMLButtonElement | null) => void
   onMove: (direction: number) => void
 }) {
-  const { t } = useTranslation("servers")
+  const { t, i18n } = useTranslation("servers")
   const { t: tSharing } = useTranslation("sharing")
   const [shareOpen, setShareOpen] = useState(false)
   const openingDialog = useRef(false)
@@ -73,6 +74,7 @@ function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, la
   const { label: name, address, hasDistinctName } = getServerIdentity(server)
   const grid = viewMode === "grid"
   const tags = server.tags ?? []
+  const regionLabel = formatRegionName(server.country_code, server.country || server.region, i18n.language)
   const connect = () => { if (!disabled) onConnect?.(server) }
   const edit = (kind: "edit" | "duplicate") => {
     openingDialog.current = true
@@ -93,15 +95,32 @@ function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, la
           <ServerConnectionSummary server={server} icon={<ServerSystemIcon server={server} size={20} />} />
         </span>
         {!grid && <>
+          {server.group?.trim() && <span className="hidden shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground @lg/row:inline-block">{server.group.trim()}</span>}
+          {regionLabel && <span className="hidden shrink-0 text-xs text-muted-foreground @xl/row:inline-block">{regionLabel}</span>}
           {server.description?.trim() && ![name, address].includes(server.description.trim()) && <span className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground @2xl/row:block" title={server.description}>{server.description}</span>}
           {tags.length > 0 && <span className="ml-auto hidden min-w-0 max-w-36 truncate text-xs text-muted-foreground @xl/row:block" title={tags.join(" · ")}>{tags.join(" · ")}</span>}
         </>}
       </button>
-      <div className="flex shrink-0 items-center justify-end gap-0.5">
-        {onConnect && <Button size="sm" variant="ghost" className="px-2 font-semibold hover:bg-surface-selected pointer-coarse:min-h-10" onClick={connect} disabled={disabled}>
-          <Terminal className="size-3.5" />{t("connect")}
-        </Button>}
-        <DropdownMenu modal={false}>
+      <div className={cn("flex shrink-0 items-center gap-1", grid ? "justify-between pt-1" : "justify-end")}>
+        {grid && (
+          <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+            {server.group?.trim() && (
+              <span className="max-w-24 truncate rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground" title={server.group.trim()}>
+                {server.group.trim()}
+              </span>
+            )}
+            {regionLabel && (
+              <span className="truncate text-xs text-muted-foreground" title={regionLabel}>
+                {regionLabel}
+              </span>
+            )}
+          </div>
+        )}
+        <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          {onConnect && <Button size="sm" variant="ghost" className="px-2 font-medium text-muted-foreground hover:bg-surface-selected hover:text-foreground pointer-coarse:min-h-10" onClick={connect} disabled={disabled}>
+            <Terminal className="size-3.5" />{t("connect")}
+          </Button>}
+          <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <Button ref={actionTrigger} variant="ghost" size="icon-sm" disabled={disabled} className="text-muted-foreground pointer-coarse:size-10" aria-label={`${t("connectionActions")} · ${name}`} title={t("connectionActions")}><MoreHorizontal /></Button>
           </DropdownMenuTrigger>
@@ -122,6 +141,7 @@ function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, la
             <DropdownMenuItem variant="destructive" onSelect={() => { openingDialog.current = true; onDelete(server, actionTrigger.current) }}><Trash2 />{t("tooltipDelete")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
       </div>
       {sharing && <GrantManagerDialog
         server={server}
@@ -133,12 +153,15 @@ function ConnectionRow({ server, viewMode, sharing, disabled, canSort, first, la
   )
 }
 
-export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", serverApi, ready: externalReady, toolbarActions }: {
+const createTarget: ServerEditorTarget = { kind: "create" }
+
+export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", serverApi, ready: externalReady, toolbarActions, onCloseServerCreation }: {
   onConnect?: (server: Server) => void
   defaultViewMode?: ServerViewMode
   serverApi: ServerConnectionConfigsApi
   ready?: boolean
   toolbarActions?: ReactNode
+  onCloseServerCreation?: () => void
 }) {
   const { t, i18n } = useTranslation("servers")
   const { t: tSharing } = useTranslation("sharing")
@@ -149,11 +172,13 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
   const [groups, setGroups] = useState<ServerGroup[]>([])
   const [groupError, setGroupError] = useState(false)
   const [groupRevision, setGroupRevision] = useState(0)
-  const [editor, setEditor] = useState<ServerEditorTarget | null>(null)
+  const [localEditor, setEditor] = useState<ServerEditorTarget | null>(null)
+  const editor = onCloseServerCreation ? createTarget : localEditor
   const [removing, setRemoving] = useState<Server | null>(null)
   const [view, setView] = useState(() => readStoredViewMode(defaultViewMode))
   const [drag, setDrag] = useState<{ server: Server; width?: number; height?: number } | null>(null)
   const [saving, setSaving] = useState(false)
+  const isZh = i18n.language.toLowerCase().startsWith("zh")
   const scrollRef = useRef<HTMLDivElement>(null)
   const loadMoreRef = useRef<HTMLDivElement>(null)
   const newServerButton = useRef<HTMLButtonElement>(null)
@@ -311,8 +336,8 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
   }
 
   return <>
-    <div data-server-connection-configs className="flex h-full min-w-0 flex-col items-center overflow-hidden bg-background px-(--workspace-gutter) py-4 text-foreground sm:py-6">
-      <div className="flex min-h-0 w-full max-w-6xl flex-1 flex-col gap-3">
+    <div data-server-connection-configs className="flex h-full min-w-0 flex-col overflow-hidden bg-background px-(--workspace-gutter) py-4 text-foreground sm:py-5">
+      <div className="flex min-h-0 w-full max-w-[112rem] flex-1 flex-col gap-3">
         <ServerConnectionToolbar search={search} onSearchChange={setSearch} viewMode={view} onViewModeChange={setView}
           total={statistics?.total ?? (loading ? "—" : servers.length)} groups={groupFilters} activeGroup={group}
           onGroupChange={setGroup} disabled={saving || !!drag} actions={<>
@@ -320,7 +345,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
             {serverApi.sharing && <GrantManager />}
             <Button ref={newServerButton} disabled={saving} onClick={() => {
               dialogOpener.current = newServerButton.current
-              setEditor({ kind: "create" })
+              setEditor(createTarget)
             }}><Plus />{t("addServer")}</Button>
           </>} />
         {groupError && <div role="alert" className="flex items-center gap-2 text-sm text-negative">
@@ -328,12 +353,26 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
         </div>}
         {loading && <PageLoading className="min-h-28 flex-none py-6" label={t("loadingList")} />}
         {!loading && visible && (
-          <div ref={scrollRef} aria-busy={loadingMore || searchPending} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 pb-5 scrollbar-custom [scrollbar-gutter:stable]">
-            <DndContext accessibility={{ screenReaderInstructions: { draggable: t("dragInstructions") } }} sensors={sensors} collisionDetection={closestCenter} onDragStart={startDrag} onDragCancel={() => setDrag(null)}
+          <div ref={scrollRef} aria-busy={loadingMore || searchPending} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 pr-1 scrollbar-custom">
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              accessibility={isZh ? {
+                screenReaderInstructions: { draggable: "按空格键抓起可排序项，使用方向键调整顺序，再次按空格确认或按 Esc 取消。" },
+                announcements: {
+                  onDragStart: () => "已开始拖动排序。",
+                  onDragOver: () => "正在移动排序位置。",
+                  onDragEnd: () => "已完成排序。",
+                  onDragCancel: () => "已取消排序。",
+                },
+              } : undefined}
+              onDragStart={startDrag}
+              onDragCancel={() => setDrag(null)}
               onDragEnd={({ active, over }) => {
                 setDrag(null)
                 if (over) void move(servers.findIndex(item => item.id === active.id), servers.findIndex(item => item.id === over.id))
-              }}>
+              }}
+            >
               <SortableContext items={servers.map(item => item.id)} strategy={view === "grid" ? rectSortingStrategy : verticalListSortingStrategy}>
                 <div className={view === "grid" ? SERVER_GRID_CLASSNAME : "divide-y divide-divider"}>
                   {servers.map((server, index) => <ConnectionRow key={server.id} server={server} viewMode={view} sharing={serverApi.sharing}
@@ -365,7 +404,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
         </div>}
       </div>
     </div>
-    {editor && <ServerEditor target={editor} api={serverApi} onSave={saveServer} onClose={() => setEditor(null)} restoreFocus={restoreFocus}
+    {editor && <ServerEditor target={editor} api={serverApi} onSave={saveServer} onClose={onCloseServerCreation ?? (() => setEditor(null))} restoreFocus={restoreFocus}
       groups={groups.map(item => item.name).sort((a, b) => a.localeCompare(b, i18n.language))}
       tags={Object.keys(statistics?.by_tag ?? {}).sort((a, b) => a.localeCompare(b, i18n.language))} />}
     <AlertDialog open={!!removing} onOpenChange={open => { if (!open && !saving) setRemoving(null) }}>

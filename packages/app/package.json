@@ -97,6 +97,7 @@
     "./pages/dashboard/overview-page": "./src/pages/dashboard/overview-page.tsx",
     "./pages/dashboard/scripts-page": "./src/pages/dashboard/scripts-page.tsx",
     "./pages/dashboard/settings-page": "./src/pages/dashboard/settings-page.tsx",
+    "./pages/dashboard/ssh-keys-page": "./src/pages/dashboard/ssh-keys-page.tsx",
     "./pages/dashboard/sync-authorize-page": "./src/pages/dashboard/sync-authorize-page.tsx",
     "./pages/dashboard/task-center-page": "./src/pages/dashboard/task-center-page.tsx",
     "./pages/dashboard/terminal-page": "./src/pages/dashboard/terminal-page.tsx",

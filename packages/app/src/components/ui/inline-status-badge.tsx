@@ -5,8 +5,8 @@ export function InlineStatusBadge({ label, status }: { label: string; status?: s
   return (
     <span className={cn(
       "inline-flex min-w-0 items-center gap-1.5 text-xs font-medium",
-      status === "success" && "text-positive",
-      (status === "failure" || status === "timeout") && "text-negative",
+      (status === "success" || status === "connected" || status === "reachable") && "text-positive",
+      (status === "failure" || status === "timeout" || status === "unreachable") && "text-negative",
       (status === "warning" || status === "partial" || status === "unknown") && "text-caution",
       (status === "pending" || status === "canceled" || status === "inactive") && "text-muted-foreground",
     )} title={label}>

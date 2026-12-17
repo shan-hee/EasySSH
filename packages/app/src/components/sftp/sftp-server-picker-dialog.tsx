@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { readSftpConnectionHistory } from "@/lib/sftp-connection-history"
-import { ServerSystemIcon } from "@/components/servers/server-system-icon"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ServerSystemIcon } from "@/components/servers/server-system-icon"
+import { readSftpConnectionHistory } from "@/lib/sftp-connection-history"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -127,20 +127,24 @@ export function SftpServerPickerDialog({
         onValueChange={setQuery}
         placeholder={t("sftpPickerPlaceholder")}
       />
-      <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs">
-        <label htmlFor="sftp-start-directory">{t("sftpStartDirectory")}</label>
+      <div className="flex flex-wrap items-center gap-2 border-b border-divider px-4 py-2 text-xs">
+        <label htmlFor="sftp-start-directory" className="text-muted-foreground">{t("sftpStartDirectory")}</label>
         <Select value={directoryMode} onValueChange={setDirectoryMode}>
-          <SelectTrigger id="sftp-start-directory" size="sm" onKeyDown={event => {
-            if (event.key !== "Escape") event.stopPropagation()
-          }}><SelectValue /></SelectTrigger>
+          <SelectTrigger
+            id="sftp-start-directory"
+            className="h-8 w-auto min-w-28 bg-popover text-xs"
+            onKeyDown={event => { if (event.key !== "Escape") event.stopPropagation() }}
+          >
+            <SelectValue />
+          </SelectTrigger>
           <SelectContent onKeyDown={event => event.stopPropagation()}>
             <SelectItem value="last">{t("sftpLastDirectory")}</SelectItem>
             <SelectItem value="home">{t("sftpHomeDirectory")}</SelectItem>
             <SelectItem value="custom">{t("sftpCustomDirectory")}</SelectItem>
           </SelectContent>
         </Select>
-        {directoryMode === "custom" && <Input aria-label={t("sftpCustomDirectory")} onKeyDown={event => { if (event.key !== "Escape") event.stopPropagation() }} autoComplete="off" spellCheck={false} className="h-8 min-w-36 flex-1 font-mono" value={customPath} onChange={event => setCustomPath(event.target.value)} />}
-        {directoryMode === "custom" && !customPath.trim().startsWith("/") && <span role="alert" className="text-destructive">{t("sftpAbsolutePathRequired")}</span>}
+        {directoryMode === "custom" && <Input id="sftp-custom-path" name="sftpCustomPath" aria-label={t("sftpCustomDirectory")} onKeyDown={event => { if (event.key !== "Escape") event.stopPropagation() }} autoComplete="off" spellCheck={false} className="h-8 min-w-36 flex-1 font-mono" value={customPath} onChange={event => setCustomPath(event.target.value)} />}
+        {directoryMode === "custom" && !customPath.trim().startsWith("/") && <span role="alert" className="text-negative">{t("sftpAbsolutePathRequired")}</span>}
       </div>
       {failed && <div role="alert" className="flex items-center justify-between gap-2 p-4 text-sm"><span>{t("sftpPickerFailed")}</span><Button variant="outline" size="sm" onClick={() => setRetry(value => value + 1)}>{t("sftpPickerRetry")}</Button></div>}
       <CommandList label={t("sftpPickerServers")} aria-busy={loading}>
@@ -154,7 +158,7 @@ export function SftpServerPickerDialog({
               value={server.id}
               disabled={!ready || loading || (directoryMode === "custom" && !customPath.trim().startsWith("/"))}
               onSelect={() => handleSelect(server)}
-              className="gap-2"
+              className="gap-2.5"
             >
               <ServerSystemIcon server={server} size={18} />
               <span className="min-w-0 flex-1">
@@ -168,6 +172,11 @@ export function SftpServerPickerDialog({
           ))}
         </CommandGroup>
       </CommandList>
+      <div className="hidden shrink-0 items-center gap-4 bg-muted/30 px-4 py-2 text-xs text-muted-foreground pointer-fine:flex">
+        <span><kbd>↑↓</kbd> {t("sftpSelectHint")}</span>
+        <span><kbd>Enter</kbd> {t("sftpOpenHint")}</span>
+        <span><kbd>Esc</kbd> {t("common:close")}</span>
+      </div>
     </CommandDialog>
   )
 }

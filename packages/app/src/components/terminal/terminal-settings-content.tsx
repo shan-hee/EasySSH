@@ -1,7 +1,8 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { Download, Upload, ChevronDown } from "lucide-react"
+import { Download, Upload } from "lucide-react"
 import { DialogDescription } from "@/components/ui/dialog"
+import { Disclosure } from "@/components/ui/disclosure"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -241,7 +242,7 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                 </TabsTrigger>
               ))}
             </TabsList>
-            <div key={activeTab} className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 pr-1 scrollbar-custom [scrollbar-gutter:stable]">
+            <div key={activeTab} className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 pb-6 pr-1 scrollbar-custom">
               <TabsContent value="appearance" className="m-0 space-y-5">
                 <div className="space-y-2">
                   <Label htmlFor="fontSize">
@@ -318,12 +319,12 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                     <TerminalSettingsPreview settings={local} />
                   )}
                 </div>
-                <details className="group/background border-t pt-4">
-                  <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                    <ChevronDown className="size-4 -rotate-90 text-muted-foreground group-open/background:rotate-0" />
-                    {t("backgroundImageLabel")}
-                  </summary>
-                  <div className="mt-4 space-y-4">
+                <Disclosure
+                  summary={t("backgroundImageLabel")}
+                  className="border-t border-divider pt-4"
+                  summaryClassName="text-sm font-medium text-foreground"
+                  contentClassName="mt-4 space-y-4"
+                >
                     <div className="flex flex-wrap gap-2">
                       <Button variant="outline" onClick={() => imageRef.current?.click()}>
                         {t("backgroundChoose")}
@@ -414,8 +415,7 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                         </p>
                       </div>
                     )}
-                  </div>
-                </details>
+                </Disclosure>
               </TabsContent>
               <TabsContent value="input" className="m-0 space-y-5">
                 {toggle("copyOnSelect", "copyOnSelectLabel", "copyOnSelectDescription")}

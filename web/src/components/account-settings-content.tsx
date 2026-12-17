@@ -1,8 +1,7 @@
 import { lazy, Suspense } from "react"
-import { Bell, Lock, Key, User, Monitor, Info, RefreshCw } from "lucide-react"
+import { Bell, Lock, User, Monitor, Info, RefreshCw } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@easyssh/app/components/ui/select"
-import { sshKeyApi, generateSSHKey } from "@easyssh/app/lib/api/ssh-keys"
 import { webSyncAdapter } from "@easyssh/app/lib/sync/web-adapter"
 import { SettingsLoading } from "@easyssh/app/components/settings/settings-loading"
 import { AccountProfile } from "./settings/account-profile"
@@ -10,17 +9,14 @@ import type { AccountSection } from "./settings-dialog"
 
 const Security = lazy(() => import("./settings/account-security").then(m => ({ default: m.AccountSecurity })))
 const Devices = lazy(() => import("./settings/account-devices").then(m => ({ default: m.AccountDevices })))
-const SSHKeys = lazy(() => import("@easyssh/app/components/settings/account-ssh-keys").then(m => ({ default: m.AccountSSHKeys })))
 const Notifications = lazy(() => import("./settings/account-notifications").then(m => ({ default: m.AccountNotifications })))
 const About = lazy(() => import("./settings/account-about").then(m => ({ default: m.AccountAbout })))
 const Sync = lazy(() => import("@easyssh/app/components/settings/sync-panel").then(m => ({ default: m.SyncPanel })))
-const sshKeys = { ...sshKeyApi, generate: generateSSHKey }
 
 const items = [
   { id: "profile", icon: User, label: "navProfile" },
   { id: "security", icon: Lock, label: "navSecurity" },
   { id: "devices", icon: Monitor, label: "navDevices" },
-  { id: "sshKeys", icon: Key, label: "navSSHKeys" },
   { id: "notifications", icon: Bell, label: "navNotifications" },
   { id: "sync", icon: RefreshCw, label: "navSync" },
   { id: "about", icon: Info, label: "navAbout" },
@@ -66,7 +62,6 @@ export default function AccountSettingsContent({ active, onSelect }: {
           {active === "security" && <Security />}
           {active === "devices" && <Devices />}
           {active === "notifications" && <Notifications />}
-          {active === "sshKeys" && <SSHKeys api={sshKeys} />}
           {active === "sync" && <Sync adapter={webSyncAdapter} desktopMode={false} />}
           {active === "about" && <About />}
         </Suspense>
