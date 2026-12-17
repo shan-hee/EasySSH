@@ -61,8 +61,8 @@ export function BasicTab() {
     <div className="space-y-7">
       <section className="space-y-3.5">
         <h3 className="text-sm font-semibold">{t("brandingGroup")}</h3>
-        <div className="grid gap-x-5 gap-y-4 @2xl/settings:grid-cols-2">
-          <FormInput form={form} name="system_name" label={t("fieldSystemName")} description={t("fieldSystemNameDesc")} required placeholder="EasySSH" className="@2xl/settings:col-span-2" />
+        <div className="grid items-start gap-x-5 gap-y-4 @2xl/settings:grid-cols-2 @4xl/settings:grid-cols-3">
+          <FormInput form={form} name="system_name" label={t("fieldSystemName")} description={t("fieldSystemNameDesc")} required placeholder="EasySSH" className="@2xl/settings:col-span-2 @4xl/settings:col-span-1" />
           <ImageUrlField form={form} name="system_logo" label={t("fieldSystemLogo")} placeholder="https://example.com/logo.svg" url={logoUrl} previewClassName="h-10" />
           <ImageUrlField form={form} name="system_favicon" label={t("fieldFavicon")} placeholder="https://example.com/favicon.ico" url={faviconUrl} previewClassName="h-6" />
         </div>
@@ -104,7 +104,7 @@ function ImageUrlField<T extends FieldValues>({ form, name, label, placeholder, 
   previewClassName: string
 }) {
   return (
-    <div className="flex items-end gap-3">
+    <div className="flex min-w-0 items-end gap-3">
       <FormInput form={form} name={name} label={label} type="url" placeholder={placeholder} className="min-w-0 flex-1" />
       {url && <img key={url} src={url} alt="" className={`mb-1.5 w-auto max-w-20 shrink-0 object-contain ${previewClassName}`} onError={(event) => { event.currentTarget.style.display = "none" }} />}
     </div>

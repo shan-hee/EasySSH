@@ -275,7 +275,7 @@ function Sidebar({
           // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
-            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) border-divider group-data-[side=left]:border-r group-data-[side=right]:border-l",
+            : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
           className
         )}
         {...props}
@@ -359,11 +359,9 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
       title={t("toggleSidebar")}
       className={cn(
         // 将轨道贴边放置，避免侵入内容区，仍保留可点击宽度
-        "hover:after:bg-border absolute inset-y-0 z-20 hidden w-3 transition-all duration-200 ease-in-out group-data-[side=left]:right-0 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:w-[2px] after:left-[calc(100%-1px)] sm:flex",
+        "absolute inset-y-0 z-20 hidden w-3 group-data-[side=left]:right-0 group-data-[side=right]:left-0 sm:flex",
         "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize",
         "[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
-        // offcanvas 时也不再向内容区偏移
-        "hover:group-data-[collapsible=offcanvas]:bg-sidebar group-data-[collapsible=offcanvas]:translate-x-0",
         className
       )}
       {...props}

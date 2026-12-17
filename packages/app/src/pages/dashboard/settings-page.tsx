@@ -137,25 +137,7 @@ function SettingsContent() {
     <>
       {confirmDialog}
       <PageHeader title={t("pageTitle")} />
-      <DashboardPageContent className="workspace-constrained min-h-0 gap-3 overflow-hidden lg:flex-row lg:items-start lg:gap-7 xl:gap-9">
-        <div className="flex shrink-0 items-center gap-2 lg:hidden">
-          <Select value={activeItem.id} onValueChange={selectSection} disabled={saving}>
-            <SelectTrigger className="min-w-0 flex-1" aria-label={t("navigationTitle")}><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {groups.map(group => (
-                <SelectGroup key={group.id}>
-                  <SelectLabel>{t(group.nameKey)}</SelectLabel>
-                  {group.items.map(item => (
-                    <SelectItem key={item.id} value={item.id}>{t(item.nameKey)}</SelectItem>
-                  ))}
-                </SelectGroup>
-              ))}
-            </SelectContent>
-          </Select>
-          <span role="status" className="sr-only">{saving ? common("saving") : dirty ? t("unsaved") : ""}</span>
-          {failed.length === 0 && <SettingsHeaderActions compact />}
-        </div>
-
+      <DashboardPageContent className="workspace-constrained min-h-0 overflow-hidden lg:flex-row lg:items-start lg:gap-7 xl:gap-9">
         <nav aria-label={t("navigationTitle")} className="scrollbar-custom hidden max-h-full w-52 shrink-0 space-y-4 overflow-y-auto pr-2 [scrollbar-gutter:stable] lg:block">
           {groups.map(group => (
             <section key={group.id} className="space-y-0.5">
@@ -166,18 +148,30 @@ function SettingsContent() {
             </section>
           ))}
         </nav>
-        <section key={activeItem.id} aria-label={t(activeItem.nameKey)}
-          className="scrollbar-custom @container/settings min-h-0 w-full min-w-0 flex-1 overflow-y-auto scroll-pt-16 lg:h-full lg:[scrollbar-gutter:stable]">
-          <div className="w-full px-1 pb-8">
-            <div className={cn("sticky top-0 z-10 mb-5 hidden min-h-12 items-center justify-between gap-3 border-b bg-background py-2 lg:flex", dirty || saving ? "border-divider" : "border-transparent")}>
-              <h2 className="workspace-section-heading min-w-0 [overflow-wrap:anywhere]">{t(activeItem.nameKey)}</h2>
-              <div className="flex shrink-0 items-center gap-3">
-                <p role="status" className="text-xs text-muted-foreground">{saving ? common("saving") : dirty ? t("unsaved") : ""}</p>
-                {failed.length === 0 && <SettingsHeaderActions />}
-              </div>
-            </div>
+        <section aria-label={t(activeItem.nameKey)} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:h-full lg:gap-5">
+          <div className="scrollbar-custom flex h-12 shrink-0 items-center gap-3 overflow-hidden px-1 [scrollbar-gutter:stable]">
+            <h2 className="workspace-section-heading hidden min-w-0 flex-1 truncate lg:block">{t(activeItem.nameKey)}</h2>
+            <Select value={activeItem.id} onValueChange={selectSection} disabled={saving}>
+              <SelectTrigger className="min-w-0 flex-1 lg:hidden" aria-label={t("navigationTitle")}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {groups.map(group => (
+                  <SelectGroup key={group.id}>
+                    <SelectLabel>{t(group.nameKey)}</SelectLabel>
+                    {group.items.map(item => (
+                      <SelectItem key={item.id} value={item.id}>{t(item.nameKey)}</SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
+            </Select>
+            <span role="status" className="sr-only text-xs text-muted-foreground lg:not-sr-only">
+              {saving ? common("saving") : dirty ? t("unsaved") : ""}
+            </span>
+            {failed.length === 0 && <SettingsHeaderActions />}
+          </div>
+          <div key={activeItem.id} className="scrollbar-custom @container/settings min-h-0 flex-1 overflow-y-auto px-1 pb-8 [scrollbar-gutter:stable]">
             {["access-control", "notification-config", "backup"].includes(activeItem.id) && (
-              <p className="mb-5 max-w-[var(--reading-width)] text-sm leading-6 text-muted-foreground">{t(`${activeItem.nameKey}Description`)}</p>
+              <p className="mb-5 text-sm leading-6 text-muted-foreground">{t(`${activeItem.nameKey}Description`)}</p>
             )}
             {failed.length > 0 && (
               <div role="alert" className="space-y-3 py-3 text-sm text-negative">
@@ -185,8 +179,7 @@ function SettingsContent() {
                 <Button variant="outline" size="sm" onClick={() => failed.forEach(entry => entry.retry())}>{common("retry")}</Button>
               </div>
             )}
-            <div hidden={failed.length > 0} inert={saving} aria-busy={saving}
-              className={activeItem.id !== "backup" ? "max-w-[var(--reading-width)]" : undefined}>
+            <div hidden={failed.length > 0} inert={saving} aria-busy={saving}>
               <ResourceBoundary onRetry={activeResource.reset}>
                 <Suspense fallback={<SettingsLoading />}>
                   <ActiveComponent />
