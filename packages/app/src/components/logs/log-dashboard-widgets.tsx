@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { CopyCheckIcon } from "@/components/animate-ui/icons/copy-check"
 import { PageLoading } from "@/components/page-loading"
 import { Button } from "@/components/ui/button"
-import { ColumnVisibility } from "@/components/ui/column-visibility"
+import { TableColumnVisibility } from "@/components/ui/column-visibility"
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
 
 // Keep the time, action and outcome visible. Do not surface web-only fields on desktop.
@@ -16,18 +16,8 @@ const optionalColumns: Record<string, string> = {
 }
 
 export function LogColumns<T>({ table, t }: { table: Table<T>; t: (key: string) => string }) {
-  return (
-    <ColumnVisibility columns={table.getAllLeafColumns().flatMap(column => {
-      const label = optionalColumns[column.id]
-      if (!label) return []
-      return [{
-        id: column.id,
-        label: t(label),
-        visible: column.getIsVisible(),
-        onToggle: () => column.toggleVisibility(),
-      }]
-    })} />
-  )
+  const labels = Object.fromEntries(Object.entries(optionalColumns).map(([id, key]) => [id, t(key)]))
+  return <TableColumnVisibility table={table} labels={labels} />
 }
 
 export function LogPayload({

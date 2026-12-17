@@ -18,6 +18,7 @@ const ScrollArea = React.forwardRef<
 ScrollArea.displayName = ScrollAreaPrimitive.Root.displayName
 
 type ListScrollProps = React.ComponentPropsWithoutRef<"div"> & {
+  overlay?: React.ReactNode
   /** 相邻区块之间至少有一条滑轨宽度的留白时使用。 */
   outside?: boolean
   horizontal?: boolean
@@ -27,7 +28,7 @@ type ListScrollProps = React.ComponentPropsWithoutRef<"div"> & {
 
 // 布局尺寸交给外层，ref、键盘事件、ARIA 和滚动监听始终指向同一个原生视口。
 export const ListScroll = React.forwardRef<HTMLDivElement, ListScrollProps>(function ListScroll(
-  { className, children, outside, horizontal, viewportClassName, contentClassName, ...props }, ref,
+  { className, children, overlay, outside, horizontal, viewportClassName, contentClassName, ...props }, ref,
 ) {
   return (
     <ScrollAreaPrimitive.Root
@@ -35,6 +36,7 @@ export const ListScroll = React.forwardRef<HTMLDivElement, ListScrollProps>(func
       className={cn(
         "list-scroll relative grid grid-cols-1 grid-rows-1 overflow-hidden",
         outside && "list-scroll-outside",
+        overlay && "list-scroll-overlay",
         className,
       )}
     >
@@ -45,6 +47,7 @@ export const ListScroll = React.forwardRef<HTMLDivElement, ListScrollProps>(func
       >
         {contentClassName ? <div className={contentClassName}>{children}</div> : children}
       </ScrollAreaPrimitive.Viewport>
+      {overlay}
       <ScrollBar className="list-scroll-bar w-(--scroll-rail) border-l-0 py-0.5 pr-[3px] pl-1 transition-opacity motion-reduce:transition-none" />
       {horizontal && (
         <ScrollBar

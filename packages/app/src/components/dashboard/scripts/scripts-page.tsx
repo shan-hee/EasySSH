@@ -1,13 +1,13 @@
 import { useCallback, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { ArrowLeft, Copy, Plus, X } from "lucide-react"
+import { ArrowLeft, Download, Plus, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { DashboardPageContent } from "@/components/dashboard-page-content"
 import { PageHeader } from "@/components/page-header"
 import { Button } from "@/components/ui/button"
-import { ColumnVisibility } from "@/components/ui/column-visibility"
+import { TableColumnVisibility } from "@/components/ui/column-visibility"
 import { DataTable, DEFAULT_TABLE_PAGE_SIZE } from "@/components/ui/data-table"
 import { DataTableFacetedFilter } from "@/components/ui/data-table-faceted-filter"
 import { DataTableToolbar } from "@/components/ui/data-table-toolbar"
@@ -15,7 +15,8 @@ import { SearchInput } from "@/components/ui/input"
 import { useAuthReady } from "@/hooks/use-auth-ready"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import type { scriptsApi, serversApi, batchTasksApi, Script } from "@/lib/api"
-import { writeClipboardText } from "@/lib/clipboard"
+import { useCopySelection } from "@/components/ui/table-selection"
+import { downloadJson } from "@/lib/download-json"
 import { scriptsCatalogQueryOptions } from "@/lib/dashboard-query-options"
 import { getErrorMessage } from "@/lib/error-utils"
 import { queryKeys } from "@/lib/query-keys"
@@ -52,6 +53,7 @@ export default function ScriptsPage({
   const { t, i18n } = useTranslation("scripts")
   const { t: common } = useTranslation("common")
   const queryClient = useQueryClient()
+  const copySelection = useCopySelection()
   const { ready: authReady } = useAuthReady()
   const { confirm, confirmDialog } = useConfirmDialog()
   const [editor, setEditor] = useState<Script | "create" | null>(null)
@@ -132,8 +134,20 @@ export default function ScriptsPage({
           columns={columns}
           data={filtered}
           loading={catalog.isPending}
-          getRowId={script => script.id}
-          enableRowSelection
+          selection={{
+            tableId: desktopMode ? "desktop-scripts" : "scripts",
+            scope: JSON.stringify([search, tags, authors]),
+            rowId: script => script.id,
+            rowLabel: script => script.name,
+            actions: selected => [
+              copySelection(t("copyNames"), selected.map(script => script.name)),
+              {
+                label: t("exportScripts"), icon: Download,
+                onSelect: () => downloadJson(selected.map(({ name, description, content, language, tags }) =>
+                  ({ name, description, content, language, tags })), "scripts"),
+              },
+            ],
+          }}
           initialColumnVisibility={{ description: false, content: false }}
           currentPage={Math.min(page, Math.max(1, Math.ceil(filtered.length / pageSize)))}
           pageSize={pageSize}
@@ -141,92 +155,59 @@ export default function ScriptsPage({
           onPageSizeChange={size => { setPageSize(size); setPage(1) }}
           onRowClick={script => setEditor(script)}
           emptyMessage={catalog.error ? t("toastLoadFailed") : hasFilters ? common("tableFilterEmpty") : t("tableEmpty")}
-          toolbar={table => {
-            const selected = table.getSelectedRowModel().rows
-            function startFilter() {
-              setPage(1)
-              table.resetRowSelection()
-            }
-            return (
-              <>
-                <DataTableToolbar
-                  onRefresh={refresh}
-                  isRefreshing={catalog.isFetching}
-                  filterSlot={(
-                    <>
-                      <SearchInput
-                        aria-label={t("tableSearchPlaceholder")}
-                        placeholder={t("tableSearchPlaceholder")}
-                        className="w-full sm:w-60 lg:w-72"
-                        value={search}
-                        onChange={event => { startFilter(); setSearch(event.target.value) }}
-                        clearAction={{ label: common("clearSearch"), onClear: () => { startFilter(); setSearch("") } }}
-                      />
-                      {showAuthors && (
-                        <DataTableFacetedFilter
-                          title={t("filterAuthorTitle")}
-                          options={available.authors}
-                          values={authors}
-                          onValuesChange={values => { startFilter(); setAuthors(values) }}
-                        />
-                      )}
-                      <DataTableFacetedFilter
-                        title={t("filterTagsTitle")}
-                        options={available.tags}
-                        values={tags}
-                        onValuesChange={values => { startFilter(); setTags(values) }}
-                      />
-                      {hasFilters && (
-                        <Button variant="ghost" size="sm" onClick={() => {
-                          startFilter()
-                          setSearch("")
-                          setTags([])
-                          setAuthors([])
-                        }}>
-                          <X />{common("tableClearFilters")}
-                        </Button>
-                      )}
-                    </>
+          toolbar={(table, multiSelect) => (
+            <DataTableToolbar
+              onRefresh={refresh}
+              isRefreshing={catalog.isFetching}
+              filterSlot={(
+                <>
+                  <SearchInput
+                    aria-label={t("tableSearchPlaceholder")}
+                    placeholder={t("tableSearchPlaceholder")}
+                    className="w-full sm:w-60 lg:w-72"
+                    value={search}
+                    onChange={event => { setPage(1); setSearch(event.target.value) }}
+                    clearAction={{ label: common("clearSearch"), onClear: () => { setPage(1); setSearch("") } }}
+                  />
+                  {showAuthors && (
+                    <DataTableFacetedFilter
+                      title={t("filterAuthorTitle")}
+                      options={available.authors}
+                      values={authors}
+                      onValuesChange={values => { setPage(1); setAuthors(values) }}
+                    />
                   )}
-                >
-                  <ColumnVisibility columns={[
-                    { id: "description", label: t("cvDescription") },
-                    { id: "content", label: t("cvContent") },
-                    { id: "tags", label: t("cvTags") },
-                    ...(showAuthors ? [{ id: "author", label: t("cvAuthor") }] : []),
-                    { id: "updated_at", label: t("cvUpdatedAt") },
-                    { id: "executions", label: t("cvExecutions") },
-                  ].map(item => {
-                    const column = table.getColumn(item.id)
-                    return {
-                      ...item,
-                      visible: Boolean(column?.getIsVisible()),
-                      onToggle: () => {
-                        if (column?.getIsVisible()) column.clearSorting()
-                        column?.toggleVisibility()
-                      },
-                    }
-                  })} />
-                  <Button size="sm" onClick={() => setEditor("create")}><Plus />{t("btnNew")}</Button>
-                </DataTableToolbar>
-                {selected.length > 0 && (
-                  <div className="mx-0.5 mb-2 flex flex-wrap items-center gap-2 rounded-md bg-surface-hover px-2 py-1">
-                    <Button variant="ghost" size="sm" onClick={async () => {
-                      try {
-                        await writeClipboardText(selected.map(row => row.original.name).join("\n"))
-                        toast.success(t("copiedNames", { count: selected.length }))
-                      } catch {
-                        toast.error(t("copyFailed"))
-                      }
-                    }}><Copy />{t("copyNames", { count: selected.length })}</Button>
-                    <Button variant="ghost" size="sm" onClick={() => table.resetRowSelection()}>
-                      <X />{t("clearSelection")}
+                  <DataTableFacetedFilter
+                    title={t("filterTagsTitle")}
+                    options={available.tags}
+                    values={tags}
+                    onValuesChange={values => { setPage(1); setTags(values) }}
+                  />
+                  {hasFilters && (
+                    <Button variant="ghost" size="sm" onClick={() => {
+                      setPage(1)
+                      setSearch("")
+                      setTags([])
+                      setAuthors([])
+                    }}>
+                      <X />{common("tableClearFilters")}
                     </Button>
-                  </div>
-                )}
-              </>
-            )
-          }}
+                  )}
+                </>
+              )}
+            >
+              {multiSelect}
+              <TableColumnVisibility table={table} labels={{
+                description: t("cvDescription"),
+                content: t("cvContent"),
+                tags: t("cvTags"),
+                author: t("cvAuthor"),
+                updated_at: t("cvUpdatedAt"),
+                executions: t("cvExecutions"),
+              }} />
+              <Button size="sm" onClick={() => setEditor("create")}><Plus />{t("btnNew")}</Button>
+            </DataTableToolbar>
+          )}
         />
       </DashboardPageContent>
       {editor && (

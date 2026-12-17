@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react"
 
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { useTranslation } from "react-i18next"
@@ -8,7 +8,7 @@ type ConfirmDialogVariant = "default" | "destructive"
 
 interface ConfirmOptions {
   title?: string
-  description: string
+  description: string | ReactElement
   confirmText?: string
   cancelText?: string
   variant?: ConfirmDialogVariant

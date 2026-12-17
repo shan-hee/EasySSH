@@ -1,3 +1,4 @@
+import type { ReactElement } from "react"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -9,7 +10,7 @@ interface ConfirmDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
-  description: string
+  description: string | ReactElement
   confirmText?: string
   cancelText?: string
   variant?: "default" | "destructive"
@@ -38,7 +39,7 @@ export function ConfirmDialog({
       <AlertDialogContent onExitComplete={onExitComplete}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          <AlertDialogDescription asChild={typeof description !== "string"}>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{effectiveCancelText}</AlertDialogCancel>

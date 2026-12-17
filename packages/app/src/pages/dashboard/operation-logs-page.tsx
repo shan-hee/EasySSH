@@ -1,3 +1,5 @@
+import { useCopySelection } from "@/components/ui/table-selection"
+import { downloadJson } from "@/lib/download-json"
 import { ListScroll } from "@/components/ui/scroll-area"
 import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
 import { actionLabel } from "@/components/logs/action-label"
@@ -61,7 +63,6 @@ import {
   LogStatusCell,
   LogTimestamp,
   defaultLogSort,
-  downloadLogsJson,
   formatLogBytes,
   formatLogDuration,
   formatLogTime,
@@ -137,6 +138,8 @@ export function OperationLogsContent({ api, servers, overview }: {
   overview?: (server: { id: string; name: string } | null) => React.ReactNode
 }) {
   const { t } = useTranslation("operationLogs")
+  const { t: common } = useTranslation("common")
+  const copySelection = useCopySelection()
   const { locale, timeZone } = useLogClock()
   const [searchParams, setSearchParams] = useSearchParams()
   const { ready } = useAuthReady()
@@ -500,7 +503,19 @@ export function OperationLogsContent({ api, servers, overview }: {
         onPageSizeChange={handlePageSizeChange}
         emptyMessage={t("empty")}
         density="standard"
-        getRowId={row => row.id}
+        selection={{
+          tableId: "operation-logs",
+          scope: JSON.stringify([appliedFilters, sort]),
+          rowId: row => row.id,
+          rowLabel: row => `${actionLabel(t, row.action)} · ${row.id}`,
+          actions: selected => [
+            { label: common("tableExportSelection"), icon: Download, onSelect: () => {
+              const source = selected.flatMap(row => [row, ...(targets.get(row.id) ?? [])])
+              downloadJson(source, "operation-records-selected")
+            } },
+            copySelection(common("tableCopyIds"), selected.map(row => row.id)),
+          ],
+        }}
         initialColumnVisibility={{ category: false, username: false, type: false, source: true, ip: false, result: false, files: false, progress: false }}
         onRowClick={(record) => {
           setSelectedId(record.id)
@@ -509,7 +524,7 @@ export function OperationLogsContent({ api, servers, overview }: {
         getRowClassName={(record) => (
           selectedRecord?.id === record.id ? "bg-surface-selected hover:bg-surface-selected" : undefined
         )}
-        toolbar={(table) => (
+        toolbar={(table, multiSelect) => (
           <DataTableToolbar
             filterSlot={
               <LogFilterBar
@@ -528,8 +543,9 @@ export function OperationLogsContent({ api, servers, overview }: {
             <span className="text-xs tabular-nums text-muted-foreground">
               {t("lastUpdated", { time: recordsQuery.dataUpdatedAt ? formatLogTime(new Date(recordsQuery.dataUpdatedAt).toISOString(), locale, timeZone) : "—" })}
             </span>
+            {multiSelect}
             <LogColumns table={table} t={t} />
-            <Button variant="outline" size="sm" disabled={!records.length || recordsQuery.isPending} onClick={() => downloadLogsJson(records, "operation-records")} className="h-8">
+            <Button variant="outline" size="sm" disabled={!records.length || recordsQuery.isPending} onClick={() => downloadJson(records, "operation-records")} className="h-8">
               <Download />
               {t("exportCurrentPage")}
             </Button>

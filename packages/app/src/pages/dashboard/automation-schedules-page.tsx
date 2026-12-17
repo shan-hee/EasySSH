@@ -1,7 +1,8 @@
 import { ListScroll } from "@/components/ui/scroll-area"
 import { useCallback, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { FileText, Plus } from "lucide-react"
+import { TableColumnVisibility } from "@/components/ui/column-visibility"
+import { FileText, Plus, Power, PowerOff } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -92,6 +93,7 @@ export default function AutomationSchedulesPage({
   const [draft, setDraft] = useState<ScheduledTaskDialogTask | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [batching, setBatching] = useState(false)
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [picker, setPicker] = useState(false)
   const [scriptSearch, setScriptSearch] = useState("")
@@ -225,7 +227,7 @@ export default function AutomationSchedulesPage({
   }
 
   async function act(id: string, action: "delete" | "trigger" | "toggle", enabled?: boolean) {
-    if (pendingId) return
+    if (pendingId || batching) return
     const task = schedules.data?.find(item => item.id === id)
     if (!task) return
     if (action !== "toggle" && !await confirm({
@@ -259,12 +261,54 @@ export default function AutomationSchedulesPage({
     }
   }
 
+  async function changeSchedules(tasks: ScheduledTask[], enabled: boolean, complete: (remaining?: ScheduledTask[]) => void) {
+    const changes = tasks.filter(task => task.enabled !== enabled)
+    if (pendingId || batching || !changes.length) return
+    const action = t(enabled ? "batchEnable" : "batchDisable")
+    if (!await confirm({
+      title: t("batchConfirm", { action, count: changes.length }),
+      description: (
+        <ListScroll className="max-h-[40dvh]" tabIndex={0}>
+          <ul className="space-y-1 [overflow-wrap:anywhere]">
+            {changes.map(task => <li key={task.id}>{task.task_name}</li>)}
+          </ul>
+        </ListScroll>
+      ),
+      confirmText: action,
+    })) return
+
+    setBatching(true)
+    const failed: ScheduledTask[] = []
+    const progress = toast.loading(action)
+    try {
+      for (const [index, task] of changes.entries()) {
+        toast.loading(`${action} · ${index + 1} / ${changes.length}`, { id: progress })
+        try {
+          await scheduledTasksApi.toggle(task.id, enabled)
+        } catch {
+          failed.push(task)
+        }
+      }
+      await schedules.refetch()
+      complete(failed)
+      if (failed.length) {
+        toast.error(t("batchFailed", { count: failed.length, total: changes.length }), {
+          id: progress, description: failed.length <= 3 ? failed.map(task => task.task_name).join(", ") : undefined,
+        })
+      } else {
+        toast.success(t("batchDone", { count: changes.length }), { id: progress })
+      }
+    } finally {
+      setBatching(false)
+    }
+  }
+
   const columns = createScheduledTaskColumns(t, {
     onToggle: (id, active) => void act(id, "toggle", active),
     onTrigger: id => void act(id, "trigger"),
     onEdit: edit,
     onDelete: id => void act(id, "delete"),
-    busy: Boolean(pendingId),
+    busy: Boolean(pendingId) || batching,
     onViewRuns,
     formatDate,
   })
@@ -302,13 +346,25 @@ export default function AutomationSchedulesPage({
         <DataTable compactPage
           data={tasks} columns={columns} loading={schedules.isPending}
           emptyMessage={hasFilters ? common("tableFilterEmpty") : t("emptyAll")}
-          getRowId={task => task.id}
+          selection={{
+            tableId: "schedules",
+            scope: JSON.stringify([filter, search, types]),
+            rowId: task => task.id,
+            rowLabel: task => task.task_name,
+            busy: batching || !!pendingId,
+            actions: (selected, complete) => [true, false].map(enabled => ({
+              label: t(enabled ? "batchEnable" : "batchDisable"),
+              icon: enabled ? Power : PowerOff,
+              disabled: selected.every(task => task.enabled === enabled),
+              onSelect: () => changeSchedules(selected, enabled, complete),
+            })),
+          }}
           pageSize={pageSize}
           currentPage={Math.min(page, Math.max(1, Math.ceil(tasks.length / pageSize)))}
           onPageChange={setPage}
           onPageSizeChange={size => { setPageSize(size); setPage(1) }}
-          onRowClick={edit}
-          toolbar={() => (
+          onRowClick={batching ? undefined : edit}
+          toolbar={(table, multiSelect) => (
             <DataTableToolbar isRefreshing={schedules.isFetching} onRefresh={() => void schedules.refetch()}
               filterSlot={(
                 <>
@@ -327,7 +383,17 @@ export default function AutomationSchedulesPage({
                     }}>{common("tableClearFilters")}</Button>
                   )}
                 </>
-              )} />
+              )}>
+              {multiSelect}
+              <TableColumnVisibility table={table} labels={{
+                task_type: t("tableColType"),
+                cron_expression: t("tableColCron"),
+                last_run_at: t("tableColLastRun"),
+                next_run_at: t("tableColNextRun"),
+                run_count: t("tableColRunCount"),
+                success_rate: t("tableColSuccessRate"),
+              }} />
+            </DataTableToolbar>
           )}
         />
       </Body>

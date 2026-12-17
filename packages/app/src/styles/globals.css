@@ -292,6 +292,14 @@
   .list-scroll:has(> [data-orientation="horizontal"]) > [data-radix-scroll-area-viewport] {
     padding-block-end: var(--scroll-rail);
   }
+  /* 为浮动操作栏增加末行可滚动的距离，不改变短表的固有高度和分页位置。 */
+  .list-scroll-overlay > [data-radix-scroll-area-viewport] {
+    scroll-padding-block-end: 5rem;
+  }
+  .list-scroll-overlay > [data-radix-scroll-area-viewport] > div {
+    padding-block-end: 5rem;
+    margin-block-end: -5rem;
+  }
   .list-scroll-bar {
     --scroll-thumb: color-mix(in srgb, var(--foreground) 25%, transparent);
   }

@@ -1,3 +1,5 @@
+import { useCopySelection } from "@/components/ui/table-selection"
+import { downloadJson } from "@/lib/download-json"
 import { ListScroll } from "@/components/ui/scroll-area"
 import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
 import { actionLabel } from "@/components/logs/action-label"
@@ -51,7 +53,6 @@ import {
   LogStatusCell,
   LogTimestamp,
   defaultLogSort,
-  downloadLogsJson,
   formatLogDuration,
   formatLogTime,
   useLogClock,
@@ -141,6 +142,8 @@ function filtersToParams(filters: LogFilterValues): Pick<AuditLogListParams, "ty
 export function LogsClient({ defaultAction, desktopMode = false, overview, servers, api }: LogsClientProps) {
   const { ready } = useAuthReady()
   const { t } = useTranslation("logsAudit")
+  const { t: common } = useTranslation("common")
+  const copySelection = useCopySelection()
   const { locale, timeZone } = useLogClock()
   const [page, setPage] = React.useState(1)
   const [pageSize, setPageSize] = React.useState(DEFAULT_TABLE_PAGE_SIZE)
@@ -467,7 +470,18 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
         onPageSizeChange={handlePageSizeChange}
         emptyMessage={t(desktopMode ? "emptyMessage" : "auditEmpty")}
         density="standard"
-        getRowId={row => row.id}
+        selection={{
+          tableId: desktopMode ? "desktop-activity" : "audit-logs",
+          scope: JSON.stringify([appliedFilters, sort]),
+          rowId: row => row.id,
+          rowLabel: row => `${actionLabel(t, row.action)} · ${row.id}`,
+          actions: selected => [
+            { label: common("tableExportSelection"), icon: Download, onSelect: () => {
+              downloadJson(selected, "logs-selected")
+            } },
+            copySelection(common("tableCopyIds"), selected.map(row => row.id)),
+          ],
+        }}
         initialColumnVisibility={{ category: false, source: false, ip: desktopMode, type: desktopMode, duration: desktopMode, details: false }}
         onRowClick={(log) => {
           setSelectedLogId(log.id)
@@ -476,7 +490,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
         getRowClassName={(log) => (
           selectedSummary?.id === log.id ? "bg-muted hover:bg-muted" : undefined
         )}
-        toolbar={(table) => (
+        toolbar={(table, multiSelect) => (
           <DataTableToolbar
             filterSlot={
               <LogFilterBar
@@ -496,8 +510,9 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
             <span className="text-xs tabular-nums text-muted-foreground">
               {t("lastUpdated", { time: logsQuery.dataUpdatedAt ? formatLogTime(new Date(logsQuery.dataUpdatedAt).toISOString(), locale, timeZone) : "—" })}
             </span>
+            {multiSelect}
             <LogColumns table={table} t={t} />
-            <Button variant="outline" size="sm" disabled={!logs.length || logsQuery.isPending} onClick={() => downloadLogsJson(logs, "logs")} className="h-8">
+            <Button variant="outline" size="sm" disabled={!logs.length || logsQuery.isPending} onClick={() => downloadJson(logs, "logs")} className="h-8">
               <Download />
               {t("exportCurrentPage")}
             </Button>

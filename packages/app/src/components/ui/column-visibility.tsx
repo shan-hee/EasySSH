@@ -1,8 +1,10 @@
+import type { Table } from "@tanstack/react-table"
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuLabel,
+  DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
@@ -11,6 +13,7 @@ import { Settings2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 interface ColumnVisibilityProps {
+  onReset: () => void
   columns: Array<{
     id: string
     label: string
@@ -19,7 +22,27 @@ interface ColumnVisibilityProps {
   }>
 }
 
-export function ColumnVisibility({ columns }: ColumnVisibilityProps) {
+export function TableColumnVisibility<T>({ table, labels }: {
+  table: Table<T>
+  labels: Record<string, string>
+}) {
+  const columns = table.getAllLeafColumns().flatMap(column => {
+    const label = labels[column.id]
+    if (!label || !column.getCanHide()) return []
+    return [{
+      id: column.id,
+      label,
+      visible: column.getIsVisible(),
+      onToggle: () => {
+        if (column.getIsVisible() && column.getIsSorted()) column.clearSorting()
+        column.toggleVisibility()
+      },
+    }]
+  })
+  return <ColumnVisibility columns={columns} onReset={() => table.resetColumnVisibility()} />
+}
+
+export function ColumnVisibility({ columns, onReset }: ColumnVisibilityProps) {
   const { t: tCommon } = useTranslation("common")
 
   return (
@@ -43,6 +66,8 @@ export function ColumnVisibility({ columns }: ColumnVisibilityProps) {
             {column.label}
           </DropdownMenuCheckboxItem>
         ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={onReset}>{tCommon("tableResetColumns")}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )

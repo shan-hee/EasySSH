@@ -216,6 +216,7 @@
   "allTokens": "All statuses",
   "noMatch": "No matching results",
   "clearFilters": "Clear filters",
+  "copyToolNames": "Copy tool IDs",
   "toolSearch": "Search tools or descriptions",
   "noTools": "No tools available",
   "unknownSafety": "Unclassified",

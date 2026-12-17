@@ -60,7 +60,6 @@ export function resolveColumnClass<TData, TValue>(
     resolveAlignClass(align),
     resolveStickyClass(meta.sticky, position),
     isActionsColumn && position === "cell" && "[&>div]:justify-center",
-    columnDef.id === "select" && "px-0 [&:has([role=checkbox])]:px-0",
     extra
   )
 }

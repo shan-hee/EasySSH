@@ -1,6 +1,5 @@
 import type { Column, ColumnDef } from "@tanstack/react-table"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { ArrowUpDown, ArrowUp, ArrowDown, Edit, LoaderCircle, Play, Trash2 } from "lucide-react"
 import { type Script } from "@/lib/api"
 import { formatTimestamp } from "@/components/ui/data-table"
@@ -59,33 +58,6 @@ export function createScriptColumns({
   const meta = (m: DataTableColumnMeta): DataTableColumnMeta => m
 
   const columns: ColumnDef<Script>[] = [
-    {
-      id: "select",
-      size: 44,
-      minSize: 44,
-      maxSize: 44,
-      meta: meta({ align: "center" }),
-      header: ({ table }) => (
-        <Checkbox
-          checked={
-            table.getIsAllPageRowsSelected() ||
-            (table.getIsSomePageRowsSelected() && "indeterminate")
-          }
-          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-          aria-label={t("selectPage")}
-        />
-      ),
-      cell: ({ row }) => (
-        <Checkbox
-          checked={row.getIsSelected()}
-          onClick={(event) => event.stopPropagation()}
-          onCheckedChange={(value) => row.toggleSelected(!!value)}
-          aria-label={t("selectScript") + ": " + row.original.name}
-        />
-      ),
-      enableSorting: false,
-      enableHiding: false,
-    },
     {
       id: "name",
       accessorKey: "name",

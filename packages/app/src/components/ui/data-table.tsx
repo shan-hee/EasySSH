@@ -4,7 +4,6 @@ import {
   ColumnDef,
   SortingState,
   VisibilityState,
-  RowSelectionState,
   flexRender,
   getCoreRowModel,
   getPaginationRowModel,
@@ -21,6 +20,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { getColumnMeta, resolveColumnClass } from "@/components/ui/column-meta"
+import { usePageSelection, useTablePreferences, type TableSelection } from "@/components/ui/table-selection"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -53,13 +53,12 @@ interface DataTableProps<TData, TValue = unknown> {
   onPageSizeChange?: (pageSize: number) => void
   emptyMessage?: string
   className?: string
-  enableRowSelection?: boolean
-  toolbar?: (table: ReturnType<typeof useReactTable<TData>>) => React.ReactNode
+  selection?: TableSelection<TData>
+  toolbar?: (table: ReturnType<typeof useReactTable<TData>>, multiSelect: React.ReactNode) => React.ReactNode
   compactPage?: boolean
   density?: TableDensity
   onRowClick?: (row: TData) => void
   getRowClassName?: (row: TData) => string | undefined
-  getRowId?: (row: TData, index: number) => string
 }
 
 export function formatTimestamp(timestamp: string, locale?: string): { date: string; time: string } {
@@ -96,7 +95,11 @@ function getDensityClasses(density: TableDensity) {
   }
 }
 
-export function DataTable<TData, TValue = unknown>({
+export function DataTable<TData, TValue = unknown>(props: DataTableProps<TData, TValue>) {
+  return <DataTableView key={props.selection?.tableId} {...props} />
+}
+
+function DataTableView<TData, TValue>({
   data,
   columns,
   loading = false,
@@ -111,18 +114,16 @@ export function DataTable<TData, TValue = unknown>({
   onPageSizeChange,
   emptyMessage,
   className,
-  enableRowSelection = false,
+  selection,
   toolbar,
   compactPage = false,
   density = "standard",
   onRowClick,
   getRowClassName,
-  getRowId,
 }: DataTableProps<TData, TValue>) {
   const { t: tCommon } = useTranslation("common")
   const [sorting, setSorting] = React.useState<SortingState>([])
-  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>(initialColumnVisibility ?? {})
-  const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
+  const preferences = useTablePreferences(selection?.tableId, initialColumnVisibility)
   const [internalCurrentPage, setInternalCurrentPage] = React.useState(1)
   const [internalPageSize, setInternalPageSize] = React.useState(
     pageSizeProp ?? DEFAULT_TABLE_PAGE_SIZE
@@ -148,14 +149,13 @@ export function DataTable<TData, TValue = unknown>({
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
     onSortingChange: setSorting,
-    onColumnVisibilityChange: setColumnVisibility,
-    onRowSelectionChange: setRowSelection,
-    getRowId,
-    enableRowSelection: enableRowSelection,
+    onColumnVisibilityChange: preferences.setColumns,
+    initialState: { columnVisibility: initialColumnVisibility },
+    getRowId: selection?.rowId,
+    enableRowSelection: false,
     state: {
       sorting,
-      columnVisibility,
-      rowSelection,
+      columnVisibility: preferences.columns,
       pagination: {
         pageIndex: currentPage - 1,
         pageSize,
@@ -164,6 +164,12 @@ export function DataTable<TData, TValue = unknown>({
     manualPagination: pageCount !== undefined,
     pageCount: pageCount,
   })
+
+  const pageRows = table.getRowModel().rows
+  const multi = usePageSelection(
+    loading ? [] : pageRows.map(row => row.original), selection,
+    JSON.stringify([currentPage, pageSize, sorting]), preferences,
+  )
 
   // Background refreshes preserve the current reading position.
   React.useEffect(() => {
@@ -199,26 +205,27 @@ export function DataTable<TData, TValue = unknown>({
     setInputPage("")
     onPageSizeChange?.(newPageSize)
   }
-  const shortPage = compactPage && !loading && table.getRowModel().rows.length <= 8
+  const shortPage = compactPage && !loading && pageRows.length <= 8
   const effectiveEmptyMessage = emptyMessage ?? tCommon("tableEmpty")
   const visibleColumns = table.getVisibleLeafColumns()
   // An un-sized column takes spare space, but keeps its requested minimum
   // when narrower windows scroll horizontally.
   const tableMinWidth = visibleColumns.reduce(
     (sum, { columnDef }) => sum + ((getColumnMeta(columnDef).grow ? columnDef.minSize : columnDef.size) ?? 0),
-    0,
+    multi.enabled ? 44 : 0,
   )
 
   return (
     // 作为纵向 flex 子项占满父容器剩余高度。只有行区域是弹性的：工具栏与分页始终完整显示，
     // 表格主体保留最小可读高度，行区域内滚动。
-    <div className={cn("@container/data-table flex min-h-auto flex-1 flex-col gap-4", className)}>
+    <div onKeyDown={multi.onKeyDown} className={cn("@container/data-table flex min-h-auto flex-1 flex-col gap-4", className)}>
       <div className={cn("flex min-w-0 flex-col", shortPage ? "min-h-36 shrink" : "min-h-80 flex-1")}>
-        {toolbar && toolbar(table)}
+        {toolbar?.(table, multi.trigger)}
 
         {/* 可滚动内容区域（单表 + 吸顶表头，避免对不齐） */}
         <ListScroll
           ref={scrollContainerRef}
+          overlay={multi.bar}
           horizontal
           outside
           aria-busy={loading}
@@ -231,6 +238,7 @@ export function DataTable<TData, TValue = unknown>({
             className={cn(loading && "invisible")}
           >
             <colgroup>
+              {multi.enabled && <col style={{ width: 44 }} />}
               {visibleColumns.map(({ id, columnDef }) => (
                 <col key={id} style={{ width: getColumnMeta(columnDef).grow ? undefined : columnDef.size }} />
               ))}
@@ -241,6 +249,7 @@ export function DataTable<TData, TValue = unknown>({
                   key={headerGroup.id}
                   className="border-0 bg-table-header hover:bg-table-header"
                 >
+                  {multi.enabled && <TableHead scope="col" className={cn(densityClasses.header, "sticky top-0 z-[2] bg-table-header px-0 text-center shadow-[inset_0_-1px_var(--border)]")}>{multi.head}</TableHead>}
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
@@ -264,31 +273,39 @@ export function DataTable<TData, TValue = unknown>({
               ))}
             </TableHeader>
             <TableBody>
-              {table.getRowModel().rows?.length ? (
-                table.getRowModel().rows.map((row) => (
+              {pageRows.length ? (
+                pageRows.map((row) => (
                   <TableRow
                     key={row.id}
-                    data-state={row.getIsSelected() && "selected"}
-                    aria-selected={enableRowSelection ? row.getIsSelected() : undefined}
-                    tabIndex={onRowClick ? 0 : undefined}
+                    data-state={multi.isSelected(row.id) && "selected"}
+                    aria-selected={multi.enabled ? multi.isSelected(row.id) : undefined}
+                    tabIndex={onRowClick || multi.enabled ? 0 : undefined}
                     onKeyDown={(event) => {
-                      if (!onRowClick || event.currentTarget !== event.target || event.nativeEvent.isComposing) return
+                      if (event.currentTarget !== event.target || event.nativeEvent.isComposing) return
+                      if (event.key === " " && multi.enabled) {
+                        event.preventDefault()
+                        multi.toggle(row.id)
+                        return
+                      }
+                      if (!onRowClick) return
                       if (event.key === "Enter" || event.key === " ") {
                         event.preventDefault()
                         onRowClick(row.original)
                       }
                     }}
                     onClick={(event) => {
-                      if (!onRowClick || (event.target instanceof Element && event.target.closest("button, a, input, select, textarea, [role=checkbox], [role=menuitem]"))) return
+                      if (!onRowClick || (event.target instanceof Element && event.target.closest("button, a, input, select, textarea, [data-selection-cell], [role=checkbox], [role=menuitem]"))) return
                       event.currentTarget.focus({ preventScroll: true })
                       onRowClick(row.original)
                     }}
                     className={cn(
                       "bg-table",
-                      onRowClick && "cursor-pointer focus-visible:bg-table-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                      onRowClick && "cursor-pointer",
+                      (onRowClick || multi.enabled) && "focus-visible:bg-table-row-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                       getRowClassName?.(row.original)
                     )}
                   >
+                    {multi.enabled && <TableCell data-selection-cell className={cn(densityClasses.cell, "cursor-default px-0 text-center")}>{multi.checkbox(row.original)}</TableCell>}
                     {row.getVisibleCells().map((cell) => (
                       <TableCell
                         key={cell.id}
@@ -308,7 +325,7 @@ export function DataTable<TData, TValue = unknown>({
               ) : (
                 <TableRow>
                   <TableCell
-                    colSpan={table.getVisibleLeafColumns().length}
+                    colSpan={visibleColumns.length + Number(multi.enabled)}
                     className={cn("h-24 text-center", densityClasses.cell)}
                   >
                     {effectiveEmptyMessage}
@@ -344,15 +361,6 @@ export function DataTable<TData, TValue = unknown>({
               total: totalItems,
             })}
           </div>
-          {enableRowSelection && table.getSelectedRowModel().rows.length > 0 && (
-            <div className="flex items-center gap-1">
-              <span>
-                {tCommon("tableSelectedRows", {
-                  count: table.getSelectedRowModel().rows.length,
-                })}
-              </span>
-            </div>
-          )}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
           {/* 每页显示数量 */}

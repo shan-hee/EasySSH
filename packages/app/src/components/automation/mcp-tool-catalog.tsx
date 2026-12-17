@@ -1,3 +1,7 @@
+import { Download } from "lucide-react"
+import { useCopySelection, usePageSelection, useTablePreferences } from "@/components/ui/table-selection"
+import { ColumnVisibility } from "@/components/ui/column-visibility"
+import { downloadJson } from "@/lib/download-json"
 import { ListScroll } from "@/components/ui/scroll-area"
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
@@ -76,6 +80,22 @@ export function MCPToolCatalog() {
       .sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category))
   }, [query, t, tools.data])
 
+  const { t: common } = useTranslation("common")
+  const preferences = useTablePreferences("mcp-tools")
+  const copySelection = useCopySelection()
+  const multi = usePageSelection(rows, {
+    tableId: "mcp-tools",
+    scope: query,
+    rowId: row => row.name,
+    rowLabel: row => row.label,
+    actions: selected => [
+      copySelection(t("copyToolNames"), selected.map(row => row.name)),
+      { label: common("tableExportSelection"), icon: Download, onSelect: () => downloadJson(selected, "mcp-tools") },
+    ],
+  }, "", preferences)
+  const purpose = preferences.columns.purpose !== false
+  const category = preferences.columns.category !== false
+
   if (tools.isPending) return <PageLoading className="min-h-0 py-8" />
   if (tools.isError) return (
     <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-negative">
@@ -83,13 +103,21 @@ export function MCPToolCatalog() {
     </div>
   )
   return (
-    <div className="@container/catalog flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+    <div onKeyDown={multi.onKeyDown} className="@container/catalog flex min-h-0 min-w-0 flex-1 flex-col gap-3">
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
         <SearchInput className="sm:max-w-xs" value={query} placeholder={t("toolSearch")} aria-label={t("toolSearch")} onChange={event => setQuery(event.target.value)} />
         <p className="text-xs text-muted-foreground">{t("toolsPermissionHelp")}</p>
+        <div className="ml-auto flex items-center gap-2">
+          {multi.trigger}
+          <ColumnVisibility onReset={() => preferences.setColumns({})} columns={["purpose", "category"].map(id => ({
+            id, label: t(`columns.${id}`), visible: preferences.columns[id] !== false,
+            onToggle: () => preferences.setColumns(current => ({ ...current, [id]: current[id] === false })),
+          }))} />
+        </div>
       </div>
       <ListScroll
         outside
+        overlay={multi.bar}
         key={query}
         className="min-h-36 grow basis-0"
         tabIndex={0}
@@ -100,28 +128,31 @@ export function MCPToolCatalog() {
         <Table fixedLayout aria-label={t("tabs.tools")}>
           <TableHeader className="sticky top-0 z-10">
             <TableRow className="hover:bg-table-header">
-              <TableHead className="@2xl/catalog:w-[30%]">{t("columns.tool")}</TableHead>
-              <TableHead className="hidden @2xl/catalog:table-cell">{t("columns.purpose")}</TableHead>
-              <TableHead className="hidden w-28 @2xl/catalog:table-cell">{t("columns.category")}</TableHead>
+              {multi.enabled && <TableHead className="w-11 px-0 text-center">{multi.head}</TableHead>}
+              <TableHead className={purpose ? "@2xl/catalog:w-[30%]" : undefined}>{t("columns.tool")}</TableHead>
+              {purpose && <TableHead className="hidden @2xl/catalog:table-cell">{t("columns.purpose")}</TableHead>}
+              {category && <TableHead className="hidden w-28 @2xl/catalog:table-cell">{t("columns.category")}</TableHead>}
               <TableHead className="w-24 text-right">{t("columns.operation")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
-              <TableRow><TableCell colSpan={4} className="h-24 text-center text-muted-foreground">{t(query ? "noMatch" : "noTools")}</TableCell></TableRow>
+              <TableRow><TableCell colSpan={2 + Number(category) + Number(purpose) + Number(multi.enabled)} className="h-24 text-center text-muted-foreground">{t(query ? "noMatch" : "noTools")}</TableCell></TableRow>
             )}
             {rows.map(row => (
-              <TableRow key={row.name}>
+              <TableRow key={row.name} data-state={multi.isSelected(row.name) && "selected"}
+                aria-selected={multi.enabled ? multi.isSelected(row.name) : undefined}>
+                {multi.enabled && <TableCell className="px-0 text-center">{multi.checkbox(row)}</TableCell>}
                 <TableCell className="space-y-1 whitespace-normal [overflow-wrap:anywhere]">
                   <p className="font-medium">{row.label}</p>
                   {row.label !== row.name && <code className="block text-xs text-muted-foreground dark:text-detail-foreground">{row.name}</code>}
-                  <p className="text-xs leading-5 text-muted-foreground @2xl/catalog:hidden">{row.description}</p>
+                  {purpose && <p className="text-xs leading-5 text-muted-foreground @2xl/catalog:hidden">{row.description}</p>}
                 </TableCell>
-                <TableCell className="hidden whitespace-normal text-[13px] leading-5 [overflow-wrap:anywhere] @2xl/catalog:table-cell">{row.description}</TableCell>
-                <TableCell className="hidden text-xs text-muted-foreground @2xl/catalog:table-cell">{row.group}</TableCell>
+                {purpose && <TableCell className="hidden whitespace-normal text-[13px] leading-5 [overflow-wrap:anywhere] @2xl/catalog:table-cell">{row.description}</TableCell>}
+                {category && <TableCell className="hidden text-xs text-muted-foreground @2xl/catalog:table-cell">{row.group}</TableCell>}
                 <TableCell className="text-right text-xs">
                   <span className={cn("font-medium", SAFETY_STYLES[row.safety])}>{row.operation}</span>
-                  <span className="mt-1 block text-muted-foreground @2xl/catalog:hidden">{row.group}</span>
+                  {category && <span className="mt-1 block text-muted-foreground @2xl/catalog:hidden">{row.group}</span>}
                 </TableCell>
               </TableRow>
             ))}
