@@ -256,16 +256,37 @@
   }
 
   .workspace-frame-inset {
-    @apply flex min-h-0 min-w-0 flex-1 flex-col px-3 pb-3;
+    /* 页头下方的工作区会裁剪溢出，给顶部阴影留出淡出空间。 */
+    @apply flex min-h-0 min-w-0 flex-1 flex-col px-3 pt-2 pb-3;
     @media (min-width: 40rem) { @apply px-4 pb-4; }
   }
   .workspace-frame {
     @apply rounded-lg bg-background/70 text-foreground;
     /* 在 12–16px 的外围留白内淡出，避免阴影被侧栏边缘截成竖线。 */
-    box-shadow: 0 2px 5px -2px rgb(0 0 0 / 12%), 0 6px 14px -5px rgb(0 0 0 / 18%);
+    box-shadow: 0 -1px 7px -2px rgb(0 0 0 / 15%), 0 2px 5px -2px rgb(0 0 0 / 12%), 0 6px 14px -5px rgb(0 0 0 / 18%);
   }
   .dark .workspace-frame {
-    box-shadow: 0 2px 5px -2px rgb(0 0 0 / 30%), 0 6px 14px -5px rgb(0 0 0 / 42%);
+    box-shadow: 0 -1px 7px -2px rgb(0 0 0 / 38%), 0 2px 5px -2px rgb(0 0 0 / 30%), 0 6px 14px -5px rgb(0 0 0 / 42%);
+  }
+
+  /* 滑块使用列表与相邻列之间的留白，出现时不挤压正文或覆盖行尾按钮。 */
+  .list-scroll {
+    --scroll-rail: .75rem;
+    margin-inline-end: calc(-1 * var(--scroll-rail));
+    min-width: 0;
+    min-height: 0;
+  }
+  .list-scroll > [data-radix-scroll-area-viewport] {
+    max-height: inherit;
+    overscroll-behavior-y: contain;
+  }
+  .list-scroll > [data-radix-scroll-area-viewport] > div {
+    /* Radix 默认用 table 测量内容，长地址会撑宽整个列表。 */
+    display: block !important;
+    padding-inline-end: var(--scroll-rail);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .list-scroll:not(:hover, :focus-within) > [data-orientation="vertical"] { opacity: 0; }
   }
   .workspace-gutters { padding-inline: var(--workspace-gutter); }
   .workspace-constrained { width: 100%; max-width: var(--dashboard-width); margin-inline: auto; }

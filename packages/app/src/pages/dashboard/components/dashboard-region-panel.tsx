@@ -2,6 +2,7 @@ import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { getCountryCoord } from "@/lib/country-coords"
 import { formatRegionName } from "@/lib/region-display"
 import type { OverviewRegionCount } from "@/lib/api/dashboard"
@@ -48,7 +49,7 @@ export function DashboardRegionPanel({ regions, totalServers, country, onSelect 
   }, [expanded])
 
   return (
-    <section aria-labelledby="console-regions" className="min-w-0">
+    <section aria-labelledby="console-regions" className="console-distribution min-w-0">
       <div className="console-section-toolbar">
         <h2 id="console-regions" className="workspace-section-heading">{t("distribution")}</h2>
         {regions.length > 0 && (
@@ -62,8 +63,8 @@ export function DashboardRegionPanel({ regions, totalServers, country, onSelect 
           </Suspense>
         )}
 
-        <div className="min-w-0">
-          <ul id={listId} className="console-regions">
+        <ScrollArea variant="list" className="console-regions">
+          <ul id={listId}>
             {visible.map((item, index) => {
               const label = formatRegionName(item.country_code, item.region, i18n.language)
               const hint = getCountryCoord(item.country_code) ? label : `${label} · ${t("regionWithoutMarker")}`
@@ -120,7 +121,7 @@ export function DashboardRegionPanel({ regions, totalServers, country, onSelect 
           {totalServers != null && !regions.length && !unlocated && (
             <p className="px-1.5 text-sm text-muted-foreground">{t("noLocatedHosts")}</p>
           )}
-        </div>
+        </ScrollArea>
       </div>
     </section>
   )

@@ -5,17 +5,23 @@ import { cn } from "@/lib/utils"
 
 const ScrollArea = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & {
+    variant?: "default" | "list"
+    viewportRef?: React.Ref<HTMLDivElement>
+  }
+>(({ className, children, variant, viewportRef, ...props }, ref) => (
   <ScrollAreaPrimitive.Root
     ref={ref}
-    className={cn("relative overflow-hidden", className)}
+    type={variant === "list" ? "auto" : "hover"}
+    className={cn("relative overflow-hidden", variant === "list" && "list-scroll", className)}
     {...props}
   >
-    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit]">
+    <ScrollAreaPrimitive.Viewport ref={viewportRef} className="h-full w-full rounded-[inherit]">
       {children}
     </ScrollAreaPrimitive.Viewport>
-    <ScrollBar />
+    <ScrollBar className={variant === "list"
+      ? "w-(--scroll-rail) border-l-0 py-0.5 pr-[3px] pl-1 transition-opacity motion-reduce:transition-none [&>div]:bg-foreground/25 hover:[&>div]:bg-foreground/40"
+      : undefined} />
     <ScrollAreaPrimitive.Corner />
   </ScrollAreaPrimitive.Root>
 ))

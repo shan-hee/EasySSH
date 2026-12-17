@@ -1,9 +1,10 @@
-import { useId, useMemo, useState, type ReactNode } from "react"
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, RefreshCw, Terminal, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 import { SearchInput } from "@/components/ui/input"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
 import { ServerSystemIcon } from "@/components/servers/server-system-icon"
 import { formatRegionName } from "@/lib/region-display"
@@ -90,6 +91,10 @@ function DirectoryRow({
 } & Pick<DirectoryProps, "onConnect" | "hostActions">) {
   const { t, i18n } = useTranslation("dashboard")
   const [expanded, setExpanded] = useState(false)
+  const rowRef = useRef<HTMLLIElement>(null)
+  useLayoutEffect(() => {
+    if (expanded) rowRef.current?.scrollIntoView({ block: "nearest" })
+  }, [expanded])
   const detailId = useId()
   const { label: title, address: target, hasDistinctName } = getServerIdentity(server)
   const localizedRegion = formatRegionName(server.countryCode, server.region, i18n.language)
@@ -107,7 +112,7 @@ function DirectoryRow({
   const secondaryMeta = [localizedRegion, server.group?.trim()].filter(Boolean).join(" · ")
 
   return (
-    <li className="console-host-row min-w-0" data-open={expanded || undefined}>
+    <li ref={rowRef} className="console-host-row min-w-0" data-open={expanded || undefined}>
       <div className="console-host">
         {canExpand ? (
           <button
@@ -213,7 +218,7 @@ function DirectoryRow({
 export function DashboardDirectory(props: DirectoryProps) {
   return (
     <div className="workspace-frame-inset">
-      <div className="workspace-frame scrollbar-custom min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+      <div className="workspace-frame console-frame scrollbar-custom min-h-0 flex-1">
         <DirectoryContent {...props} />
       </div>
     </div>
@@ -243,6 +248,10 @@ function DirectoryContent({
   const count = regionalHosts?.length ?? total
   const pageCount = Math.max(1, Math.ceil(count / DIRECTORY_PAGE_SIZE))
   const visiblePage = Math.min(page, pageCount)
+  const hostsViewport = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (hostsViewport.current) hostsViewport.current.scrollTop = 0
+  }, [country, query, visiblePage])
   const first = (visiblePage - 1) * DIRECTORY_PAGE_SIZE
   const rows = regionalHosts ? regionalHosts.slice(first, first + DIRECTORY_PAGE_SIZE) : inventory
   const stats = overview?.stats
@@ -284,29 +293,31 @@ function DirectoryContent({
       </dl>
 
       <div className="console-columns">
-        <div className="min-w-0 space-y-7">
+        <div className="console-directory min-w-0">
           {sessions.length > 0 && (
             <section aria-label={t("continueSession")}>
               <h2 className="workspace-section-heading">{t("continueSession")}</h2>
-              <ul className="mt-3 max-h-44 space-y-0.5 overflow-y-auto overscroll-contain scrollbar-custom">
-                {sessions.map(session => (
-                  <li key={session.id}>
-                    <button type="button" onClick={() => onResume(session.id)} className="flex min-h-10 w-full items-center gap-2 rounded-md px-1.5 py-2 text-left hover:bg-surface-hover">
-                      <Terminal className="size-4 shrink-0 text-muted-foreground" />
-                      <span title={session.name} className="min-w-0 flex-1 truncate font-medium">{session.name}</span>
-                      <InlineStatusBadge
-                        status={session.failed ? "failure" : session.phase === "connected" ? "connected" : "inactive"}
-                        label={t(session.failed ? "sessionFailed" : session.phase === "connected" ? "statusConnected" : session.phase === "reconnecting" ? "reconnecting" : "statusDisconnected")}
-                      />
-                      <ArrowRight className="size-4 text-muted-foreground" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <ScrollArea variant="list" className="console-sessions mt-3">
+                <ul className="space-y-0.5">
+                  {sessions.map(session => (
+                    <li key={session.id}>
+                      <button type="button" onClick={() => onResume(session.id)} className="flex min-h-10 w-full items-center gap-2 rounded-md px-1.5 py-2 text-left hover:bg-surface-hover">
+                        <Terminal className="size-4 shrink-0 text-muted-foreground" />
+                        <span title={session.name} className="min-w-0 flex-1 truncate font-medium">{session.name}</span>
+                        <InlineStatusBadge
+                          status={session.failed ? "failure" : session.phase === "connected" ? "connected" : "inactive"}
+                          label={t(session.failed ? "sessionFailed" : session.phase === "connected" ? "statusConnected" : session.phase === "reconnecting" ? "reconnecting" : "statusDisconnected")}
+                        />
+                        <ArrowRight className="size-4 text-muted-foreground" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </ScrollArea>
             </section>
           )}
 
-          <section aria-labelledby="console-hosts" id="dashboard-region-servers" tabIndex={-1}>
+          <section className="console-servers" aria-labelledby="console-hosts" id="dashboard-region-servers" tabIndex={-1}>
             <div className="console-section-toolbar workspace-toolbar justify-between">
               <div className="flex min-w-0 items-center gap-2">
                 <h2 id="console-hosts" className="workspace-section-heading">{t("servers")}</h2>
@@ -343,40 +354,42 @@ function DirectoryContent({
                   <span>SSH</span>
                 </div>
               </div>
-              <ul aria-busy={pending} className="console-host-list min-w-0">
-                {pending ? (
-                  Array.from({ length: pendingRows }, (_, index) => (
-                    <li key={index} className="console-pending-row flex items-center gap-2.5 px-1.5" aria-hidden={index > 0}>
-                      {index === 0 && <span role="status" className="sr-only">{common("loading")}</span>}
-                      <span aria-hidden="true" className="h-2.5 w-3.5 rounded-sm bg-muted" />
-                      <span aria-hidden="true" className="w-32 max-w-[55%] space-y-1.5">
-                        <span className="block h-3 rounded-sm bg-muted" />
-                        <span className="block h-2 w-4/5 rounded-sm bg-muted/55" />
-                      </span>
+              <ScrollArea variant="list" viewportRef={hostsViewport} className="console-host-scroll">
+                <ul aria-busy={pending} className="console-host-list min-w-0">
+                  {pending ? (
+                    Array.from({ length: pendingRows }, (_, index) => (
+                      <li key={index} className="console-pending-row flex items-center gap-2.5 px-1.5" aria-hidden={index > 0}>
+                        {index === 0 && <span role="status" className="sr-only">{common("loading")}</span>}
+                        <span aria-hidden="true" className="h-2.5 w-3.5 rounded-sm bg-muted" />
+                        <span aria-hidden="true" className="w-32 max-w-[55%] space-y-1.5">
+                          <span className="block h-3 rounded-sm bg-muted" />
+                          <span className="block h-2 w-4/5 rounded-sm bg-muted/55" />
+                        </span>
+                      </li>
+                    ))
+                  ) : rows.length === 0 ? (
+                    <li className="space-y-2 p-8 text-center text-muted-foreground">
+                      <p>{failed ? t("orbitDataUnavailable") : query || country ? t("quickAccessSearchEmpty") : t("noServers")}</p>
+                      {(query || country || page > 1) && <Button size="sm" variant="outline" onClick={() => selectRegion(null)}>{common("tableClearFilters")}</Button>}
                     </li>
-                  ))
-                ) : rows.length === 0 ? (
-                  <li className="space-y-2 p-8 text-center text-muted-foreground">
-                    <p>{failed ? t("orbitDataUnavailable") : query || country ? t("quickAccessSearchEmpty") : t("noServers")}</p>
-                    {(query || country || page > 1) && <Button size="sm" variant="outline" onClick={() => selectRegion(null)}>{common("tableClearFilters")}</Button>}
-                  </li>
-                ) : rows.map(host => (
-                  <DirectoryRow
-                    key={host.id}
-                    showReachability={showReachability}
-                    server={{
-                      ...host,
-                      countryCode: host.countryCode || snapshot.get(host.id)?.countryCode,
-                      region: host.region || snapshot.get(host.id)?.region,
-                      connected: local.has(host.id) ? true : (host.connected ?? snapshot.get(host.id)?.connected),
-                    }}
-                    onConnect={onConnect}
-                    hostActions={hostActions}
-                  />
-                ))}
-              </ul>
+                  ) : rows.map(host => (
+                    <DirectoryRow
+                      key={host.id}
+                      showReachability={showReachability}
+                      server={{
+                        ...host,
+                        countryCode: host.countryCode || snapshot.get(host.id)?.countryCode,
+                        region: host.region || snapshot.get(host.id)?.region,
+                        connected: local.has(host.id) ? true : (host.connected ?? snapshot.get(host.id)?.connected),
+                      }}
+                      onConnect={onConnect}
+                      hostActions={hostActions}
+                    />
+                  ))}
+                </ul>
+              </ScrollArea>
               {count > DIRECTORY_PAGE_SIZE && (
-                <div className="mt-2.5 flex items-center justify-end gap-2 px-1 py-1 text-xs tabular-nums">
+                <div className="mt-2.5 flex shrink-0 items-center justify-end gap-2 px-1 py-1 text-xs tabular-nums">
                   <span aria-live="polite" className="mr-auto text-muted-foreground">{pending
                     ? "—"
                     : common("tableRange", { from: first + 1, to: Math.min(first + rows.length, count), total: count })}</span>
