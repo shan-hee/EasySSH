@@ -33,7 +33,7 @@ export function ServerConnectionSummary({
           {label}
         </span>
         {hasDistinctName && (
-          <span className="block truncate font-mono text-xs leading-4 text-muted-foreground" title={address}>
+          <span className="block truncate font-mono text-xs leading-4 text-muted-foreground dark:text-detail-foreground" title={address}>
             {address}
           </span>
         )}

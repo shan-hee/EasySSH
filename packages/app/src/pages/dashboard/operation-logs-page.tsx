@@ -331,7 +331,7 @@ export function OperationLogsContent({ api, servers, overview }: {
             <div className="min-w-0">
               <div className="truncate font-medium" title={label}>{label}</div>
               {resource && (
-                <div className={cn("mt-0.5 truncate text-xs text-muted-foreground", record.action === "command" && "font-mono")} title={resource}>{resource}</div>
+                <div className={cn("mt-0.5 truncate text-xs text-muted-foreground dark:text-detail-foreground", record.action === "command" && "font-mono")} title={resource}>{resource}</div>
               )}
             </div>
           </div>
@@ -454,7 +454,7 @@ export function OperationLogsContent({ api, servers, overview }: {
       cell: ({ row }) => {
         const result = row.original.error_message || resourceLabel(row.original.resource) || sourceLabel(row.original.source, t)
         return (
-          <span className="block w-full truncate text-muted-foreground" title={result === "-" ? undefined : result}>
+          <span className={cn("block w-full truncate text-muted-foreground", result !== "-" && "dark:text-detail-foreground")} title={result === "-" ? undefined : result}>
             {result}
           </span>
         )

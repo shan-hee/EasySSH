@@ -54,7 +54,7 @@ export const SidebarBrand = React.memo(function SidebarBrand() {
           <button
             type="button"
             onClick={toggleSidebar}
-            className="ml-1 flex size-8 cursor-ew-resize items-center justify-center rounded text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground group-data-[collapsible=icon]:hidden"
+            className="ml-1 flex size-8 cursor-ew-resize items-center justify-center rounded text-sidebar-foreground/75 dark:text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground group-data-[collapsible=icon]:hidden"
             aria-label={t("toggleSidebar")}
             title={t("toggleSidebar")}
           >

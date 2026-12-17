@@ -683,7 +683,7 @@ export function TaskCenterView({
                         </div>
 
                         {facts.length > 0 && (
-                          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs leading-5 text-muted-foreground">
+                          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs leading-5 text-muted-foreground dark:text-detail-foreground">
                             {facts.map((value, index) => (
                               <span key={index} className="flex min-w-0 items-baseline gap-1.5">
                                 {index > 0 && <span aria-hidden="true" className="shrink-0">·</span>}
@@ -696,7 +696,7 @@ export function TaskCenterView({
                         {active ? (
                           <div className="mt-1.5 flex items-center gap-2">
                             <Progress aria-label={t("detailProgress")} value={run.progress} className="h-1 flex-1" />
-                            <span className="w-8 text-right font-mono text-xs tabular-nums text-muted-foreground">
+                            <span className="w-8 text-right font-mono text-xs tabular-nums text-muted-foreground dark:text-detail-foreground">
                               {run.progress}%
                             </span>
                           </div>

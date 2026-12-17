@@ -39,7 +39,7 @@ export function ServerConnectionToolbar({
           disabled={disabled}
         />
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-          <div className="inline-flex h-9 items-center gap-0.5 rounded-md border border-input bg-background p-0.5">
+          <div className="inline-flex h-9 items-center gap-0.5 rounded-md border border-input bg-background p-0.5 dark:border-transparent dark:bg-card">
             {(["grid", "list"] as const).map((mode) => (
               <Tooltip key={mode}>
                 <TooltipTrigger asChild>
@@ -47,7 +47,7 @@ export function ServerConnectionToolbar({
                     type="button"
                     variant={viewMode === mode ? "secondary" : "ghost"}
                     size="icon-sm"
-                    className="size-7 rounded-[5px] pointer-coarse:size-9"
+                    className="size-7 rounded-[5px] dark:aria-pressed:bg-surface-selected dark:aria-pressed:text-foreground pointer-coarse:size-9"
                     disabled={disabled}
                     onClick={() => onViewModeChange(mode)}
                     aria-label={t(mode === "grid" ? "viewGridTooltip" : "viewListTooltip")}
@@ -72,12 +72,12 @@ export function ServerConnectionToolbar({
             data-server-group-selected={activeGroup === id}
             aria-pressed={activeGroup === id}
             size="sm"
-            className="h-8 max-w-56 shrink-0 pointer-coarse:min-h-10"
+            className="h-8 max-w-56 shrink-0 dark:aria-pressed:bg-surface-selected dark:aria-pressed:text-foreground pointer-coarse:min-h-10"
             title={label}
             onClick={() => onGroupChange?.(id)}
             disabled={disabled}
           >
-            <span className="truncate">{label}</span><span className="text-xs tabular-nums text-muted-foreground">{count}</span>
+            <span className="truncate">{label}</span><span className="text-xs tabular-nums text-muted-foreground dark:text-detail-foreground">{count}</span>
           </Button>
         ))}
       </div>

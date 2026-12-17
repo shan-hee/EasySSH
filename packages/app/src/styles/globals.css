@@ -23,6 +23,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-detail-foreground: color-mix(in oklab, var(--foreground) 72%, var(--muted-foreground));
   --font-sans: var(--font-inter), "Inter", var(--font-noto-sans-sc), "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: var(--font-jetbrains-mono), "Fira Code", "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --color-sidebar-ring: var(--sidebar-ring);
@@ -158,22 +159,22 @@
   --danger-ink: oklch(0.76 0.15 24);
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
-  --card: oklch(0.19 0 0);
+  --card: oklch(0.21 0 0);
   --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.225 0 0);
+  --popover: oklch(0.21 0 0);
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.245 0 0);
+  --secondary: oklch(0.274 0 0);
   --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.215 0 0);
+  --muted: oklch(0.274 0 0);
   --muted-foreground: oklch(0.72 0 0);
-  --accent: oklch(0.285 0 0);
+  --accent: oklch(0.274 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 14%);
-  --divider: oklch(1 0 0 / 8%);
-  --input: oklch(1 0 0 / 20%);
+  --border: oklch(1 0 0 / 10%);
+  --divider: oklch(1 0 0 / 6%);
+  --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.60 0 0);
   --chart-1: oklch(0.60 0.17 259);
   --chart-2: oklch(0.55 0.13 165);
@@ -204,6 +205,18 @@
   --table-header: var(--background);
   --table-row-hover: var(--surface-hover);
   --table-row-selected: var(--surface-selected);
+}
+
+/* 按当前底色计算不透明的交互色，固定列滚动时也能遮住下层文字。 */
+.dark {
+  --surface-hover: color-mix(in oklab, var(--background) 87%, var(--foreground));
+  --surface-selected: color-mix(in oklab, var(--background) 82%, var(--foreground));
+  --table-header: color-mix(in oklab, var(--background) 96%, var(--foreground));
+}
+
+.dark :is([data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"], [data-slot="context-menu-sub-content"], [data-slot="select-content"]) {
+  --surface-hover: color-mix(in oklab, var(--popover) 90%, var(--popover-foreground));
 }
 
 @layer base {
@@ -323,6 +336,11 @@
 :root[data-theme-preset] [data-slot="sidebar"] {
   --sidebar: var(--background);
   --sidebar-foreground: var(--foreground);
+}
+
+:root.dark[data-theme-preset] [data-slot="sidebar"] {
+  --sidebar-accent: var(--surface-selected);
+  --sidebar-accent-foreground: var(--foreground);
 }
 
 /* The frosted-glass color scheme owns surface effects across the application. */
@@ -450,8 +468,29 @@
   backdrop-filter: blur(20px) saturate(1.05);
 }
 
+.dark .server-connection-item[data-server-view="grid"]:where(:not([inert])) {
+  background-color: color-mix(in oklab, var(--background) 92%, var(--foreground));
+  border-color: transparent;
+}
+
 .terminal-workspace-glass .server-connection-item[data-server-view="grid"] {
   background-color: var(--terminal-glass-panel);
+}
+
+/* 只改变选服区，保留命令行、文件管理器和监控面板各自的背景。 */
+.terminal-workspace-glass[data-terminal-theme-mode="dark"] [data-server-connection-configs] {
+  --terminal-glass-panel: rgb(47 56 66 / 46%);
+  --terminal-glass-hover: rgb(64 76 89 / 56%);
+  --terminal-glass-selected: rgb(78 92 108 / 64%);
+  --surface-hover: var(--terminal-glass-hover);
+  --surface-selected: var(--terminal-glass-selected);
+  --muted: rgb(255 255 255 / 9%);
+  --terminal-glass-border: rgb(255 255 255 / 9%);
+  --divider: rgb(255 255 255 / 5%);
+}
+
+.terminal-workspace-glass[data-terminal-theme-mode="dark"] .server-connection-item[data-server-view="grid"] {
+  border-color: transparent;
 }
 
 /* 视图切换只动条目，保留工具栏、滚动容器和拖拽节点。 */
@@ -471,17 +510,17 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .terminal-workspace-glass .server-connection-item:hover {
-    background-color: var(--terminal-glass-hover);
+  :is(.dark, .terminal-workspace-glass) .server-connection-item:hover {
+    background-color: var(--surface-hover);
   }
 }
 
-.terminal-workspace-glass .server-connection-item:active {
-  background-color: var(--terminal-glass-selected);
+:is(.dark, .terminal-workspace-glass) .server-connection-item:focus-within {
+  background-color: var(--surface-hover);
 }
 
-.terminal-workspace-glass .server-connection-item:focus-within {
-  background-color: var(--terminal-glass-hover);
+:is(.dark, .terminal-workspace-glass) .server-connection-item:active {
+  background-color: var(--surface-selected);
 }
 
 .terminal-workspace-glass .server-connection-item:focus-visible {

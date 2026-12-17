@@ -127,7 +127,7 @@ export function createScriptColumns({
       header: t("colContent"),
       cell: ({ row }) => (
         <div className="min-w-0">
-          <pre className="line-clamp-2 whitespace-pre-wrap break-all font-mono text-xs text-muted-foreground">
+          <pre className="line-clamp-2 whitespace-pre-wrap break-all font-mono text-xs text-muted-foreground dark:text-detail-foreground">
             {row.original.content}
           </pre>
         </div>
@@ -147,7 +147,7 @@ export function createScriptColumns({
         return (
           <div className="flex w-full min-w-0 flex-wrap items-center gap-1" title={tags.join(" · ")}>
             {tags.slice(0, 2).map((tag) => (
-              <span key={tag} className="max-w-24 truncate rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+              <span key={tag} className="max-w-24 truncate rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:text-detail-foreground">
                 {tag}
               </span>
             ))}

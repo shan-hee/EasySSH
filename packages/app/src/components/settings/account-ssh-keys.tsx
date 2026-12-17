@@ -245,7 +245,7 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
                           {key.key_size ? ` ${key.key_size}` : ""}
                         </span>
                       </div>
-                      <p className="break-all font-mono text-xs text-muted-foreground">
+                      <p className="break-all font-mono text-xs text-muted-foreground dark:text-detail-foreground">
                         {key.fingerprint}
                       </p>
                       <p className="text-xs text-muted-foreground mt-1">
@@ -459,7 +459,7 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
                 <div className="min-w-0 space-y-1">
                   <p className="break-words font-medium">{selectedKey.name}</p>
                   <p className="text-xs text-muted-foreground">{selectedKey.algorithm.toUpperCase()}{selectedKey.key_size ? ` ${selectedKey.key_size}` : ""}</p>
-                  <p className="break-all font-mono text-xs text-muted-foreground">{selectedKey.fingerprint}</p>
+                  <p className="break-all font-mono text-xs text-muted-foreground dark:text-detail-foreground">{selectedKey.fingerprint}</p>
                 </div>
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">

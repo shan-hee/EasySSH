@@ -156,7 +156,7 @@ export function ScriptExecutionDialog({
                     onCheckedChange={checked => toggle([server.id], checked === true)} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium" title={identity.label}>{identity.label}</span>
-                    {identity.hasDistinctName && <code className="block truncate text-xs text-muted-foreground" title={identity.address}>{identity.address}</code>}
+                    {identity.hasDistinctName && <code className="block truncate text-xs text-muted-foreground dark:text-detail-foreground" title={identity.address}>{identity.address}</code>}
                   </span>
                   {!enabled && <span className="text-xs text-muted-foreground">{t("notEligible")}</span>}
                 </label>

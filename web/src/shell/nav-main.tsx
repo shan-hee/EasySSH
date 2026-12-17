@@ -22,7 +22,7 @@ function NavigationLink({ item, active }: { item: NavigationItem; active: boolea
   const preloadHandlers = useIntentPreload((intent) => { void preloadDashboardRoute(item.url, queryClient, intent) })
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild tooltip={item.title} isActive={active} className="h-8 font-medium text-sidebar-foreground/80">
+      <SidebarMenuButton asChild tooltip={item.title} isActive={active} className="h-8 font-medium text-sidebar-foreground/80 dark:text-sidebar-foreground">
         <NavLink to={item.url} end={item.url === DASHBOARD_PATH} {...preloadHandlers}>
           {({ isPending }) => <>
             {item.icon && <item.icon className={isPending ? "animate-pulse motion-reduce:animate-none" : undefined} />}

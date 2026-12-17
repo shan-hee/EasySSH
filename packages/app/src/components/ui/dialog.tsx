@@ -100,7 +100,7 @@ function DialogContent({
               ref={contentRef}
               data-slot="dialog-content"
               className={cn(
-                "dialog-scrollbar-root bg-background pointer-events-auto data-[state=closed]:pointer-events-none relative grid w-full max-w-full gap-4 rounded-xl border p-5 shadow-lg sm:max-w-lg",
+                "dialog-scrollbar-root bg-background dark:bg-popover dark:text-popover-foreground pointer-events-auto data-[state=closed]:pointer-events-none relative grid w-full max-w-full gap-4 rounded-xl border p-5 shadow-lg sm:max-w-lg",
                 className
               )}
               {...focus}
@@ -123,7 +123,7 @@ function DialogContent({
                 {showCloseButton && (
                   <DialogPrimitive.Close
                     data-slot="dialog-close"
-                    className="ring-offset-background focus:ring-ring text-muted-foreground absolute top-3.5 right-3 inline-flex size-8 items-center justify-center rounded-md opacity-75 hover:bg-accent transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+                    className="ring-offset-background focus:ring-ring text-muted-foreground absolute top-3.5 right-3 inline-flex size-8 items-center justify-center rounded-md opacity-75 hover:bg-accent dark:hover:bg-surface-hover dark:hover:text-foreground transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
                   >
                     <XIcon />
                     <span className="sr-only">{t("close")}</span>

@@ -134,7 +134,7 @@ function DirectoryRow({
                 {title}
               </span>
               {hasDistinctName && (
-                <span className="mt-0.5 block truncate font-mono text-xs text-muted-foreground" title={target}>
+                <span className="mt-0.5 block truncate font-mono text-xs text-muted-foreground dark:text-detail-foreground" title={target}>
                   {target}
                 </span>
               )}
@@ -177,7 +177,7 @@ function DirectoryRow({
           <Button
             size="sm"
             variant="ghost"
-            className="justify-self-end text-muted-foreground hover:text-foreground"
+            className="justify-self-end text-muted-foreground dark:text-foreground hover:text-foreground"
             onClick={() => onConnect(server.id)}
             aria-label={t("orbitConnectServer", { name: title })}
           >

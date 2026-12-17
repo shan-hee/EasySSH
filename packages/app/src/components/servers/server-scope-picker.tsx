@@ -80,7 +80,7 @@ export function ServerScopePicker({ servers, value, loading = false, disabled = 
                 <Mark state={selected.has(server.id) ? "all" : "none"} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{server.name || server.host}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{server.username}@{formatHostPort(server.host, server.port)}{server.group ? ` · ${server.group}` : ""}</span>
+                  <span className="block truncate text-xs text-muted-foreground dark:text-detail-foreground">{server.username}@{formatHostPort(server.host, server.port)}{server.group ? ` · ${server.group}` : ""}</span>
                 </span>
               </CommandItem>)}
             </CommandGroup>

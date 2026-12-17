@@ -201,34 +201,34 @@ const DEFAULT_LIGHT_THEME_STYLES: ThemeStyleProps = {
 const DEFAULT_DARK_THEME_STYLES: ThemeStyleProps = {
   background: "oklch(0.145 0 0)",
   foreground: "oklch(0.985 0 0)",
-  card: "oklch(0.19 0 0)",
+  card: "oklch(0.21 0 0)",
   "card-foreground": "oklch(0.985 0 0)",
-  popover: "oklch(0.225 0 0)",
+  popover: "oklch(0.21 0 0)",
   "popover-foreground": "oklch(0.985 0 0)",
   primary: "oklch(0.922 0 0)",
   "primary-foreground": "oklch(0.205 0 0)",
-  secondary: "oklch(0.245 0 0)",
+  secondary: "oklch(0.274 0 0)",
   "secondary-foreground": "oklch(0.985 0 0)",
-  muted: "oklch(0.215 0 0)",
+  muted: "oklch(0.274 0 0)",
   "muted-foreground": "oklch(0.72 0 0)",
-  accent: "oklch(0.285 0 0)",
+  accent: "oklch(0.274 0 0)",
   "accent-foreground": "oklch(0.985 0 0)",
   destructive: "oklch(0.704 0.191 22.216)",
-  border: "oklch(1 0 0 / 14%)",
-  input: "oklch(1 0 0 / 20%)",
+  border: "oklch(1 0 0 / 10%)",
+  input: "oklch(1 0 0 / 15%)",
   ring: "oklch(0.60 0 0)",
   "chart-1": "oklch(0.60 0.17 259)",
   "chart-2": "oklch(0.55 0.13 165)",
   "chart-3": "oklch(0.72 0.19 50)",
   "chart-4": "oklch(0.73 0.13 306)",
   "chart-5": "oklch(0.65 0.21 7)",
-  sidebar: "oklch(0.162 0 0)",
+  sidebar: "oklch(0.145 0 0)",
   "sidebar-foreground": "oklch(0.985 0 0)",
   "sidebar-primary": "oklch(0.488 0.243 264.376)",
   "sidebar-primary-foreground": "oklch(0.985 0 0)",
-  "sidebar-accent": "oklch(0.187 0 0)",
+  "sidebar-accent": "oklch(0.296 0 0)",
   "sidebar-accent-foreground": "oklch(0.985 0 0)",
-  "sidebar-border": "oklch(1 0 0 / 8%)",
+  "sidebar-border": "oklch(1 0 0 / 6%)",
   "sidebar-ring": "oklch(0.60 0 0)",
   "font-sans": DEFAULT_FONT_SANS,
   "font-serif": DEFAULT_FONT_SERIF,
@@ -339,11 +339,11 @@ export const THEME_PRESETS: ThemePreset[] = [
         "popover-foreground": "oklch(0.96 0.008 240)",
         primary: "oklch(0.8 0.07 225)",
         secondary: "oklch(0.29 0.025 250)",
-        muted: "oklch(0.25 0.02 250)",
+        muted: "oklch(0.29 0.02 250)",
         "muted-foreground": "oklch(0.74 0.022 240)",
         accent: "oklch(0.33 0.04 240)",
-        border: "oklch(0.8 0.025 240 / 20%)",
-        input: "oklch(0.8 0.025 240 / 26%)",
+        border: "oklch(0.8 0.025 240 / 13%)",
+        input: "oklch(0.8 0.025 240 / 19%)",
         ring: "oklch(0.7 0.08 225)",
         sidebar: "oklch(0.21 0.022 250)",
         "sidebar-foreground": "oklch(0.96 0.008 240)",
@@ -529,30 +529,24 @@ export function loadThemeGeneratorState(): ThemeGeneratorState {
     }
 
     const stored = JSON.parse(raw) as Partial<StoredThemeGeneratorState>
-    if (!isPartialThemeStyles(stored.styles)) {
-      return createThemeGeneratorState()
-    }
-
     const defaultState = createThemeGeneratorState()
-    const storedPreset =
-      typeof stored.preset === "string" && THEME_PRESETS.some((preset) => preset.id === stored.preset)
-        ? stored.preset
-        : null
+    const storedPreset = THEME_PRESETS.find((preset) => preset.id === stored.preset)
     if (!storedPreset) {
-      return createThemeGeneratorState()
+      return defaultState
     }
 
     return {
       ...defaultState,
       ...stored,
       mode: stored.mode === "dark" ? "dark" : "light",
-      preset: storedPreset,
+      preset: storedPreset.id,
       baseColor: isOneOf(stored.baseColor, BASE_COLOR_IDS) ? stored.baseColor : defaultState.baseColor,
       style: isOneOf(stored.style, VISUAL_STYLE_IDS) ? stored.style : defaultState.style,
       iconLibrary: stored.iconLibrary === "lucide" ? stored.iconLibrary : defaultState.iconLibrary,
       menuColor: isOneOf(stored.menuColor, MENU_COLOR_IDS) ? stored.menuColor : defaultState.menuColor,
       menuAccent: isOneOf(stored.menuAccent, MENU_ACCENT_IDS) ? stored.menuAccent : defaultState.menuAccent,
-      styles: mergeLoadedThemeStyles(stored.styles),
+      // 内置预设跟随当前版本，避免旧的本地快照覆盖新配色。
+      styles: cloneThemeStyles(storedPreset.styles),
     }
   } catch (error) {
     console.warn("Failed to read theme settings state:", error)
@@ -902,22 +896,6 @@ function themeInlineVariables(): string[] {
     "--shadow-xl: var(--shadow-xl);",
     "--shadow-2xl: var(--shadow-2xl);",
   ]
-}
-
-function isPartialThemeStyles(value: unknown): value is Partial<ThemeStyles> {
-  if (!value || typeof value !== "object") {
-    return false
-  }
-
-  const styles = value as Partial<ThemeStyles>
-  return !!styles.light && typeof styles.light === "object" && !!styles.dark && typeof styles.dark === "object"
-}
-
-function mergeLoadedThemeStyles(styles: Partial<ThemeStyles>): ThemeStyles {
-  return {
-    light: normalizeThemeStyleFonts({ ...DEFAULT_LIGHT_THEME_STYLES, ...(styles.light ?? {}) }),
-    dark: normalizeThemeStyleFonts({ ...DEFAULT_DARK_THEME_STYLES, ...(styles.dark ?? {}) }),
-  }
 }
 
 function normalizeThemeStyleFonts(styles: ThemeStyleProps): ThemeStyleProps {

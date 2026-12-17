@@ -212,7 +212,7 @@ function SessionTab({
       onAuxClick={(event) => onAuxClick(event, session.id, session.pinned)}
       className={cn(
         "flex h-8 shrink-0 select-none items-center rounded-md text-xs font-medium motion-safe:transition-colors motion-safe:duration-150",
-        isActive ? "bg-surface-selected text-foreground" : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
+        isActive ? "bg-surface-selected text-foreground" : "text-muted-foreground dark:text-detail-foreground hover:bg-surface-hover hover:text-foreground",
         isDetached && "italic",
         isCrossSessionFileDragOver && "bg-primary/10 text-primary ring-2 ring-inset ring-primary",
       )}
@@ -499,11 +499,11 @@ export function SessionTabBar(props: SessionTabBarProps) {
     : availableProtocols[0] ?? "SFTP"
 
   const connectionActions = (
-    <div role="group" aria-label={tTerminal("connectionActions")} className="ml-1 flex shrink-0 items-center rounded-lg transition-colors hover:bg-accent/70 focus-within:bg-accent/70">
+    <div role="group" aria-label={tTerminal("connectionActions")} className="ml-1 flex shrink-0 items-center rounded-lg transition-colors hover:bg-accent/70 focus-within:bg-accent/70 dark:hover:bg-surface-hover dark:focus-within:bg-surface-hover">
       <Button
         variant="ghost"
         size="icon"
-        className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+        className="h-8 w-8 rounded-lg text-muted-foreground dark:text-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
         onClick={onNewSession}
         aria-label={tTerminal("newSshSession")}
         title={tTerminal("newSshSession")}
@@ -515,7 +515,7 @@ export function SessionTabBar(props: SessionTabBarProps) {
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 w-16 rounded-lg px-2 text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+            className="h-8 w-16 rounded-lg px-2 text-muted-foreground dark:text-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
             onClick={activeProtocol === "SFTP" ? onNewSftpSession : activeProtocol === "noVNC" ? onNewVncSession : onNewRdpSession}
             aria-label={tTerminal(activeProtocol === "SFTP" ? "sftpPickerActionLabel" : activeProtocol === "noVNC" ? "vncTitle" : "rdpTitle")}
             title={tTerminal(activeProtocol === "SFTP" ? "sftpPickerActionLabel" : activeProtocol === "noVNC" ? "vncTitle" : "rdpTitle")}
@@ -527,7 +527,7 @@ export function SessionTabBar(props: SessionTabBarProps) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-7 rounded-lg text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+                className="h-8 w-7 rounded-lg text-muted-foreground dark:text-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
                 aria-label={tTerminal("selectConnectionProtocol")}
                 title={tTerminal("selectConnectionProtocol")}
               >
@@ -690,7 +690,7 @@ export function SessionTabBar(props: SessionTabBarProps) {
                 variant="ghost"
                 size="icon"
                 className={cn(
-                  "h-8 w-8 rounded-lg text-muted-foreground hover:bg-accent/70 hover:text-accent-foreground",
+                  "h-8 w-8 rounded-lg text-muted-foreground hover:bg-accent/70 hover:text-accent-foreground dark:text-foreground dark:hover:bg-surface-hover dark:hover:text-foreground",
                 )}
                 onClick={onOpenSettings}
                 aria-label={tTerminal("ariaSettings")}

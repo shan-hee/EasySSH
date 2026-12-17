@@ -94,7 +94,7 @@ export function SystemPromptEditor({ id, value, servers, disabled, onChange }: {
         {"​"}
       </div>
       <Textarea ref={textarea} id={id} value={content} disabled={disabled} placeholder={t("systemPromptPlaceholder")}
-        className={cn(metrics, "resize-none bg-transparent dark:bg-transparent [grid-area:1/1]")}
+        className={cn(metrics, "resize-none bg-transparent dark:bg-transparent dark:enabled:hover:bg-transparent [grid-area:1/1]")}
         role="combobox" aria-activedescendant={optionId} aria-expanded={!!trigger} aria-autocomplete="list" aria-controls={`${id}-servers`}
         onChange={event => update(event.target.value, references, event.target.selectionStart)}
         onKeyDown={onKeyDown} onClick={caretMoved} onKeyUp={event => { if (event.key.startsWith("Arrow") && !trigger) caretMoved() }}
@@ -103,10 +103,10 @@ export function SystemPromptEditor({ id, value, servers, disabled, onChange }: {
     {trigger && <ul id={`${id}-servers`} role="listbox" className="relative z-10 mt-1 max-h-56 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
       {candidates.length === 0 && <li className="px-2 py-1.5 text-sm text-muted-foreground">{t(servers.length ? "mentionNoMatch" : "mentionEmpty")}</li>}
       {candidates.map(({ server }, index) => <li key={server.id} id={`${id}-option-${index}`} role="option" aria-selected={index === active}
-        className={cn("flex cursor-pointer items-baseline gap-2 rounded-sm px-2 py-1.5 text-sm", index === active && "bg-accent text-accent-foreground")}
+        className={cn("flex cursor-pointer items-baseline gap-2 rounded-sm px-2 py-1.5 text-sm", index === active && "bg-accent text-accent-foreground dark:bg-surface-selected dark:text-foreground")}
         onMouseDown={event => { event.preventDefault(); pick(server) }} onMouseEnter={() => setActive(index)}>
         <span className="truncate font-medium">{getServerDisplayName(server)}</span>
-        <span className="truncate font-mono text-xs text-muted-foreground">{server.username}@{formatHostPort(server.host, server.port)}</span>
+        <span className="truncate font-mono text-xs text-muted-foreground dark:text-detail-foreground">{server.username}@{formatHostPort(server.host, server.port)}</span>
       </li>)}
     </ul>}
     <p className="mt-1.5 flex justify-between gap-3 text-xs text-muted-foreground">

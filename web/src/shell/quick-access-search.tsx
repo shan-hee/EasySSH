@@ -132,7 +132,7 @@ export function QuickAccessSearch() {
         aria-keyshortcuts={inTerminal ? undefined : "Control+k Meta+k"}
         onClick={() => handleOpenChange(true)}
         className={cn(
-          "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground/80 outline-none transition-colors pointer-coarse:min-h-10 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center",
+          "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground/80 dark:text-sidebar-foreground outline-none transition-colors pointer-coarse:min-h-10 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center",
           "hover:bg-sidebar-accent/60 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         )}
       >
@@ -169,7 +169,7 @@ export function QuickAccessSearch() {
                   <ServerSystemIcon server={server} size={18} />
                   <span className="min-w-0 flex-1">
                     <span className={cn("block truncate", !hasDistinctName && "font-mono text-xs")} title={label}>{label}</span>
-                    {hasDistinctName && <span className="block truncate font-mono text-xs text-muted-foreground" title={address}>{address}</span>}
+                    {hasDistinctName && <span className="block truncate font-mono text-xs text-muted-foreground dark:text-detail-foreground" title={address}>{address}</span>}
                   </span>
                 </CommandItem>
               )

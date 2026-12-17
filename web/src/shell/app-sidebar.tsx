@@ -96,7 +96,7 @@ export const AppSidebar = React.memo(function AppSidebar({
                     <SidebarMenuButton
                       asChild
                       tooltip={tNav("backToMainMenu")}
-                      className="text-xs font-medium text-sidebar-foreground/70"
+                      className="text-xs font-medium text-sidebar-foreground/70 dark:text-detail-foreground"
                     >
                       <Link
                         to={

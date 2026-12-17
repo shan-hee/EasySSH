@@ -88,7 +88,7 @@ function AlertDialogContent({
               ref={contentRef}
               data-slot="alert-dialog-content"
               className={cn(
-                "dialog-scrollbar-root bg-background pointer-events-auto data-[state=closed]:pointer-events-none relative grid w-full max-w-full gap-4 rounded-xl border p-5 shadow-lg sm:max-w-lg",
+                "dialog-scrollbar-root bg-background dark:bg-popover dark:text-popover-foreground pointer-events-auto data-[state=closed]:pointer-events-none relative grid w-full max-w-full gap-4 rounded-xl border p-5 shadow-lg sm:max-w-lg",
                 className
               )}
               {...focus}

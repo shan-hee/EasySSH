@@ -98,7 +98,7 @@ function ConnectionCard({ server, viewMode, drag, disabled, canSort, onConnect, 
           <ServerConnectionSummary server={server} icon={<ServerSystemIcon server={server} size={20} />} />
         </span>
         {!grid && <>
-          {server.group?.trim() && <span className="hidden shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground @lg/row:inline-block">{server.group.trim()}</span>}
+          {server.group?.trim() && <span className="hidden shrink-0 rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:text-detail-foreground @lg/row:inline-block">{server.group.trim()}</span>}
           {regionLabel && <span className="hidden shrink-0 text-xs text-muted-foreground @xl/row:inline-block">{regionLabel}</span>}
           {server.description?.trim() && ![name, address].includes(server.description.trim()) && <span className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground @2xl/row:block" title={server.description}>{server.description}</span>}
           {tags.length > 0 && <span className="ml-auto hidden min-w-0 max-w-36 truncate text-xs text-muted-foreground @xl/row:block" title={tags.join(" · ")}>{tags.join(" · ")}</span>}
@@ -108,7 +108,7 @@ function ConnectionCard({ server, viewMode, drag, disabled, canSort, onConnect, 
         {grid && (
           <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
             {server.group?.trim() && (
-              <span className="max-w-24 truncate rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground" title={server.group.trim()}>
+              <span className="max-w-24 truncate rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:text-detail-foreground" title={server.group.trim()}>
                 {server.group.trim()}
               </span>
             )}
@@ -120,7 +120,7 @@ function ConnectionCard({ server, viewMode, drag, disabled, canSort, onConnect, 
           </div>
         )}
         <div className="relative z-10 ml-auto flex shrink-0 items-center gap-0.5">
-          {onConnect && <Button size="sm" variant="ghost" className="px-2 font-medium text-muted-foreground hover:bg-surface-selected hover:text-foreground pointer-coarse:min-h-10" onClick={connect} disabled={disabled}>
+          {onConnect && <Button size="sm" variant="ghost" className="px-2 font-medium text-muted-foreground dark:text-foreground hover:bg-surface-selected hover:text-foreground pointer-coarse:min-h-10" onClick={connect} disabled={disabled}>
             <Terminal className="size-3.5" />{t("connect")}
           </Button>}
           {children ?? <span className="grid size-8 place-items-center text-muted-foreground pointer-coarse:size-10"><MoreHorizontal className="size-4" /></span>}
@@ -452,7 +452,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
         </AlertDialogHeader>
         {removalIdentity && <div className="space-y-0.5 rounded-md bg-surface-hover px-3 py-2 text-sm [overflow-wrap:anywhere]">
           <p className="font-medium">{removalIdentity.label}</p>
-          {removalIdentity.hasDistinctName && <code className="text-xs text-muted-foreground">{removalIdentity.address}</code>}
+          {removalIdentity.hasDistinctName && <code className="text-xs text-muted-foreground dark:text-detail-foreground">{removalIdentity.address}</code>}
         </div>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={saving}>{t("quickFormCancelButton")}</AlertDialogCancel>

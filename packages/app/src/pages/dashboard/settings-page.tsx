@@ -64,7 +64,7 @@ function NavigationButton({ item, active, disabled, onClick }: { item: SettingsI
       onClick={() => { preloadHandlers.onClick(); onClick() }}
       className={cn(
         "flex min-h-9 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
-        active ? "bg-surface-selected font-medium text-foreground" : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
+        active ? "bg-surface-selected font-medium text-foreground" : "text-muted-foreground dark:text-detail-foreground hover:bg-surface-hover hover:text-foreground",
       )}
     >
       <item.icon aria-hidden="true" className="size-4 shrink-0" />

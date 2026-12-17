@@ -1,5 +1,5 @@
 export const formControlBaseClassName =
-  "border-input bg-background dark:bg-input/30 duration-150 transition-[color,border-color,box-shadow] outline-none disabled:cursor-not-allowed disabled:opacity-50"
+  "border-input bg-background dark:bg-input/35 dark:enabled:hover:bg-input/50 duration-150 transition-[color,background-color,border-color,box-shadow] outline-none disabled:cursor-not-allowed disabled:opacity-50"
 
 export const formControlFocusClassName =
   "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"

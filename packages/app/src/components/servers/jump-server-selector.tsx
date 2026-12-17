@@ -89,7 +89,7 @@ export function JumpServerSelector({ api, value, onChange, serverId }: {
                 <Check className={cn("size-4 shrink-0", value === server.id ? "opacity-100" : "opacity-0")} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{server.name || server.host}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{server.username}@{formatHostPort(server.host, server.port)}</span>
+                  <span className="block truncate text-xs text-muted-foreground dark:text-detail-foreground">{server.username}@{formatHostPort(server.host, server.port)}</span>
                 </span>
               </CommandItem>)}
             </CommandGroup>
