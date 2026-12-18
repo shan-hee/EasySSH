@@ -1,169 +1,257 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 import type { SshWorkspacePreferenceAdapter } from "@/lib/session/workspace"
-import type { TerminalPanelPosition } from "@/stores/tab-ui-store"
+import { terminalPanelKeys, terminalPanels, type TerminalPanelKey, type TerminalPanelPosition as Region } from "@/stores/tab-ui-store"
+import { TerminalPanelHeader } from "./terminal-panel-header"
 import { cn } from "@/lib/utils"
 
-export type TerminalPanelKey = "monitor" | "files" | "ai"
-type Axis = "width" | "height"
-type Sizes = Record<TerminalPanelKey, Record<Axis, number>>
-const PANEL_KEYS: TerminalPanelKey[] = ["monitor", "files", "ai"]
-const DEFAULT_SIZES: Sizes = {
-  monitor: { width: 280, height: 240 },
-  files: { width: 600, height: 280 },
-  ai: { width: 420, height: 320 },
+const defaults = { left: 280, right: 420, top: 220, bottom: 280 }
+const regions = Object.keys(defaults) as Region[]
+const cells: Record<Region, CSSProperties> = {
+  left: { gridColumn: 1, gridRow: 2 },
+  right: { gridColumn: 3, gridRow: 2 },
+  top: { gridColumn: "1 / -1", gridRow: 1 },
+  bottom: { gridColumn: "1 / -1", gridRow: 3 },
 }
-const WIDTH_KEYS = {
-  monitor: "terminal-monitor-panel-width",
-  files: "file-manager-panel-width",
-  ai: "easyssh:terminal-ai-assistant:panel-width",
-}
-const preferenceKey = (key: TerminalPanelKey, axis: Axis) => axis === "width"
-  ? WIDTH_KEYS[key]
-  : `terminal-${key}-panel-height`
+const opposite = { left: "right", right: "left", top: "bottom", bottom: "top" } as const
+const isSide = (region: Region) => region === "left" || region === "right"
+const preferenceKey = (region: Region) => `terminal-dock-${region}-size`
 
-function readSizes(preferences?: SshWorkspacePreferenceAdapter): Sizes {
-  const sizes = structuredClone(DEFAULT_SIZES)
-  for (const key of PANEL_KEYS) {
-    for (const axis of ["width", "height"] as const) {
-      const value = Number(preferences?.getString(preferenceKey(key, axis)))
-      if (Number.isFinite(value) && value > 0) sizes[key][axis] = value
-    }
+function readSizes(preferences?: SshWorkspacePreferenceAdapter) {
+  const sizes = { ...defaults }
+  for (const region of regions) {
+    const value = Number(preferences?.getString(preferenceKey(region)))
+    if (Number.isFinite(value) && value > 0) sizes[region] = value
   }
   return sizes
 }
 
-/** One owner for grid tracks and resize handles, so panel dimensions cannot conflict. */
-export function useTerminalPanelLayout({ enabled, resizeEnabled, positions, visiblePanels, preferences }: {
+/** A region owns one track and one handle. Changing its active tool never moves the terminal. */
+export function useTerminalPanelLayout({ enabled, controlsEnabled, keyboardActive, positions, recent, onSelect, onClose, onMove, onFocusTerminal, preferences }: {
   enabled: boolean
-  resizeEnabled: boolean
-  positions: Record<TerminalPanelKey, TerminalPanelPosition>
-  visiblePanels: TerminalPanelKey[]
+  controlsEnabled: boolean
+  keyboardActive: boolean
+  onClose: (key: TerminalPanelKey) => void
+  onMove: (key: TerminalPanelKey, region: Region) => void
+  onFocusTerminal: () => void
+  positions: Partial<Record<TerminalPanelKey, Region | false>>
+  recent: TerminalPanelKey[]
+  onSelect: (key: TerminalPanelKey) => void
   preferences?: SshWorkspacePreferenceAdapter
 }) {
   const { t } = useTranslation("terminal")
   const [element, setElement] = useState<HTMLDivElement | null>(null)
   const [bounds, setBounds] = useState({ width: 0, height: 0 })
   const [sizes, setSizes] = useState(() => readSizes(preferences))
-  const [resizing, setResizing] = useState<TerminalPanelKey | null>(null)
+  const [zoom, setZoom] = useState<Region | null>(null)
+  const [resizing, setResizing] = useState<Region | null>(null)
+  const dragFrame = useRef<number | null>(null)
   const drag = useRef<{
-    key: TerminalPanelKey; axis: Axis; coordinate: number; size: number
-    min: number; max: number; direction: number; next: Sizes; peers: TerminalPanelKey[]
+    region: Region
+    coordinate: number
+    size: number
+    next: number
+    min: number
+    max: number
+    direction: number
+    peerSize: number
   } | null>(null)
 
   useEffect(() => { setSizes(readSizes(preferences)) }, [preferences])
   useLayoutEffect(() => {
     if (!enabled || !element) return
-    const measure = () => setBounds({ width: element.clientWidth, height: element.clientHeight })
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = element
+      setBounds(previous => previous.width === width && previous.height === height ? previous : { width, height })
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     return () => observer.disconnect()
   }, [element, enabled])
 
-  const layoutKey = visiblePanels.map(key => `${key}:${positions[key]}`).join(",")
+  const groups: Record<Region, TerminalPanelKey[]> = { left: [], right: [], top: [], bottom: [] }
+  for (const key of terminalPanelKeys) {
+    const region = positions[key]
+    if (region) groups[region].push(key)
+  }
+  const occupied = regions.filter(region => groups[region].length > 0)
+  const layoutKey = occupied.join(",")
+  const active = (region: Region) => recent.find(key => groups[region].includes(key)) ?? groups[region][0]
+  const overlay = enabled ? undefined : recent.find(key => positions[key]) ?? terminalPanelKeys.find(key => positions[key])
+  // Selecting another region from the toolbar must reveal it, even during zoom.
+  const latestRegion = positions[recent[0]]
+  const maximized = enabled && zoom && occupied.includes(zoom) && (!latestRegion || latestRegion === zoom) ? zoom : null
+  useLayoutEffect(() => {
+    if (zoom && !maximized) setZoom(null)
+  }, [zoom, maximized])
+  const restore = useCallback(() => setZoom(null), [])
+  const shown = (key: TerminalPanelKey) => {
+    const region = positions[key]
+    return !!region && (enabled ? (!maximized || maximized === region) && active(region) === key : overlay === key)
+  }
   useEffect(() => {
     drag.current = null
     setResizing(null)
-  }, [enabled, resizeEnabled, layoutKey, bounds.width, bounds.height])
-  const resizePosition = resizing ? positions[resizing] : null
+    return () => {
+      if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current)
+      dragFrame.current = null
+    }
+  }, [enabled, controlsEnabled, maximized, layoutKey, bounds.width, bounds.height])
   useEffect(() => {
-    if (!resizePosition) return
+    if (!resizing) return
     const { cursor, userSelect } = document.body.style
-    document.body.style.cursor = resizePosition === "bottom" ? "row-resize" : "col-resize"
+    document.body.style.cursor = isSide(resizing) ? "col-resize" : "row-resize"
     document.body.style.userSelect = "none"
     return () => {
       document.body.style.cursor = cursor
       document.body.style.userSelect = userSelect
     }
-  }, [resizePosition])
+  }, [resizing])
 
-  const left = visiblePanels.filter(key => positions[key] === "left")
-  const right = visiblePanels.filter(key => positions[key] === "right")
-  const bottom = visiblePanels.filter(key => positions[key] === "bottom")
-  const sides = [...left, ...right]
-  const budget = { width: bounds.width * 0.7, height: bounds.height * 0.6 }
-  const fitted = structuredClone(sizes)
-  for (const [axis, keys] of [["width", sides], ["height", bottom]] as const) {
-    const total = keys.reduce((sum, key) => sum + sizes[key][axis], 0)
-    const scale = total > 0 ? Math.min(1, budget[axis] / total) : 1
-    keys.forEach(key => { fitted[key][axis] = sizes[key][axis] * scale })
+  const budget = {
+    width: bounds.width - Math.min(bounds.width / 2, Math.max(320, bounds.width * 0.3)),
+    height: bounds.height - Math.min(bounds.height / 2, Math.max(160, bounds.height * 0.4)),
   }
-  const terminalColumn = left.length + 1
+  const fitted = { left: 0, right: 0, top: 0, bottom: 0 }
+  for (const region of occupied) fitted[region] = sizes[region]
+  // Compress both edges proportionally without writing a temporary split size to preferences.
+  for (const [first, second, available] of [["left", "right", budget.width], ["top", "bottom", budget.height]] as const) {
+    const total = fitted[first] + fitted[second]
+    if (total > available) {
+      fitted[first] = Math.round(available * fitted[first] / total)
+      fitted[second] = available - fitted[first]
+    }
+  }
   const gridStyle: CSSProperties = enabled ? {
-    gridTemplateColumns: [...left.map(key => `${fitted[key].width}px`), "minmax(0, 1fr)", ...right.map(key => `${fitted[key].width}px`)].join(" "),
-    gridTemplateRows: ["minmax(0, 1fr)", ...bottom.map(key => `${fitted[key].height}px`)].join(" "),
+    gridTemplateColumns: `${fitted.left}px minmax(0, 1fr) ${fitted.right}px`,
+    gridTemplateRows: `${fitted.top}px minmax(0, 1fr) ${fitted.bottom}px`,
   } : { gridTemplateColumns: "minmax(0, 1fr)", gridTemplateRows: "minmax(0, 1fr)" }
+  const cell = (region: Region) => maximized === region ? { gridColumn: "1 / -1", gridRow: "1 / -1" } : cells[region]
   const placement = (key: TerminalPanelKey): CSSProperties | undefined => {
     if (!enabled) return undefined
-    if (!visiblePanels.includes(key)) return { display: "none" }
-    const bottomIndex = bottom.indexOf(key)
-    if (bottomIndex >= 0) return { gridColumn: "1 / -1", gridRow: bottomIndex + 2 }
-    const leftIndex = left.indexOf(key)
-    return { gridColumn: leftIndex >= 0 ? leftIndex + 1 : terminalColumn + 1 + right.indexOf(key), gridRow: 1 }
+    const region = positions[key]
+    if (!region || !shown(key)) return { display: "none" }
+    return { ...cell(region), marginTop: "2rem", height: "calc(100% - 2rem)" }
   }
-  const limits = (key: TerminalPanelKey) => {
-    const axis: Axis = positions[key] === "bottom" ? "height" : "width"
-    const peers = axis === "width" ? sides : bottom
-    const otherSize = peers.reduce((sum, peer) => sum + (peer === key ? 0 : fitted[peer][axis]), 0)
-    const max = Math.max(0, budget[axis] - otherSize)
-    const min = Math.min(axis === "width" ? 180 : 100, budget[axis] / peers.length / 2, fitted[key][axis], max)
-    return { axis, peers, min, max }
+
+  const focusTab = (key: TerminalPanelKey) => {
+    requestAnimationFrame(() => element?.querySelector<HTMLElement>(`[data-panel-tab="${key}"]`)?.focus({ preventScroll: true }))
   }
-  const save = (next: Sizes, peers: TerminalPanelKey[], axis: Axis) => {
-    peers.forEach(key => { void preferences?.setString(preferenceKey(key, axis), String(next[key][axis])) })
+  const close = (key: TerminalPanelKey) => {
+    const region = positions[key]
+    if (!region) return
+    const focused = document.activeElement
+    const needsFocus = keyboardActive && focused && element?.contains(focused) && (
+      focused.closest(`[data-panel-tab="${key}"]`) ||
+      (key === active(region) && focused.closest(`[data-panel-header="${region}"], [data-terminal-panel="${region}"]`))
+    )
+    onClose(key)
+    if (!needsFocus) return
+    const next = [...recent, ...groups[region]].find(item => item !== key && positions[item] === region)
+    if (next) focusTab(next)
+    else requestAnimationFrame(onFocusTerminal)
+  }
+  const switchPanel = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!enabled || !controlsEnabled || !keyboardActive || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey ||
+      event.defaultPrevented || event.nativeEvent.isComposing || !(event.target instanceof Element) ||
+      !event.currentTarget.contains(event.target) || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return
+    if (event.target.closest('input, textarea:not(.xterm-helper-textarea), select, [contenteditable="true"], .monaco-editor, [role="dialog"], [role="menu"]')) return
+    const keys = occupied.flatMap(region => groups[region])
+    if (!keys.length) return
+    const owner = event.target.closest<HTMLElement>("[data-panel-header], [data-terminal-panel]")
+    const region = (owner?.dataset.panelHeader ?? owner?.dataset.terminalPanel) as Region | undefined
+    const current = region ? active(region) : recent.find(key => positions[key])
+    const step = event.key === "ArrowRight" ? 1 : -1
+    const index = current ? keys.indexOf(current) : step === 1 ? -1 : 0
+    const next = keys[(index + step + keys.length) % keys.length]
+    event.preventDefault()
+    event.stopPropagation()
+    onSelect(next)
+    focusTab(next)
+  }
+
+  const tabs = enabled && controlsEnabled && occupied.map(region => (!maximized || region === maximized) && (
+    <TerminalPanelHeader key={region} region={region} group={groups[region]} active={active(region)}
+      style={cell(region)} maximized={region === maximized} onSelect={onSelect} onClose={close}
+      onMaximize={() => {
+        if (!maximized) onSelect(active(region))
+        setZoom(maximized ? null : region)
+      }}
+      onMove={(key, to) => {
+        if (to === region) return
+        restore()
+        onMove(key, to)
+        focusTab(key)
+      }} />
+  ))
+
+  // Freeze the opposite edge while resizing in a constrained split.
+  const resize = (region: Region, size: number, peerSize: number) => {
+    setSizes(previous => ({
+      ...previous,
+      [opposite[region]]: peerSize || previous[opposite[region]],
+      [region]: size,
+    }))
+  }
+  const commit = (region: Region, size: number, peerSize: number) => {
+    resize(region, size, peerSize)
+    void preferences?.setString(preferenceKey(region), String(size))
   }
   const endResize = () => {
     const current = drag.current
     if (!current) return
+    if (dragFrame.current !== null) cancelAnimationFrame(dragFrame.current)
+    dragFrame.current = null
     drag.current = null
     setResizing(null)
-    save(current.next, current.peers, current.axis)
+    if (current.next !== current.size) commit(current.region, current.next, current.peerSize)
+    else resize(current.region, current.size, current.peerSize)
   }
   const moveResize = (event: PointerEvent<HTMLDivElement>) => {
     const current = drag.current
     if (!current) return
-    const coordinate = current.axis === "width" ? event.clientX : event.clientY
-    const size = Math.max(current.min, Math.min(current.max, current.size + (coordinate - current.coordinate) * current.direction))
-    current.next = { ...current.next, [current.key]: { ...current.next[current.key], [current.axis]: size } }
-    setSizes(current.next)
+    const coordinate = isSide(current.region) ? event.clientX : event.clientY
+    current.next = Math.max(current.min, Math.min(current.max, current.size + (coordinate - current.coordinate) * current.direction))
+    if (dragFrame.current !== null) return
+    dragFrame.current = requestAnimationFrame(() => {
+      dragFrame.current = null
+      resize(current.region, current.next, current.peerSize)
+    })
   }
-  const labels = { monitor: t("ariaMonitor"), files: t("ariaFileManager"), ai: t("ariaAiAssistant") }
-  const handles = enabled && resizeEnabled && visiblePanels.map(key => {
-    const position = positions[key]
-    const { axis, peers, min, max } = limits(key)
-    const label = t("resizeDockedPanel", { panel: labels[key] })
-    return <div key={key} className="pointer-events-none relative z-[55] min-h-0 min-w-0" style={placement(key)}>
+  const handles = enabled && controlsEnabled && !maximized && occupied.map(region => {
+    const side = isSide(region)
+    const peer = opposite[region]
+    const available = side ? budget.width : budget.height
+    const size = fitted[region]
+    const min = Math.min(side ? 180 : 100, size, available / (fitted[peer] ? 3 : 2))
+    const max = Math.max(size, available - fitted[peer])
+    const direction = region === "left" || region === "top" ? 1 : -1
+    const label = t("resizeDockedPanel", { panel: t(terminalPanels[active(region)].label) })
+    return <div key={region} className="pointer-events-none relative z-[55] min-h-0 min-w-0" style={cells[region]}>
       <div
         role="separator"
         tabIndex={0}
         aria-label={label}
         title={label}
-        aria-orientation={axis === "width" ? "vertical" : "horizontal"}
+        aria-orientation={side ? "vertical" : "horizontal"}
         aria-valuemin={Math.floor(min)}
         aria-valuemax={Math.ceil(max)}
-        aria-valuenow={Math.round(fitted[key][axis])}
+        aria-valuenow={Math.round(size)}
         className={cn(
           "pointer-events-auto absolute touch-none select-none rounded-sm transition-colors hover:bg-primary/30 focus-visible:bg-primary/30 focus-visible:outline-none",
-          position === "bottom" ? "inset-x-0 top-0 h-1.5 cursor-row-resize" : "inset-y-0 w-1.5 cursor-col-resize",
-          position === "left" && "right-0",
-          position === "right" && "left-0",
-          resizing === key && "bg-primary/40",
+          side ? "inset-y-0 w-1.5 cursor-col-resize" : "inset-x-0 h-1.5 cursor-row-resize",
+          region === "left" && "right-0", region === "right" && "left-0",
+          region === "top" && "bottom-0", region === "bottom" && "top-0",
+          resizing === region && "bg-primary/40",
         )}
         onPointerDown={event => {
           if (event.button !== 0 || drag.current) return
           event.preventDefault()
           event.stopPropagation()
           event.currentTarget.setPointerCapture(event.pointerId)
-          const next = structuredClone(sizes)
-          peers.forEach(peer => { next[peer][axis] = fitted[peer][axis] })
-          drag.current = {
-            key, axis, peers, min, max, next, size: fitted[key][axis],
-            coordinate: axis === "width" ? event.clientX : event.clientY,
-            direction: position === "left" ? 1 : -1,
-          }
-          setSizes(next)
-          setResizing(key)
+          drag.current = { region, min, max, direction, size, next: size, peerSize: fitted[peer], coordinate: side ? event.clientX : event.clientY }
+          setResizing(region)
         }}
         onPointerMove={moveResize}
         onPointerUp={event => {
@@ -174,20 +262,16 @@ export function useTerminalPanelLayout({ enabled, resizeEnabled, positions, visi
         onPointerCancel={endResize}
         onLostPointerCapture={endResize}
         onKeyDown={event => {
-          const direction = axis === "width"
+          const delta = side
             ? event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0
             : event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0
-          if (!direction) return
+          if (!delta) return
           event.preventDefault()
           event.stopPropagation()
-          const next = structuredClone(sizes)
-          peers.forEach(peer => { next[peer][axis] = fitted[peer][axis] })
-          next[key][axis] = Math.max(min, Math.min(max, fitted[key][axis] + direction * (position === "left" ? 1 : -1) * (event.shiftKey ? 40 : 10)))
-          setSizes(next)
-          save(next, peers, axis)
+          commit(region, Math.max(min, Math.min(max, size + delta * direction * (event.shiftKey ? 40 : 10))), fitted[peer])
         }}
       />
     </div>
   })
-  return { layoutRef: setElement, gridStyle, placement, terminalColumn, handles }
+  return { layoutRef: setElement, gridStyle, placement, shown, overlay, tabs, handles, maximized, restore, switchPanel }
 }

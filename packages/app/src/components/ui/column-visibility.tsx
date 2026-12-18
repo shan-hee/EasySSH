@@ -13,6 +13,7 @@ import { Settings2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 interface ColumnVisibilityProps {
+  compact?: boolean
   onReset: () => void
   columns: Array<{
     id: string
@@ -42,15 +43,16 @@ export function TableColumnVisibility<T>({ table, labels }: {
   return <ColumnVisibility columns={columns} onReset={() => table.resetColumnVisibility()} />
 }
 
-export function ColumnVisibility({ columns, onReset }: ColumnVisibilityProps) {
+export function ColumnVisibility({ columns, onReset, compact }: ColumnVisibilityProps) {
   const { t: tCommon } = useTranslation("common")
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8">
+        <Button variant={compact ? "ghost" : "outline"} size={compact ? "icon-sm" : "sm"} className="h-8"
+          title={tCommon("tableColumns")} aria-label={tCommon("tableColumns")}>
           <Settings2 className="h-4 w-4" />
-          {tCommon("tableColumns")}
+          {!compact && tCommon("tableColumns")}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-44">

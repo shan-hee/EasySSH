@@ -2,7 +2,7 @@ import { AgentWorkspaceProvider, AgentWorkspacePanel, AgentWorkspaceToggle } fro
 import { AgentPermissionSelector } from "@/components/ai-agent/agent-permission-selector"
 import type { AgentServerReference } from "@/lib/ai-agent-types"
 import { AssistantRuntimeProvider } from "@assistant-ui/react"
-import { Suspense, useState, useRef, useEffect, useCallback, useMemo, useId, type CSSProperties, type ChangeEvent, type ClipboardEvent } from "react"
+import { Suspense, useContext, useState, useRef, useEffect, useCallback, useMemo, useId, type CSSProperties, type ChangeEvent, type ClipboardEvent } from "react"
 import {
   Loader2,
   Settings2,
@@ -40,7 +40,7 @@ import { formatHostPort } from "@/lib/server-utils"
 import type { TerminalSession } from "./types"
 import { TerminalAIContextPicker } from "./terminal-ai-context-picker"
 import { PageLoading } from "@/components/page-loading"
-import { PanelPositionControl } from "./panel-position-control"
+import { PanelActions, PanelActionsContext } from "./terminal-panel-header"
 import type { TerminalPanelPosition } from "@/stores/tab-ui-store"
 import { PreloadedAgentThread as AgentThread } from "@/lib/ai-assistant-preload"
 
@@ -49,7 +49,7 @@ const PANEL_OPEN_SETTLE_DELAY = 180
 
 interface AiAssistantPanelProps {
   position: TerminalPanelPosition
-  onPositionChange: (position: TerminalPanelPosition) => void
+  keyboardActive: boolean
   layoutStyle?: CSSProperties
   isOpen: boolean
   onClose: () => void
@@ -120,8 +120,8 @@ function removeStoredTerminalAISessionId(terminalSessionId: string, aiSessionId?
 
 export function AiAssistantPanel({
   position,
-  onPositionChange,
   layoutStyle,
+  keyboardActive,
   isOpen,
   onClose,
   terminalSession,
@@ -130,6 +130,7 @@ export function AiAssistantPanel({
 }: AiAssistantPanelProps) {
   const { t: tAI } = useTranslation("aiAssistant")
   const permissionHint = useId()
+  const autofocus = useRef(false)
   const { confirm: requestConfirm, confirmDialog } = useConfirmDialog()
   const controller = useAIAssistantController({
     aiConfigAdapter: adapters.aiConfig,
@@ -305,6 +306,7 @@ export function AiAssistantPanel({
   const createSessionDisabled = !isConfigured || isConfigLoading || sessionCreating || attachmentsLoading
   useEffect(() => {
     if (!isOpen) {
+      autofocus.current = false
       setHistoryOpen(false)
       setIsOpenSettled(false)
       return
@@ -325,16 +327,19 @@ export function AiAssistantPanel({
   }, [isOpen, setHistoryOpen])
 
   useEffect(() => {
-    if (!isOpenSettled) {
+    if (!isOpen || !isOpenSettled || autofocus.current) return
+    if (!keyboardActive) {
+      autofocus.current = true
       return
     }
-
+    const target = document.activeElement
     const timer = window.setTimeout(() => {
-      inputRef.current?.focus()
+      autofocus.current = true
+      if (document.activeElement === target && !target?.closest(".xterm, .monaco-editor, [data-panel-header]")) inputRef.current?.focus()
     }, ANIMATION_DELAY)
 
     return () => window.clearTimeout(timer)
-  }, [isOpenSettled])
+  }, [isOpen, isOpenSettled, keyboardActive])
 
   useEffect(() => {
     if (!isOpenSettled || !isConfigured || isConfigLoading || session || transport !== "idle" || error) {
@@ -389,25 +394,6 @@ export function AiAssistantPanel({
     terminalSession.id,
     transport,
   ])
-
-  useEffect(() => {
-    if (!isOpen) {
-      return
-    }
-
-    const handleEscClose = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") {
-        return
-      }
-
-      onClose()
-    }
-
-    window.addEventListener("keydown", handleEscClose)
-    return () => {
-      window.removeEventListener("keydown", handleEscClose)
-    }
-  }, [isOpen, onClose])
 
   const focusComposer = useCallback(() => {
     requestAnimationFrame(() => {
@@ -682,57 +668,65 @@ export function AiAssistantPanel({
   const scopeDescription = serverName && address && serverName !== address ? serverName + " · " + address : serverName
   const showRisk = isConfigured && permissionMode === "privileged"
 
+  const docked = !!useContext(PanelActionsContext)
   const toolbar = (
-    <div className="terminal-ai-glass-toolbar relative z-[1] flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-1 px-3 text-foreground">
-      <div className="min-w-0 flex-1 basis-24 py-1">
-        <span className="block truncate text-sm font-medium leading-5">{tAI("terminalPanelTitle")}</span>
-        {serverName && <span className="block truncate text-xs leading-4 text-muted-foreground" title={scopeDescription}>{serverName}</span>}
+    <PanelActions tool="ai">
+      <div className={docked ? "flex h-full min-w-0 items-center gap-1" : "terminal-ai-glass-toolbar relative z-[1] flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-1 px-3 text-foreground"}>
+        {docked ? serverName && <span className="hidden max-w-40 truncate text-xs text-muted-foreground @min-[42rem]/panelbar:block" title={scopeDescription}>{serverName}</span> : <div className="min-w-0 flex-1 basis-24 py-1">
+          <span className="block truncate text-sm font-medium leading-5">{tAI("terminalPanelTitle")}</span>
+          {serverName && <span className="block truncate text-xs leading-4 text-muted-foreground" title={scopeDescription}>{serverName}</span>}
+        </div>}
+
+        <div className="flex min-w-0 max-w-full items-center gap-1">
+          <AgentWorkspaceToggle compact={docked} />
+          <AISessionHistoryPopover
+            activeSessionId={sessionId}
+            history={history}
+            onDelete={handleDeleteSession}
+            onRestore={handleRestoreSession}
+            t={tAI}
+            triggerClassName="size-8 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="terminal-ai-glass-popover text-popover-foreground"
+          />
+
+          <TooltipIconButton
+            type="button"
+            className="size-8 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={createSessionDisabled}
+            onClick={() => void handleCreateNewSession()}
+            tooltip={tAI("newSession")}
+          >
+            {sessionCreating ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <SquarePen className="size-4" />
+            )}
+          </TooltipIconButton>
+
+          {!docked && <TooltipIconButton
+            type="button"
+            className="size-8 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            onClick={onClose}
+            tooltip={tAI("panelHintClose")}
+          >
+            <X className="size-4" />
+          </TooltipIconButton>}
+        </div>
       </div>
-
-      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
-        <AgentWorkspaceToggle />
-        <div className="hidden md:block"><PanelPositionControl position={position} onChange={onPositionChange} /></div>
-        <AISessionHistoryPopover
-          activeSessionId={sessionId}
-          history={history}
-          onDelete={handleDeleteSession}
-          onRestore={handleRestoreSession}
-          t={tAI}
-          triggerClassName="size-8 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-          className="terminal-ai-glass-popover text-popover-foreground"
-        />
-
-        <TooltipIconButton
-          type="button"
-          className="size-8 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-          disabled={createSessionDisabled}
-          onClick={() => void handleCreateNewSession()}
-          tooltip={tAI("newSession")}
-        >
-          {sessionCreating ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <SquarePen className="size-4" />
-          )}
-        </TooltipIconButton>
-
-        <TooltipIconButton
-          type="button"
-          className="size-8 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-          onClick={onClose}
-          tooltip={tAI("panelHintClose")}
-        >
-          <X className="size-4" />
-        </TooltipIconButton>
-      </div>
-    </div>
+    </PanelActions>
   )
 
   return (
     <AssistantRuntimeProvider runtime={agentSession.runtime}>
     <AgentWorkspaceProvider sessionId={sessionId} tasks={agentSession.tasks} messages={session?.messages} scope={session?.scope} active={isOpen} loadFile={adapters.aiSession.getTaskFile} saveFile={adapters.aiSession.saveTaskFile}>
     <aside
-      data-terminal-panel
+      data-terminal-panel={position}
+      onKeyDown={event => {
+        if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing ||
+          !event.currentTarget.contains(event.target as Node)) return
+        event.preventDefault()
+        onClose()
+      }}
       role="complementary"
       aria-label={tAI("panelAriaPanelLabel")}
       className={cn(

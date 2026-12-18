@@ -3,18 +3,14 @@
  */
 
 import { useMemo } from 'react'
-import { Package, RefreshCw } from 'lucide-react'
+import { Package } from 'lucide-react'
 import { useTranslation } from "react-i18next"
-import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
 import type { DockerContainer, DockerImage } from '../types'
 import { getComposeInfo } from '../types'
 
 interface ImageListProps {
   images: DockerImage[]
   containers?: DockerContainer[]
-  onRefresh: () => void
-  isLoading?: boolean
 }
 
 interface ComposeMapping {
@@ -116,8 +112,6 @@ function isContainerUsingImage(container: DockerContainer, image: DockerImage): 
 export function ImageList({
   images,
   containers = [],
-  onRefresh,
-  isLoading = false,
 }: ImageListProps) {
   const { t } = useTranslation('terminal')
 
@@ -324,23 +318,11 @@ export function ImageList({
 
   return (
     <div className="flex flex-col">
-      {/* 统计 + 刷新按钮 */}
+      {/* 统计 */}
       <div className="flex items-center pb-2 mb-2 border-b border-border">
         <span className="text-xs text-muted-foreground">
           {t('dockerImagesCount', { count: images.length })}
         </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7 ml-auto"
-          aria-label={t("common:refresh")}
-          onClick={onRefresh}
-          disabled={isLoading}
-        >
-          <RefreshCw
-            className={cn('h-3.5 w-3.5', isLoading && 'animate-spin')}
-          />
-        </Button>
       </div>
 
       {/* 镜像列表 */}

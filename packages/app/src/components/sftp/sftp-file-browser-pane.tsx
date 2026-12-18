@@ -1,7 +1,7 @@
 import { ListScroll } from "@/components/ui/scroll-area"
 import type { RegisterSftpDragItem } from "./use-sftp-drag-drop-controller"
 
-import { useLayoutEffect, useMemo, useState, useRef, type ChangeEvent, type FocusEvent, type MouseEvent, type Ref, type RefObject } from "react"
+import { useLayoutEffect, useMemo, useState, useRef, type ChangeEvent, type FocusEvent, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react"
 import { Table, TableBody } from "@/components/ui/table"
 import { useFileListVirtualizer } from "@/hooks/use-file-list-virtualizer"
 import { cn } from "@/lib/utils"
@@ -21,6 +21,10 @@ import type {
 import type { SftpCreateEntryType } from "@/components/sftp/use-sftp-file-action-controller"
 
 export interface SftpFileBrowserPaneProps {
+  multi: boolean
+  columns: Record<string, boolean>
+  onSelectAll: () => void
+  selectionBar: ReactNode
   currentPath: string
   hasError?: boolean
   registerDragItem: RegisterSftpDragItem
@@ -70,6 +74,7 @@ export interface SftpFileBrowserPaneProps {
 }
 
 export function SftpFileBrowserPane({
+  multi, columns, onSelectAll, selectionBar,
   currentPath,
   hasError = false,
   registerDragItem,
@@ -184,6 +189,7 @@ export function SftpFileBrowserPane({
 
   const renderGridItem = (file: EnhancedSftpFileBrowserItem) => (
     <SftpFileGridItem
+      multi={multi}
       registerDragItem={registerDragItem}
       key={file.name}
       file={file}
@@ -211,6 +217,7 @@ export function SftpFileBrowserPane({
 
   const renderTableRow = (file: EnhancedSftpFileBrowserItem, dataIndex?: number) => (
     <SftpFileTableRow
+      multi={multi}
       registerDragItem={registerDragItem}
       key={file.name}
       file={file}
@@ -262,7 +269,7 @@ export function SftpFileBrowserPane({
       />
 
       {viewMode === "grid" ? (
-          <ListScroll ref={gridScrollRef} onScroll={(event) => rememberScroll(event.currentTarget)} className="h-full">
+          <ListScroll overlay={selectionBar} ref={gridScrollRef} onScroll={(event) => rememberScroll(event.currentTarget)} className="h-full">
             <div
               className="p-3 motion-safe:animate-overlay-content-in"
               style={{
@@ -318,14 +325,18 @@ export function SftpFileBrowserPane({
             </div>
           </ListScroll>
         ) : (
-          <ListScroll ref={listScrollRef} onScroll={(event) => rememberScroll(event.currentTarget)} horizontal className="@container/files h-full">
+          <ListScroll overlay={selectionBar} ref={listScrollRef} onScroll={(event) => rememberScroll(event.currentTarget)} horizontal className="@container/files h-full">
             <Table fixedLayout className={cn(
-              "sftp-table min-w-56 text-xs motion-safe:animate-overlay-content-in [&_th]:h-9 [&_th]:px-2 [&_th]:text-xs [&_td]:px-2 [&_td]:py-1.5 [&_td]:align-middle",
-              "[&_tr>:nth-child(2)]:hidden @sm/files:[&_tr>:nth-child(2)]:table-cell",
-              "[&_tr>:nth-child(3)]:hidden @xl/files:[&_tr>:nth-child(3)]:table-cell",
-              "[&_tr>:nth-child(4)]:hidden @3xl/files:[&_tr>:nth-child(4)]:table-cell",
+              "sftp-table min-w-56 motion-safe:animate-overlay-content-in",
+              columns.size === false ? "[&_tr>:nth-child(2)]:hidden" : "[&_tr>:nth-child(2)]:hidden @sm/files:[&_tr>:nth-child(2)]:table-cell",
+              columns.modified === false ? "[&_tr>:nth-child(3)]:hidden" : "[&_tr>:nth-child(3)]:hidden @xl/files:[&_tr>:nth-child(3)]:table-cell",
+              columns.permissions === false ? "[&_tr>:nth-child(4)]:hidden" : "[&_tr>:nth-child(4)]:hidden @3xl/files:[&_tr>:nth-child(4)]:table-cell",
             )}>
               <SftpFileTableHeader
+                multi={multi}
+                selectedCount={selectedFiles.length}
+                total={filteredFiles.length}
+                onSelectAll={onSelectAll}
                 sortBy={sortBy}
                 sortOrder={sortOrder}
                 onSort={onSort}

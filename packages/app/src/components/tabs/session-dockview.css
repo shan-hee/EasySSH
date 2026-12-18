@@ -56,11 +56,20 @@
   inset: 0;
   z-index: 40;
   pointer-events: none;
-  border: 1px solid var(--divider);
+  border: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
   border-radius: 8px;
 }
-.easyssh-dockview .dv-groupview.dv-active-group::after {
-  border-color: color-mix(in srgb, var(--primary) 32%, var(--border));
+.easyssh-dockview .dv-tabs-and-actions-container {
+  transition: background-color var(--motion-duration-fast);
+}
+.easyssh-dockview .dv-active-group > .dv-tabs-and-actions-container {
+  background: var(--surface-selected);
+}
+.easyssh-dockview .dv-active-group .dv-tab[aria-selected="true"] {
+  box-shadow: inset 0 -2px color-mix(in srgb, var(--primary) 70%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .easyssh-dockview .dv-tabs-and-actions-container { transition: none; }
 }
 .easyssh-dockview .dv-tabs-and-actions-container > .dv-right-actions-container {
   flex: 1;

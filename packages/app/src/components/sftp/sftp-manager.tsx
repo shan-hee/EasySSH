@@ -3,7 +3,7 @@ import { useWorkspaceAction } from "@/components/ssh-workspace/use-workspace-act
 import { Button } from "@/components/ui/button"
 import { SessionWorkspaceToolbar } from "@/components/tabs/session-workspace-toolbar"
 
-import { useRef, useMemo, useEffect, useState, type ChangeEvent, type ReactNode } from "react"
+import { useRef, useMemo, useEffect, useState, type ChangeEvent } from "react"
 import { FullscreenSurface } from "./fullscreen-surface"
 import { SftpSessionProvider } from "@/contexts/sftp-session-context"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -13,7 +13,8 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import type { SftpDirectorySource } from "@/lib/session/sftp-directory-source"
 import { SftpFileTreePane } from "./sftp-file-tree-pane"
 import { useSftpTreeLayout } from "./use-sftp-tree-layout"
-import { FolderTree } from "lucide-react"
+import { SelectionBar, useTablePreferences, type BatchAction } from "@/components/ui/table-selection"
+import { CheckCheck, Download, FolderTree, Trash2 } from "lucide-react"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import type { BatchDeleteResult } from "@/lib/session/sftp-operations"
 import { DEFAULT_SFTP_DOWNLOAD_EXCLUDE_PATTERNS } from "@/lib/session/workspace-settings"
@@ -89,7 +90,6 @@ export interface SftpManagerProps {
   onRenameSession?: (newLabel: string) => void
   onToggleFullscreen?: () => void
   terminalPathActions?: SftpTerminalPathActions
-  toolbarActions?: ReactNode
   /** 传输任务；未传入时使用工作区的传输管理。 */
   transfers?: TransferTaskActions
   /** 原地跟踪的后台操作（如递归删除）；完成后自动刷新目录。 */
@@ -146,11 +146,11 @@ export function SftpManager(props: SftpManagerProps) {
     onRenameSession,
     onToggleFullscreen,
     terminalPathActions,
-    toolbarActions,
     transfers: providedTransfers,
     inlineTasks,
     preferences,
   } = props
+  const tablePreferences = useTablePreferences("sftp-files")
   const treeLayout = useSftpTreeLayout(viewModeStorageKey, preferences ?? workspace?.adapters.preferences)
   const workspaceTransferManager = workspace?.adapters.transferManager
   const can = useWorkspaceAction()
@@ -420,6 +420,18 @@ export function SftpManager(props: SftpManagerProps) {
     username,
   ])
 
+  const batchActions: BatchAction[] = []
+  if (can("files.download")) batchActions.push({
+    label: tSftp("actionDownload"), icon: Download, onSelect: () => void handleBatchDownload(),
+  })
+  if (can("files.delete")) batchActions.push({
+    label: tSftp("actionDeleteSingle"), icon: Trash2, onSelect: requestBatchDelete,
+  })
+  batchActions.push({
+    label: tSftp("selectAll"), icon: CheckCheck, onSelect: handleSelectAll,
+    disabled: selectedFiles.length === filteredFiles.length,
+  })
+
   // 主界面内容
   const managerContent = (
     <TooltipProvider delayDuration={300}>
@@ -455,7 +467,6 @@ export function SftpManager(props: SftpManagerProps) {
         onNavigateForward={onNavigateForward ? () => leaveEditor(() => { void onNavigateForward() }) : undefined}
         canNavigateForward={canNavigateForward}
         terminalPathActions={editorState.isOpen ? undefined : terminalPathActions}
-        toolbarActions={toolbarActions}
         transfers={serverTransfers}
         isFullscreen={isFullscreen}
         onToggleFullscreen={onToggleFullscreen}
@@ -534,13 +545,9 @@ export function SftpManager(props: SftpManagerProps) {
             onSearchTermChange={setSearchTerm}
             showHidden={showHidden}
             onToggleHidden={toggleHidden}
-            selectedCount={selectedFiles.length}
-            visibleCount={filteredFiles.length}
+            preferences={tablePreferences}
             busy={isLoading || deleting}
-            onSelectAll={handleSelectAll}
             onClearSelection={clearSelectedFiles}
-            onDownload={() => void handleBatchDownload()}
-            onDelete={requestBatchDelete}
             onCreateFolder={() => startCreateNew("folder")}
             onCreateFile={() => startCreateNew("file")}
             onUpload={() => fileInputRef.current?.click()}
@@ -565,6 +572,13 @@ export function SftpManager(props: SftpManagerProps) {
             </div>
           )}
           <SftpFileBrowserPane
+            multi={tablePreferences.multi}
+            columns={tablePreferences.columns}
+            onSelectAll={handleSelectAll}
+            selectionBar={selectedFiles.length > 0 && (tablePreferences.multi || selectedFiles.length > 1) && (
+              <SelectionBar count={selectedFiles.length} busy={isLoading || deleting}
+                clear={clearSelectedFiles} actions={batchActions} />
+            )}
             currentPath={currentPath}
             hasError={!!error}
             viewMode={viewMode}

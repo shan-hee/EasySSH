@@ -14,7 +14,6 @@ import { cn } from '@/lib/utils';
 interface SystemInfoProps {
   data: SystemInfoType;
   density?: MonitorPanelDensity;
-  headerActions?: React.ReactNode;
 }
 
 /**
@@ -103,7 +102,7 @@ const InfoRow = React.memo(function InfoRow({
 /**
  * 系统信息组件
  */
-export const SystemInfo: React.FC<SystemInfoProps> = React.memo(({ data, density = "full", headerActions }) => {
+export const SystemInfo: React.FC<SystemInfoProps> = React.memo(({ data, density = "full" }) => {
   const { t } = useTranslation("terminalMonitor");
   const rows = React.useMemo(() => {
     if (density === "mini") {
@@ -136,7 +135,6 @@ export const SystemInfo: React.FC<SystemInfoProps> = React.memo(({ data, density
       {/* 模块标题 - 高度 28px */}
       <div className={cn("flex items-center justify-between gap-1", density === "full" ? "h-7" : "h-6")}>
         <span className="text-xs font-semibold">{t("systemInfoTitle")}</span>
-        {headerActions}
       </div>
 
       <div className="space-y-0">

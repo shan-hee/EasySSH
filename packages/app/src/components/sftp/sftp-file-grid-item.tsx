@@ -17,6 +17,7 @@ export type SftpFileGridItemFile = Pick<SftpFileItem, "name" | "type" | "size" |
 export interface SftpFileGridItemProps {
   registerDragItem: RegisterSftpDragItem
   file: SftpFileGridItemFile
+  multi: boolean
   isSelected: boolean
   isEditing: boolean
   isDraggedOver: boolean
@@ -41,6 +42,7 @@ export interface SftpFileGridItemProps {
 export function SftpFileGridItem({
   registerDragItem,
   file,
+  multi,
   isSelected,
   isEditing,
   isDraggedOver,
@@ -96,7 +98,7 @@ export function SftpFileGridItem({
       data-sftp-file-item={file.type}
       data-selected={isSelected || (isDraggedOver && file.type === "directory") ? "true" : undefined}
       className={cn(
-        "group relative rounded-lg p-3 cursor-pointer select-none transition-none hover:bg-table-row-hover",
+        "group relative rounded-lg p-3 cursor-pointer select-none transition-colors duration-150 motion-reduce:transition-none hover:bg-table-row-hover",
         (isSelected || (isDraggedOver && file.type === "directory")) && "bg-table-row-selected hover:bg-table-row-selected",
         isDraggedOver && "ring-2 ring-inset ring-primary",
         isDragged && "opacity-50",
@@ -105,9 +107,9 @@ export function SftpFileGridItem({
     >
       {!isEditing && <div className="absolute inset-x-1 top-0.5 flex items-center justify-between"
         onMouseDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>
-        <Checkbox className="ml-1 pointer-coarse:size-5" aria-label={t("toggleFile", { name: file.name })}
-          checked={isSelected} onCheckedChange={onToggle} />
-        <SftpFileActionDropdown file={file} onAction={onAction} />
+        {multi && <Checkbox className="ml-1 pointer-coarse:size-5" aria-label={t("toggleFile", { name: file.name })}
+          checked={isSelected} onCheckedChange={onToggle} />}
+        <div className="ml-auto"><SftpFileActionDropdown file={file} onAction={onAction} /></div>
       </div>}
       <div className="flex flex-col items-center gap-2 pt-3">
         <div className="flex h-11 items-center justify-center [&_svg]:size-9 [&_svg]:stroke-[1.4]">

@@ -20,6 +20,7 @@ export interface SftpFileTableRowProps {
   file: SftpFileTableRowItem
   dataIndex?: number
   measureElement?: Ref<HTMLTableRowElement>
+  multi: boolean
   isSelected: boolean
   isEditing: boolean
   isDraggedOver: boolean
@@ -45,6 +46,7 @@ export function SftpFileTableRow({
   file,
   dataIndex,
   measureElement,
+  multi,
   isSelected,
   isEditing,
   isDraggedOver,
@@ -93,7 +95,7 @@ export function SftpFileTableRow({
         if (measureElement) measureElement.current = element
       }}
       className={cn(
-        "cursor-pointer border-b-0 transition-none hover:bg-table-row-hover focus-within:bg-table-row-hover",
+        "cursor-pointer transition-colors duration-150 motion-reduce:transition-none hover:bg-table-row-hover focus-within:bg-table-row-hover",
         (isSelected || (isDraggedOver && file.type === "directory")) && "bg-table-row-selected hover:bg-table-row-selected focus-within:bg-table-row-selected",
         isDraggedOver && "outline-2 -outline-offset-2 outline-primary",
         isDragged && "opacity-50",
@@ -110,9 +112,9 @@ export function SftpFileTableRow({
     >
       <TableCell>
         <div className="flex min-w-0 items-center gap-2">
-          <Checkbox checked={isSelected} disabled={isEditing} onCheckedChange={onToggle}
+          {multi && <Checkbox checked={isSelected} disabled={isEditing} onCheckedChange={onToggle}
             aria-label={t("toggleFile", { name: file.name })} className="shrink-0 pointer-coarse:size-5"
-            onMouseDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()} />
+            onMouseDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()} />}
           {renderSftpFileListIcon(file)}
           {isEditing ? (
             <Input

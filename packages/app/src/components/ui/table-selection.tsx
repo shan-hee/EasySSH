@@ -1,5 +1,5 @@
 import { RollingNumber } from "@/components/motion/rolling-number"
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { type Ref, useEffect, useRef, useState, type KeyboardEvent } from "react"
 import type { VisibilityState } from "@tanstack/react-table"
 import { CheckCheck, Copy, Ellipsis, ListChecks, Replace, X, type LucideIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -58,6 +58,24 @@ export interface TableSelection<T> {
   busy?: boolean
 }
 
+export function MultiSelectToggle({ active, onToggle, disabled, compact, ref }: {
+  active: boolean
+  onToggle: () => void
+  disabled?: boolean
+  compact?: boolean
+  ref?: Ref<HTMLButtonElement>
+}) {
+  const { t } = useTranslation("common")
+  return (
+    <Button ref={ref} type="button" variant={compact ? "ghost" : "outline"} size="icon-sm"
+      aria-pressed={active} disabled={disabled} onClick={onToggle}
+      title={t("tableMultiSelect")} aria-label={t("tableMultiSelect")}
+      className="aria-pressed:border-transparent aria-pressed:bg-surface-selected aria-pressed:text-foreground dark:aria-pressed:bg-surface-selected">
+      <ListChecks />
+    </Button>
+  )
+}
+
 export function usePageSelection<T>(
   rows: T[], config: TableSelection<T> | undefined, page: string,
   { multi, setMulti }: ReturnType<typeof useTablePreferences>,
@@ -102,12 +120,8 @@ export function usePageSelection<T>(
     enabled, onKeyDown, toggle,
     isSelected: (id: string) => selected.has(id),
     trigger: config && (
-      <Button ref={triggerRef} type="button" variant="outline" size="icon-sm" aria-pressed={multi} disabled={busy}
-        title={t("tableMultiSelect")} aria-label={t("tableMultiSelect")}
-        className="aria-pressed:border-transparent aria-pressed:bg-surface-selected aria-pressed:text-foreground dark:aria-pressed:bg-surface-selected"
-        onClick={() => { clear(); setMulti(!multi) }}>
-        <ListChecks />
-      </Button>
+      <MultiSelectToggle ref={triggerRef} active={multi} disabled={busy}
+        onToggle={() => { clear(); setMulti(!multi) }} />
     ),
     head: enabled && (
       <Checkbox className="relative align-middle after:absolute after:-inset-2" checked={all || (selected.size ? "indeterminate" : false)}
@@ -153,7 +167,7 @@ export function SelectionBar({ count, actions, clear, busy }: {
   const { t } = useTranslation("common")
   return (
     <div className="@container/batch pointer-events-none absolute inset-x-2 bottom-4 z-10 flex justify-center">
-      <div data-selection-bar role="group" aria-label={t("tableBatch")} aria-busy={busy}
+      <div data-selection-bar onMouseDown={event => event.stopPropagation()} role="group" aria-label={t("tableBatch")} aria-busy={busy}
         className="pointer-events-auto flex max-w-full items-center gap-1 rounded-xl bg-popover p-1.5 text-popover-foreground shadow-lg ring-1 ring-border motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1">
         <span role="status" className="truncate px-2 text-xs font-medium tabular-nums"><RollingNumber value={t("tableSelectedRows", { count })} /></span>
         {actions.slice(0, 2).map(({ label, icon: Icon, disabled, onSelect }) => (

@@ -166,15 +166,20 @@ export function CommandOutput({ task, className, viewportClassName }: { task: Ta
   </div>
 }
 
-export function AgentWorkspaceToggle() {
+export function AgentWorkspaceToggle({ compact = false }: { compact?: boolean }) {
   const workspace = useContext(Context)
   const { t } = useTranslation("aiAssistant")
   if (!workspace || workspace.tasks.length === 0) return null
   const running = workspace.tasks.filter(isTaskBusy).length
-  return <Button type="button" variant="ghost" size="sm" aria-pressed={workspace.open} className={cn("h-8 min-w-0 gap-1.5 px-2.5 text-xs text-muted-foreground", workspace.open && "bg-accent text-foreground")} onClick={workspace.toggle}>
+  const count = running ? t("workspaceActiveCount", { count: running }) : workspace.tasks.length
+  const label = `${t("workspaceTitle")} · ${count}`
+  return <Button type="button" variant="ghost" size={compact ? "icon" : "sm"}
+    title={compact ? label : undefined} aria-label={compact ? label : undefined} aria-pressed={workspace.open} className={cn("h-8 min-w-0 gap-1.5 px-2.5 text-xs text-muted-foreground", compact && "shrink-0 px-0", workspace.open && "bg-accent text-foreground")} onClick={workspace.toggle}>
     {running ? <Spinner className="size-3.5" /> : <PanelRight className="size-3.5" />}
-    <span className="truncate">{t("workspaceTitle")}</span>
-    <span className="tabular-nums">{running ? t("workspaceActiveCount", { count: running }) : workspace.tasks.length}</span>
+    {!compact && <>
+      <span className="truncate">{t("workspaceTitle")}</span>
+      <span className="tabular-nums">{count}</span>
+    </>}
   </Button>
 }
 

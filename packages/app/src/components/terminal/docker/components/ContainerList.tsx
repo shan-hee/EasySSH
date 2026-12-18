@@ -37,7 +37,6 @@ interface ContainerListProps {
   sessionId: string
   dockerClient: DockerApiClient
   onRefresh: () => void
-  isLoading?: boolean
 }
 
 interface ContainerGroup {
@@ -91,7 +90,6 @@ export function ContainerList({
   sessionId,
   dockerClient,
   onRefresh,
-  isLoading = false,
 }: ContainerListProps) {
   const can = useWorkspaceAction()
   const terminalAvailable = useTerminalStore(state => Boolean(state.getTerminal(sessionId)?.wsConnection))
@@ -208,7 +206,7 @@ export function ContainerList({
 
   return (
     <div className="flex flex-col">
-      {/* 过滤器 + 刷新按钮 */}
+      {/* 过滤器 */}
       <div className="mb-2 flex flex-wrap items-center gap-1 border-b pb-2">
         {filters.map((f) => (
           <button
@@ -225,18 +223,6 @@ export function ContainerList({
             {f.label} ({f.count})
           </button>
         ))}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7 ml-auto"
-          aria-label={t("common:refresh")}
-          onClick={onRefresh}
-          disabled={isLoading}
-        >
-          <RefreshCw
-            className={cn('h-3.5 w-3.5', isLoading && 'animate-spin')}
-          />
-        </Button>
       </div>
 
       {/* 容器列表 */}

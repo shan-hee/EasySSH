@@ -10,7 +10,9 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { MonitorWebSocketProvider } from './monitor/contexts/MonitorWebSocketContext'
 import { MonitorSkeleton } from './monitor/components/MonitorSkeleton'
 import { Button } from '@/components/ui/button'
-import { FolderOpen, Activity, Bot, Search, X } from 'lucide-react'
+import { TerminalToolbar, ToolMetric, type ToolDock } from "./terminal-toolbar"
+import { DockerIcon } from "./docker/components/DockerIcon"
+import { FolderOpen, Activity, Bot, Search, X, FileCode2, Globe, PanelsTopLeft } from 'lucide-react'
 import { PageLoading } from '@/components/page-loading'
 import { loadAiAssistantPanel, PreloadedAiAssistantPanel as AiAssistantPanel } from '@/lib/ai-assistant-preload'
 import { NetworkLatencyPopover } from './network-latency-popover'
@@ -22,14 +24,15 @@ import {
 } from './connection-particles'
 import { FileManagerPanel } from './file-manager-panel'
 import type { AIAssistantWorkspaceAdapters } from '@/components/ai-agent/ai-assistant-workspace-view'
-import { DockerPopover } from './docker'
-import { ScriptLibraryPopover } from './script-library-popover'
-import { SystemToolsPopover } from './system-tools-popover'
-import { PanelPositionControl } from './panel-position-control'
+import { DockerPanel } from './docker'
+import { ScriptLibraryPanel } from './script-library-panel'
+import { SystemToolsPanel } from './system-tools-panel'
+import { useSessionContentHosts } from '@/components/tabs/session-content-host'
+import { PanelActionsContext } from './terminal-panel-header'
 import { useTerminalPanelLayout } from './use-terminal-panel-layout'
 import { useSftpSession } from '@/hooks/useSftpSession'
 import { cn } from '@/lib/utils'
-import { useTabUIStore } from '@/stores/tab-ui-store'
+import { terminalPanelKeys, terminalPanels, useTabUIStore } from '@/stores/tab-ui-store'
 import { useSshWorkspace } from '@/components/ssh-workspace/ssh-workspace'
 import { assertCompleteSftpSessionApi } from '@/lib/session/sftp-session-api'
 import { formatHostPort } from "@/lib/server-utils"
@@ -147,13 +150,17 @@ function TabTerminalContentComponent({
   const [hasOpenedFileManager, setHasOpenedFileManager] = useState(false)
   const [hasOpenedAi, setHasOpenedAi] = useState(false)
   const [hasOpenedMonitor, setHasOpenedMonitor] = useState(false)
+  // Reconnection keeps the existing scrollback readable.
+  const [hasConnected, setHasConnected] = useState(session.connectionPhase === "ready")
+  if (!hasConnected && session.connectionPhase === "ready") setHasConnected(true)
+  const initialLoading = effectiveIsLoading && !hasConnected
   // 加载结束后连接动画继续播完成功/失败退场再卸载；重新进入加载时换 key 重置图标和动画状态。
   const [connectionRun, setConnectionRun] = useState(0)
   const [connectionExit, setConnectionExit] = useState<ConnectionParticlesPhase | null>(null)
-  const [wasConnectionLoading, setWasConnectionLoading] = useState(effectiveIsLoading)
-  if (wasConnectionLoading !== effectiveIsLoading) {
-    setWasConnectionLoading(effectiveIsLoading)
-    if (effectiveIsLoading) {
+  const [wasConnectionLoading, setWasConnectionLoading] = useState(initialLoading)
+  if (wasConnectionLoading !== initialLoading) {
+    setWasConnectionLoading(initialLoading)
+    if (initialLoading) {
       setConnectionRun((run) => run + 1)
       setConnectionExit(null)
     } else {
@@ -161,7 +168,7 @@ function TabTerminalContentComponent({
     }
   }
   if (!isActive && connectionExit) setConnectionExit(null)
-  const connectionParticlesPhase = effectiveIsLoading ? "connecting" : connectionExit
+  const connectionParticlesPhase = initialLoading ? "connecting" : connectionExit
   const handleConnectionParticlesFinished = React.useCallback(() => setConnectionExit(null), [])
   const [sftpSessionInitialPath, setSftpSessionInitialPath] = useState(initialSftpPath)
   const terminalInputApiRef = React.useRef<TerminalInputApi | null>(null)
@@ -191,9 +198,15 @@ function TabTerminalContentComponent({
     }
   }, [])
 
-  // 从 Store 获取当前页签的 UI 状态
-  const tabState = useTabUIStore((state) => state.getTabState(session.id))
+  const tabState = useTabUIStore(state => state.tabStates.get(session.id))
+    ?? useTabUIStore.getState().getTabState(session.id)
   const setTabState = useTabUIStore((state) => state.setTabState)
+  // Snapshot the initially visible monitor before a different split changes its preferred edge.
+  React.useLayoutEffect(() => {
+    if (session.type === "terminal" && !useTabUIStore.getState().tabStates.has(session.id)) {
+      setTabState(session.id, {})
+    }
+  }, [session.id, session.type, setTabState])
   const workspace = useSshWorkspace()
   const {
     mode: effectiveAppTheme,
@@ -206,37 +219,63 @@ function TabTerminalContentComponent({
   const canUseSftpCapability = workspaceCapabilities?.sftp !== false
   const canUseMonitorCapability = workspaceCapabilities?.monitor !== false
   const canUseAiCapability = workspaceCapabilities?.ai !== false && !!aiAssistantAdapters
-  const canUseDockerCapability = workspaceCapabilities?.docker !== false
+  const canUseDockerCapability = workspaceCapabilities?.docker !== false && !!workspace?.adapters.apiClient?.docker
+  const canUseSystem = !workspaceCapabilities?.allowedActions && !!workspace?.adapters.apiClient?.systemInfo
+  const canUseScripts = !workspaceCapabilities?.allowedActions && !!workspace?.adapters.apiClient?.scripts
+  const [dockerCount, setDockerCount] = useState("--/--")
   const canShowLatency = canUseMonitorCapability
 
-  const isDesktopMonitorOpen = tabState.isMonitorOpen
-  const isMobileMonitorOpen = tabState.isMobileMonitorOpen ?? false
-  const isMonitorButtonActive = canUseMonitorCapability && (
-    isDesktopLayout ? isDesktopMonitorOpen : isMobileMonitorOpen
-  )
-  const isFileManagerOpen = tabState.isFileManagerOpen
-  const isAiInputOpen = tabState.isAiInputOpen
-
+  const isMobileMonitorOpen = tabState.isMobileMonitorOpen
   const isTerminalSession = session.type === 'terminal'
   const isTerminalReady = session.connectionPhase === "ready"
   const hasReadyServer = isTerminalSession && isTerminalReady && !!session.serverId
   const canRenderInlinePanels = chrome === "full"
-  const canMountFileManager = chrome !== "toolbar" && canUseSftpCapability && hasReadyServer
-  const canUseFileManager = canMountFileManager && isActive && isFileManagerOpen
-  const isFileManagerSessionActive = canMountFileManager && (
-    canUseFileManager || hasOpenedFileManager
-  )
+  const shouldRenderBody = chrome !== "toolbar"
+  const canMountFileManager = shouldRenderBody && canUseSftpCapability && hasReadyServer
   const canMountAi = canRenderInlinePanels && canUseAiCapability && isActive && isTerminalSession && !effectiveIsLoading
-  const canUseAi = canMountAi && isAiInputOpen
+  // Reserve the monitor track during connection so the terminal starts at its final size.
+  const isDesktopMonitorOpen = canRenderInlinePanels && canUseMonitorCapability && isDesktopLayout &&
+    tabState.isMonitorOpen && (effectiveIsLoading || hasReadyServer)
+
+  const toolsAvailable = canRenderInlinePanels && isTerminalSession && isActive && !effectiveIsLoading
+  const panelHost = useSessionContentHosts(terminalPanelKeys)
+  const {
+    layoutRef, gridStyle: panelGridStyle, placement: panelPlacement, shown, overlay,
+    tabs: panelTabs, handles: panelResizeHandles, maximized, restore, switchPanel,
+  } = useTerminalPanelLayout({
+    enabled: isDesktopLayout && shouldRenderBody,
+    controlsEnabled: isActive && !effectiveIsLoading,
+    positions: {
+      monitor: isDesktopMonitorOpen && tabState.monitorPosition,
+      files: canMountFileManager && isActive && tabState.isFileManagerOpen && tabState.fileManagerPosition,
+      docker: toolsAvailable && canUseDockerCapability && tabState.isDockerOpen && tabState.dockerPosition,
+      scripts: toolsAvailable && canUseScripts && tabState.isScriptsOpen && tabState.scriptsPosition,
+      system: toolsAvailable && canUseSystem && tabState.isSystemOpen && tabState.systemPosition,
+      ai: canMountAi && tabState.isAiInputOpen && tabState.aiPosition,
+    },
+    recent: tabState.recentPanels,
+    keyboardActive,
+    onClose: key => setTabState(session.id, { [terminalPanels[key].open]: false }),
+    onMove: (key, to) => setTabState(session.id, { [terminalPanels[key].position]: to }),
+    onFocusTerminal: () => terminalInputApiRef.current?.focus(),
+    onSelect: key => setTabState(session.id, { [terminalPanels[key].open]: true }),
+    preferences: workspace?.adapters.preferences,
+  })
+  const toolDock = (key: "docker" | "scripts" | "system"): ToolDock => {
+    const tool = terminalPanels[key]
+    return {
+      active: shown(key),
+      position: tabState[tool.position],
+      key,
+      close: () => setTabState(session.id, { [tool.open]: false }),
+    }
+  }
+  const shouldReserveInlineMonitor = shown("monitor")
+  const isMonitorButtonActive = isDesktopLayout ? shouldReserveInlineMonitor : isMobileMonitorOpen
+  const canUseFileManager = shown("files")
+  const isFileManagerSessionActive = canMountFileManager && (canUseFileManager || hasOpenedFileManager)
+  const canUseAi = shown("ai")
   const shouldMountAi = canMountAi && (canUseAi || hasOpenedAi)
-  // 连接覆盖层显示期间先按用户状态预留宽度，避免终端露出后再把面板从 0 推到 280px。
-  // 连接期间预加载模块；数据订阅仍等 ready。关闭面板后保留图表实例。
-  const shouldReserveInlineMonitor =
-    canRenderInlinePanels &&
-    canUseMonitorCapability &&
-    isDesktopLayout &&
-    isDesktopMonitorOpen &&
-    (effectiveIsLoading || hasReadyServer)
   const shouldMountInlineMonitor =
     canRenderInlinePanels &&
     canUseMonitorCapability &&
@@ -332,22 +371,33 @@ function TabTerminalContentComponent({
   const handleSessionAuthCancelled = React.useCallback(() => {
     onAuthCancelled?.(session.id)
   }, [onAuthCancelled, session.id])
+  const focusTerminal = React.useCallback(() => {
+    if (!keyboardActive) return
+    if (maximized) {
+      restore()
+      requestAnimationFrame(() => terminalInputApiRef.current?.focus())
+    } else terminalInputApiRef.current?.focus()
+  }, [keyboardActive, maximized, restore])
   const handleInsertTerminalText = React.useCallback((text: string) => {
+    if (!keyboardActive || !isTerminalReady) return
+    if (maximized) focusTerminal()
     terminalInputApiRef.current?.insertText(text)
-  }, [])
+  }, [keyboardActive, isTerminalReady, maximized, focusTerminal])
   const handleExecuteTerminalCommand = React.useCallback((command: string) => {
+    if (!keyboardActive || !isTerminalReady) return
+    if (maximized) focusTerminal()
     terminalInputApiRef.current?.executeCommand(command)
-  }, [])
+  }, [keyboardActive, isTerminalReady, maximized, focusTerminal])
   const handleApplyScript = React.useCallback((content: string, execute: boolean) => {
-    if (!isActive || !isTerminalReady || !terminalInputApiRef.current) return false
+    if (!keyboardActive || !isTerminalReady || !terminalInputApiRef.current) return false
     terminalInputApiRef.current.applyScript(content, execute)
     return true
-  }, [isActive, isTerminalReady])
+  }, [keyboardActive, isTerminalReady])
   const toggleMonitor = () => {
     setTabState(
       session.id,
       isDesktopLayout
-        ? { isMonitorOpen: !isDesktopMonitorOpen }
+        ? { isMonitorOpen: !shouldReserveInlineMonitor }
         : { isMobileMonitorOpen: !isMobileMonitorOpen }
     )
   }
@@ -462,49 +512,46 @@ function TabTerminalContentComponent({
 
     return () => window.clearTimeout(hibernateTimer)
   }, [isActive])
-  const connectionLoaderServerName =
-    session.username && session.host
-      ? `${session.username}@${session.host}`
-      : session.serverName || session.host || session.serverId
+  const connectionLoaderServerName = formatConnectionTarget(session) || session.serverName || session.serverId
   // 工具栏外壳始终占用固定高度；连接完成只挂载操作内容，不再改变终端可用高度。
   const shouldReserveToolbar =
     chrome !== "content" &&
     isTerminalSession
-  const shouldRenderToolbarActions = !effectiveIsLoading
-  const shouldRenderBody = chrome !== "toolbar"
+  const shouldRenderToolbarActions = isActive && !effectiveIsLoading
   const shouldRenderSurface = surface !== "transparent"
 
-  // CSS grid placement changes without reparenting panels or remounting the terminal.
-  const panelPositions = {
-    monitor: tabState.monitorPosition,
-    files: tabState.fileManagerPosition,
-    ai: tabState.aiPosition,
+  const toolPanel = (key: "docker" | "scripts" | "system", render: (dock: ToolDock) => React.ReactNode) => {
+    const dock = toolDock(key)
+    return (
+      <aside data-terminal-panel={dock.position} data-terminal-tool={key}
+        aria-label={tTerminal(terminalPanels[key].label)} aria-hidden={!dock.active} inert={!dock.active}
+        className="@container/dock absolute inset-0 z-40 flex min-h-0 min-w-0 flex-col overflow-hidden bg-background text-foreground md:relative md:inset-auto md:bg-transparent"
+        style={dock.active ? panelPlacement(key) : { display: "none" }}
+        onKeyDown={event => {
+          if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing ||
+            !event.currentTarget.contains(event.target as Node)) return
+          event.preventDefault()
+          dock.close()
+          focusTerminal()
+        }}>
+        {render(dock)}
+      </aside>
+    )
   }
-  const monitorHeaderActions = isDesktopLayout ? (
-    <PanelPositionControl position={tabState.monitorPosition} onChange={(monitorPosition) => setTabState(session.id, { monitorPosition })} />
-  ) : undefined
-  const monitorFallback = <div className="h-full w-full px-3 py-1.5"><MonitorSkeleton headerActions={monitorHeaderActions} /></div>
-  const visiblePanels = ([
-    ...(shouldReserveInlineMonitor ? ["monitor" as const] : []),
-    ...(canUseFileManager ? ["files" as const] : []),
-    ...(canUseAi ? ["ai" as const] : []),
-  ])
-  const { layoutRef, gridStyle: panelGridStyle, placement: panelPlacement, terminalColumn, handles: panelResizeHandles } = useTerminalPanelLayout({
-    enabled: isDesktopLayout && shouldRenderBody,
-    resizeEnabled: isActive && hasReadyServer && !effectiveIsLoading,
-    positions: panelPositions,
-    visiblePanels,
-    preferences: workspace?.adapters.preferences,
-  })
-
+  const monitorFallback = <div className="h-full w-full px-3 py-1.5"><MonitorSkeleton /></div>
   const canHandleInternalBack = isActive && (
     canUseFileManager ||
     canUseAi ||
-    canUseMobileMonitor
+    canUseMobileMonitor || !!overlay
   )
   const handleInternalBack = React.useCallback(async () => {
     if (!isActive) {
       return false
+    }
+
+    if (overlay && overlay !== "files" && overlay !== "ai") {
+      setTabState(session.id, { [terminalPanels[overlay].open]: false })
+      return true
     }
 
     if (canUseFileManager) {
@@ -534,6 +581,7 @@ function TabTerminalContentComponent({
     canUseAi,
     canUseFileManager,
     canUseMobileMonitor,
+    overlay,
     isActive,
     session.id,
     setTabState,
@@ -593,7 +641,7 @@ function TabTerminalContentComponent({
               key={connectionRun}
               phase={connectionParticlesPhase}
               background={terminalSurfaceBackground}
-              serverName={formatConnectionTarget(session) ?? connectionLoaderServerName}
+              serverName={connectionLoaderServerName}
               stage={CONNECTION_PARTICLES_STAGES[session.connectionPhase]}
               onFinished={handleConnectionParticlesFinished}
             />
@@ -606,113 +654,64 @@ function TabTerminalContentComponent({
         )}>
           {shouldReserveToolbar && (
             <SessionWorkspaceToolbar kind="terminal">
-            <div
-              data-terminal-toolbar
-              className="flex min-h-8 items-stretch text-sm text-foreground transition-colors"
-            >
-              {/* 左侧工具图标组 */}
-              {shouldRenderToolbarActions && (
-                <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-2.5 py-1">
-                {canUseSftpCapability && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-6 rounded-md text-muted-foreground aria-pressed:bg-surface-selected aria-pressed:text-foreground"
-                    aria-label={tTerminal("ariaFileManager")}
-                     aria-pressed={isFileManagerOpen}
-                    title={tTerminal("titleFileManagerWithShortcut")}
-                    onClick={() => setTabState(session.id, { isFileManagerOpen: !isFileManagerOpen })}
-                  >
-                    <FolderOpen className="size-3.5" />
-                  </Button>
-                )}
-
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-6 rounded-md text-muted-foreground aria-pressed:bg-surface-selected aria-pressed:text-foreground"
-                  aria-label={tSettings("findShortcut")}
-                  title={settings.findShortcut ? `${tSettings("findShortcut")} (${settings.findShortcut})` : tSettings("findShortcut")}
-                  disabled={!hasTerminalInputApi}
-                  onClick={() => terminalInputApiRef.current?.toggleSearch()}
-                >
-                  <Search className="size-3.5" />
-                </Button>
-
-                {canShowLatency && <NetworkLatencyPopover sessionId={session.id} />}
-
-                {canUseMonitorCapability && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-6 rounded-md text-muted-foreground aria-pressed:bg-surface-selected aria-pressed:text-foreground"
-                    aria-pressed={isMonitorButtonActive}
-                    aria-label={tTerminal("ariaMonitor")}
-                    title={tTerminal("titleMonitor")}
-                    onClick={toggleMonitor}
-                  >
-                    <Activity className="size-3.5" />
-                  </Button>
-                )}
-
-                {canUseDockerCapability && isActive && (
-                  <DockerPopover
-                    serverId={session.serverId ?? ''}
-                    sessionId={session.id}
-                    isConnected={hasReadyServer}
-                  />
-                )}
-
-                {isActive && !workspace?.capabilities.allowedActions && (
-                  <ScriptLibraryPopover
-                    canExecute={isTerminalReady && hasTerminalInputApi}
-                    sessionLabel={connectionLoaderServerName ?? ''}
-                    onApplyScript={handleApplyScript}
-                    onFocusTerminal={() => terminalInputApiRef.current?.focus()}
-                  />
-                )}
-
-                {isActive && !workspace?.capabilities.allowedActions && (["processes", "ports", "services"] as const).map((kind) => (
-                  <SystemToolsPopover
-                    key={kind}
-                    kind={kind}
-                    serverId={session.serverId ?? ''}
-                    sessionLabel={connectionLoaderServerName ?? ''}
-                    canExecute={hasReadyServer && hasTerminalInputApi}
-                    onExecute={(command) => handleApplyScript(command, true)}
-                    onFocusTerminal={() => terminalInputApiRef.current?.focus()}
-                  />
-                ))}
-
-                {canUseAiCapability && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="size-6 rounded-md text-muted-foreground aria-pressed:bg-surface-selected aria-pressed:text-foreground"
-                    aria-label={tTerminal("ariaAiAssistant")}
-                    aria-pressed={isAiInputOpen}
-                    title={tTerminal("titleAiAssistantWithShortcut")}
-                    onPointerEnter={() => { void loadAiAssistantPanel().catch((error) => console.error('Failed to preload AI panel:', error)) }}
-                    onPointerDown={() => { void loadAiAssistantPanel().catch((error) => console.error('Failed to preload AI panel:', error)) }}
-                    onFocus={() => { void loadAiAssistantPanel().catch((error) => console.error('Failed to preload AI panel:', error)) }}
-                    onClick={() => setTabState(session.id, { isAiInputOpen: !isAiInputOpen })}
-                  >
-                    <Bot className="size-3.5" />
-                  </Button>
-                )}
+              {hasConnected && effectiveIsLoading ? (
+                <div data-terminal-toolbar role="status" className="flex h-8 min-w-0 shrink-0 items-center gap-2 px-3 text-xs text-muted-foreground">
+                  <span className="size-1.5 shrink-0 rounded-full bg-caution motion-safe:animate-pulse" />
+                  <span className="truncate">{tTerminal("connectionLoaderReconnecting")}</span>
                 </div>
-              )}
-            </div>
+              ) : <TerminalToolbar tools={shouldRenderToolbarActions ? [
+                canUseSftpCapability && {
+                  id: "files", label: tTerminal("titleFileManagerWithShortcut"), icon: <FolderOpen />,
+                  pressed: canUseFileManager,
+                  run: () => setTabState(session.id, { isFileManagerOpen: !canUseFileManager }),
+                },
+                {
+                  id: "search", icon: <Search />, disabled: !hasTerminalInputApi,
+                  label: settings.findShortcut ? `${tSettings("findShortcut")} (${settings.findShortcut})` : tSettings("findShortcut"),
+                  run: () => {
+                    restore()
+                    requestAnimationFrame(() => terminalInputApiRef.current?.toggleSearch())
+                  },
+                },
+                canShowLatency && {
+                  id: "latency", icon: <Globe />, label: tTerminal("latencyTitle"), metric: "RTT",
+                  render: slot => <NetworkLatencyPopover slot={slot} sessionId={session.id} />,
+                },
+                canUseMonitorCapability && {
+                  id: "monitor", icon: <Activity />, label: tTerminal("titleMonitor"),
+                  pressed: isMonitorButtonActive, run: toggleMonitor,
+                },
+                canUseDockerCapability && {
+                  id: "docker", icon: <DockerIcon />, label: `${tTerminal("ariaDocker")} · ${dockerCount}`, metric: "Docker",
+                  detail: <ToolMetric label="Docker" value={dockerCount}
+                    color={Number.parseInt(dockerCount, 10) > 0 ? "text-status-connected" : "text-muted-foreground"} />,
+                  pressed: shown("docker"), run: () => setTabState(session.id, { isDockerOpen: !shown("docker") }),
+                },
+                canUseScripts && {
+                  id: "scripts", icon: <FileCode2 />, label: tTerminal("scriptLibraryTitle"),
+                  pressed: shown("scripts"), run: () => setTabState(session.id, { isScriptsOpen: !shown("scripts") }),
+                },
+                canUseSystem && {
+                  id: "system", icon: <PanelsTopLeft />, label: tTerminal("systemTools"),
+                  pressed: shown("system"), run: () => setTabState(session.id, { isSystemOpen: !shown("system") }),
+                },
+                canUseAiCapability && {
+                  id: "ai", icon: <Bot />, label: tTerminal("titleAiAssistantWithShortcut"), pressed: canUseAi,
+                  preload: () => { void loadAiAssistantPanel().catch(error => console.error("Failed to preload AI panel:", error)) },
+                  run: () => setTabState(session.id, { isAiInputOpen: !canUseAi }),
+                },
+              ] : []} />}
             </SessionWorkspaceToolbar>
           )}
 
           {/* All docked panels share one grid; placement preserves component state. */}
           {shouldRenderBody && (
-          <div ref={layoutRef} data-terminal-layout className="relative grid min-h-0 min-w-0 flex-1 overflow-hidden" style={panelGridStyle}>
+          <PanelActionsContext value={isDesktopLayout ? panelHost : null}>
+          <div ref={layoutRef} data-terminal-layout onKeyDownCapture={switchPanel} className="relative grid min-h-0 min-w-0 flex-1 overflow-hidden" style={panelGridStyle}>
             {/* 监控面板 */}
             {isTerminalSession && isDesktopLayout && (
               <div
-                data-terminal-panel
+                data-terminal-panel={tabState.monitorPosition}
                 className="flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden text-foreground"
                 style={panelPlacement("monitor")}
                 inert={!shouldReserveInlineMonitor}
@@ -721,7 +720,7 @@ function TabTerminalContentComponent({
                 <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
                   {shouldMountInlineMonitor && (
                     <React.Suspense fallback={monitorFallback}>
-                      <MonitorPanel headerActions={monitorHeaderActions} horizontal={tabState.monitorPosition === "bottom"} isLive={isActive && shouldReserveInlineMonitor} />
+                      <MonitorPanel horizontal={tabState.monitorPosition === "bottom" || tabState.monitorPosition === "top"} isLive={isActive && shouldReserveInlineMonitor} />
                     </React.Suspense>
                   )}
                 </div>
@@ -729,7 +728,7 @@ function TabTerminalContentComponent({
             )}
 
             {/* 终端区域 */}
-            <div className="relative min-h-0 min-w-0 overflow-hidden" style={{ gridColumn: isDesktopLayout ? terminalColumn : 1, gridRow: 1 }}>
+            <div inert={!!maximized} className={cn("relative min-h-0 min-w-0 overflow-hidden", maximized && "invisible")} style={{ gridColumn: isDesktopLayout ? 2 : 1, gridRow: isDesktopLayout ? 2 : 1 }}>
               {isTerminalSession ? (
                 <WebTerminal
                   key={`web-terminal-${session.id}`}
@@ -739,6 +738,8 @@ function TabTerminalContentComponent({
                   host={session.host}
                   username={session.username}
                   isActive={isActive}
+                  keyboardActive={keyboardActive && !maximized}
+                  targetLabel={connectionLoaderServerName}
                   shouldConnect={session.shouldConnect}
                   onConnectionPhaseChange={handleSessionConnectionPhaseChange}
                   onAuthCancelled={handleSessionAuthCancelled}
@@ -796,7 +797,6 @@ function TabTerminalContentComponent({
           {isFileManagerSessionActive && (
             <FileManagerPanel
               position={tabState.fileManagerPosition}
-              onPositionChange={(fileManagerPosition) => setTabState(session.id, { fileManagerPosition })}
               layoutStyle={panelPlacement("files")}
               keyboardActive={keyboardActive}
               isOpen={canUseFileManager}
@@ -846,12 +846,12 @@ function TabTerminalContentComponent({
           {shouldMountAi && aiAssistantAdapters && (
             <React.Suspense fallback={canUseAi ? (
               <aside
-                data-terminal-panel
+                data-terminal-panel={tabState.aiPosition}
                 aria-label={tTerminal("ariaAiAssistant")}
                 style={panelPlacement("ai")}
                 className="absolute inset-0 z-40 flex min-h-0 min-w-0 w-full flex-col bg-background text-foreground md:relative md:inset-auto"
               >
-                <div className="flex items-center justify-between border-b px-3 py-2">
+                <div className="flex items-center justify-between px-3 py-2 md:hidden">
                   <span className="text-sm">{tTerminal("ariaAiAssistant")}</span>
                   <Button
                     variant="ghost"
@@ -866,8 +866,8 @@ function TabTerminalContentComponent({
               </aside>
             ) : null}>
               <AiAssistantPanel
+                keyboardActive={keyboardActive}
                 position={tabState.aiPosition}
-                onPositionChange={(aiPosition) => setTabState(session.id, { aiPosition })}
                 layoutStyle={panelPlacement("ai")}
                 isOpen={canUseAi}
                 onClose={() => setTabState(session.id, { isAiInputOpen: false })}
@@ -877,8 +877,25 @@ function TabTerminalContentComponent({
               />
             </React.Suspense>
           )}
+          {toolsAvailable && canUseDockerCapability && toolPanel("docker", dock => (
+            <DockerPanel dock={dock} serverId={session.serverId ?? ""} sessionId={session.id}
+              isConnected={hasReadyServer} target={connectionLoaderServerName} onCountChange={setDockerCount} />
+          ))}
+          {toolsAvailable && canUseScripts && tabState.isScriptsOpen && toolPanel("scripts", dock => (
+            <ScriptLibraryPanel dock={dock} sessionLabel={isTerminalReady ? connectionLoaderServerName ?? "" : tTerminal("scriptLibraryDisconnected")}
+              canExecute={dock.active && keyboardActive && isTerminalReady && hasTerminalInputApi}
+              onApplyScript={handleApplyScript} onFocusTerminal={focusTerminal} />
+          ))}
+          {toolsAvailable && canUseSystem && tabState.isSystemOpen && toolPanel("system", dock => (
+            <SystemToolsPanel dock={dock} serverId={session.serverId ?? ""} connected={hasReadyServer}
+              sessionLabel={connectionLoaderServerName ?? ""}
+              canExecute={dock.active && keyboardActive && hasReadyServer && hasTerminalInputApi}
+              onExecute={command => handleApplyScript(command, true)} onFocusTerminal={focusTerminal} />
+          ))}
+          {panelTabs}
           {panelResizeHandles}
           </div>
+          </PanelActionsContext>
           )}
         </div>
       </div>

@@ -2,13 +2,10 @@
  * Docker 资源页签组件
  */
 
-import { RefreshCw } from 'lucide-react'
 import { formatBytesString } from '@/lib/format-utils'
 import type { DockerSystemInfo, ContainerStats } from '../types'
 import { useTranslation } from "react-i18next"
-import { cn } from '@/lib/utils'
 import { useMemo } from 'react'
-import { Button } from '@/components/ui/button'
 
 interface DockerOverviewProps {
   systemInfo: DockerSystemInfo | null
@@ -16,8 +13,6 @@ interface DockerOverviewProps {
   statsTruncated?: boolean
   statsLimit?: number
   runningStatsTotal?: number
-  onRefresh: () => void
-  isLoading?: boolean
 }
 
 export function DockerOverview({
@@ -26,8 +21,6 @@ export function DockerOverview({
   statsTruncated = false,
   statsLimit = 0,
   runningStatsTotal = 0,
-  onRefresh,
-  isLoading = false,
 }: DockerOverviewProps) {
   const { t } = useTranslation('terminal')
 
@@ -73,16 +66,6 @@ export function DockerOverview({
       <div>
         <div className="mb-2 flex items-center gap-2">
           <h3 className="text-sm font-medium">{t('dockerResourcesTitle')}</h3>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("common:refresh")}
-            className="ml-auto size-7"
-            onClick={onRefresh}
-            disabled={isLoading}
-          >
-            <RefreshCw className={cn('size-3.5', isLoading && 'animate-spin')} />
-          </Button>
         </div>
         {statsTruncated && (
           <p className="mb-3 text-xs leading-5 text-muted-foreground">

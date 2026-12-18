@@ -2,12 +2,8 @@
 import { RollingNumber } from "@/components/motion/rolling-number"
 import { useMemo } from "react"
 import { Globe, Monitor, Server, Wifi } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
+import { Popover } from "@/components/ui/popover"
+import { ToolMetric, ToolSurface, ToolTrigger, type ToolSlot } from "./terminal-toolbar"
 import { useTranslation } from "react-i18next"
 import { useSystemConfig } from "@/contexts/system-config-context"
 import { useTerminalStore } from "@/stores/terminal-store"
@@ -19,6 +15,7 @@ interface NetworkNode {
 }
 
 interface NetworkLatencyPopoverProps {
+  slot: ToolSlot
   sessionId: string
 }
 
@@ -28,7 +25,7 @@ interface NetworkLatencyPopoverProps {
  * 从当前终端 WebSocket 获取链路延迟数据。
  * 这里不再使用监控采集耗时，避免把远端命令执行时间误判为网络 RTT。
  */
-export function NetworkLatencyPopover({ sessionId }: NetworkLatencyPopoverProps) {
+export function NetworkLatencyPopover({ sessionId, slot }: NetworkLatencyPopoverProps) {
   const { t } = useTranslation("terminal")
   const { config } = useSystemConfig()
   const latencyData = useTerminalStore((state) => state.terminals.get(sessionId)?.latency)
@@ -114,62 +111,41 @@ export function NetworkLatencyPopover({ sessionId }: NetworkLatencyPopoverProps)
       return formatLatency(currentLatency)
     }
     if (currentLatencyLowerBound !== null) {
-      return `≥ ${currentLatencyLowerBound} ms`
+      return `≥ ${formatLatency(currentLatencyLowerBound)}`
     }
     return t("latencyStatusUnknown")
   }
 
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-6 rounded-md transition-colors flex items-center gap-1 px-1.5 has-[>svg]:px-1.5 text-foreground hover:bg-accent hover:text-accent-foreground"
-          aria-label={`${t("latencyAriaLabel")} · ${formatTotalLatency()}`}
-          title={`${t("latencyTitle")} · ${status.label}`}
-        >
-          <Globe className="size-3.5 shrink-0" />
-          <div className="flex flex-col items-start leading-none text-left min-w-[2rem]">
-            <span className="text-[9px] leading-[10px] uppercase font-semibold text-muted-foreground">
-              RTT
-            </span>
-            <span className={`text-[11px] leading-3 tabular-nums font-medium ${status.textColor}`}>
-              <RollingNumber key={sessionId} value={formatTotalLatency()} />
-            </span>
-          </div>
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        className="w-96 max-w-[calc(100vw-1.5rem)] p-4"
-        align="center"
-        sideOffset={8}
-      >
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h4 className="text-sm font-medium">{t("latencyTitle")}</h4>
-            <span className={`${status.textColor} text-xs tabular-nums`}>
-              {currentLatency !== null && `${status.label} · `}<RollingNumber key={sessionId} value={formatTotalLatency()} />
-            </span>
-          </div>
-          <ol className="divide-y border-y">
-            {nodes.map((node, index) => {
-              const segment = node.latency
-              return (
-                <li key={node.icon} className="flex items-center gap-2 py-2 text-xs">
-                  {getNodeIcon(node.icon)}
-                  <span className="min-w-0 flex-1 break-all">{node.name}</span>
-                  {index > 0 && (
-                    <span className={`${getLatencyStatus(segment).textColor} tabular-nums`}>
-                      <RollingNumber key={sessionId} value={formatLatency(segment)} />
-                    </span>
-                  )}
-                </li>
-              )
-            })}
-          </ol>
-        </div>
-      </PopoverContent>
+    <Popover open={slot.open} onOpenChange={slot.onOpenChange}>
+      <ToolTrigger slot={slot} label={`${t("latencyTitle")} · ${formatTotalLatency()} · ${status.label}`}
+        detail={<ToolMetric label="RTT" value={formatTotalLatency()} color={status.textColor} />}>
+        <Globe />
+      </ToolTrigger>
+      <ToolSurface align="center" aria-label={t("latencyTitle")} className="w-[24rem] overflow-y-auto p-4">
+        <h4 className="flex items-baseline justify-center gap-2 text-sm font-medium">
+          {t("latencyTitle")}
+          <span className={status.textColor}><RollingNumber value={formatTotalLatency()} /></span>
+        </h4>
+        <ol className="mt-5 grid grid-cols-[1fr_1.25fr_1fr_1.25fr_1fr] text-center text-xs">
+          {nodes.map((node, index) => (
+            <li key={node.icon} className="contents">
+              {index > 0 && (
+                <div className="min-w-0 pt-2">
+                  <div className="mb-2 h-px bg-border" />
+                  <span className={`block tabular-nums ${getLatencyStatus(node.latency).textColor}`}>
+                    <RollingNumber value={formatLatency(node.latency)} />
+                  </span>
+                </div>
+              )}
+              <div className="flex min-w-0 flex-col items-center gap-2">
+                {getNodeIcon(node.icon)}
+                <span className="w-full truncate text-muted-foreground" title={node.name}>{node.name}</span>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </ToolSurface>
     </Popover>
   )
 }

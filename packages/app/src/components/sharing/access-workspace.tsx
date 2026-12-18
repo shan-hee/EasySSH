@@ -19,7 +19,7 @@ import { TerminalSftpTabContent } from "@/components/terminal/terminal-sftp-tab-
 import { TerminalSettingsDialog } from "@/components/terminal/terminal-settings-dialog"
 import { MonitorPanel } from "@/components/terminal/monitor/MonitorPanel"
 import { MonitorWebSocketProvider } from "@/components/terminal/monitor/contexts/MonitorWebSocketContext"
-import { DockerPopover } from "@/components/terminal/docker"
+import { DockerPanel } from "@/components/terminal/docker"
 import { AIWorkspace } from "@/workbench/ai-workspace"
 import { TaskCenterView } from "@/components/task-center/task-center-view"
 import type { TaskCenterApi } from "@/lib/api/task-center"
@@ -559,12 +559,11 @@ function AccessResourcePanel({
         </MonitorWebSocketProvider>
       )}
       {tab.mode === "docker" && (
-        <div className="overflow-auto p-4">
-          <DockerPopover
+        <div className="flex h-full min-h-0 flex-col overflow-auto p-4">
+          <DockerPanel
             serverId={tab.server.id}
             sessionId={tab.id}
             isConnected
-            embedded
           />
         </div>
       )}

@@ -649,6 +649,7 @@ export function useSftpFileActionController({
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest("[data-terminal-layout]") && !event.target.closest('[data-terminal-tool="files"]')) return
       if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || isEditableKeyboardTarget(event.target) || deleteConfirmDialog.isOpen) {
         return
       }
@@ -707,6 +708,7 @@ export function useSftpFileActionController({
       }
 
       if (event.key === "Escape" && selectedFiles.length > 0) {
+        event.preventDefault()
         clearSelectedFiles()
       }
     }

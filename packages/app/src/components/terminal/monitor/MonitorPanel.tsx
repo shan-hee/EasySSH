@@ -61,7 +61,6 @@ interface MonitorPanelProps {
   className?: string;
   isLive?: boolean;
   horizontal?: boolean;
-  headerActions?: React.ReactNode;
 }
 
 /**
@@ -80,7 +79,6 @@ const MonitorPanelComponent: React.FC<MonitorPanelProps> = ({
   className,
   isLive = true,
   horizontal = false,
-  headerActions,
 }) => {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [panelSize, setPanelSize] = useState<{ width: number; height: number } | null>(null);
@@ -163,7 +161,7 @@ const MonitorPanelComponent: React.FC<MonitorPanelProps> = ({
     if (!formattedMetrics) {
       return (
         <div className={cn(twoColumns && "col-span-2")}>
-          <MonitorSkeleton density={density} headerActions={headerActions} />
+          <MonitorSkeleton density={density} />
         </div>
       );
     }
@@ -171,7 +169,7 @@ const MonitorPanelComponent: React.FC<MonitorPanelProps> = ({
     return (
       <>
         <div className={cn(twoColumns && "col-span-2")}>
-          <SystemInfo data={formattedMetrics.systemInfo} density={density} headerActions={headerActions} />
+          <SystemInfo data={formattedMetrics.systemInfo} density={density} />
         </div>
 
         <CPUChart
@@ -201,7 +199,7 @@ const MonitorPanelComponent: React.FC<MonitorPanelProps> = ({
         <DiskUsage data={formattedMetrics.disks} density={density} />
       </>
     );
-  }, [formattedMetrics, density, layout, headerActions, twoColumns]);
+  }, [formattedMetrics, density, layout, twoColumns]);
 
   return (
     <div

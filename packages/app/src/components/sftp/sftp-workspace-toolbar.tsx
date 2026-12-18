@@ -1,3 +1,4 @@
+import { PanelActions, PanelActionsContext } from "@/components/terminal/terminal-panel-header"
 import { useContext, type ReactNode } from "react"
 import { SessionWorkspaceToolbarContext } from "@/components/tabs/session-workspace-toolbar"
 
@@ -47,7 +48,6 @@ export interface SftpWorkspaceToolbarProps {
   canNavigateForward?: boolean
 
   terminalPathActions?: SftpTerminalPathActions
-  toolbarActions?: ReactNode
   /** 当前服务器相关的传输任务；未提供时不显示传输面板。 */
   transfers?: TransferTaskActions
   isFullscreen: boolean
@@ -72,13 +72,13 @@ export function SftpWorkspaceToolbar({
   onNavigateForward,
   canNavigateForward,
   terminalPathActions,
-  toolbarActions,
   transfers,
   isFullscreen,
   onToggleFullscreen,
   onDisconnect,
 }: SftpWorkspaceToolbarProps) {
   const tSftp = useWorkspaceSftpTranslator()
+  const docked = !!useContext(PanelActionsContext)
   const workspaceToolbar = useContext(SessionWorkspaceToolbarContext)
   const workspace = useOptionalSshWorkspace()
   const showActivityLogPane = workspace?.layout !== "desktop"
@@ -411,41 +411,41 @@ export function SftpWorkspaceToolbar({
         </>}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1">
-        {transfers && <TransferTaskPanel transfers={transfers} />}
+      <PanelActions tool="files">
+        <div className="flex h-full shrink-0 items-center gap-1">
+          {transfers && <TransferTaskPanel transfers={transfers} />}
 
-        {showActivityLogPane ? <ActivityLogPane compact /> : null}
+          {showActivityLogPane ? <ActivityLogPane compact /> : null}
 
-        {onToggleFullscreen && (
-          <Button
+          {onToggleFullscreen && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 rounded-md transition-colors text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              onClick={onToggleFullscreen}
+              title={isFullscreen ? tSftp("fullscreenExit") : tSftp("fullscreen")}
+              aria-label={isFullscreen ? tSftp("fullscreenExit") : tSftp("fullscreen")}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-3.5 w-3.5" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" />
+              )}
+            </Button>
+          )}
+
+          {!docked && workspaceToolbar?.kind !== "sftp" && <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 rounded-md transition-colors text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-            onClick={onToggleFullscreen}
-            title={isFullscreen ? tSftp("fullscreenExit") : tSftp("fullscreen")}
-            aria-label={isFullscreen ? tSftp("fullscreenExit") : tSftp("fullscreen")}
+            className="size-7 rounded-md text-muted-foreground hover:bg-negative/10 hover:text-negative focus-visible:text-negative"
+            onClick={onDisconnect}
+            title={tSftp("close")}
+            aria-label={tSftp("close")}
           >
-            {isFullscreen ? (
-              <Minimize2 className="h-3.5 w-3.5" />
-            ) : (
-              <Maximize2 className="h-3.5 w-3.5" />
-            )}
-          </Button>
-        )}
-
-        {toolbarActions}
-
-        {workspaceToolbar?.kind !== "sftp" && <Button
-          variant="ghost"
-          size="icon"
-          className="size-7 rounded-md text-muted-foreground hover:bg-negative/10 hover:text-negative focus-visible:text-negative"
-          onClick={onDisconnect}
-          title={tSftp("close")}
-          aria-label={tSftp("close")}
-        >
-          <X className="h-3.5 w-3.5" />
-        </Button>}
-      </div>
+            <X className="h-3.5 w-3.5" />
+          </Button>}
+        </div>
+      </PanelActions>
     </div>
   )
 }
