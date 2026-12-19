@@ -7,6 +7,8 @@ import { ownerApi } from "../lib/api/owner"
 import { ownerSession } from "../platform/owner-session"
 import { useSystemConfig } from "@easyssh/app/contexts/system-config-context"
 import { AUTHENTICATED_FALLBACK, getAuthRedirectDecision, getCurrentBrowserPath } from "../platform/auth-redirect"
+import { useQueryClient } from "@tanstack/react-query"
+import { setAuthenticatedAuthStatus } from "../platform/auth-status-query"
 import { Button } from "@easyssh/app/components/ui/button"
 import { Input } from "@easyssh/app/components/ui/input"
 import { Field, FieldLabel } from "@easyssh/app/components/ui/field"
@@ -19,7 +21,8 @@ export default function SetupPage() {
   const { t: common } = useTranslation("common")
   const { t } = useTranslation("setup")
   const navigate = useNavigate()
-  const { authStatus, isLoading, refreshConfig } = useSystemConfig()
+  const { authStatus, isLoading } = useSystemConfig()
+  const queryClient = useQueryClient()
   const [username, setUsername] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -47,7 +50,10 @@ export default function SetupPage() {
       setPassword("")
       setConfirmation("")
       try {
-        await refreshConfig()
+        setAuthenticatedAuthStatus(queryClient, {
+          user: result.owner,
+          session_id: result.session_id,
+        })
         await navigate(AUTHENTICATED_FALLBACK, { replace: true })
       } catch {
         // Initialization succeeded. Recover the status read without repeating the write.

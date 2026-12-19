@@ -17,6 +17,7 @@ import { getRouteFallback, isRouteAllowed } from "@easyssh/app/shell/navigation/
 import { Button } from "@easyssh/app/components/ui/button"
 import { AppLoadingScreen } from "@easyssh/app/components/app-loading"
 import { cn } from "@easyssh/app/lib/utils"
+import { toast } from "@easyssh/app/components/ui/sonner"
 
 const AIAssistantPage = lazy(() => import("@easyssh/app/pages/dashboard/ai-assistant-page"))
 
@@ -82,8 +83,9 @@ function DashboardLayoutContent() {
   const pageScrollRef = useRef<HTMLDivElement>(null)
   const { t } = useTranslation("common")
   const { pathname } = useLocation()
-  const { authStatus, error, isLoading, refreshConfig } = useSystemConfig()
+  const { authStatus, error, configError, isLoading, refreshAuthStatus, refreshConfig } = useSystemConfig()
   const { runtime, isLoading: isRuntimeLoading } = useRuntime()
+  const configErrorToastId = useRef<string | number | null>(null)
   const usesViewportWorkspace = pathname.replace(/\/$/, "") === "/dashboard" ||
     ["/dashboard/terminal", "/dashboard/ai-assistant", "/dashboard/tasks", "/dashboard/settings"].some(
       (route) => pathname === route || pathname.startsWith(`${route}/`),
@@ -94,6 +96,26 @@ function DashboardLayoutContent() {
       pageScrollRef.current.scrollLeft = 0
     }
   }, [pathname])
+
+  useEffect(() => {
+    if (!configError || configErrorToastId.current !== null) return
+    configErrorToastId.current = toast.error(t("systemConfigUnavailable"), {
+      duration: Infinity,
+      action: {
+        label: t("retry"),
+        onClick: () => {
+          const toastId = configErrorToastId.current
+          configErrorToastId.current = null
+          if (toastId !== null) toast.dismiss(toastId)
+          void refreshConfig().catch(() => undefined)
+        },
+      },
+    })
+  }, [configError, refreshConfig, t])
+
+  useEffect(() => () => {
+    if (configErrorToastId.current !== null) toast.dismiss(configErrorToastId.current)
+  }, [])
 
   useEffect(() => {
     if (isLoading || (error && !authStatus?.is_authenticated)) return
@@ -130,7 +152,7 @@ function DashboardLayoutContent() {
       <div className="flex min-h-screen items-center justify-center p-6">
         <div className="max-w-md space-y-4 text-center">
           <p className="text-muted-foreground">{t("authStatusUnavailable")}</p>
-          <Button onClick={() => void refreshConfig().catch(() => undefined)}>{t("retry")}</Button>
+          <Button onClick={() => void refreshAuthStatus().catch(() => undefined)}>{t("retry")}</Button>
         </div>
       </div>
     )

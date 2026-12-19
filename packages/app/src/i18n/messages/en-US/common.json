@@ -11,6 +11,7 @@
   "logoutFailed": "Sign out failed. Check your connection and try again.",
   "retry": "Retry",
   "authStatusUnavailable": "The authentication service is unavailable. Check your connection and try again.",
+  "systemConfigUnavailable": "Console settings could not be loaded. You can retry without leaving the console.",
   "tableClearFilters": "Clear filters",
   "tableRefresh": "Refresh",
   "tableMultiSelect": "Multi-select",

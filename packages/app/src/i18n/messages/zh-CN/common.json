@@ -11,6 +11,7 @@
   "logoutFailed": "退出登录失败，请检查网络后重试",
   "retry": "重试",
   "authStatusUnavailable": "暂时无法连接认证服务，请检查网络后重试",
+  "systemConfigUnavailable": "控制台配置暂时无法加载，可以直接重试，无需离开控制台",
   "tableClearFilters": "清除筛选",
   "tableRefresh": "刷新",
   "tableMultiSelect": "多选",

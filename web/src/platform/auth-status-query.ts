@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query"
+import { queryOptions, type QueryClient } from "@tanstack/react-query"
 import type { AuthStatusResponse } from "@easyssh/app/lib/api/auth"
 import { authSession } from "./auth-session"
 
@@ -22,5 +22,21 @@ export function authStatusQueryOptions() {
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+  })
+}
+
+/** 登录或初始化接口已经返回了完整的所有者资料，直接同步认证缓存。 */
+export function setAuthenticatedAuthStatus(
+  queryClient: QueryClient,
+  status: Pick<AuthStatusResponse, "user" | "session_id"> & { user: NonNullable<AuthStatusResponse["user"]> },
+) {
+  queryClient.removeQueries({
+    predicate: (query) => query.queryKey[0] !== authStatusQueryKey[0],
+  })
+  queryClient.setQueryData<AuthStatusResponse>(authStatusQueryKey, {
+    need_init: false,
+    is_authenticated: true,
+    user: status.user,
+    session_id: status.session_id,
   })
 }

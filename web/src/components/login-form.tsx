@@ -2,6 +2,7 @@ import { Spinner } from "@easyssh/app/components/ui/spinner"
 
 import { useRef, useState, useCallback, useEffect } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
+import { useQueryClient } from "@tanstack/react-query"
 import { cn } from "@easyssh/app/lib/utils"
 import { Button } from "@easyssh/app/components/ui/button"
 import {
@@ -18,11 +19,11 @@ import {
 } from "@easyssh/app/components/ui/input-otp"
 import { Eye, EyeOff } from "lucide-react"
 import { toast } from "@easyssh/app/components/ui/sonner"
-import { useSystemConfig } from "@easyssh/app/contexts/system-config-context"
 import { getAuthErrorCode, getAuthErrorMessage } from "../lib/auth-error"
 import { ownerApi } from "../lib/api/owner"
 import { ownerSession } from "../platform/owner-session"
 import { AUTHENTICATED_FALLBACK, getSafeAuthNextPath } from "../platform/auth-redirect"
+import { setAuthenticatedAuthStatus } from "../platform/auth-status-query"
 import { useTranslation } from "react-i18next"
 
 const TOTP_LENGTH = 6
@@ -33,14 +34,11 @@ export function LoginForm({
 }: React.ComponentProps<"div">) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { refreshConfig } = useSystemConfig()
+  const queryClient = useQueryClient()
   const { t: common } = useTranslation("common")
   const submitting = useRef(false)
   const passwordInput = useRef<HTMLInputElement>(null)
   const returnToPassword = useRef(false)
-  const [error, setError] = useState("")
-  const [sessionStarted, setSessionStarted] = useState(false)
-
   const [isLoading, setIsLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [email, setEmail] = useState("")
@@ -54,8 +52,32 @@ export function LoginForm({
 
   const [lockMessage, setLockMessage] = useState("")
   const isLocked = lockMessage !== ""
+  const lockToastId = useRef<string | number | null>(null)
 
   const { t: tAuth } = useTranslation("auth")
+
+  const resetLogin = useCallback(() => {
+    returnToPassword.current = true
+    setLockMessage("")
+    setRequires2FA(false)
+    setUseBackupCode(false)
+    setTwoFactorCode("")
+    setPassword("")
+  }, [])
+
+  const dismissLockToast = useCallback(() => {
+    if (lockToastId.current !== null) {
+      toast.dismiss(lockToastId.current)
+      lockToastId.current = null
+    }
+    resetLogin()
+  }, [resetLogin])
+
+  useEffect(() => {
+    return () => {
+      if (lockToastId.current !== null) toast.dismiss(lockToastId.current)
+    }
+  }, [])
 
   // 登录成功后的回跳路径,优先使用 /login?next=xxx 中的 next
   const getRedirectTarget = useCallback(() => {
@@ -63,22 +85,27 @@ export function LoginForm({
   }, [searchParams])
 
   const login = useCallback(async (code?: string) => {
-    if (submitting.current || isLocked || sessionStarted) return
+    if (submitting.current || isLocked) return
     submitting.current = true
     setIsLoading(true)
-    setError("")
     try {
       const result = await ownerApi.login({ email, password, remember: rememberLogin, ...(code ? { code } : {}) })
       ownerSession.begin(result.csrf_token)
       setPassword("")
       setTwoFactorCode("")
-      setSessionStarted(true)
       try {
-        await refreshConfig()
+        setAuthenticatedAuthStatus(queryClient, {
+          user: result.owner,
+          session_id: result.session_id,
+        })
         navigate(getRedirectTarget(), { replace: true })
       } catch {
         // The login already succeeded. Never resubmit a password or a one-time code here.
-        setError(common("authStatusUnavailable"))
+        toast.error(tAuth("loginRedirectFailedTitle"), {
+          description: common("authStatusUnavailable"),
+          duration: Infinity,
+          action: { label: common("retry"), onClick: () => window.location.reload() },
+        })
       }
     } catch (error: unknown) {
       const errorCode = getAuthErrorCode(error)
@@ -89,15 +116,28 @@ export function LoginForm({
       } else if (errorCode === "initialization_required") {
         navigate("/setup", { replace: true })
       } else if (errorCode === "login_temporarily_locked") {
-        setLockMessage(getAuthErrorMessage(error, tAuth, tAuth("loginAccountLockedDesc")))
+        const message = getAuthErrorMessage(error, tAuth, tAuth("loginAccountLockedDesc"))
+        setLockMessage(message)
+        if (lockToastId.current !== null) toast.dismiss(lockToastId.current)
+        lockToastId.current = toast.error(tAuth("loginAccountLockedTitle"), {
+          description: message,
+          duration: Infinity,
+          dismissible: false,
+          action: {
+            label: tAuth("loginAccountLockedRetry"),
+            onClick: dismissLockToast,
+          },
+        })
       } else {
-        setError(getAuthErrorMessage(error, tAuth, tAuth(code ? "login2faToastFailedDesc" : "loginToastFailedDesc")))
+        toast.error(tAuth(code ? "login2faToastFailedTitle" : "loginToastFailedTitle"), {
+          description: getAuthErrorMessage(error, tAuth, tAuth(code ? "login2faToastFailedDesc" : "loginToastFailedDesc")),
+        })
       }
     } finally {
       submitting.current = false
       setIsLoading(false)
     }
-  }, [common, email, getRedirectTarget, isLocked, navigate, password, refreshConfig, rememberLogin, sessionStarted, tAuth])
+  }, [common, dismissLockToast, email, getRedirectTarget, isLocked, navigate, password, queryClient, rememberLogin, tAuth])
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -121,33 +161,11 @@ export function LoginForm({
   }, [requires2FA, isLocked])
 
   // 返回到账号密码登录
-  const handleBack = () => {
-    returnToPassword.current = true
-    setError("")
-    setRequires2FA(false)
-    setUseBackupCode(false)
-    setTwoFactorCode("")
-    setPassword("")
-  }
+  const handleBack = resetLogin
 
   const toggleBackupCode = () => {
-    setError("")
     setUseBackupCode((current) => !current)
     setTwoFactorCode("")
-  }
-
-  if (sessionStarted) {
-    return (
-      <section className="space-y-4">
-        <h1 className="text-xl font-semibold">{tAuth("loginToastSuccessTitle")}</h1>
-        {error ? (
-          <div role="alert" className="space-y-3 text-sm">
-            <p>{error}</p>
-            <Button onClick={() => window.location.reload()}>{common("retry")}</Button>
-          </div>
-        ) : <Spinner />}
-      </section>
-    )
   }
 
   return (
@@ -156,28 +174,18 @@ export function LoginForm({
         <h1 className="text-2xl font-semibold">{tAuth(requires2FA ? "login2faRequiredTitle" : "loginTitle")}</h1>
         {requires2FA && <p className="text-sm leading-6 text-muted-foreground">{tAuth("login2faRequiredDesc")}</p>}
       </header>
-      {isLocked && (
-        <div role="alert" className="space-y-2 border-l-2 border-negative pl-3 text-sm">
-          <h2 className="font-medium text-negative">{tAuth("loginAccountLockedTitle")}</h2>
-          <p className="break-words leading-6">{lockMessage}</p>
-          <Button variant="outline" size="sm" onClick={() => { setLockMessage(""); handleBack() }}>
-            {tAuth("loginAccountLockedRetry")}
-          </Button>
-        </div>
-      )}
       <form className="space-y-5" aria-busy={isLoading} onSubmit={requires2FA ? handle2FASubmit : handleSubmit}>
         {requires2FA ? (
           <Field>
             <FieldLabel htmlFor="2fa-code">{tAuth(useBackupCode ? "login2faBackupCodeLabel" : "login2faCodePlaceholder")}</FieldLabel>
             {useBackupCode ? (
-              <Input id="2fa-code" aria-describedby={error ? "login-error" : undefined} type="password" autoComplete="one-time-code" autoCapitalize="characters"
+              <Input id="2fa-code" type="password" autoComplete="one-time-code" autoCapitalize="characters"
                 spellCheck={false} maxLength={32} value={twoFactorCode} disabled={isLocked || isLoading}
                 onChange={event => setTwoFactorCode(event.target.value)} className="font-mono" autoFocus />
             ) : (
               <div className="flex justify-center">
                 <InputOTP
                   id="2fa-code"
-                  aria-describedby={error ? "login-error" : undefined}
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   pattern="[0-9]*"
@@ -208,7 +216,7 @@ export function LoginForm({
             <Field>
               <FieldLabel htmlFor="password">{tAuth("loginPasswordLabel")}</FieldLabel>
               <div className="relative">
-                <Input ref={passwordInput} id="password" aria-describedby={error ? "login-error" : undefined} name="password" autoComplete="current-password" required className="pr-10"
+                <Input ref={passwordInput} id="password" name="password" autoComplete="current-password" required className="pr-10"
                   type={showPassword ? "text" : "password"} value={password} placeholder={tAuth("loginPasswordPlaceholder")}
                   disabled={isLoading} onChange={event => setPassword(event.target.value)} />
                 <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1/2 -translate-y-1/2"
@@ -222,7 +230,6 @@ export function LoginForm({
             </label>
           </>
         )}
-        {error && <p id="login-error" role="alert" className="text-sm leading-5 text-negative [overflow-wrap:anywhere]">{error}</p>}
         <Button type="submit" size="lg" className="w-full"
           disabled={isLocked || isLoading || (requires2FA && (useBackupCode ? !twoFactorCode.trim() : twoFactorCode.length !== TOTP_LENGTH))}>
           {isLoading && <Spinner aria-hidden />}

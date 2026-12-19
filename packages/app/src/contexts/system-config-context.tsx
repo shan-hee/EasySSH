@@ -18,6 +18,8 @@ export interface SystemConfigContextType {
   config: SystemConfig | null
   isLoading: boolean
   error: Error | null
+  configError: Error | null
+  refreshAuthStatus: () => Promise<void>
   refreshConfig: () => Promise<void>
   markLoggedOut: () => void
   updateAuthUser: (user: User) => void
@@ -88,6 +90,8 @@ export function StaticSystemConfigProvider({
         workspaceReady,
         isLoading: false,
         error: null,
+        configError: null,
+        refreshAuthStatus: async () => undefined,
         refreshConfig: async () => undefined,
         markLoggedOut: () => undefined,
         updateAuthUser: () => undefined,
