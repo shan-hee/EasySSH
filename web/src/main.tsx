@@ -5,6 +5,7 @@ import { AppLoadingScreen } from "@easyssh/app/components/app-loading"
 import "@easyssh/app/i18n"
 import "@easyssh/app/styles/vendor-styles"
 import "./styles/app.css"
+import WebEntry from "./web-entry"
 
 const rootElement = document.getElementById("root")
 
@@ -18,7 +19,7 @@ const Entry = import.meta.env.DEV && window.location.pathname === "/_preview/con
   ? React.lazy(() => import("@easyssh/app/pages/dashboard/console-preview"))
   : import.meta.env.DEV && window.location.pathname === "/_preview/workspace"
     ? React.lazy(() => import("@easyssh/app/pages/dashboard/workspace-preview"))
-    : React.lazy(() => import("./web-entry"))
+    : WebEntry
 
 createRoot(rootElement).render(
   <React.StrictMode>
