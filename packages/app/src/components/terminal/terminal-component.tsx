@@ -1278,7 +1278,10 @@ export function TerminalComponent({
         </PageHeader>
       )}
 
-      <div className={unframed ? "flex min-h-0 min-w-0 flex-1 flex-col" : "workspace-frame-inset"}>
+      <div className={cn(
+        "flex min-h-0 min-w-0 flex-1 flex-col",
+        unframed ? "p-0" : "p-3 pt-0 sm:p-4 sm:pt-0"
+      )}>
         <div
           data-terminal-workspace
           data-terminal-background-enabled={hasWorkspaceBackground}
@@ -1286,7 +1289,9 @@ export function TerminalComponent({
           className={cn(
             "relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden transition-colors",
             isGlassTheme && "terminal-workspace-glass",
-            unframed ? "bg-background text-foreground" : "workspace-frame"
+            unframed
+              ? "bg-background text-foreground"
+              : "rounded-xl bg-background/70 text-foreground shadow-2xl"
           )}
         >
           {hasWorkspaceBackground && (
