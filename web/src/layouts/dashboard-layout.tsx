@@ -17,6 +17,7 @@ import { getRouteFallback, isRouteAllowed } from "@easyssh/app/shell/navigation/
 import { Button } from "@easyssh/app/components/ui/button"
 import { AppLoadingScreen } from "@easyssh/app/components/app-loading"
 import { cn } from "@easyssh/app/lib/utils"
+import { isWorkspaceFrameRoute } from "../lib/workspace-frame-route"
 import { toast } from "@easyssh/app/components/ui/sonner"
 
 const AIAssistantPage = lazy(() => import("@easyssh/app/pages/dashboard/ai-assistant-page"))
@@ -41,7 +42,7 @@ function MobileSidebarRouteCloser() {
   return null
 }
 
-function DashboardRouteOutlet({ usesViewportWorkspace }: { usesViewportWorkspace: boolean }) {
+function DashboardRouteOutlet({ usesViewportWorkspace, usesWorkspaceFrame }: { usesViewportWorkspace: boolean; usesWorkspaceFrame: boolean }) {
   const { pathname } = useLocation()
   const aiActive = pathname.replace(/\/$/, "") === "/dashboard/ai-assistant"
   const [aiVisited, setAIVisited] = useState(aiActive)
@@ -59,8 +60,10 @@ function DashboardRouteOutlet({ usesViewportWorkspace }: { usesViewportWorkspace
         </div>
       )}
       {!aiActive && (
-        <div className={usesViewportWorkspace
-          ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+        <div className={usesWorkspaceFrame
+          ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:overflow-visible"
+          : usesViewportWorkspace
+            ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
           : "flex min-h-full w-full min-w-0 flex-1 flex-col"}>
           <Outlet />
         </div>
@@ -90,6 +93,7 @@ function DashboardLayoutContent() {
     ["/dashboard/terminal", "/dashboard/ai-assistant", "/dashboard/tasks", "/dashboard/settings"].some(
       (route) => pathname === route || pathname.startsWith(`${route}/`),
     )
+  const usesWorkspaceFrame = isWorkspaceFrameRoute(pathname)
   useLayoutEffect(() => {
     if (pageScrollRef.current) {
       pageScrollRef.current.scrollTop = 0
@@ -170,18 +174,23 @@ function DashboardLayoutContent() {
             <MobileSidebarRouteCloser />
             <SettingsDialog />
             <AppSidebar />
-            <SidebarInset className="h-svh overflow-hidden">
+            <SidebarInset
+              data-workspace-frame-route={usesWorkspaceFrame ? "true" : undefined}
+              className={cn("h-svh overflow-hidden", usesWorkspaceFrame && "md:overflow-visible")}
+            >
               <PageHeaderHost>
                 <div
                   ref={pageScrollRef}
                   className={cn(
                     "flex min-h-0 min-w-0 flex-1 flex-col scrollbar-custom",
-                    usesViewportWorkspace
-                      ? "overflow-hidden"
+                    usesWorkspaceFrame
+                      ? "overflow-hidden md:overflow-visible"
+                      : usesViewportWorkspace
+                        ? "overflow-hidden"
                       : "overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable]",
                   )}
                 >
-                  <DashboardRouteOutlet usesViewportWorkspace={usesViewportWorkspace} />
+                  <DashboardRouteOutlet usesViewportWorkspace={usesViewportWorkspace} usesWorkspaceFrame={usesWorkspaceFrame} />
                 </div>
               </PageHeaderHost>
             </SidebarInset>

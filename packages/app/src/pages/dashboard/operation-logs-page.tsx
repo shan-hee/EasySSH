@@ -625,7 +625,7 @@ export function OperationLogsContent({ api, servers, overview }: {
               )}
               <LogPayload
                 key={selectedId ?? "none"}
-                rawValue={selectedRecord.detail_json || undefined}
+                rawValue={detailQuery.data?.detail_json}
                 title={t(`detailPreview${selectedRecord.type.charAt(0).toUpperCase()}${selectedRecord.type.slice(1)}`)}
                 value={detailPreviewValue}
                 loading={detailQuery.isPending}

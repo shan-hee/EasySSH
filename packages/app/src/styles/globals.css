@@ -270,17 +270,31 @@
   }
 
   .workspace-frame-inset {
-    /* 页头下方的工作区会裁剪溢出，给顶部阴影留出淡出空间。 */
-    @apply flex min-h-0 min-w-0 flex-1 flex-col px-3 pt-2 pb-3;
-    @media (min-width: 40rem) { @apply px-4 pb-4; }
+    /* 页头下方的工作区保留少量呼吸空间，让外框阴影自然淡出。 */
+    @apply flex min-h-0 min-w-0 flex-1 flex-col pt-2 pb-3;
+    padding-inline: var(--workspace-gutter);
+    @media (min-width: 40rem) { @apply pb-4; }
+  }
+  /* 工作区路由没有页身滚动条预留，避免页头右侧操作额外向左缩进。 */
+  [data-slot="sidebar-inset"][data-workspace-frame-route="true"] > [data-slot="page-header"] {
+    scrollbar-gutter: auto !important;
   }
   .workspace-frame {
-    @apply rounded-lg bg-background/70 text-foreground;
-    /* 在 12–16px 的外围留白内淡出，避免阴影被侧栏边缘截成竖线。 */
-    box-shadow: 0 -1px 7px -2px rgb(0 0 0 / 15%), 0 2px 5px -2px rgb(0 0 0 / 12%), 0 6px 14px -5px rgb(0 0 0 / 18%);
+    @apply rounded-xl bg-background/70 text-foreground shadow-2xl;
   }
   .dark .workspace-frame {
-    box-shadow: 0 -1px 7px -2px rgb(0 0 0 / 38%), 0 2px 5px -2px rgb(0 0 0 / 30%), 0 6px 14px -5px rgb(0 0 0 / 42%);
+    /* 深色背景中黑色阴影对比不足，补一层很轻的前景边缘来保持层次。 */
+    box-shadow:
+      0 25px 50px -12px rgb(0 0 0 / 58%),
+      0 0 0 1px color-mix(in oklab, var(--foreground) 8%, transparent) !important;
+  }
+
+  /* 共享工作区的阴影需要跨过侧边栏和页头边界自然衰减，其他页面保留原表面。 */
+  :is(
+    [data-slot="sidebar-container"][data-workspace-frame-route="true"] [data-slot="sidebar-inner"],
+    [data-slot="sidebar-inset"][data-workspace-frame-route="true"] > [data-slot="page-header"]
+  ) {
+    background-color: transparent !important;
   }
 
   /* Only auxiliary panels move. The terminal canvas stays on the final pixel grid. */

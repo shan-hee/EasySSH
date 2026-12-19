@@ -5,8 +5,7 @@
  * 使用 WebSocket + Protobuf 二进制传输获取真实监控数据
  */
 
-import { ListScroll } from '@/components/ui/scroll-area';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { createMonitorViewData } from './monitor-view-data';
 import type { MonitorMetrics } from './hooks/useMonitorWebSocket';
@@ -114,24 +113,28 @@ const MonitorPanelComponent: React.FC<MonitorPanelProps> = ({
   }, [horizontal, panelHeight]);
   const layout = DENSITY_LAYOUT[density];
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = panelRef.current;
     if (!node) return;
 
     let frame = 0;
+    const update = () => {
+      const rect = node.getBoundingClientRect();
+      const width = Math.round(rect.width);
+      const height = Math.round(rect.height);
+      setPanelSize((current) => (
+        current?.width === width && current.height === height ? current : { width, height }
+      ));
+    };
     const measure = () => {
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
-        const rect = node.getBoundingClientRect();
-        const width = Math.round(rect.width);
-        const height = Math.round(rect.height);
-        setPanelSize((current) => (
-          current?.width === width && current.height === height ? current : { width, height }
-        ));
+        update();
       });
     };
 
-    measure();
+    // 先同步测量，避免首帧先显示 full 骨架再切换到实际密度。
+    update();
 
     if (typeof ResizeObserver !== "undefined") {
       const observer = new ResizeObserver(measure);
@@ -210,19 +213,18 @@ const MonitorPanelComponent: React.FC<MonitorPanelProps> = ({
         className
       )}
     >
-      <ListScroll
-        horizontal={horizontal}
-        className="h-full"
-        contentClassName={cn(
+      <div
+        className={cn(
+          "h-full min-h-0 overflow-y-auto monitor-panel-scrollbar",
           horizontal
-            ? "grid grid-cols-[repeat(5,minmax(200px,1fr))] items-start gap-4 px-3 py-2"
+            ? "grid grid-cols-[repeat(5,minmax(200px,1fr))] items-start gap-4 overflow-x-auto px-3 py-2"
             : twoColumns
               ? cn("grid grid-cols-2 content-start items-start", layout.gridClassName)
               : layout.contentClassName
         )}
       >
         {panelContent}
-      </ListScroll>
+      </div>
     </div>
   );
 };

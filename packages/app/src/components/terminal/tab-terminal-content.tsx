@@ -17,11 +17,6 @@ import { PageLoading } from '@/components/page-loading'
 import { loadAiAssistantPanel, PreloadedAiAssistantPanel as AiAssistantPanel } from '@/lib/ai-assistant-preload'
 import { NetworkLatencyPopover } from './network-latency-popover'
 import { WebTerminal } from './web-terminal'
-import {
-  ConnectionParticles,
-  type ConnectionParticlesPhase,
-  type ConnectionParticlesStage,
-} from './connection-particles'
 import { FileManagerPanel } from './file-manager-panel'
 import type { AIAssistantWorkspaceAdapters } from '@/components/ai-agent/ai-assistant-workspace-view'
 import { DockerPanel } from './docker'
@@ -35,7 +30,7 @@ import { cn } from '@/lib/utils'
 import { terminalPanelKeys, terminalPanels, useTabUIStore } from '@/stores/tab-ui-store'
 import { useSshWorkspace } from '@/components/ssh-workspace/ssh-workspace'
 import { assertCompleteSftpSessionApi } from '@/lib/session/sftp-session-api'
-import { formatHostPort } from "@/lib/server-utils"
+import { formatHostPort } from '@/lib/server-utils'
 import type { TerminalConnectionPhase, TerminalSession } from './types'
 import {
   buildTerminalCompletionConfig,
@@ -57,7 +52,7 @@ import {
 const loadMonitorPanel = () => (
   import("./monitor/MonitorPanel").then((module) => ({ default: module.MonitorPanel }))
 )
-const MonitorPanel = React.lazy(loadMonitorPanel)
+const LazyMonitorPanel = React.lazy(loadMonitorPanel)
 
 const DESKTOP_TERMINAL_LAYOUT_QUERY = '(min-width: 768px)'
 const DEFAULT_TERMINAL_SFTP_INITIAL_PATH = '/root'
@@ -67,19 +62,7 @@ type InternalBackHandler = {
   handle: () => boolean | Promise<boolean>
 }
 
-const CONNECTION_PARTICLES_STAGES: Record<TerminalConnectionPhase, ConnectionParticlesStage> = {
-  idle: "preparing",
-  ticket: "preparing",
-  ws_connecting: "transport",
-  ssh_connecting: "session",
-  authenticating: "auth",
-  reconnecting: "reconnecting",
-  ready: "connected",
-  failed: "failed",
-  closed: "failed",
-}
-
-// 连接动画下方展示的目标：用户名@地址，非默认端口时附带端口。
+// 工具栏和面板标签使用同一套连接目标格式，动画覆盖层单独维护自己的显示逻辑。
 const formatConnectionTarget = (session: TerminalSession) => {
   if (!session.host) {
     return undefined
@@ -87,20 +70,6 @@ const formatConnectionTarget = (session: TerminalSession) => {
 
   const host = session.port && session.port !== 22 ? formatHostPort(session.host, session.port) : session.host
   return `${session.username ? `${session.username}@` : ""}${host}`
-}
-
-const getConnectionExitPhase = (
-  phase: TerminalConnectionPhase
-): ConnectionParticlesPhase | null => {
-  if (phase === "ready") {
-    return "success"
-  }
-
-  if (phase === "failed" || phase === "closed") {
-    return "failed"
-  }
-
-  return null
 }
 
 interface TabTerminalContentProps {
@@ -153,23 +122,6 @@ function TabTerminalContentComponent({
   // Reconnection keeps the existing scrollback readable.
   const [hasConnected, setHasConnected] = useState(session.connectionPhase === "ready")
   if (!hasConnected && session.connectionPhase === "ready") setHasConnected(true)
-  const initialLoading = effectiveIsLoading && !hasConnected
-  // 加载结束后连接动画继续播完成功/失败退场再卸载；重新进入加载时换 key 重置图标和动画状态。
-  const [connectionRun, setConnectionRun] = useState(0)
-  const [connectionExit, setConnectionExit] = useState<ConnectionParticlesPhase | null>(null)
-  const [wasConnectionLoading, setWasConnectionLoading] = useState(initialLoading)
-  if (wasConnectionLoading !== initialLoading) {
-    setWasConnectionLoading(initialLoading)
-    if (initialLoading) {
-      setConnectionRun((run) => run + 1)
-      setConnectionExit(null)
-    } else {
-      setConnectionExit(isActive ? getConnectionExitPhase(session.connectionPhase) : null)
-    }
-  }
-  if (!isActive && connectionExit) setConnectionExit(null)
-  const connectionParticlesPhase = initialLoading ? "connecting" : connectionExit
-  const handleConnectionParticlesFinished = React.useCallback(() => setConnectionExit(null), [])
   const [sftpSessionInitialPath, setSftpSessionInitialPath] = useState(initialSftpPath)
   const terminalInputApiRef = React.useRef<TerminalInputApi | null>(null)
   const [hasTerminalInputApi, setHasTerminalInputApi] = useState(false)
@@ -281,7 +233,7 @@ function TabTerminalContentComponent({
     canUseMonitorCapability &&
     isDesktopLayout &&
     (isDesktopMonitorOpen || hasOpenedMonitor) &&
-    hasReadyServer &&
+    (hasReadyServer || (effectiveIsLoading && !!session.serverId)) &&
     !!session.serverId
   const shouldReserveMobileMonitor =
     canRenderInlinePanels &&
@@ -538,7 +490,12 @@ function TabTerminalContentComponent({
       </aside>
     )
   }
-  const monitorFallback = <div className="h-full w-full px-3 py-1.5"><MonitorSkeleton /></div>
+  const monitorHorizontal = tabState.monitorPosition === "bottom" || tabState.monitorPosition === "top"
+  const monitorFallback = (
+    <div className="h-full w-full px-3 py-1.5">
+      <MonitorSkeleton density={monitorHorizontal ? "compact" : "full"} />
+    </div>
+  )
   const canHandleInternalBack = isActive && (
     canUseFileManager ||
     canUseAi ||
@@ -634,20 +591,6 @@ function TabTerminalContentComponent({
           />
         )}
 
-        {/* 只有本次挂载期间经历过加载才播退场，首次挂载即已就绪的页签不会出现；终端始终独立挂载。 */}
-        {shouldRenderBody && isActive && connectionParticlesPhase && isTerminalSession && (
-          <div className="pointer-events-none absolute inset-0 z-[60]">
-            <ConnectionParticles
-              key={connectionRun}
-              phase={connectionParticlesPhase}
-              background={terminalSurfaceBackground}
-              serverName={connectionLoaderServerName}
-              stage={CONNECTION_PARTICLES_STAGES[session.connectionPhase]}
-              onFinished={handleConnectionParticlesFinished}
-            />
-          </div>
-        )}
-
         <div className={cn(
           "relative z-10 flex min-h-0 min-w-0 flex-col overflow-hidden",
           shouldRenderBody ? "flex-1" : "shrink-0"
@@ -720,7 +663,7 @@ function TabTerminalContentComponent({
                 <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
                   {shouldMountInlineMonitor && (
                     <React.Suspense fallback={monitorFallback}>
-                      <MonitorPanel horizontal={tabState.monitorPosition === "bottom" || tabState.monitorPosition === "top"} isLive={isActive && shouldReserveInlineMonitor} />
+                      <LazyMonitorPanel horizontal={monitorHorizontal} isLive={isActive && shouldReserveInlineMonitor} />
                     </React.Suspense>
                   )}
                 </div>
@@ -790,7 +733,7 @@ function TabTerminalContentComponent({
                   />
                 )}
                 <React.Suspense fallback={monitorFallback}>
-                  <MonitorPanel className="relative h-full min-h-0 w-full" isLive={isActive} />
+                  <LazyMonitorPanel className="relative h-full min-h-0 w-full" isLive={isActive} />
                 </React.Suspense>
               </div>
             )}

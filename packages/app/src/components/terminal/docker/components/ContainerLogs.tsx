@@ -78,8 +78,9 @@ export function ContainerLogs({
 
   // 打开时加载
   useEffect(() => {
+    const requestRef = request
     void fetchLogs()
-    return () => { request.current++ }
+    return () => { requestRef.current++ }
   }, [fetchLogs])
 
   const displayContent = logs || (loading || failed ? '' : t('dockerNoLogs'))

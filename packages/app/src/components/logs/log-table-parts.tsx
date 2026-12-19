@@ -54,18 +54,20 @@ export function LogTimestamp({ value, inline }: { value?: string; inline?: boole
   const date = value ? new Date(value) : undefined
   if (!date || !Number.isFinite(date.getTime())) return <>—</>
   // A malformed custom time zone must not prevent inspection of an audit record.
+  let day: string
+  let full: string
   try {
-    const day = date.toLocaleDateString(locale, { year: "numeric", month: "2-digit", day: "2-digit", timeZone })
-    const full = date.toLocaleString(locale, { timeZone, timeZoneName: "short" })
-    return (
-      <time dateTime={value} title={full} className="whitespace-nowrap text-xs tabular-nums">
-        <span className={inline ? "mr-1" : "block text-muted-foreground"}>{day}</span>
-        {formatLogTime(value, locale, timeZone)}
-      </time>
-    )
+    day = date.toLocaleDateString(locale, { year: "numeric", month: "2-digit", day: "2-digit", timeZone })
+    full = date.toLocaleString(locale, { timeZone, timeZoneName: "short" })
   } catch {
     return <time dateTime={value} className="break-words text-xs tabular-nums">{date.toISOString()}</time>
   }
+  return (
+    <time dateTime={value} title={full} className="whitespace-nowrap text-xs tabular-nums">
+      <span className={inline ? "mr-1" : "block text-muted-foreground"}>{day}</span>
+      {formatLogTime(value, locale, timeZone)}
+    </time>
+  )
 }
 
 export function formatLogDuration(milliseconds?: number) {

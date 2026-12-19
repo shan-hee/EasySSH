@@ -178,29 +178,27 @@ function TerminalPageContent() {
       capabilities={workspaceCapabilities}
       layout="web"
     >
-      <div className="flex min-h-0 flex-1 flex-col min-w-0 overflow-hidden">
-        <Workbench
-          onCloseServerCreation={ready && searchParams.get("addServer") === "1" ? () => {
-            const next = new URLSearchParams(searchParams)
-            next.delete("addServer")
-            setSearchParams(next, { replace: true })
-          } : undefined}
-          enableVnc
-          enableRdp
-          aiAssistantAdapters={{ ...webAIAssistantAdapters, aiSettings: webAISettingsAdapter }}
-          workbench={workbench}
-          serverApi={defaultServerConnectionConfigsApi}
-          serversReady={ready}
-          serverToolbarActions={
-            <Button variant="outline" size="sm" className="h-9" asChild>
-              <Link to="/dashboard/ssh-keys" aria-label={tNav("sshKeys")}>
-                <KeyRound className="size-4" />
-                <span className="hidden sm:inline">{tNav("sshKeys")}</span>
-              </Link>
-            </Button>
-          }
-        />
-      </div>
+      <Workbench
+        onCloseServerCreation={ready && searchParams.get("addServer") === "1" ? () => {
+          const next = new URLSearchParams(searchParams)
+          next.delete("addServer")
+          setSearchParams(next, { replace: true })
+        } : undefined}
+        enableVnc
+        enableRdp
+        aiAssistantAdapters={{ ...webAIAssistantAdapters, aiSettings: webAISettingsAdapter }}
+        workbench={workbench}
+        serverApi={defaultServerConnectionConfigsApi}
+        serversReady={ready}
+        serverToolbarActions={
+          <Button variant="outline" size="sm" className="h-9" asChild>
+            <Link to="/dashboard/ssh-keys" aria-label={tNav("sshKeys")}>
+              <KeyRound className="size-4" />
+              <span className="hidden sm:inline">{tNav("sshKeys")}</span>
+            </Link>
+          </Button>
+        }
+      />
     </SshWorkspace>
   )
 }
@@ -208,7 +206,7 @@ function TerminalPageContent() {
 /** Web 终端页：页头显示当前会话与活动，工作台在页面内留出边距。 */
 export default function TerminalPage() {
   return (
-    <ViewportWorkspaceTransition>
+    <ViewportWorkspaceTransition animate={false} className="md:overflow-visible">
       <TerminalPageContent />
     </ViewportWorkspaceTransition>
   )

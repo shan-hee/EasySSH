@@ -110,7 +110,7 @@ const StableRowCells = React.memo(RowCells, (previous, next) =>
   previous.row.id === next.row.id &&
   previous.columns === next.columns &&
   previous.cellClass === next.cellClass
-) as typeof RowCells
+) as unknown as typeof RowCells
 
 export function DataTable<TData, TValue = unknown>(props: DataTableProps<TData, TValue>) {
   return <DataTableView key={props.selection?.tableId} {...props} />

@@ -115,10 +115,11 @@ export function useTerminalPanelLayout({ enabled, controlsEnabled, keyboardActiv
   }
   const fitted = { left: 0, right: 0, top: 0, bottom: 0 }
   for (const region of occupied) fitted[region] = sizes[region]
-  // Compress both edges proportionally without writing a temporary split size to preferences.
+  // 首次测量完成前保留默认轨道尺寸，避免 0 尺寸暂时把监控面板压缩后再恢复。
+  // 只有拿到有效容器尺寸后才按可用空间压缩两侧轨道。
   for (const [first, second, available] of [["left", "right", budget.width], ["top", "bottom", budget.height]] as const) {
     const total = fitted[first] + fitted[second]
-    if (total > available) {
+    if (available > 0 && total > available) {
       fitted[first] = Math.round(available * fitted[first] / total)
       fitted[second] = available - fitted[first]
     }

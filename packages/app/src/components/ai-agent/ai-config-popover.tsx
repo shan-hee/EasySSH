@@ -140,6 +140,8 @@ export function AIAssistantConfigPopover({
   }, [adapter, t])
 
   useEffect(() => {
+    const loadVersionRef = loadVersion
+    const probeVersionRef = probeVersion
     if (open) void loadConfig()
     else {
       setForm(DEFAULT_FORM)
@@ -148,8 +150,8 @@ export function AIAssistantConfigPopover({
       setProbingModels(false)
     }
     return () => {
-      loadVersion.current++
-      probeVersion.current++
+      loadVersionRef.current++
+      probeVersionRef.current++
     }
   }, [loadConfig, open])
 

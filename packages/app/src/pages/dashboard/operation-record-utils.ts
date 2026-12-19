@@ -9,7 +9,7 @@ export function operationRecordDetailPreview(record: OperationRecord | null | un
       return record.detail_json
     }
   }
-  return record.error_message || record.resource || record.user_agent || "—"
+  return record.error_message || record.resource || record.user_agent || "-"
 }
 
 // Group only a complete, verifiable set from one attempt. Incomplete pages,

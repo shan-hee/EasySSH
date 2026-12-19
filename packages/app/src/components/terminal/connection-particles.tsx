@@ -24,6 +24,7 @@ import { AnimatedStateText } from "@/components/motion/animated-state-text"
 import { contrastRatio } from "@/lib/color-utils"
 import { cn } from "@/lib/utils"
 import { ConnectionStatus } from "./connection-status"
+import type { TerminalConnectionPhase, TerminalSession } from "./types"
 
 export type ConnectionParticlesPhase = "connecting" | "success" | "failed"
 
@@ -552,6 +553,70 @@ function createParticleIcon(container: HTMLElement, options: ParticleIconOptions
       canvas.remove()
     },
   }
+}
+
+const CONNECTION_PARTICLES_STAGES: Record<TerminalConnectionPhase, ConnectionParticlesStage> = {
+  idle: "preparing",
+  ticket: "preparing",
+  ws_connecting: "transport",
+  ssh_connecting: "session",
+  authenticating: "auth",
+  reconnecting: "reconnecting",
+  ready: "connected",
+  failed: "failed",
+  closed: "failed",
+}
+
+const formatConnectionTarget = (session: TerminalSession) => {
+  if (!session.host) {
+    return session.serverName || session.serverId
+  }
+
+  const hasCustomPort = !!session.port && session.port !== 22
+  const host = hasCustomPort && session.host.includes(":") ? `[${session.host}]` : session.host
+  return `${session.username ? `${session.username}@` : ""}${host}${hasCustomPort ? `:${session.port}` : ""}`
+}
+
+// 与终端内容同级的连接覆盖层，避免连接状态变化时替换整个终端内容树。
+export function TerminalConnectionOverlay({ session, loading, background }: {
+  session: TerminalSession
+  loading: boolean
+  background: string
+}) {
+  const stage = CONNECTION_PARTICLES_STAGES[session.connectionPhase]
+  const preserveContent = session.connectionPhase === "reconnecting"
+  const [run, setRun] = useState(0)
+  const [phase, setPhase] = useState<ConnectionParticlesPhase | null>(loading ? "connecting" : null)
+
+  if (loading && phase !== "connecting") {
+    setRun(run + 1)
+    setPhase("connecting")
+  } else if (!loading && phase === "connecting") {
+    setPhase(stage === "connected" ? "success" : stage === "failed" ? "failed" : null)
+  }
+
+  if (!phase) return null
+  return (
+    <div className="pointer-events-none absolute inset-0 z-[90]">
+      {!preserveContent && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0"
+          style={{ backgroundColor: background }}
+        />
+      )}
+      <div className="relative z-[1] h-full w-full">
+        <ConnectionParticles
+          key={run}
+          phase={phase}
+          stage={stage}
+          background={background}
+          serverName={formatConnectionTarget(session)}
+          onFinished={() => setPhase(null)}
+        />
+      </div>
+    </div>
+  )
 }
 
 export function ConnectionParticles({

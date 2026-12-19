@@ -3,8 +3,8 @@ import { VNCSession } from "@/components/vnc/vnc-session"
 import { resolveTerminalInactiveMinutes } from "./terminal-settings"
 import { SessionWorkspaceToolbarContext } from "@/components/tabs/session-workspace-toolbar"
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { ConnectionParticles } from "./connection-particles"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { TerminalConnectionOverlay } from "./connection-particles"
 import {
   SessionTabBar,
   type CrossSessionFileDragData,
@@ -1152,14 +1152,7 @@ export function TerminalComponent({
     const sessionIsLoading = isVisible && shouldShowConnectionLoader(session)
 
     return (
-      <Suspense key={`terminal-content-${session.id}`} fallback={chrome !== "toolbar" ? (
-        <ConnectionParticles
-          phase="connecting"
-          stage="preparing"
-          background={terminalTheme.background}
-          serverName={session.username && session.host ? `${session.username}@${session.host}` : session.serverName}
-        />
-      ) : null}>
+      <div className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <TabTerminalContent
           session={session}
           isActive={isVisible}
@@ -1179,7 +1172,14 @@ export function TerminalComponent({
           sftpRefreshRequestVersion={sftpRefreshRequests[session.id] ?? 0}
           externalTransfers={crossSessionTransfers}
         />
-      </Suspense>
+        {chrome !== "toolbar" && session.type === "terminal" && (
+          <TerminalConnectionOverlay
+            session={session}
+            loading={sessionIsLoading}
+            background={terminalTheme.background}
+          />
+        )}
+      </div>
     )
   }, [
     activeSession,
@@ -1278,10 +1278,7 @@ export function TerminalComponent({
         </PageHeader>
       )}
 
-      <div className={cn(
-        "flex min-h-0 min-w-0 flex-1 flex-col",
-        unframed ? "p-0" : "p-3 pt-0 sm:p-4 sm:pt-0"
-      )}>
+      <div className={unframed ? "flex min-h-0 min-w-0 flex-1 flex-col" : "workspace-frame-inset"}>
         <div
           data-terminal-workspace
           data-terminal-background-enabled={hasWorkspaceBackground}
@@ -1289,9 +1286,7 @@ export function TerminalComponent({
           className={cn(
             "relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden transition-colors",
             isGlassTheme && "terminal-workspace-glass",
-            unframed
-              ? "bg-background text-foreground"
-              : "rounded-xl bg-background/70 text-foreground shadow-2xl"
+            unframed ? "bg-background text-foreground" : "workspace-frame"
           )}
         >
           {hasWorkspaceBackground && (

@@ -25,6 +25,7 @@ import { useClientAuth } from "@easyssh/app/components/client-auth-provider"
 import { useRuntime } from "@easyssh/app/shell/runtime/runtime-provider"
 import { buildNavigationGroups } from "@easyssh/app/shell/navigation/navigation-registry"
 import { motionDurations } from "@easyssh/app/lib/motion"
+import { isWorkspaceFrameRoute } from "../lib/workspace-frame-route"
 
 export const AppSidebar = React.memo(function AppSidebar({
   ...props
@@ -35,6 +36,7 @@ export const AppSidebar = React.memo(function AppSidebar({
   const { pathname } = useLocation()
   const reduceMotion = useReducedMotion()
   const aiSidebar = useAISidebarHost()
+  const isWorkspaceFrame = isWorkspaceFrameRoute(pathname)
   const isAIWorkspace =
     pathname === "/dashboard/ai-assistant" || pathname.startsWith("/dashboard/ai-assistant/")
   const showAI = isAIWorkspace && Boolean(aiSidebar?.ready)
@@ -54,7 +56,7 @@ export const AppSidebar = React.memo(function AppSidebar({
   )
 
   return (
-    <Sidebar collapsible="icon" {...props}>
+    <Sidebar collapsible="icon" {...props} data-workspace-frame-route={isWorkspaceFrame ? "true" : undefined}>
       <SidebarHeader className="h-(--header-height) shrink-0 justify-center">
         <SidebarBrand />
       </SidebarHeader>

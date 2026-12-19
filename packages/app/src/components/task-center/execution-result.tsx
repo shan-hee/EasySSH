@@ -85,7 +85,7 @@ export function ExecutionResult({ raw }: { raw?: string }) {
   if (parsedResult.empty) return null
   if ("text" in parsedResult) {
     return (
-      <TargetOutput content={parsedResult.text} />
+      <TargetOutput content={parsedResult.text ?? ""} />
     )
   }
 

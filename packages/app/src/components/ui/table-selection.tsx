@@ -1,4 +1,3 @@
-import { RollingNumber } from "@/components/motion/rolling-number"
 import { type Ref, useEffect, useRef, useState, type KeyboardEvent } from "react"
 import type { VisibilityState } from "@tanstack/react-table"
 import { CheckCheck, Copy, Ellipsis, ListChecks, Replace, X, type LucideIcon } from "lucide-react"
@@ -169,7 +168,7 @@ export function SelectionBar({ count, actions, clear, busy }: {
     <div className="@container/batch pointer-events-none absolute inset-x-2 bottom-4 z-10 flex justify-center">
       <div data-selection-bar onMouseDown={event => event.stopPropagation()} role="group" aria-label={t("tableBatch")} aria-busy={busy}
         className="pointer-events-auto flex max-w-full items-center gap-1 rounded-xl bg-popover p-1.5 text-popover-foreground shadow-lg ring-1 ring-border motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1">
-        <span role="status" className="truncate px-2 text-xs font-medium tabular-nums"><RollingNumber value={t("tableSelectedRows", { count })} /></span>
+        <span role="status" className="truncate px-2 text-xs font-medium tabular-nums">{t("tableSelectedRows", { count })}</span>
         {actions.slice(0, 2).map(({ label, icon: Icon, disabled, onSelect }) => (
           <Button key={label} type="button" variant="ghost" size="sm" disabled={busy || disabled}
             aria-label={label} title={label} className="px-2" onClick={() => void onSelect()}>

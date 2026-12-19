@@ -222,7 +222,7 @@ export function AccountProfile() {
     } finally {
       setPreferencesLoading(false)
     }
-  }, [preferencesForm, tAccount, updatePreferences])
+  }, [preferencesForm, preferencesLoading, tAccount, updatePreferences])
   const dirty = profileForm.username !== user?.username || profileForm.email !== user?.email || avatarPreview !== (user?.avatar ?? "")
   const busy = profileLoading || preferencesLoading || generating || !user
   const changedTimezone = preferencesForm.timezone !== timezone
