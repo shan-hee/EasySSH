@@ -1,5 +1,5 @@
 import { RollingNumber } from "@/components/motion/rolling-number"
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { ChevronDown, Terminal } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -259,15 +259,18 @@ function DirectoryContent({
     }
   }
 
-  useEffect(() => {
-    const frame = frameRef.current
-    const statsEl = statsRef.current
+  useLayoutEffect(() => {
     const rightPanels = rightPanelsRef.current
+    const frame = frameRef.current ?? rightPanels?.closest<HTMLElement>(".console-frame") ?? null
+    const statsEl = statsRef.current
     if (!frame || !rightPanels) return
 
+    const updateCenter = (x: number | null, y: number | null) => {
+      setGlobeCenter(prev => prev.x === x && prev.y === y ? prev : { x, y })
+    }
     const measure = () => {
       if (!window.matchMedia("(min-width: 64rem)").matches) {
-        setGlobeCenter({ x: null, y: null })
+        updateCenter(null, null)
         return
       }
       const frameRect = frame.getBoundingClientRect()
@@ -279,7 +282,7 @@ function DirectoryContent({
       const x = openWidth > 120 ? leftEdge + openWidth / 2 : null
       const statsBottom = statsRect ? Math.max(0, statsRect.bottom - frameRect.top) : 0
       const y = frameRect.height > statsBottom ? statsBottom + (frameRect.height - statsBottom) / 2 : null
-      setGlobeCenter({ x, y })
+      updateCenter(x, y)
     }
 
     const observer = new ResizeObserver(measure)
@@ -309,7 +312,7 @@ function DirectoryContent({
           { key: "sessions", label: t("orbitSessions"), value: number(stats?.active_sessions), open: undefined },
           { key: "today", label: t("orbitTodayCommands"), value: number(stats?.today_executions), open: onOpenTasks },
         ] as const).map((item) => (
-          <div key={item.key} className="relative">
+          <div key={item.key} data-stat-key={item.key} className="relative">
             <dt>{item.label}</dt>
             <dd>
               {item.open ? (
@@ -324,21 +327,29 @@ function DirectoryContent({
       </dl>
 
       <div className="console-map-workspace">
-        <div className="console-globe-stage">
-          {stats?.total_servers == null ? <div aria-hidden="true" className="console-globe" /> : (
-            <Suspense fallback={<div aria-hidden="true" className="console-globe" />}>
-              <Globe
-                distribution={regions}
-                selectedCountryCode={country}
-                selectedServerId={selectedServerId}
-                hoveredServerId={hoveredServerId}
-                centerX={globeCenter.x}
-                centerY={globeCenter.y}
-                onSelectCountry={handleSelectCountry}
-                onSelectServer={handleSelectServer}
-              />
-            </Suspense>
-          )}
+        <div
+          className="console-globe-stage"
+          style={{
+            "--globe-center-x": globeCenter.x == null ? "50%" : `${globeCenter.x}px`,
+            "--globe-center-y": globeCenter.y == null ? "50%" : `${globeCenter.y}px`,
+          } as CSSProperties}
+        >
+          <Suspense fallback={
+            <div className="console-globe" aria-hidden="true">
+              <div className="console-globe-loading" />
+            </div>
+          }>
+            <Globe
+              distribution={regions}
+              selectedCountryCode={country}
+              selectedServerId={selectedServerId}
+              hoveredServerId={hoveredServerId}
+              centerX={globeCenter.x}
+              centerY={globeCenter.y}
+              onSelectCountry={handleSelectCountry}
+              onSelectServer={handleSelectServer}
+            />
+          </Suspense>
         </div>
         <div ref={rightPanelsRef} className="console-info-panels">
           <DashboardRegionPanel regions={regions} totalServers={stats?.total_servers} country={country} onSelect={handleSelectCountry} />

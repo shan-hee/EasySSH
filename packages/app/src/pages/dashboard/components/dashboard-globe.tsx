@@ -3,17 +3,36 @@ import { useTranslation } from "react-i18next"
 import * as THREE from "three"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 
+import { useEffectiveThemeMode } from "@/hooks/use-effective-theme-mode"
+import { ensureContrast, hexToRgb, mixHexColors, rgbToHex, type RGB } from "@/lib/color-utils"
 import { getCountryCoord } from "@/lib/country-coords"
 import { formatRegionName } from "@/lib/region-display"
 import type { OverviewRegionCount } from "@/lib/api/dashboard"
+import {
+  drawRegionAtlas,
+  drawVisualAtlas,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  REGION_MAP_HEIGHT,
+  REGION_MAP_WIDTH,
+  type MapRegion,
+} from "./globe-atlas"
+import { createGlobePins } from "./globe-pins"
 import worldData from "./dashboard-world-data"
 
 const COUNTRY_GROUPS: Record<string, { display_name: string; members: string[] }> = {
   CHN: { display_name: "China", members: ["China", "Taiwan"] },
 }
 const EARTH_RADIUS = 5.84
+const CAMERA_FOV = 35
 const POLAR_SAFE_TILT = THREE.MathUtils.degToRad(48)
-const GLOBAL_CAMERA_POSITION = new THREE.Vector3(0, 6.8, 25.2)
+const GLOBAL_CAMERA_LATITUDE = 15
+const GLOBAL_CAMERA_DISTANCE = 23.9
+const GLOBAL_CAMERA_POSITION = new THREE.Vector3(
+  0,
+  Math.sin(THREE.MathUtils.degToRad(GLOBAL_CAMERA_LATITUDE)) * GLOBAL_CAMERA_DISTANCE,
+  Math.cos(THREE.MathUtils.degToRad(GLOBAL_CAMERA_LATITUDE)) * GLOBAL_CAMERA_DISTANCE,
+)
 const CLIENT_ORIGIN = {
   longitude: 121.4737,
   latitude: 31.2304,
@@ -33,12 +52,100 @@ const COUNTRY_FOCUS_OVERRIDES: Record<string, { center: [number, number]; focusD
   MO: { center: [113.54, 22.2], focusDist: 9.2 },
 }
 
-const STATUS_META = {
-  connected: { colorLight: "#16a34a", colorDark: "#2dd48f", hexLight: 0x16a34a, hexDark: 0x2dd48f },
-  online: { colorLight: "#0284c7", colorDark: "#38bdf8", hexLight: 0x0284c7, hexDark: 0x38bdf8 },
-} as const
-
 type ThemeMode = "light" | "dark"
+
+interface GlobeThemePalette {
+  mode: ThemeMode
+  key: string
+  ocean: string
+  land: string
+  landHover: string
+  landSelected: string
+  ink: string
+  rimHex: number
+  dayLiftHex: number
+  nightTintHex: number
+  macroGridHex: number
+  mesoGridHex: number
+  microAccentHex: number
+  microSubtleHex: number
+  connectedColor: string
+  connectedHex: number
+  disconnectedColor: string
+  disconnectedHex: number
+  routeFallbackHex: number
+  leaderLine: string
+  leaderLineFocused: string
+}
+
+function readThemeRgb(token: string, fallback: RGB): RGB {
+  if (typeof document === "undefined") return fallback
+  const value = getComputedStyle(document.documentElement).getPropertyValue(`--${token}`).trim()
+  return hexToRgb(value) ?? fallback
+}
+
+function rgbaFromRgb(rgb: RGB, alpha: number) {
+  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${alpha})`
+}
+
+function hexStringToNumber(hex: string) {
+  return Number.parseInt(hex.replace(/^#/, ""), 16)
+}
+
+function resolveGlobeThemePalette(mode: ThemeMode): GlobeThemePalette {
+  const isDark = mode === "dark"
+  const bgRgb = readThemeRgb("background", isDark ? [20, 20, 20] : [250, 250, 250])
+  const fgRgb = readThemeRgb("foreground", isDark ? [245, 245, 245] : [30, 30, 30])
+  const primaryRgb = readThemeRgb("primary", isDark ? [232, 232, 232] : [32, 46, 96])
+  const positiveRgb = readThemeRgb("positive-ink", isDark ? [45, 212, 143] : [22, 163, 74])
+
+  const bgHex = rgbToHex(bgRgb)
+  const fgHex = rgbToHex(fgRgb)
+  const primaryHex = rgbToHex(primaryRgb)
+  const positiveHex = rgbToHex(positiveRgb)
+
+  // Default state stays in the neutral --background / --foreground ink palette (like UI typography).
+  // Hover and selected states shift the territory background fill (like row hover/selected backgrounds).
+  const ocean = isDark ? mixHexColors(bgHex, fgHex, 0.045) : mixHexColors(bgHex, fgHex, 0.09)
+  const land = isDark ? mixHexColors(bgHex, fgHex, 0.14) : mixHexColors(bgHex, "#ffffff", 0.88)
+  const landHover = isDark ? mixHexColors(bgHex, fgHex, 0.22) : mixHexColors(land, fgHex, 0.09)
+  const landSelected = isDark
+    ? mixHexColors(mixHexColors(bgHex, fgHex, 0.28), primaryHex, 0.34)
+    : mixHexColors(land, primaryHex, 0.22)
+
+  const rimHexStr = isDark ? mixHexColors(bgHex, fgHex, 0.34) : mixHexColors(bgHex, fgHex, 0.26)
+  const dayLiftHexStr = isDark ? mixHexColors(bgHex, fgHex, 0.34) : mixHexColors(bgHex, "#ffffff", 0.95)
+  const nightTintHexStr = isDark ? mixHexColors(bgHex, "#040810", 0.4) : mixHexColors(bgHex, fgHex, 0.22)
+
+  const accentHex = ensureContrast(primaryHex, landSelected, isDark ? 3.0 : 3.2)
+  const connectedColor = ensureContrast(positiveHex, land, 3.0)
+  const disconnectedColor = mixHexColors(bgHex, fgHex, isDark ? 0.68 : 0.56)
+  const neutralLineHex = mixHexColors(bgHex, fgHex, isDark ? 0.56 : 0.48)
+
+  return {
+    mode,
+    key: `${mode}:${bgHex}:${fgHex}:${primaryHex}:${positiveHex}`,
+    ocean,
+    land,
+    landHover,
+    landSelected,
+    ink: fgHex,
+    rimHex: hexStringToNumber(rimHexStr),
+    dayLiftHex: hexStringToNumber(dayLiftHexStr),
+    nightTintHex: hexStringToNumber(nightTintHexStr),
+    macroGridHex: hexStringToNumber(neutralLineHex),
+    mesoGridHex: hexStringToNumber(neutralLineHex),
+    microAccentHex: hexStringToNumber(accentHex),
+    microSubtleHex: hexStringToNumber(neutralLineHex),
+    connectedColor,
+    connectedHex: hexStringToNumber(connectedColor),
+    disconnectedColor,
+    disconnectedHex: hexStringToNumber(disconnectedColor),
+    routeFallbackHex: hexStringToNumber(accentHex),
+    leaderLine: rgbaFromRgb(fgRgb, isDark ? 0.36 : 0.28),
+    leaderLineFocused: rgbaFromRgb(fgRgb, 0.72),
+  }
+}
 type GlobeMode = "GLOBAL" | "COUNTRY" | "SERVER"
 type WorldEntry = readonly [string, string, string, readonly (readonly number[])[]]
 type GeoFeature = {
@@ -60,11 +167,16 @@ interface FeatureBbox {
 }
 
 interface CountryEntry {
+  mapId: number
   group: { id: string; alpha2: string; display_name: string }
   features: GeoFeature[]
   center: THREE.Vector3
   angularSpan: number
 }
+
+const PICK_BUCKET_DEGREES = 15
+const PICK_BUCKET_COLUMNS = 24
+const PICK_BUCKET_ROWS = 12
 
 interface GlobeServerPoint {
   id: string
@@ -79,14 +191,10 @@ interface GlobeServerPoint {
 
 interface PinEntry {
   server: GlobeServerPoint
-  holder: THREE.Group
-  coreMat: THREE.MeshBasicMaterial
-  beamMat: THREE.MeshBasicMaterial
-  ringMat: THREE.MeshBasicMaterial
-  pulseRing: THREE.Mesh
-  pulseMat: THREE.MeshBasicMaterial
-  tag: HTMLButtonElement
-  localAnchor: THREE.Vector3
+  index: number
+  normal: THREE.Vector3
+  scale: number
+  tag: HTMLButtonElement | null
   phase: number
 }
 
@@ -102,17 +210,15 @@ interface VisibleLabelItem {
 interface CameraTween {
   start: number
   duration: number
-  distance?: number
-  local: THREE.Vector3 | null
-  startPosition: THREE.Vector3
-  endPosition?: THREE.Vector3
+  startRadius: number
+  endRadius: number
+  direction: THREE.Vector3
+  rotation: THREE.Quaternion
+  lift: number
   source: "focus" | "reset"
 }
 
 interface PolarRebound {
-  radius: number
-  theta: number
-  polar: number
   targetPolar: number
   vel: number
   lastTime: number
@@ -174,61 +280,137 @@ function featureContainsPoint(feature: GeoFeature, lon: number, lat: number) {
   return false
 }
 
+function computeSolarDirection(now = new Date()) {
+  const utcHours = now.getUTCHours() + now.getUTCMinutes() / 60 + now.getUTCSeconds() / 3600
+  const sunLon = (12 - utcHours) * 15
+  const startOfYear = Date.UTC(now.getUTCFullYear(), 0, 0)
+  const dayOfYear = (now.getTime() - startOfYear) / 86_400_000
+  const sunLat = -23.44 * Math.cos(((2 * Math.PI) / 365.2422) * (dayOfYear + 10))
+  return lonLatToVec3(sunLon, sunLat, 1).normalize()
+}
+
 const CARTO_VERT = `
   varying vec2 vUv;
   varying vec3 vViewNormal;
   varying vec3 vViewDir;
+  varying vec3 vLocalNormal;
   void main() {
     vUv = uv;
     vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
     vViewNormal = normalize(normalMatrix * normal);
     vViewDir = normalize(-mvPos.xyz);
+    vLocalNormal = normalize(normal);
     gl_Position = projectionMatrix * mvPos;
   }
 `
 
 const CARTO_FRAG = `
   precision highp float;
-  uniform sampler2D uMap;
+  uniform sampler2D uVisualMap, uRegionMap;
+  uniform vec3 uOcean, uLand, uHover, uSelected, uInk;
+  uniform int uSelectedId, uHoverId;
+  uniform float uOceanInkScale;
+  uniform float uBorderAlpha;
+  uniform float uLandDotAlpha;
   uniform float uIsDark;
+  uniform vec3 uRimColor;
+  uniform vec3 uSunDir;
+  uniform vec3 uDayLift;
+  uniform vec3 uNightTint;
   varying vec2 vUv;
   varying vec3 vViewNormal;
   varying vec3 vViewDir;
+  varying vec3 vLocalNormal;
+
+  vec3 srgbToLinear(vec3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+  }
 
   void main() {
-    vec3 base = texture2D(uMap, vUv).rgb;
+    vec2 uv = vec2(vUv.x, 1.0 - vUv.y);
+    vec3 masks = texture2D(uVisualMap, uv).rgb;
+    vec3 land = uLand;
+    bool isHighlighted = false;
+    if (uSelectedId > 0 || uHoverId > 0) {
+      // The region atlas stays nearest-filtered, while the visual atlas can
+      // use linear filtering without corrupting country IDs.
+      vec3 region = texture2D(uRegionMap, uv).rgb;
+      int id = int(region.b * 255.0 + 0.5);
+      if (region.r > 0.5 && id > 0) {
+        if (id == uSelectedId) {
+          land = uSelected;
+          isHighlighted = true;
+        } else if (id == uHoverId) {
+          land = uHover;
+          isHighlighted = true;
+        }
+      }
+    }
+
+    // Subtle 12x12 cartographic land micro-dot texture (matched to 4096x2048 Canvas2D pattern)
+    if (!isHighlighted && masks.r > 0.01) {
+      vec2 texelPos = uv * vec2(4096.0, 2048.0);
+      vec2 fw = max(fwidth(texelPos), vec2(0.001));
+      float maxFw = max(fw.x, fw.y);
+      vec2 cell = mod(texelPos, 12.0);
+      vec2 aa = clamp(fw * 0.75, vec2(0.25), vec2(1.5));
+      float dx = smoothstep(5.0 - aa.x, 5.0 + aa.x, cell.x) * (1.0 - smoothstep(6.35 - aa.x, 6.35 + aa.x, cell.x));
+      float dy = smoothstep(5.0 - aa.y, 5.0 + aa.y, cell.y) * (1.0 - smoothstep(6.35 - aa.y, 6.35 + aa.y, cell.y));
+      float dotPattern = mix(dx * dy, 0.01266, smoothstep(1.8, 5.5, maxFw));
+      land = mix(land, uInk, dotPattern * uLandDotAlpha);
+    }
+
+    // Composite in sRGB exactly like Canvas2D, then decode sRGB -> linear before lighting.
+    vec3 ocean = mix(uOcean, uInk, clamp(masks.b * uOceanInkScale, 0.0, 1.0));
+    vec3 surface = mix(ocean, land, masks.r);
+    float borderMix = masks.g > 0.001 ? 1.0 - pow(1.0 - uBorderAlpha, masks.g * 2.0) : 0.0;
+    vec3 base = srgbToLinear(mix(surface, uInk, borderMix));
     vec3 n = normalize(vViewNormal);
     vec3 v = normalize(vViewDir);
+    vec3 localN = normalize(vLocalNormal);
 
-    // Soft camera-anchored studio key light from upper-left for timeless 3D depth
-    vec3 keyDir = normalize(vec3(-0.45, 0.55, 0.72));
+    // Real-time UTC solar shadow using a C-infinity logistic falloff (no C2 knees /
+    // Mach bands like smoothstep, while keeping a clearly readable day/night contrast).
+    float sunDot = dot(localN, normalize(uSunDir));
+    float nightShadow = 1.0 / (1.0 + exp(5.4 * sunDot));
+    float dayFactor = 1.0 - nightShadow;
+    float sunPeak = pow(max(sunDot, 0.0), 1.4);
+
+    // Subtle camera-anchored studio depth and grazing-only rim contour.
+    vec3 keyDir = normalize(vec3(-0.35, 0.45, 0.82));
     float ndl = clamp(dot(n, keyDir) * 0.5 + 0.5, 0.0, 1.0);
     float ndv = clamp(dot(n, v), 0.0, 1.0);
-    float fresnel = pow(1.0 - ndv, 3.2);
 
     vec3 col;
     if (uIsDark > 0.5) {
-      // Dark Cartographic Studio: even legibility everywhere + crisp sculpted rim
-      float studio = mix(0.84, 1.10, smoothstep(0.15, 0.95, ndl));
-      col = base * studio;
-      col += vec3(0.14, 0.36, 0.58) * fresnel * 0.52;
+      float studio = mix(0.95, 1.04, smoothstep(0.15, 0.95, ndl));
+      float solarLight = mix(0.34, 1.68, dayFactor) + sunPeak * 0.18;
+      float rim = pow(1.0 - ndv, 3.8);
+      col = base * studio * solarLight;
+      col = mix(col, uDayLift, dayFactor * 0.10);
+      col = mix(col, uNightTint, nightShadow * 0.46);
+      col = mix(col, uRimColor, rim * mix(0.16, 0.36, dayFactor));
     } else {
-      // Light Cartographic Studio: clean alabaster ceramic volume
-      float studio = mix(0.92, 1.03, smoothstep(0.15, 0.95, ndl));
-      col = base * studio;
-      // Soft cool-slate ambient edge contour
-      col = mix(col, vec3(0.76, 0.83, 0.91), fresnel * 0.44);
+      float studio = mix(0.99, 1.0, smoothstep(0.15, 0.95, ndl));
+      float rim = pow(1.0 - ndv, 4.8);
+      col = base * studio * mix(1.0, 0.64, nightShadow);
+      col = mix(col, uNightTint, nightShadow * 0.44);
+      col = mix(col, uRimColor, rim * 0.14);
     }
 
     gl_FragColor = vec4(col, 1.0);
+    #include <colorspace_fragment>
+    // Subtle 1-LSB screen-space dither to eliminate 8-bit gradient banding on light surfaces.
+    float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+    gl_FragColor.rgb = clamp(gl_FragColor.rgb + dither, 0.0, 1.0);
   }
 `
 
 let cachedGeoModel: {
-  geojson: GeoJson
   countryEntries: Map<string, CountryEntry>
   alpha2ToGroupId: Map<string, string>
   featureBboxes: FeatureBbox[]
+  countryBuckets: Map<string, FeatureBbox[]>
 } | null = null
 
 function getGeoModel() {
@@ -306,6 +488,7 @@ function getGeoModel() {
 
     if (!countryEntries.has(groupInfo.groupId)) {
       countryEntries.set(groupInfo.groupId, {
+        mapId: countryEntries.size + 1, // zero is ocean
         group: {
           id: groupInfo.groupId,
           alpha2: iso2 !== "-99" ? iso2.toUpperCase() : "",
@@ -337,103 +520,93 @@ function getGeoModel() {
     entry.angularSpan = maxAng
   }
 
-  cachedGeoModel = { geojson, countryEntries, alpha2ToGroupId, featureBboxes }
-  return cachedGeoModel
-}
-
-function renderCartographicTexture(geojson: GeoJson, mode: ThemeMode) {
-  const W = 4096
-  const H = 2048
-  const canvas = document.createElement("canvas")
-  canvas.width = W
-  canvas.height = H
-  const ctx = canvas.getContext("2d")!
-  const isDark = mode === "dark"
-
-  // 1. Clean matte ocean base
-  ctx.fillStyle = isDark ? "#0b111c" : "#e4eaf3"
-  ctx.fillRect(0, 0, W, H)
-
-  // 2. Whisper-subtle 15° ocean graticule baked cleanly
-  ctx.strokeStyle = isDark ? "rgba(148, 163, 184, 0.055)" : "rgba(15, 23, 42, 0.042)"
-  ctx.lineWidth = 1
-  for (let lon = -180; lon <= 180; lon += 15) {
-    const x = ((lon + 180) / 360) * W
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.lineTo(x, H)
-    ctx.stroke()
+  const countryBuckets = new Map<string, FeatureBbox[]>()
+  const addToBucket = (column: number, row: number, item: FeatureBbox) => {
+    const key = `${column}:${row}`
+    const bucket = countryBuckets.get(key)
+    if (bucket) bucket.push(item)
+    else countryBuckets.set(key, [item])
   }
-  for (let lat = -75; lat <= 75; lat += 15) {
-    const y = ((90 - lat) / 180) * H
-    ctx.beginPath()
-    ctx.moveTo(0, y)
-    ctx.lineTo(W, y)
-    ctx.stroke()
-  }
-
-  const traceFeature = (feature: GeoFeature) => {
-    ctx.beginPath()
-    for (const poly of getPolygons(feature)) {
-      for (const ring of poly) {
-        if (!ring.length) continue
-        for (let i = 0; i < ring.length; i += 1) {
-          const x = ((ring[i][0] + 180) / 360) * W
-          const y = ((90 - ring[i][1]) / 180) * H
-          if (i === 0) ctx.moveTo(x, y)
-          else ctx.lineTo(x, y)
-        }
-        ctx.closePath()
-      }
+  for (const item of featureBboxes) {
+    const firstColumn = THREE.MathUtils.clamp(Math.floor((item.minLon + 180) / PICK_BUCKET_DEGREES), 0, PICK_BUCKET_COLUMNS - 1)
+    const lastColumn = THREE.MathUtils.clamp(Math.floor((item.maxLon + 180) / PICK_BUCKET_DEGREES), 0, PICK_BUCKET_COLUMNS - 1)
+    const firstRow = THREE.MathUtils.clamp(Math.floor((item.minLat + 90) / PICK_BUCKET_DEGREES), 0, PICK_BUCKET_ROWS - 1)
+    const lastRow = THREE.MathUtils.clamp(Math.floor((item.maxLat + 90) / PICK_BUCKET_DEGREES), 0, PICK_BUCKET_ROWS - 1)
+    for (let column = firstColumn; column <= lastColumn; column += 1) {
+      for (let row = firstRow; row <= lastRow; row += 1) addToBucket(column, row, item)
     }
   }
 
-  // 3. Soft coastal shelf outer halo (Apple Maps / Mapbox depth cue)
-  ctx.save()
-  ctx.lineJoin = "round"
-  ctx.strokeStyle = isDark ? "rgba(56, 189, 248, 0.09)" : "rgba(2, 132, 199, 0.07)"
-  ctx.lineWidth = 7
-  for (const f of geojson.features) {
-    traceFeature(f)
-    ctx.stroke()
-  }
-  ctx.strokeStyle = isDark ? "rgba(56, 189, 248, 0.14)" : "rgba(15, 23, 42, 0.06)"
-  ctx.lineWidth = 2.6
-  for (const f of geojson.features) {
-    traceFeature(f)
-    ctx.stroke()
-  }
-  ctx.restore()
+  cachedGeoModel = { countryEntries, alpha2ToGroupId, featureBboxes, countryBuckets }
+  return cachedGeoModel
+}
 
-  // 4. Crisp modern vector landmass fills
-  const landFill = isDark ? "#182233" : "#fbfcfe"
-  const borderStroke = isDark ? "rgba(148, 163, 184, 0.32)" : "rgba(100, 116, 139, 0.34)"
+type GlobeAtlasSource = ImageBitmap | HTMLCanvasElement
+interface GlobeAtlasPayload {
+  visual: GlobeAtlasSource
+  regions: GlobeAtlasSource
+}
+interface GlobeAtlas {
+  visual: HTMLCanvasElement
+  regions: HTMLCanvasElement
+}
 
-  const patCanvas = document.createElement("canvas")
-  patCanvas.width = 12
-  patCanvas.height = 12
-  const pctx = patCanvas.getContext("2d")!
-  pctx.fillStyle = landFill
-  pctx.fillRect(0, 0, 12, 12)
-  pctx.fillStyle = isDark ? "rgba(148, 163, 184, 0.075)" : "rgba(15, 23, 42, 0.042)"
-  pctx.fillRect(5, 5, 1.5, 1.5)
-  const landPattern = ctx.createPattern(patCanvas, "repeat") ?? landFill
+function materializeAtlasCanvas(source: GlobeAtlasSource): HTMLCanvasElement {
+  if (source instanceof HTMLCanvasElement) return source
+  const canvas = document.createElement("canvas")
+  canvas.width = source.width
+  canvas.height = source.height
+  canvas.getContext("2d")!.drawImage(source, 0, 0)
+  source.close()
+  return canvas
+}
 
-  ctx.fillStyle = landPattern
-  ctx.strokeStyle = borderStroke
-  ctx.lineWidth = 1.1
-  ctx.lineJoin = "round"
-  for (const f of geojson.features) {
-    traceFeature(f)
-    ctx.fill("evenodd")
-    ctx.stroke()
-  }
+let atlas: Promise<GlobeAtlas> | undefined
 
-  const tex = new THREE.CanvasTexture(canvas)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 8
-  tex.needsUpdate = true
-  return tex
+function loadGlobeAtlas(geo: ReturnType<typeof getGeoModel>) {
+  if (atlas) return atlas
+  const regions: MapRegion[] = geo.featureBboxes.map(({ groupId }, index) => ({
+    id: geo.countryEntries.get(groupId)!.mapId,
+    rings: worldData[index][3],
+  }))
+  atlas = new Promise<GlobeAtlas>((resolve, reject) => {
+    if (typeof OffscreenCanvas === "undefined" || typeof Worker === "undefined") {
+      reject()
+      return
+    }
+    const worker = new Worker(new URL("./globe-atlas.worker.ts", import.meta.url), { type: "module" })
+    worker.onmessage = (event: MessageEvent<GlobeAtlasPayload>) => {
+      worker.terminate()
+      resolve({
+        visual: materializeAtlasCanvas(event.data.visual),
+        regions: materializeAtlasCanvas(event.data.regions),
+      })
+    }
+    worker.onerror = event => {
+      event.preventDefault()
+      worker.terminate()
+      reject(event.error)
+    }
+    worker.postMessage(regions)
+  }).catch(() => {
+    // Some desktop webviews expose Canvas2D only on the document.
+    const visual = document.createElement("canvas")
+    visual.width = MAP_WIDTH
+    visual.height = MAP_HEIGHT
+    drawVisualAtlas(visual.getContext("2d")!, regions)
+    const regionMap = document.createElement("canvas")
+    regionMap.width = REGION_MAP_WIDTH
+    regionMap.height = REGION_MAP_HEIGHT
+    drawRegionAtlas(regionMap.getContext("2d")!, regions)
+    return { visual, regions: regionMap }
+  })
+  return atlas
+}
+
+// Canvas colours were mixed in sRGB before lighting in linear space.
+function mapColor(hex: string) {
+  const [r, g, b] = hexToRgb(hex)!
+  return new THREE.Vector3(r / 255, g / 255, b / 255)
 }
 
 function disposeObject3D(root: THREE.Object3D) {
@@ -456,10 +629,14 @@ function escapeHtml(text: string) {
     .replaceAll('"', "&quot;")
 }
 
-function relaxMapLabels(visibleItems: VisibleLabelItem[], svgEl: SVGSVGElement | null, theme: ThemeMode) {
+function relaxMapLabels(
+  visibleItems: VisibleLabelItem[],
+  leaderNormal: SVGPathElement,
+  leaderFocused: SVGPathElement,
+) {
   visibleItems.sort((a, b) => a.anchorY - b.anchorY)
-  const minDy = 27
-  const minDx = 158
+  const minDy = 25
+  const minDx = 132
   visibleItems.forEach(item => {
     item.labelX = item.anchorX
     item.labelY = item.anchorY - 22
@@ -477,16 +654,18 @@ function relaxMapLabels(visibleItems: VisibleLabelItem[], svgEl: SVGSVGElement |
       }
     }
   }
-  const strokeCol = theme === "light" ? "rgba(15, 23, 42, 0.34)" : "rgba(148, 163, 184, 0.42)"
-  const focusCol = theme === "light" ? "rgba(15, 23, 42, 0.72)" : "rgba(238, 242, 247, 0.72)"
-  let paths = ""
+  let normalPaths = ""
+  let focusedPaths = ""
   visibleItems.forEach(item => {
     item.el.style.transform = `translate3d(${item.labelX.toFixed(1)}px, ${item.labelY.toFixed(1)}px, 0) translate(-50%, -50%)`
-    if (Math.hypot(item.labelX - item.anchorX, item.labelY - item.anchorY) > 13) {
-      paths += `<line x1="${item.anchorX.toFixed(1)}" y1="${item.anchorY.toFixed(1)}" x2="${item.labelX.toFixed(1)}" y2="${(item.labelY + 10).toFixed(1)}" stroke="${item.focused ? focusCol : strokeCol}" stroke-width="1" />`
+    if (Math.hypot(item.labelX - item.anchorX, item.labelY - item.anchorY) > 18) {
+      const seg = `M${item.anchorX.toFixed(1)} ${item.anchorY.toFixed(1)}L${item.labelX.toFixed(1)} ${(item.labelY + 10).toFixed(1)}`
+      if (item.focused) focusedPaths += seg
+      else normalPaths += seg
     }
   })
-  if (svgEl) svgEl.innerHTML = paths
+  leaderNormal.setAttribute("d", normalPaths)
+  leaderFocused.setAttribute("d", focusedPaths)
 }
 
 function buildServerPoints(
@@ -544,15 +723,21 @@ export function DashboardGlobe({
   onSelectServer,
 }: DashboardGlobeProps) {
   const { t, i18n } = useTranslation("dashboard")
+  const { mode: themeMode, version: themeVersion } = useEffectiveThemeMode()
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasHostRef = useRef<HTMLDivElement>(null)
   const labelsSvgRef = useRef<SVGSVGElement>(null)
   const labelsLayerRef = useRef<HTMLDivElement>(null)
   const tooltipRef = useRef<HTMLDivElement>(null)
   const [webglFailed, setWebglFailed] = useState(false)
+  const [globeReady, setGlobeReady] = useState(false)
 
   const geo = useMemo(() => getGeoModel(), [])
   const servers = useMemo(() => buildServerPoints(distribution, geo), [distribution, geo])
+  const themePalette = useMemo(() => {
+    void themeVersion
+    return resolveGlobeThemePalette(themeMode)
+  }, [themeMode, themeVersion])
 
   const callbacksRef = useRef({
     onSelectCountry,
@@ -577,16 +762,18 @@ export function DashboardGlobe({
   const hoveredExternalRef = useRef<string | null>(hoveredServerId)
   hoveredExternalRef.current = hoveredServerId
 
-  const initialStateRef = useRef({ servers, selectedCountryCode, selectedServerId })
-  initialStateRef.current = { servers, selectedCountryCode, selectedServerId }
+  const latestRef = useRef({ servers, themePalette })
+  latestRef.current = { servers, themePalette }
 
   const apiRef = useRef<{
     syncServers: (nextServers: GlobeServerPoint[]) => void
     syncSelection: (country: string | null, serverId: string | null) => void
-    syncCenterX: (immediate?: boolean) => void
+    syncTheme: (nextPalette: GlobeThemePalette) => void
   } | null>(null)
 
   useEffect(() => {
+    setGlobeReady(false)
+
     const container = containerRef.current
     const canvasHost = canvasHostRef.current
     const labelsSvg = labelsSvgRef.current
@@ -604,13 +791,12 @@ export function DashboardGlobe({
 
     renderer.autoClear = true
     renderer.setClearColor(0x000000, 0)
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     canvasHost.replaceChildren(renderer.domElement)
     renderer.domElement.className = "console-globe-webgl"
 
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 220)
+    const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.05, 220)
     camera.position.copy(GLOBAL_CAMERA_POSITION)
 
     const earthGroup = new THREE.Group()
@@ -618,9 +804,7 @@ export function DashboardGlobe({
     scene.add(earthGroup)
 
     const controls = new OrbitControls(camera, renderer.domElement)
-    controls.enableDamping = true
-    controls.dampingFactor = 0.075
-    controls.rotateSpeed = 0.45
+    controls.enableDamping = false
     controls.zoomSpeed = 0.56
     controls.minDistance = 8.4
     controls.maxDistance = 36
@@ -629,18 +813,51 @@ export function DashboardGlobe({
     controls.enablePan = false
     controls.target.set(0, 0, 0)
 
-    const readTheme = (): ThemeMode => (document.documentElement.classList.contains("dark") ? "dark" : "light")
-    let theme: ThemeMode = readTheme()
+    let palette: GlobeThemePalette = latestRef.current.themePalette
 
-    const textures: { light?: THREE.CanvasTexture; dark?: THREE.CanvasTexture } = {}
-    const getTexture = (mode: ThemeMode) => {
-      if (!textures[mode]) textures[mode] = renderCartographicTexture(geo.geojson, mode)
-      return textures[mode]!
+    const createAtlasTexture = (image: HTMLCanvasElement, kind: "visual" | "region") => {
+      const texture = new THREE.Texture()
+      texture.image = image
+      texture.flipY = false
+      texture.anisotropy = kind === "visual" ? 8 : 1
+      texture.minFilter = kind === "visual" ? THREE.LinearFilter : THREE.NearestFilter
+      texture.magFilter = kind === "visual" ? THREE.LinearFilter : THREE.NearestFilter
+      texture.generateMipmaps = false
+      texture.colorSpace = THREE.NoColorSpace
+      texture.needsUpdate = true
+      return texture
     }
 
+    const atlasReady = loadGlobeAtlas(geo)
+    const placeholder = document.createElement("canvas")
+    placeholder.width = 2
+    placeholder.height = 2
+    const placeholderContext = placeholder.getContext("2d")
+    if (placeholderContext) {
+      placeholderContext.fillStyle = "#000"
+      placeholderContext.fillRect(0, 0, 2, 2)
+    }
+    let visualTexture = createAtlasTexture(placeholder, "visual")
+    let regionTexture = createAtlasTexture(placeholder, "region")
+
     const cartoUniforms = {
-      uMap: { value: getTexture(theme) },
-      uIsDark: { value: theme === "dark" ? 1.0 : 0.0 },
+      uVisualMap: { value: visualTexture },
+      uRegionMap: { value: regionTexture },
+      uSelectedId: { value: 0 },
+      uHoverId: { value: 0 },
+      uOcean: { value: mapColor(palette.ocean) },
+      uLand: { value: mapColor(palette.land) },
+      uHover: { value: mapColor(palette.landHover) },
+      uSelected: { value: mapColor(palette.landSelected) },
+      uInk: { value: mapColor(palette.ink) },
+      uOceanInkScale: { value: palette.mode === "dark" ? 0.27 : 0.185 },
+      uBorderAlpha: { value: palette.mode === "dark" ? 0.34 : 0.32 },
+      uLandDotAlpha: { value: palette.mode === "dark" ? 0.07 : 0.045 },
+      uIsDark: { value: palette.mode === "dark" ? 1.0 : 0.0 },
+      uRimColor: { value: new THREE.Color().setHex(palette.rimHex) },
+      uSunDir: { value: computeSolarDirection() },
+      uDayLift: { value: new THREE.Color().setHex(palette.dayLiftHex) },
+      uNightTint: { value: new THREE.Color().setHex(palette.nightTintHex) },
     }
     const sphereMat = new THREE.ShaderMaterial({
       vertexShader: CARTO_VERT,
@@ -652,13 +869,13 @@ export function DashboardGlobe({
 
     // LOD Layer 1 & Layer 2 progressive 3D vector grids (30° macro + 10° meso)
     const macroGridMat = new THREE.LineBasicMaterial({
-      color: theme === "dark" ? 0x94a3b8 : 0x475569,
+      color: palette.macroGridHex,
       transparent: true,
-      opacity: theme === "dark" ? 0.08 : 0.075,
+      opacity: palette.mode === "dark" ? 0.08 : 0.065,
       depthWrite: false,
     })
     const mesoGridMat = new THREE.LineBasicMaterial({
-      color: theme === "dark" ? 0x38bdf8 : 0x0284c7,
+      color: palette.mesoGridHex,
       transparent: true,
       opacity: 0,
       depthWrite: false,
@@ -666,30 +883,41 @@ export function DashboardGlobe({
     const macroGroup = new THREE.Group()
     const mesoGroup = new THREE.Group()
     const rG = EARTH_RADIUS * 1.003
+    const macroPositions: number[] = []
+    const mesoPositions: number[] = []
+    const appendSegments = (target: number[], points: THREE.Vector3[]) => {
+      for (let i = 1; i < points.length; i += 1) {
+        const start = points[i - 1]
+        const end = points[i]
+        target.push(start.x, start.y, start.z, end.x, end.y, end.z)
+      }
+    }
     for (let lat = -70; lat <= 70; lat += 10) {
       const isMacro = lat % 30 === 0
       const pts: THREE.Vector3[] = []
       for (let lon = -180; lon <= 180; lon += 3) pts.push(lonLatToVec3(lon, lat, rG))
-      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), isMacro ? macroGridMat : mesoGridMat)
-      ;(isMacro ? macroGroup : mesoGroup).add(line)
+      appendSegments(isMacro ? macroPositions : mesoPositions, pts)
     }
     for (let lon = -180; lon < 180; lon += 10) {
       const isMacro = lon % 30 === 0
       const pts: THREE.Vector3[] = []
       for (let lat = -82; lat <= 82; lat += 3) pts.push(lonLatToVec3(lon, lat, rG))
-      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), isMacro ? macroGridMat : mesoGridMat)
-      ;(isMacro ? macroGroup : mesoGroup).add(line)
+      appendSegments(isMacro ? macroPositions : mesoPositions, pts)
     }
+    const macroGeometry = new THREE.BufferGeometry()
+    macroGeometry.setAttribute("position", new THREE.Float32BufferAttribute(macroPositions, 3))
+    const mesoGeometry = new THREE.BufferGeometry()
+    mesoGeometry.setAttribute("position", new THREE.Float32BufferAttribute(mesoPositions, 3))
+    macroGroup.add(new THREE.LineSegments(macroGeometry, macroGridMat))
+    mesoGroup.add(new THREE.LineSegments(mesoGeometry, mesoGridMat))
     earthGroup.add(macroGroup, mesoGroup)
 
-    const pinsGroup = new THREE.Group()
-    earthGroup.add(pinsGroup)
-
-    let currentServers: GlobeServerPoint[] = []
+    const pinRadius = EARTH_RADIUS * 1.004
     const serverPins = new Map<string, PinEntry>()
-    let serverHitMeshes: THREE.Mesh[] = []
+    let pinBatch: ReturnType<typeof createGlobePins> | undefined
+    let labelsDirty = true
+    let pinsLanguage = ""
 
-    let activeCountryGroup: THREE.Group | null = null
     let serverLodGroup: THREE.Group | null = null
     let activeArcGroup: THREE.Group | null = null
     let activeArcPulse: THREE.Mesh | null = null
@@ -697,12 +925,14 @@ export function DashboardGlobe({
 
     let mode: GlobeMode = "GLOBAL"
     let activeGroupId: string | null = null
+    let hoveredGroupId: string | null = null
     let activeCountryCode: string | null = null
     let activeServerId: string | null = null
     let pointerHoveredServerId: string | null = null
-    let rotationEnabled = true
 
-    const viewOffset = { x: 0, y: 0, targetX: 0, targetY: 0 }
+    let width = 0
+    let height = 0
+    const viewOffset = { x: 0, y: 0 }
     let cameraTween: CameraTween | null = null
     let polarRebound: PolarRebound | null = null
     let globalView: { position: THREE.Vector3 } | null = null
@@ -712,98 +942,30 @@ export function DashboardGlobe({
     const raycaster = new THREE.Raycaster()
     let pointerDown: { x: number; y: number; moved: boolean } | null = null
 
-    const statusColor = (connected: boolean) => {
-      const meta = connected ? STATUS_META.connected : STATUS_META.online
-      return theme === "dark" ? meta.colorDark : meta.colorLight
-    }
+    const statusColor = (connected: boolean) => (connected ? palette.connectedColor : palette.disconnectedColor)
 
-    const statusHex = (connected: boolean) => {
-      const meta = connected ? STATUS_META.connected : STATUS_META.online
-      return theme === "dark" ? meta.hexDark : meta.hexLight
-    }
-
-    const computeTargetOffsetX = () => {
-      const w = container.clientWidth
-      const cx = centerXRef.current
-      if (!w || cx == null || cx <= 0) return 0
-      return THREE.MathUtils.clamp((w / 2 - cx) / w, -0.42, 0.42)
-    }
-
-    const computeTargetOffsetY = () => {
-      const h = container.clientHeight
-      const cy = centerYRef.current
-      if (!h || cy == null || cy <= 0) return 0
-      return THREE.MathUtils.clamp((h / 2 - cy) / h, -0.42, 0.42)
-    }
+    const statusHex = (connected: boolean) => (connected ? palette.connectedHex : palette.disconnectedHex)
 
     const updateCameraOffset = (immediate = false) => {
-      const w = container.clientWidth
-      const h = container.clientHeight
-      if (!w || !h) return
-      viewOffset.targetX = computeTargetOffsetX()
-      viewOffset.targetY = computeTargetOffsetY()
-      if (immediate) {
-        viewOffset.x = viewOffset.targetX
-        viewOffset.y = viewOffset.targetY
-      } else {
-        viewOffset.x += (viewOffset.targetX - viewOffset.x) * 0.12
-        viewOffset.y += (viewOffset.targetY - viewOffset.y) * 0.12
-      }
-      camera.setViewOffset(w, h, w * viewOffset.x, h * viewOffset.y, w, h)
+      if (!width || !height) return
+      const rawCx = centerXRef.current
+      const rawCy = centerYRef.current
+      const cx = rawCx == null || rawCx <= 0 ? width / 2 : rawCx
+      const cy = rawCy == null || rawCy <= 0 ? height / 2 : rawCy
+      const x = THREE.MathUtils.clamp(width / 2 - cx, -0.42 * width, 0.42 * width)
+      const y = THREE.MathUtils.clamp(height / 2 - cy, -0.42 * height, 0.42 * height)
+      if (!immediate && viewOffset.x === x && viewOffset.y === y) return
+      const snap = immediate || Math.abs(x - viewOffset.x) + Math.abs(y - viewOffset.y) < 0.1
+      viewOffset.x = snap ? x : THREE.MathUtils.lerp(viewOffset.x, x, 0.12)
+      viewOffset.y = snap ? y : THREE.MathUtils.lerp(viewOffset.y, y, 0.12)
+      camera.setViewOffset(width, height, viewOffset.x, viewOffset.y, width, height)
+      labelsDirty = true
     }
 
-    const clearCountryHighlight = () => {
-      if (activeCountryGroup) {
-        earthGroup.remove(activeCountryGroup)
-        disposeObject3D(activeCountryGroup)
-        activeCountryGroup = null
-      }
-    }
-
-    const rebuildCountryHighlight = (groupId: string, intensity = 1.0) => {
-      clearCountryHighlight()
-      const entry = geo.countryEntries.get(groupId)
-      if (!entry) return
-
-      const isDark = theme === "dark"
-      const group = new THREE.Group()
-      const rCore = EARTH_RADIUS * 1.0055
-      const rGlow = EARTH_RADIUS * 1.0075
-
-      const coreMat = new THREE.LineBasicMaterial({
-        color: isDark ? 0x7dd3fc : 0x0284c7,
-        transparent: true,
-        opacity: 0.92 * intensity,
-        depthWrite: false,
-      })
-      const glowMat = new THREE.LineBasicMaterial({
-        color: isDark ? 0x38bdf8 : 0x0ea5e9,
-        transparent: true,
-        opacity: (isDark ? 0.38 : 0.28) * intensity,
-        depthWrite: false,
-      })
-
-      for (const f of entry.features) {
-        for (const poly of getPolygons(f)) {
-          for (const ring of poly) {
-            if (ring.length < 3) continue
-            const ptsCore: THREE.Vector3[] = []
-            const ptsGlow: THREE.Vector3[] = []
-            for (const [lon, lat] of ring) {
-              ptsCore.push(lonLatToVec3(lon, lat, rCore))
-              ptsGlow.push(lonLatToVec3(lon, lat, rGlow))
-            }
-            const l1 = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(ptsCore), coreMat)
-            const l2 = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(ptsGlow), glowMat)
-            l1.renderOrder = 31
-            l2.renderOrder = 30
-            group.add(l1, l2)
-          }
-        }
-      }
-
-      earthGroup.add(group)
-      activeCountryGroup = group
+    const syncHighlight = () => {
+      const id = (group: string | null) => group ? geo.countryEntries.get(group)?.mapId ?? 0 : 0
+      cartoUniforms.uSelectedId.value = id(activeGroupId)
+      cartoUniforms.uHoverId.value = id(hoveredGroupId)
     }
 
     const clearServerMicroLayer = () => {
@@ -818,7 +980,6 @@ export function DashboardGlobe({
       clearServerMicroLayer()
       if (!srv) return
 
-      const isDark = theme === "dark"
       const group = new THREE.Group()
       const r = EARTH_RADIUS * 1.0065
 
@@ -827,8 +988,8 @@ export function DashboardGlobe({
       const east = new THREE.Vector3().crossVectors(north, centerDir).normalize()
       const tangentNorth = new THREE.Vector3().crossVectors(centerDir, east).normalize()
 
-      const accentHex = isDark ? 0x38bdf8 : 0x0284c7
-      const subtleHex = isDark ? 0x94a3b8 : 0x475569
+      const accentHex = palette.microAccentHex
+      const subtleHex = palette.microSubtleHex
 
       // Geodesic range circles: 250km (~2.25°) & 550km (~4.95°)
       ;[2.25, 4.95].forEach((degRad, idx) => {
@@ -895,7 +1056,7 @@ export function DashboardGlobe({
 
     const rebuildActiveSshArc = (srv: GlobeServerPoint | null) => {
       clearActiveSshArc()
-      if (!srv || !srv.connected) return
+      if (!srv) return
 
       const useFallback = Math.hypot(srv.longitude - CLIENT_ORIGIN.longitude, srv.latitude - CLIENT_ORIGIN.latitude) < 2
       const vStart = lonLatToVec3(
@@ -916,44 +1077,32 @@ export function DashboardGlobe({
       }
 
       const curve = new THREE.CatmullRomCurve3(pts)
-      const colHex = statusHex(true)
-      const line = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(pts),
-        new THREE.LineBasicMaterial({ color: colHex, transparent: true, opacity: 0.7, depthWrite: false }),
+      const colHex = srv.connected ? statusHex(true) : palette.routeFallbackHex
+      const routeOpacity = srv.connected ? 0.78 : 0.46
+      const glow = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 64, 0.028, 6, false),
+        new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: routeOpacity * 0.16, depthWrite: false }),
+      )
+      const line = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 64, srv.connected ? 0.012 : 0.009, 6, false),
+        new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: routeOpacity, depthWrite: false }),
       )
       const pulseDot = new THREE.Mesh(
         new THREE.SphereGeometry(0.042, 12, 12),
-        new THREE.MeshBasicMaterial({ color: colHex }),
+        new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: srv.connected ? 0.95 : 0.72 }),
       )
 
       const group = new THREE.Group()
-      group.add(line, pulseDot)
+      group.add(glow, line, pulseDot)
       earthGroup.add(group)
       activeArcGroup = group
       activeArcPulse = pulseDot
       activeArcCurve = curve
     }
 
-    const settleControls = () => {
-      const pos = camera.position.clone()
-      const quat = camera.quaternion.clone()
-      const damping = controls.enableDamping
-      controls.enableDamping = false
-      controls.update()
-      controls.enableDamping = damping
-      camera.position.copy(pos)
-      camera.quaternion.copy(quat)
-    }
-
-    const pauseControls = () => {
-      settleControls()
-      controls.enabled = false
-    }
-
     const resumeControls = () => {
       controls.target.set(0, 0, 0)
       controls.enabled = true
-      controls.enableDamping = true
       controls.update()
     }
 
@@ -963,42 +1112,42 @@ export function DashboardGlobe({
       return new THREE.Vector3().setFromSpherical(sph).normalize()
     }
 
-    const flyToLocalVector = (localVec: THREE.Vector3, duration: number, distance: number) => {
+    const flightRotation = new THREE.Quaternion()
+    const reboundPosition = new THREE.Spherical()
+    const startFlight = (end: THREE.Vector3, duration: number, source: CameraTween["source"]) => {
       polarRebound = null
-      pauseControls()
-      controls.target.set(0, 0, 0)
+      controls.enabled = false
+      const direction = camera.position.clone().normalize()
+      const target = end.clone().normalize()
       cameraTween = {
         start: performance.now(),
         duration,
-        distance,
-        local: localVec.clone().normalize(),
-        startPosition: camera.position.clone(),
-        source: "focus",
+        startRadius: camera.position.length(),
+        endRadius: end.length(),
+        direction,
+        rotation: new THREE.Quaternion().setFromUnitVectors(direction, target),
+        lift: Math.min(4.8, direction.angleTo(target) * 1.5),
+        source,
       }
+    }
+
+    const flyToLocalVector = (localVec: THREE.Vector3, duration: number, distance: number) => {
+      const world = localVec.clone().applyQuaternion(earthGroup.quaternion)
+      startFlight(constrainPolar(world).multiplyScalar(EARTH_RADIUS + distance), duration, "focus")
     }
 
     const enterGlobal = (notify: boolean) => {
       mode = "GLOBAL"
+      labelsDirty = true
       activeCountryCode = null
       activeGroupId = null
       activeServerId = null
-      clearCountryHighlight()
+      syncHighlight()
       clearServerMicroLayer()
       clearActiveSshArc()
 
-      polarRebound = null
-      pauseControls()
-      rotationEnabled = true
-
-      const curDir = camera.position.clone().normalize()
-      cameraTween = {
-        start: performance.now(),
-        duration: 1150,
-        local: null,
-        startPosition: camera.position.clone(),
-        endPosition: globalView?.position.clone() || curDir.multiplyScalar(25.2),
-        source: "reset",
-      }
+      const target = globalView?.position ?? camera.position.clone().normalize().multiplyScalar(GLOBAL_CAMERA_DISTANCE)
+      startFlight(target, 1150, "reset")
 
       if (notify) {
         callbacksRef.current.onSelectServer?.(null, null)
@@ -1014,22 +1163,18 @@ export function DashboardGlobe({
       const fallbackCoord = getCountryCoord(normalized)
       if (!entry && !known && !fallbackCoord) return false
 
-      if (!globalView) {
-        settleControls()
-        globalView = { position: camera.position.clone() }
-      }
+      if (!globalView) globalView = { position: camera.position.clone() }
 
       clearServerMicroLayer()
       clearActiveSshArc()
 
       mode = "COUNTRY"
+      labelsDirty = true
       activeGroupId = groupId
       activeCountryCode = normalized || entry?.group.alpha2 || groupId
       activeServerId = null
-      rotationEnabled = false
 
-      if (groupId) rebuildCountryHighlight(groupId, 1.0)
-      else clearCountryHighlight()
+      syncHighlight()
 
       const dynamicDist =
         known?.focusDist ?? THREE.MathUtils.clamp(9.4 + (entry?.angularSpan ?? 0.14) * 10.2, 10.2, 15.2)
@@ -1051,23 +1196,19 @@ export function DashboardGlobe({
     }
 
     const focusServer = (serverId: string, notify: boolean) => {
-      const srv = currentServers.find(s => s.id === serverId)
+      const srv = serverPins.get(serverId)?.server
       if (!srv) return false
 
-      if (!globalView) {
-        settleControls()
-        globalView = { position: camera.position.clone() }
-      }
+      if (!globalView) globalView = { position: camera.position.clone() }
 
       const groupId = geo.alpha2ToGroupId.get(srv.countryCode) || null
       mode = "SERVER"
+      labelsDirty = true
       activeServerId = srv.id
       activeCountryCode = srv.countryCode
       activeGroupId = groupId
-      rotationEnabled = false
 
-      if (groupId) rebuildCountryHighlight(groupId, 0.55)
-      else clearCountryHighlight()
+      syncHighlight()
       buildServerMicroLayer(srv)
       rebuildActiveSshArc(srv)
 
@@ -1088,158 +1229,109 @@ export function DashboardGlobe({
       return `<span class="console-globe-sig-dot" style="background:${col}"></span><span>${escapeHtml(srv.name)}</span><span class="console-globe-tag-sub">${escapeHtml(statusText)}</span>`
     }
 
-    const refreshPinStyles = () => {
-      for (const pin of serverPins.values()) {
-        const hex = statusHex(pin.server.connected)
-        pin.coreMat.color.setHex(hex)
-        pin.beamMat.color.setHex(hex)
-        pin.ringMat.color.setHex(hex)
-        pin.pulseMat.color.setHex(hex)
-        pin.tag.innerHTML = renderTagInnerHtml(pin.server)
+    // Keep identity, animation phase and focused label through inventory refreshes.
+    const syncPins = (nextServers: GlobeServerPoint[], force = false) => {
+      const resizeBatch = serverPins.size !== nextServers.length
+      if (resizeBatch) {
+        pinBatch?.dispose()
+        pinBatch = nextServers.length ? createGlobePins(earthGroup, nextServers.length) : undefined
       }
-    }
-
-    const rebuildPins = (nextServers: GlobeServerPoint[]) => {
-      currentServers = nextServers
-      for (const pin of serverPins.values()) {
-        pin.tag.remove()
+      const languageChanged = pinsLanguage !== callbacksRef.current.language
+      pinsLanguage = callbacksRef.current.language
+      tooltipKey = ""
+      const previous = activeServerId ? serverPins.get(activeServerId)?.server : null
+      const ids = new Set(nextServers.map(s => s.id))
+      for (const [id, pin] of serverPins) {
+        if (ids.has(id)) continue
+        pin.tag?.remove()
+        serverPins.delete(id)
       }
-      serverPins.clear()
-      serverHitMeshes = []
-      while (pinsGroup.children.length > 0) {
-        const child = pinsGroup.children[0]
-        pinsGroup.remove(child)
-        disposeObject3D(child)
-      }
-      labelsSvg.innerHTML = ""
-
-      const up = new THREE.Vector3(0, 1, 0)
-      for (const srv of nextServers) {
-        const hex = statusHex(srv.connected)
-        const normal = lonLatToVec3(srv.longitude, srv.latitude, 1.0).normalize()
-        const surfacePos = normal.clone().multiplyScalar(EARTH_RADIUS * 1.004)
-
-        const holder = new THREE.Group()
-        holder.position.copy(surfacePos)
-        holder.quaternion.setFromUnitVectors(up, normal)
-
-        const coreMat = new THREE.MeshBasicMaterial({ color: hex })
-        const core = new THREE.Mesh(new THREE.SphereGeometry(0.038, 14, 14), coreMat)
-        core.position.y = 0.015
-
-        const beamH = 0.16
-        const beamMat = new THREE.MeshBasicMaterial({
-          color: hex,
-          transparent: true,
-          opacity: 0.72,
-          depthWrite: false,
-        })
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.012, beamH, 8), beamMat)
-        beam.position.y = beamH / 2
-
-        const ringMat = new THREE.MeshBasicMaterial({
-          color: hex,
-          transparent: true,
-          opacity: 0.82,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        })
-        const baseRing = new THREE.Mesh(new THREE.RingGeometry(0.048, 0.064, 24), ringMat)
-        baseRing.rotation.x = -Math.PI / 2
-        baseRing.position.y = 0.008
-
-        const pulseMat = new THREE.MeshBasicMaterial({
-          color: hex,
-          transparent: true,
-          opacity: 0.6,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        })
-        const pulseRing = new THREE.Mesh(new THREE.RingGeometry(0.068, 0.08, 28), pulseMat)
-        pulseRing.rotation.x = -Math.PI / 2
-        pulseRing.position.y = 0.01
-
-        const hitMesh = new THREE.Mesh(
-          new THREE.SphereGeometry(0.22, 10, 10),
-          new THREE.MeshBasicMaterial({ visible: false }),
-        )
-        hitMesh.position.y = 0.08
-        hitMesh.userData = { serverId: srv.id, server: srv }
-        serverHitMeshes.push(hitMesh)
-
-        holder.add(core, beam, baseRing, pulseRing, hitMesh)
-        pinsGroup.add(holder)
-
-        const tag = document.createElement("button")
-        tag.type = "button"
-        tag.className = "console-globe-tag"
-        tag.style.opacity = "0"
-        tag.style.pointerEvents = "none"
-        tag.innerHTML = renderTagInnerHtml(srv)
-        tag.addEventListener("click", () => focusServer(srv.id, true))
-        labelsLayer.appendChild(tag)
-
-        serverPins.set(srv.id, {
-          server: srv,
-          holder,
-          coreMat,
-          beamMat,
-          ringMat,
-          pulseRing,
-          pulseMat,
-          tag,
-          localAnchor: normal.clone().multiplyScalar(EARTH_RADIUS * 1.006 + beamH),
-          phase: Math.random() * Math.PI * 2,
-        })
-      }
-
+      nextServers.forEach((srv, index) => {
+        const pin = serverPins.get(srv.id)
+        const moved = !pin || pin.server.longitude !== srv.longitude || pin.server.latitude !== srv.latitude
+        const normal = moved ? lonLatToVec3(srv.longitude, srv.latitude, 1) : pin.normal
+        if (force || moved || resizeBatch || pin.index !== index || pin.server.connected !== srv.connected) {
+          pinBatch!.setPin(index, normal, pinRadius, statusHex(srv.connected))
+        }
+        if (pin) {
+          if (pin.tag && (force || languageChanged || pin.server.name !== srv.name || pin.server.connected !== srv.connected)) {
+            pin.tag.innerHTML = renderTagInnerHtml(srv)
+          }
+          pin.index = index
+          pin.normal = normal
+          pin.server = srv
+        } else {
+          serverPins.set(srv.id, { index, normal, server: srv, phase: Math.random(), scale: 1, tag: null })
+        }
+      })
+      labelsDirty = true
       if (mode === "SERVER" && activeServerId) {
-        const focused = currentServers.find(s => s.id === activeServerId) ?? null
-        buildServerMicroLayer(focused)
-        rebuildActiveSshArc(focused)
-      }
-    }
-
-    const setTheme = (nextTheme: ThemeMode) => {
-      theme = nextTheme
-      const isDark = theme === "dark"
-      cartoUniforms.uMap.value = getTexture(theme)
-      cartoUniforms.uIsDark.value = isDark ? 1.0 : 0.0
-      macroGridMat.color.setHex(isDark ? 0x94a3b8 : 0x475569)
-      macroGridMat.opacity = isDark ? 0.08 : 0.075
-      mesoGridMat.color.setHex(isDark ? 0x38bdf8 : 0x0284c7)
-      refreshPinStyles()
-      if (activeGroupId) rebuildCountryHighlight(activeGroupId, mode === "SERVER" ? 0.55 : 1.0)
-      if (mode === "SERVER" && activeServerId) {
-        const s = currentServers.find(x => x.id === activeServerId) ?? null
-        if (s) {
-          buildServerMicroLayer(s)
-          rebuildActiveSshArc(s)
+        const focused = serverPins.get(activeServerId)?.server ?? null
+        if (force || !previous || !focused || previous.longitude !== focused.longitude || previous.latitude !== focused.latitude) {
+          buildServerMicroLayer(focused)
+          rebuildActiveSshArc(focused)
+        } else if (previous.connected !== focused.connected) {
+          rebuildActiveSshArc(focused)
         }
       }
     }
 
-    const pickAtClientPoint = (clientX: number, clientY: number) => {
-      const rect = renderer.domElement.getBoundingClientRect()
+    const setTheme = (nextPalette: GlobeThemePalette) => {
+      if (nextPalette.key === palette.key) return
+      palette = nextPalette
+      const isDark = palette.mode === "dark"
+      cartoUniforms.uOcean.value = mapColor(palette.ocean)
+      cartoUniforms.uLand.value = mapColor(palette.land)
+      cartoUniforms.uHover.value = mapColor(palette.landHover)
+      cartoUniforms.uSelected.value = mapColor(palette.landSelected)
+      cartoUniforms.uInk.value = mapColor(palette.ink)
+      cartoUniforms.uOceanInkScale.value = isDark ? 0.27 : 0.185
+      cartoUniforms.uBorderAlpha.value = isDark ? 0.34 : 0.32
+      cartoUniforms.uLandDotAlpha.value = isDark ? 0.07 : 0.045
+      cartoUniforms.uIsDark.value = isDark ? 1.0 : 0.0
+      cartoUniforms.uRimColor.value.setHex(palette.rimHex)
+      cartoUniforms.uDayLift.value.setHex(palette.dayLiftHex)
+      cartoUniforms.uNightTint.value.setHex(palette.nightTintHex)
+      macroGridMat.color.setHex(palette.macroGridHex)
+      macroGridMat.opacity = isDark ? 0.08 : 0.065
+      mesoGridMat.color.setHex(palette.mesoGridHex)
+      syncPins(latestRef.current.servers, true)
+    }
+
+    // Both the earth and the hit areas are spheres. Avoid intersecting each
+    // triangle in the visible meshes on every pointer move.
+    const globeBounds = new THREE.Sphere(new THREE.Vector3(), EARTH_RADIUS)
+    const pinBounds = new THREE.Sphere()
+    const globeHit = new THREE.Vector3()
+    const pinHit = new THREE.Vector3()
+    const pickAtClientPoint = (clientX: number, clientY: number, rect: DOMRect) => {
       if (!rect.width || !rect.height) return null
       pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1
       pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(pointer, camera)
-
-      const sphereHits = raycaster.intersectObject(earthSphere, false)
-      const sphereDist = sphereHits.length ? sphereHits[0].distance : Infinity
-
-      const pinHits = raycaster.intersectObjects(serverHitMeshes, false)
-      const frontPin = pinHits.find((h: { distance: number }) => h.distance <= sphereDist + 0.45)
-      if (frontPin) {
-        return { type: "server" as const, server: frontPin.object.userData.server as GlobeServerPoint }
+      const ray = raycaster.ray
+      const point = ray.intersectSphere(globeBounds, globeHit)
+      let closest = point ? point.distanceTo(ray.origin) + 0.45 : Infinity
+      let server: GlobeServerPoint | undefined
+      for (const pin of serverPins.values()) {
+        pinBounds.center.copy(pin.normal).applyQuaternion(earthGroup.quaternion).multiplyScalar(pinRadius + 0.08 * pin.scale)
+        pinBounds.radius = 0.22 * pin.scale
+        if (!ray.intersectSphere(pinBounds, pinHit)) continue
+        const distance = pinHit.distanceTo(ray.origin)
+        if (distance < closest) {
+          server = pin.server
+          closest = distance
+        }
       }
-
-      if (!sphereHits.length) return null
-      const localPt = earthGroup.worldToLocal(sphereHits[0].point.clone())
+      if (server) return { type: "server" as const, server }
+      if (!point) return null
+      const localPt = earthGroup.worldToLocal(point)
       const [lon, lat] = vec3ToLonLat(localPt)
 
-      for (const item of geo.featureBboxes) {
+      const column = THREE.MathUtils.clamp(Math.floor((lon + 180) / PICK_BUCKET_DEGREES), 0, PICK_BUCKET_COLUMNS - 1)
+      const row = THREE.MathUtils.clamp(Math.floor((lat + 90) / PICK_BUCKET_DEGREES), 0, PICK_BUCKET_ROWS - 1)
+      const candidates = geo.countryBuckets.get(`${column}:${row}`) ?? geo.featureBboxes
+      for (const item of candidates) {
         if (lon < item.minLon || lon > item.maxLon || lat < item.minLat || lat > item.maxLat) continue
         if (featureContainsPoint(item.feature, lon, lat)) {
           return { type: "country" as const, ...item }
@@ -1248,72 +1340,107 @@ export function DashboardGlobe({
       return { type: "ocean" as const }
     }
 
-    const onControlsEnd = () => {
-      if (cameraTween || pointerDown) return
-      settleControls()
-      const sph = new THREE.Spherical().setFromVector3(camera.position)
-      const clamped = THREE.MathUtils.clamp(sph.phi, Math.PI / 2 - POLAR_SAFE_TILT, Math.PI / 2 + POLAR_SAFE_TILT)
-      if (Math.abs(clamped - sph.phi) > 0.001) {
-        polarRebound = {
-          radius: sph.radius,
-          theta: sph.theta,
-          polar: sph.phi,
-          targetPolar: clamped,
-          vel: 0,
-          lastTime: performance.now(),
-        }
-      }
+    // OrbitControls applies 2π * rotateSpeed per viewport height. Match that
+    // to the visible height of the tangent plane at the front of the globe.
+    const dragScale = Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2)) / (Math.PI * EARTH_RADIUS)
+    const onControlsStart = () => {
+      polarRebound = null
+      controls.rotateSpeed = (camera.position.length() - EARTH_RADIUS) * dragScale
     }
+
+    const onControlsEnd = () => {
+      if (cameraTween) return
+      const { phi } = reboundPosition.setFromVector3(camera.position)
+      const targetPolar = THREE.MathUtils.clamp(phi, Math.PI / 2 - POLAR_SAFE_TILT, Math.PI / 2 + POLAR_SAFE_TILT)
+      polarRebound = Math.abs(targetPolar - phi) > 0.001
+        ? { targetPolar, vel: 0, lastTime: performance.now() }
+        : null
+    }
+    controls.addEventListener("start", onControlsStart)
     controls.addEventListener("end", onControlsEnd)
 
-    const onPointerDown = (e: PointerEvent) => {
-      pointerDown = { x: e.clientX, y: e.clientY, moved: false }
-      renderer.domElement.style.cursor = "grabbing"
+    const frameEl = container.closest(".console-frame") ?? container
+    const stats = frameEl.querySelector(".console-stats")
+    let pendingMove: PointerEvent | null = null
+    let tooltipKey = ""
+
+    const onPointerLeave = () => {
+      pendingMove = null
+      pointerHoveredServerId = null
+      tooltipKey = ""
+      if (hoveredGroupId !== null) {
+        hoveredGroupId = null
+        syncHighlight()
+      }
       tooltipEl.classList.remove("is-visible")
     }
 
-    const onPointerMove = (e: PointerEvent) => {
+    const onPointerDown = (e: PointerEvent) => {
+      pointerDown = { x: e.clientX, y: e.clientY, moved: false }
+      onPointerLeave()
+      renderer.domElement.style.cursor = "grabbing"
+    }
+
+    const onFramePointerMove = (e: PointerEvent) => {
       if (pointerDown) {
         const dx = e.clientX - pointerDown.x
         const dy = e.clientY - pointerDown.y
         if (dx * dx + dy * dy > 36) pointerDown.moved = true
         return
       }
-      const rect = container.getBoundingClientRect()
-      const mx = e.clientX - rect.left
-      const my = e.clientY - rect.top
-      const hit = pickAtClientPoint(e.clientX, e.clientY)
-
-      if (hit?.type === "server") {
-        const s = hit.server
-        pointerHoveredServerId = s.id
-        renderer.domElement.style.cursor = "pointer"
-        const regionLabel = formatRegionName(s.countryCode, s.region, callbacksRef.current.language)
-        const statusLabel = s.connected
-          ? callbacksRef.current.t("statusConnected")
-          : callbacksRef.current.t("statusDisconnected")
-        tooltipEl.innerHTML = `<strong class="console-globe-tooltip-title">${escapeHtml(s.name)}</strong><span class="console-globe-tooltip-sub">${escapeHtml(regionLabel)} · ${escapeHtml(s.host)} · ${escapeHtml(statusLabel)}</span>`
-        tooltipEl.style.transform = `translate3d(${Math.min(mx + 14, Math.max(12, rect.width - 200))}px, ${Math.max(12, my - 14)}px, 0)`
-        tooltipEl.classList.add("is-visible")
-      } else if (hit?.type === "country") {
-        pointerHoveredServerId = null
-        renderer.domElement.style.cursor = "pointer"
-        const count = callbacksRef.current.regionCounts.get(hit.iso2) ?? 0
-        const label = formatRegionName(hit.iso2, hit.name, callbacksRef.current.language)
-        const sub = count > 0 ? callbacksRef.current.t("mapServerCount", { count }) : "0"
-        tooltipEl.innerHTML = `<strong>${escapeHtml(label)}</strong><span class="console-globe-tooltip-sub">${escapeHtml(sub)}</span>`
-        tooltipEl.style.transform = `translate3d(${Math.min(mx + 14, Math.max(12, rect.width - 200))}px, ${Math.max(12, my - 14)}px, 0)`
-        tooltipEl.classList.add("is-visible")
-      } else {
-        pointerHoveredServerId = null
-        renderer.domElement.style.cursor = "grab"
-        tooltipEl.classList.remove("is-visible")
-      }
+      if (e.target === renderer.domElement || renderer.domElement.style.pointerEvents === "none") pendingMove = e
     }
 
-    const onPointerLeave = () => {
-      pointerHoveredServerId = null
-      tooltipEl.classList.remove("is-visible")
+    const updateHover = (e: PointerEvent) => {
+      const canvas = renderer.domElement
+      const rect = canvas.getBoundingClientRect()
+      const mx = e.clientX - rect.left
+      const my = e.clientY - rect.top
+      const hit = pickAtClientPoint(e.clientX, e.clientY, rect)
+      // Allow uncovered clickable statistics buttons to receive clicks without a full DOM hit-stack scan.
+      let overStatsButton = false
+      if (!hit && stats && e.clientY <= stats.getBoundingClientRect().bottom) {
+        const buttons = stats.querySelectorAll("button, a")
+        for (const btn of buttons) {
+          const r = btn.getBoundingClientRect()
+          if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+            overStatsButton = true
+            break
+          }
+        }
+      }
+      canvas.style.pointerEvents = overStatsButton ? "none" : ""
+      if (!hit || hit.type === "ocean") {
+        canvas.style.cursor = "grab"
+        onPointerLeave()
+        return
+      }
+      const server = hit.type === "server" ? hit.server : null
+      const group = hit.type === "country" ? hit.groupId : geo.alpha2ToGroupId.get(hit.server.countryCode) ?? null
+      pointerHoveredServerId = server?.id ?? null
+      if (!cameraTween && hoveredGroupId !== group) {
+        hoveredGroupId = group
+        syncHighlight()
+      }
+      canvas.style.cursor = "pointer"
+      const key = hit.type === "server" ? "s:" + hit.server.id : "c:" + hit.name
+      if (key !== tooltipKey) {
+        tooltipKey = key
+        const { t, language, regionCounts } = callbacksRef.current
+        if (hit.type === "server") {
+          const s = hit.server
+          const region = formatRegionName(s.countryCode, s.region, language)
+          const status = s.connected ? t("statusConnected") : t("statusDisconnected")
+          tooltipEl.innerHTML = `<strong class="console-globe-tooltip-title">${escapeHtml(s.name)}</strong><span class="console-globe-tooltip-sub">${escapeHtml(region)} · ${escapeHtml(s.host)} · ${escapeHtml(status)}</span>`
+        } else {
+          const count = regionCounts.get(hit.iso2) ?? 0
+          const label = formatRegionName(hit.iso2, hit.name, language)
+          const sub = count > 0 ? t("mapServerCount", { count }) : "0"
+          tooltipEl.innerHTML = `<strong>${escapeHtml(label)}</strong><span class="console-globe-tooltip-sub">${escapeHtml(sub)}</span>`
+        }
+        tooltipEl.classList.add("is-visible")
+      }
+      tooltipEl.style.transform = `translate3d(${Math.min(mx + 14, Math.max(12, rect.width - 200))}px, ${Math.max(12, my - 14)}px, 0)`
     }
 
     const onPointerUp = (e: PointerEvent) => {
@@ -1323,7 +1450,7 @@ export function DashboardGlobe({
       if (!down || down.moved) return
       if ((e.clientX - down.x) ** 2 + (e.clientY - down.y) ** 2 > 36) return
 
-      const hit = pickAtClientPoint(e.clientX, e.clientY)
+      const hit = pickAtClientPoint(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect())
       if (!hit || hit.type === "ocean") {
         if (mode !== "GLOBAL") enterGlobal(true)
         return
@@ -1346,25 +1473,6 @@ export function DashboardGlobe({
       renderer.domElement.style.cursor = "grab"
     }
 
-    // Keep top overview stats buttons interactive when the globe does not cover them.
-    const frameEl = container.closest(".console-frame")
-    const onFramePointerMove = (e: PointerEvent) => {
-      if (pointerDown) {
-        if (renderer.domElement.style.pointerEvents === "none") renderer.domElement.style.pointerEvents = ""
-        return
-      }
-      const stack = document.elementsFromPoint(e.clientX, e.clientY)
-      const overStatAction = stack.some(node => node instanceof HTMLElement && Boolean(node.closest(".console-stats button")))
-      if (!overStatAction) {
-        if (renderer.domElement.style.pointerEvents === "none") renderer.domElement.style.pointerEvents = ""
-        return
-      }
-      const hit = pickAtClientPoint(e.clientX, e.clientY)
-      const coveredByGlobe = hit !== null
-      renderer.domElement.style.pointerEvents = coveredByGlobe ? "" : "none"
-      if (!coveredByGlobe) tooltipEl.classList.remove("is-visible")
-    }
-
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return
       const target = e.target as HTMLElement | null
@@ -1377,127 +1485,140 @@ export function DashboardGlobe({
     }
 
     renderer.domElement.addEventListener("pointerdown", onPointerDown)
-    renderer.domElement.addEventListener("pointermove", onPointerMove)
     renderer.domElement.addEventListener("pointerleave", onPointerLeave)
     renderer.domElement.addEventListener("pointerup", onPointerUp)
     renderer.domElement.addEventListener("pointercancel", onPointerCancel)
-    frameEl?.addEventListener("pointermove", onFramePointerMove as EventListener)
+    frameEl.addEventListener("pointermove", onFramePointerMove as EventListener)
     window.addEventListener("keydown", onKeyDown)
 
-    const themeObserver = new MutationObserver(() => {
-      const next = readTheme()
-      if (next !== theme) setTheme(next)
-    })
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] })
-
-    const resize = (immediateOffset = true) => {
+    const resize = () => {
       const w = container.clientWidth
       const h = container.clientHeight
       if (!w || !h) return
+      if (w === width && h === height) return
+      width = w
+      height = h
       camera.aspect = w / h
       camera.updateProjectionMatrix()
-      renderer.setSize(w, h, false)
-      updateCameraOffset(immediateOffset)
+      renderer.setDrawingBufferSize(w, h, Math.min(window.devicePixelRatio, 2))
+      updateCameraOffset(true)
     }
 
-    const resizeObserver = new ResizeObserver(() => resize(true))
+    const resizeObserver = new ResizeObserver(resize)
     resizeObserver.observe(container)
 
-    const updatePinsAndLabels = (nowSec: number) => {
-      const w = container.clientWidth
-      const h = container.clientHeight
-      if (!w || !h) return
+    const leaderNormal = document.createElementNS("http://www.w3.org/2000/svg", "path")
+    leaderNormal.setAttribute("stroke-width", "0.75")
+    leaderNormal.setAttribute("fill", "none")
+    const leaderFocused = document.createElementNS("http://www.w3.org/2000/svg", "path")
+    leaderFocused.setAttribute("stroke-width", "0.75")
+    leaderFocused.setAttribute("fill", "none")
+    labelsSvg.append(leaderNormal, leaderFocused)
+    const worldAnchor = new THREE.Vector3()
+    const surfaceNormal = new THREE.Vector3()
+    const toCam = new THREE.Vector3()
+    const visibleItems: VisibleLabelItem[] = []
+    const markLabelsDirty = () => { labelsDirty = true }
+    controls.addEventListener("change", markLabelsDirty)
 
-      const worldAnchor = new THREE.Vector3()
-      const surfaceNormal = new THREE.Vector3()
-      const toCam = new THREE.Vector3()
-      const visibleItems: VisibleLabelItem[] = []
-      const hoveredId = hoveredExternalRef.current || pointerHoveredServerId
-
+    const updateLabels = () => {
+      if (!labelsDirty || !width || !height) return
+      labelsDirty = false
+      visibleItems.length = 0
       for (const pin of serverPins.values()) {
-        const isFocusedServer = mode === "SERVER" && pin.server.id === activeServerId
-        const isCountryMatch = mode === "COUNTRY" && pin.server.countryCode === activeCountryCode
-        const isHovered = pin.server.id === hoveredId
-
-        const targetScale = isFocusedServer ? 1.38 : isHovered ? 1.32 : isCountryMatch ? 1.12 : 0.96
-        pin.holder.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.14)
-
-        const pulseT = (nowSec * (isFocusedServer ? 0.95 : 0.65) + pin.phase) % 1
-        const pulseScale = 1 + pulseT * (isFocusedServer ? 2.6 : 1.8)
-        pin.pulseRing.scale.set(pulseScale, pulseScale, 1)
-        const basePulse = pin.server.connected || isFocusedServer || isHovered ? 0.72 : 0.25
-        pin.pulseMat.opacity = (1 - pulseT) * basePulse
-
-        const wantLabel = isFocusedServer || isCountryMatch
-        if (!wantLabel) {
-          pin.tag.style.opacity = "0"
-          pin.tag.style.pointerEvents = "none"
+        const focused = mode === "SERVER" && pin.server.id === activeServerId
+        const wanted = focused || (mode === "COUNTRY" && pin.server.countryCode === activeCountryCode)
+        if (!wanted) {
+          pin.tag?.remove()
+          pin.tag = null
           continue
         }
-
-        worldAnchor.copy(pin.localAnchor)
-        earthGroup.localToWorld(worldAnchor)
-        surfaceNormal.copy(worldAnchor).normalize()
+        surfaceNormal.copy(pin.normal).applyQuaternion(earthGroup.quaternion)
+        worldAnchor.copy(surfaceNormal).multiplyScalar(EARTH_RADIUS * 1.006 + 0.16)
         toCam.copy(camera.position).sub(worldAnchor).normalize()
-        const facing = surfaceNormal.dot(toCam)
-
-        const ndc = worldAnchor.clone().project(camera)
-        const px = (ndc.x * 0.5 + 0.5) * w
-        const py = (-ndc.y * 0.5 + 0.5) * h
-
-        const vis = THREE.MathUtils.smoothstep(facing, 0.06, 0.28)
-        const inBounds = ndc.z < 1 && px > -40 && px < w + 40 && py > -30 && py < h + 30
-        const opacity = inBounds ? vis : 0
-
-        pin.tag.classList.toggle("is-focused", isFocusedServer)
-        pin.tag.style.opacity = opacity.toFixed(3)
-        pin.tag.style.pointerEvents = opacity > 0.25 ? "auto" : "none"
-        if (opacity > 0.2) {
-          visibleItems.push({ el: pin.tag, anchorX: px, anchorY: py, labelX: px, labelY: py, focused: isFocusedServer })
+        const vis = THREE.MathUtils.smoothstep(surfaceNormal.dot(toCam), 0.06, 0.28)
+        const ndc = worldAnchor.project(camera)
+        const px = (ndc.x * 0.5 + 0.5) * width
+        const py = (-ndc.y * 0.5 + 0.5) * height
+        if (vis <= 0.2 || ndc.z >= 1 || px < -40 || px > width + 40 || py < -30 || py > height + 30) {
+          if (pin.tag) pin.tag.style.display = "none"
+          continue
         }
+        if (!pin.tag) {
+          const tag = document.createElement("button")
+          tag.type = "button"
+          tag.className = "console-globe-tag"
+          tag.innerHTML = renderTagInnerHtml(pin.server)
+          tag.addEventListener("click", () => focusServer(pin.server.id, true))
+          labelsLayer.appendChild(tag)
+          pin.tag = tag
+        }
+        const el = pin.tag
+        el.style.display = ""
+        el.classList.toggle("is-focused", focused)
+        el.style.opacity = vis.toFixed(3)
+        el.style.pointerEvents = vis > 0.25 ? "auto" : "none"
+        visibleItems.push({ el, anchorX: px, anchorY: py, labelX: px, labelY: py, focused })
       }
+      leaderNormal.setAttribute("stroke", palette.leaderLine)
+      leaderFocused.setAttribute("stroke", palette.leaderLineFocused)
+      relaxMapLabels(visibleItems, leaderNormal, leaderFocused)
+    }
 
-      relaxMapLabels(visibleItems, labelsSvg, theme)
+    const updatePins = (nowSec: number, delta: number) => {
+      if (!pinBatch) return
+      const hoveredId = hoveredExternalRef.current || pointerHoveredServerId
+      const ease = 1 - Math.pow(0.86, delta * 60)
+      for (const pin of serverPins.values()) {
+        const focused = mode === "SERVER" && pin.server.id === activeServerId
+        const match = mode === "COUNTRY" && pin.server.countryCode === activeCountryCode
+        const hovered = pin.server.id === hoveredId
+        const target = focused ? 1.38 : hovered ? 1.32 : match ? 1.12 : 0.96
+        pin.scale = THREE.MathUtils.lerp(pin.scale, target, ease)
+        const pulse = (nowSec * (focused ? 0.95 : 0.65) + pin.phase) % 1
+        const opacity = pin.server.connected || focused || hovered ? 0.72 : 0.25
+        pinBatch.updatePin(pin.index, pin.scale, 1 + pulse * (focused ? 2.6 : 1.8), (1 - pulse) * opacity)
+      }
+      pinBatch.flush()
     }
 
     let frame = 0
+    let disposed = false
+    let atlasLoaded = false
+    let globePresented = false
+    let lastSolarUpdate = performance.now()
     const tick = (now: number) => {
       const delta = Math.min(0.05, clock.getDelta())
       const nowSec = now * 0.001
 
-      if (rotationEnabled) {
+      if (now - lastSolarUpdate > 60_000) {
+        cartoUniforms.uSunDir.value.copy(computeSolarDirection())
+        lastSolarUpdate = now
+      }
+
+      if (mode === "GLOBAL" && !pointerDown && !cameraTween && !polarRebound) {
         earthGroup.rotation.y += delta * 0.075
       }
 
       // Semantic Zoom LOD: fade in 10° fine cartographic grid as camera zooms closer
       const camDist = camera.position.length()
       const mesoFactor = THREE.MathUtils.smoothstep(22.5 - camDist, 0, 9.5)
-      mesoGridMat.opacity = mesoFactor * (theme === "dark" ? 0.14 : 0.12)
+      mesoGroup.visible = mesoFactor > 0
+      mesoGridMat.opacity = mesoFactor * (palette.mode === "dark" ? 0.14 : 0.12)
 
       if (activeArcPulse && activeArcCurve) {
-        activeArcPulse.position.copy(activeArcCurve.getPointAt((nowSec * 0.35) % 1))
+        activeArcCurve.getPointAt((nowSec * 0.35) % 1, activeArcPulse.position)
       }
 
       // Orbital SLERP camera flight
       if (cameraTween) {
         const tw = cameraTween
-        const p = Math.min(1, (now - tw.start) / tw.duration)
+        const p = THREE.MathUtils.clamp((now - tw.start) / tw.duration, 0, 1)
         const eased = easeInOutCubic(p)
-        let endPos = tw.endPosition ?? GLOBAL_CAMERA_POSITION
-        if (tw.local) {
-          const wp = tw.local.clone().applyQuaternion(earthGroup.quaternion).normalize()
-          const n = constrainPolar(wp)
-          endPos = n.multiplyScalar(EARTH_RADIUS + (tw.distance ?? 12))
-        }
-        const startR = tw.startPosition.length()
-        const endR = endPos.length()
-        const startDir = tw.startPosition.clone().normalize()
-        const endDir = endPos.clone().normalize()
-        const q = new THREE.Quaternion().setFromUnitVectors(startDir, endDir)
-        const curDir = startDir.clone().applyQuaternion(new THREE.Quaternion().slerp(q, eased)).normalize()
-        const lift = Math.sin(p * Math.PI) * Math.min(4.8, startDir.angleTo(endDir) * 1.5)
-
-        camera.position.copy(curDir.multiplyScalar(THREE.MathUtils.lerp(startR, endR, eased) + lift))
+        const radius = THREE.MathUtils.lerp(tw.startRadius, tw.endRadius, eased) + Math.sin(p * Math.PI) * tw.lift
+        flightRotation.identity().slerp(tw.rotation, eased)
+        camera.position.copy(tw.direction).applyQuaternion(flightRotation).multiplyScalar(radius)
+        labelsDirty = true
         camera.lookAt(0, 0, 0)
         controls.target.set(0, 0, 0)
         if (p >= 1) {
@@ -1509,25 +1630,39 @@ export function DashboardGlobe({
 
       if (polarRebound && !pointerDown) {
         const rb = polarRebound
+        // Correct only latitude. Never restore an earlier longitude or zoom.
+        const current = reboundPosition.setFromVector3(camera.position)
         const dt = Math.min(0.05, Math.max(0.001, (now - rb.lastTime) / 1000))
         rb.lastTime = now
-        rb.vel += ((rb.targetPolar - rb.polar) * 150 - rb.vel * 18) * dt
-        rb.polar += rb.vel * dt
-        camera.position.setFromSpherical(new THREE.Spherical(rb.radius, rb.polar, rb.theta))
+        rb.vel += ((rb.targetPolar - current.phi) * 150 - rb.vel * 18) * dt
+        current.phi += rb.vel * dt
+        if (Math.abs(rb.targetPolar - current.phi) < 0.001 && Math.abs(rb.vel) < 0.01) {
+          current.phi = rb.targetPolar
+          polarRebound = null
+        }
+        camera.position.setFromSpherical(current)
+        labelsDirty = true
         camera.lookAt(0, 0, 0)
-        if (Math.abs(rb.targetPolar - rb.polar) < 0.001 && Math.abs(rb.vel) < 0.01) polarRebound = null
       }
 
-      updateCameraOffset(false)
-      if (!cameraTween && !polarRebound) controls.update()
-
+      updateCameraOffset(!globePresented)
+      updatePins(nowSec, delta)
       renderer.render(scene, camera)
-      updatePinsAndLabels(nowSec)
+      if (atlasLoaded && !globePresented) {
+        globePresented = true
+        setGlobeReady(true)
+      }
+      if (pendingMove) {
+        const move = pendingMove
+        pendingMove = null
+        updateHover(move)
+      }
+      updateLabels()
       frame = requestAnimationFrame(tick)
     }
 
     apiRef.current = {
-      syncServers: nextServers => rebuildPins(nextServers),
+      syncServers: nextServers => syncPins(nextServers),
       syncSelection: (country, serverId) => {
         if (serverId) {
           if (mode === "SERVER" && activeServerId === serverId) return
@@ -1541,59 +1676,67 @@ export function DashboardGlobe({
         }
         if (mode !== "GLOBAL") enterGlobal(false)
       },
-      syncCenterX: (immediate = false) => updateCameraOffset(immediate),
+      syncTheme: nextPalette => setTheme(nextPalette),
     }
 
-    const { servers: initialServers, selectedCountryCode: initialCountry, selectedServerId: initialServer } =
-      initialStateRef.current
-    rebuildPins(initialServers)
-    resize(true)
-    if (initialServer) {
-      focusServer(initialServer, false)
-    } else if (initialCountry) {
-      focusCountryByCode(initialCountry, null, false)
-    }
+    resize()
     frame = requestAnimationFrame(tick)
+    void atlasReady.then(images => {
+      if (disposed) return
+      // WebGL2 allocates immutable texStorage2D on first upload (2x2 placeholder),
+      // so swap in fresh 4096x2048 textures instead of mutating texture.image in place.
+      const nextVisual = createAtlasTexture(images.visual, "visual")
+      const nextRegion = createAtlasTexture(images.regions, "region")
+      cartoUniforms.uVisualMap.value = nextVisual
+      cartoUniforms.uRegionMap.value = nextRegion
+      visualTexture.dispose()
+      regionTexture.dispose()
+      visualTexture = nextVisual
+      regionTexture = nextRegion
+      atlasLoaded = true
+    })
 
     return () => {
+      disposed = true
       apiRef.current = null
       cancelAnimationFrame(frame)
       resizeObserver.disconnect()
-      themeObserver.disconnect()
+      controls.removeEventListener("start", onControlsStart)
       controls.removeEventListener("end", onControlsEnd)
+      controls.removeEventListener("change", markLabelsDirty)
       controls.dispose()
       renderer.domElement.removeEventListener("pointerdown", onPointerDown)
-      renderer.domElement.removeEventListener("pointermove", onPointerMove)
       renderer.domElement.removeEventListener("pointerleave", onPointerLeave)
       renderer.domElement.removeEventListener("pointerup", onPointerUp)
       renderer.domElement.removeEventListener("pointercancel", onPointerCancel)
-      frameEl?.removeEventListener("pointermove", onFramePointerMove as EventListener)
+      frameEl.removeEventListener("pointermove", onFramePointerMove as EventListener)
       window.removeEventListener("keydown", onKeyDown)
-      clearCountryHighlight()
       clearServerMicroLayer()
       clearActiveSshArc()
+      pinBatch?.dispose()
       disposeObject3D(earthGroup)
-      textures.light?.dispose()
-      textures.dark?.dispose()
+      visualTexture.dispose()
+      regionTexture.dispose()
       renderer.dispose()
-      for (const pin of serverPins.values()) pin.tag.remove()
+      for (const pin of serverPins.values()) pin.tag?.remove()
       serverPins.clear()
-      labelsSvg.innerHTML = ""
+      leaderNormal.remove()
+      leaderFocused.remove()
       canvasHost.replaceChildren()
     }
   }, [geo])
 
   useEffect(() => {
     apiRef.current?.syncServers(servers)
-  }, [servers])
+  }, [servers, i18n.language])
 
   useEffect(() => {
     apiRef.current?.syncSelection(selectedCountryCode, selectedServerId)
-  }, [selectedCountryCode, selectedServerId])
+  }, [selectedCountryCode, selectedServerId, servers])
 
   useEffect(() => {
-    apiRef.current?.syncCenterX(false)
-  }, [centerX, centerY])
+    apiRef.current?.syncTheme(themePalette)
+  }, [themePalette])
 
   if (webglFailed) {
     return (
@@ -1604,7 +1747,14 @@ export function DashboardGlobe({
   }
 
   return (
-    <div ref={containerRef} className="console-globe" role="group" aria-label={t("orbitGlobeLabel")}>
+    <div
+      ref={containerRef}
+      className="console-globe"
+      data-ready={globeReady ? "true" : "false"}
+      role="group"
+      aria-label={t("orbitGlobeLabel")}
+    >
+      <div className="console-globe-loading" aria-hidden="true" />
       <div ref={canvasHostRef} className="console-globe-canvas-host" />
       <svg ref={labelsSvgRef} className="console-globe-labels-svg" aria-hidden="true" />
       <div ref={labelsLayerRef} className="console-globe-labels" />

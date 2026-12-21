@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { ListScroll } from "@/components/ui/scroll-area"
 import { getCountryCoord } from "@/lib/country-coords"
-import { formatRegionName } from "@/lib/region-display"
+import { formatRegionName, hasRegionFlag } from "@/lib/region-display"
 import type { OverviewRegionCount } from "@/lib/api/dashboard"
 
 const COMPACT_REGION_COUNT = 8
@@ -55,6 +55,7 @@ export function DashboardRegionPanel({ regions, totalServers, country, onSelect 
         <ul id={listId}>
           {visible.map((item, index) => {
             const label = formatRegionName(item.country_code, item.region, i18n.language)
+            const hasFlag = hasRegionFlag(item.country_code)
             const hint = getCountryCoord(item.country_code) ? label : `${label} · ${t("regionWithoutMarker")}`
             const ratio = Math.max(12, Math.round((item.count / maxCount) * 100))
             return (
@@ -68,9 +69,16 @@ export function DashboardRegionPanel({ regions, totalServers, country, onSelect 
                   aria-label={`${hint} · ${item.count.toLocaleString(i18n.language)}`}
                   onClick={event => select(country === item.country_code ? null : item.country_code, event.detail === 0)}
                 >
-                  <span className="font-mono text-xs text-muted-foreground" aria-hidden="true">{item.country_code}</span>
+                  <span className="console-region-identity" aria-hidden="true">
+                    <span
+                      className="console-region-flag"
+                      data-country={hasFlag ? item.country_code.trim().toUpperCase() : undefined}
+                      aria-hidden="true"
+                    />
+                    <span className="font-mono text-xs text-muted-foreground">{item.country_code}</span>
+                  </span>
                   <span className="flex min-w-0 items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate" title={hint}>{label}</span>
+                    <span className="sr-only">{label}</span>
                     <span aria-hidden="true" className="hidden h-1 w-10 shrink-0 overflow-hidden rounded-full bg-muted sm:block">
                       <span className="block h-full rounded-full bg-foreground/30" style={{ width: `${ratio}%` }} />
                     </span>

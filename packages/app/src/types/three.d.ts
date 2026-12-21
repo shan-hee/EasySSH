@@ -1,5 +1,8 @@
 declare module "three" {
   export const SRGBColorSpace: string
+  export const NoColorSpace: string
+  export const NearestFilter: number
+  export const LinearFilter: number
   export const DoubleSide: number
 
   export const MathUtils: {
@@ -31,6 +34,7 @@ declare module "three" {
     multiplyScalar(scalar: number): this
     normalize(): this
     length(): number
+    distanceTo(v: Vector3): number
     dot(v: Vector3): number
     angleTo(v: Vector3): number
     crossVectors(a: Vector3, b: Vector3): this
@@ -41,6 +45,7 @@ declare module "three" {
   }
 
   export class Quaternion {
+    identity(): this
     constructor(x?: number, y?: number, z?: number, w?: number)
     copy(q: Quaternion): this
     clone(): Quaternion
@@ -49,6 +54,7 @@ declare module "three" {
   }
 
   export class Spherical {
+    set(radius: number, phi: number, theta: number): this
     radius: number
     phi: number
     theta: number
@@ -57,6 +63,7 @@ declare module "three" {
   }
 
   export class Object3D {
+    visible: boolean
     position: Vector3
     rotation: { x: number; y: number; z: number }
     quaternion: Quaternion
@@ -97,6 +104,7 @@ declare module "three" {
     setClearColor(color: number, alpha?: number): void
     setPixelRatio(value: number): void
     setSize(width: number, height: number, updateStyle?: boolean): void
+    setDrawingBufferSize(width: number, height: number, pixelRatio: number): void
     render(scene: Scene, camera: PerspectiveCamera): void
     dispose(): void
   }
@@ -111,13 +119,36 @@ declare module "three" {
     object: Object3D
   }
 
+  export class Sphere {
+    constructor(center?: Vector3, radius?: number)
+    center: Vector3
+    radius: number
+  }
+
   export class Raycaster {
+    ray: { origin: Vector3; intersectSphere(sphere: Sphere, target: Vector3): Vector3 | null }
     setFromCamera(coords: Vector2, camera: PerspectiveCamera): void
     intersectObject(object: Object3D, recursive?: boolean): Intersection[]
     intersectObjects(objects: Object3D[], recursive?: boolean): Intersection[]
   }
 
+  export class Float32BufferAttribute {
+    constructor(array: number[] | Float32Array, itemSize: number)
+  }
+
+  export class InstancedBufferAttribute {
+    constructor(array: Float32Array, itemSize: number)
+    needsUpdate: boolean
+  }
+
+  export class Matrix4 {
+    compose(position: Vector3, quaternion: Quaternion, scale: Vector3): this
+  }
+
   export class BufferGeometry {
+    setAttribute(name: string, attribute: Float32BufferAttribute | InstancedBufferAttribute): this
+    rotateX(angle: number): this
+    translate(x: number, y: number, z: number): this
     setFromPoints(points: Vector3[]): this
     dispose(): void
   }
@@ -134,8 +165,20 @@ declare module "three" {
     constructor(innerRadius?: number, outerRadius?: number, thetaSegments?: number)
   }
 
+  export class TubeGeometry extends BufferGeometry {
+    constructor(
+      path?: CatmullRomCurve3,
+      tubularSegments?: number,
+      radius?: number,
+      radialSegments?: number,
+      closed?: boolean,
+    )
+  }
+
   export class Color {
+    constructor(r?: number, g?: number, b?: number)
     setHex(hex: number): this
+    setRGB(r: number, g: number, b: number): this
   }
 
   export class Material {
@@ -169,15 +212,22 @@ declare module "three" {
     constructor(parameters?: {
       vertexShader?: string
       fragmentShader?: string
+      transparent?: boolean
+      depthWrite?: boolean
+      side?: number
       uniforms?: Record<string, { value: unknown }>
     })
   }
 
-  export class CanvasTexture {
-    colorSpace: string
+  export class Texture {
+    image: ImageBitmap | HTMLCanvasElement
+    flipY: boolean
     anisotropy: number
+    minFilter: number
+    magFilter: number
+    generateMipmaps: boolean
+    colorSpace: string
     needsUpdate: boolean
-    constructor(canvas: HTMLCanvasElement)
     dispose(): void
   }
 
@@ -187,6 +237,15 @@ declare module "three" {
     constructor(geometry?: BufferGeometry, material?: Material)
   }
 
+  export class InstancedMesh extends Mesh {
+    constructor(geometry: BufferGeometry, material: Material, count: number)
+    instanceMatrix: InstancedBufferAttribute
+    instanceColor: InstancedBufferAttribute | null
+    frustumCulled: boolean
+    setMatrixAt(index: number, matrix: Matrix4): void
+    setColorAt(index: number, color: Color): void
+  }
+
   export class Line extends Object3D {
     geometry: BufferGeometry
     material: Material
@@ -194,10 +253,11 @@ declare module "three" {
   }
 
   export class LineLoop extends Line {}
+  export class LineSegments extends Line {}
 
   export class CatmullRomCurve3 {
     constructor(points?: Vector3[])
-    getPointAt(u: number): Vector3
+    getPointAt(u: number, target?: Vector3): Vector3
   }
 }
 

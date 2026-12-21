@@ -72,7 +72,7 @@ export function DashboardConnectionRail({
       </div>
       {selected && (
         <div className="console-rail-selection">
-          <div className="console-rail-selection-name"><span className={`console-status-dot ${selected.connected ? "is-connected" : "is-available"}`} aria-hidden="true" />{selected.name || selected.host}</div>
+          <div className="console-rail-selection-name"><span className={`console-status-dot ${selected.connected ? "is-connected" : "is-disconnected"}`} aria-hidden="true" />{selected.name || selected.host}</div>
           <div className="console-selected-actions">
             {onConnect && <Button size="sm" onClick={() => onConnect(selected.id)}><Terminal />{t("connect")}</Button>}
             {onOpenSftp && <Button size="sm" variant="outline" onClick={() => onOpenSftp(selected.id)}><FolderOpen />SFTP</Button>}
@@ -89,7 +89,7 @@ export function DashboardConnectionRail({
             onMouseLeave={() => onHoverServer?.(null)}
             onClick={() => selectServer(activeId === server.id ? null : server.id, server.countryCode ?? null)}
           >
-            <span className={`console-status-dot ${server.connected ? "is-connected" : "is-available"}`} aria-hidden="true" />
+            <span className={`console-status-dot ${server.connected ? "is-connected" : "is-disconnected"}`} aria-hidden="true" />
             <span className="console-rail-server-name">{server.name || server.host}</span>
             <span className="console-rail-server-location">{formatRegionName(server.countryCode, server.region, i18n.language)}</span>
             <span className="console-rail-server-status">

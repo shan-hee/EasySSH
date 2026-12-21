@@ -40,3 +40,9 @@ export function formatRegionName(
   }
   return fallback || code || ""
 }
+
+/** 判断 ISO 3166-1 两位代码是否可以显示为国旗图标。 */
+export function hasRegionFlag(countryCode: string | undefined | null): boolean {
+  const code = countryCode?.trim().toUpperCase() ?? ""
+  return /^[A-Z]{2}$/.test(code) && code !== "LAN"
+}
