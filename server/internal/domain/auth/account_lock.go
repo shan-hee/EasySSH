@@ -19,16 +19,6 @@ type AccountLockConfig struct {
 	FailCountWindow        time.Duration
 }
 
-// DefaultAccountLockConfig 默认账户锁定配置
-var DefaultAccountLockConfig = AccountLockConfig{
-	Enabled:                true,
-	MaxIPFailAttempts:      10,
-	IPLockDuration:         30 * time.Minute,
-	MaxAccountFailAttempts: 5,
-	AccountLockDuration:    60 * time.Minute,
-	FailCountWindow:        15 * time.Minute,
-}
-
 // AccountLockService 账户锁定服务接口
 type AccountLockService interface {
 	CheckIPLock(ctx context.Context, ip string) (locked bool, unlockAt *time.Time, err error)

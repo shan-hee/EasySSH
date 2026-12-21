@@ -4,13 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/easyssh/shared/protocol"
 	"io"
 	"os"
+	"path/filepath"
 	"sync"
 
 	"github.com/easyssh/server/internal/access"
 	"github.com/easyssh/server/internal/domain/systemconfig"
+	"github.com/easyssh/shared/protocol"
 )
 
 // ConfigureStorage never strands managed artifacts in an unaccounted old root.
@@ -131,4 +132,34 @@ func (w reservedStorageWriter) Write(p []byte) (int, error) {
 	r.remaining -= int64(n)
 	r.budget.reserved -= int64(n)
 	return n, err
+}
+
+func dirSize(root string) (int64, error) {
+	var total int64
+	err := filepath.WalkDir(root, func(item string, entry os.DirEntry, err error) error {
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		// Directory listings on Windows may cache the pre-write size until
+		// close. Query the file itself; do not follow symlinks.
+		info, err := os.Lstat(item)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+		total += info.Size()
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return total, nil
 }

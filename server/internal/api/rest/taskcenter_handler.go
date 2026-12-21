@@ -58,15 +58,9 @@ func (h *TaskCenterHandler) Retry(c *gin.Context) {
 func (h *TaskCenterHandler) List(c *gin.Context) {
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
-	statuses := make([]taskcenter.Status, 0)
-	for _, value := range splitTaskFilterValues(c.Query("status")) {
-		statuses = append(statuses, taskcenter.Status(value))
-	}
-	taskTypes := splitTaskFilterValues(c.Query("task_type"))
-	triggerTypes := make([]taskcenter.TriggerType, 0)
-	for _, value := range splitTaskFilterValues(c.Query("trigger_type")) {
-		triggerTypes = append(triggerTypes, taskcenter.TriggerType(value))
-	}
+	statuses := queryValues[taskcenter.Status](c, "status")
+	taskTypes := queryValues[string](c, "task_type")
+	triggerTypes := queryValues[taskcenter.TriggerType](c, "trigger_type")
 	var definitionID *uuid.UUID
 	if rawDefinitionID := strings.TrimSpace(c.Query("definition_id")); rawDefinitionID != "" {
 		parsed, err := uuid.Parse(rawDefinitionID)
@@ -94,21 +88,6 @@ func (h *TaskCenterHandler) List(c *gin.Context) {
 		}
 	}
 	RespondSuccess(c, protocol.TaskRunList{Runs: runs, Total: result.Total, Page: result.Page, PageSize: result.PageSize, TotalPages: result.TotalPages})
-}
-
-func splitTaskFilterValues(raw string) []string {
-	values := make([]string, 0)
-	seen := make(map[string]struct{})
-	for _, value := range strings.Split(raw, ",") {
-		if value = strings.TrimSpace(value); value != "" {
-			if _, exists := seen[value]; exists {
-				continue
-			}
-			seen[value] = struct{}{}
-			values = append(values, value)
-		}
-	}
-	return values
 }
 
 func (h *TaskCenterHandler) Statistics(c *gin.Context) {

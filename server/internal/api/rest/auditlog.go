@@ -89,99 +89,30 @@ func (h *AuditLogHandler) getLogByID(c *gin.Context) (*auditlog.AuditLog, bool) 
 }
 
 func parseAuditLogListRequest(c *gin.Context) (*auditlog.ListAuditLogsRequest, bool) {
-	req := &auditlog.ListAuditLogsRequest{}
-
-	if serverIDStr := c.Query("server_id"); serverIDStr != "" {
-		serverID, err := uuid.Parse(serverIDStr)
-		if err != nil {
-			RespondError(c, http.StatusBadRequest, "invalid_server_id", "Invalid server_id")
-			return nil, false
-		}
-		req.ServerID = &serverID
-	}
-
-	if action := c.Query("action"); action != "" {
-		req.Action = auditlog.ActionType(action)
-	}
-	if values := splitQueryValues(c, "type"); len(values) > 0 {
-		setQuerySelection(values, &req.Type, &req.Types)
-	}
-	if values := splitQueryValues(c, "category"); len(values) > 0 {
-		setQuerySelection(values, &req.Category, &req.Categories)
-	}
-	if values := splitQueryValues(c, "status"); len(values) > 0 {
-		setQuerySelection(values, &req.Status, &req.Statuses)
-	}
-	if source := c.Query("source"); source != "" {
-		req.Source = source
-	}
-	if ip := c.Query("ip"); ip != "" {
-		req.IP = ip
-	}
-	if keyword := firstNonEmptyQuery(c, "keyword", "q"); keyword != "" {
-		req.Keyword = keyword
-	}
-	if sortBy := c.Query("sort_by"); sortBy != "" {
-		req.SortBy = sortBy
-	}
-	if sortOrder := c.Query("sort_order"); sortOrder != "" {
-		req.SortOrder = sortOrder
-	}
-
-	if startTime, ok := parseQueryTime(c, "start_date", false); !ok {
-		return nil, false
-	} else {
-		req.StartTime = startTime
-	}
-	if endTime, ok := parseQueryTime(c, "end_date", true); !ok {
-		return nil, false
-	} else {
-		req.EndTime = endTime
-	}
-
-	page, ok := parseBoundedQueryInt(c, "page", 1, 1, 1000000)
+	q, ok := parseActivityListQuery(c)
 	if !ok {
 		return nil, false
 	}
-	pageSize, ok := parseBoundedQueryInt(c, "page_size", 20, 1, 500)
-	if !ok {
-		return nil, false
+	req := &auditlog.ListAuditLogsRequest{
+		ServerID: q.serverID, StartTime: q.start, EndTime: q.end, Page: q.page, PageSize: q.size,
+		Action: auditlog.ActionType(c.Query("action")), Source: c.Query("source"), IP: c.Query("ip"),
+		Keyword: firstNonEmptyQuery(c, "keyword", "q"), SortBy: c.Query("sort_by"), SortOrder: c.Query("sort_order"),
 	}
-	req.Page, req.PageSize = page, pageSize
-
-	if !validQueryTimeRange(c, req.StartTime, req.EndTime) {
-		return nil, false
-	}
+	setQuerySelection(c, "type", &req.Type, &req.Types)
+	setQuerySelection(c, "category", &req.Category, &req.Categories)
+	setQuerySelection(c, "status", &req.Status, &req.Statuses)
 	return req, true
 }
 
 func parseAuditLogStatisticsRequest(c *gin.Context) (*auditlog.AuditLogStatisticsRequest, bool) {
-	req := &auditlog.AuditLogStatisticsRequest{}
-
-	days, ok := parseBoundedQueryInt(c, "days", 30, 1, 365)
+	days, start, end, ok := activityStatisticsWindow(c)
 	if !ok {
 		return nil, false
 	}
-	req.Days = days
-	if category := c.Query("category"); category != "" {
-		req.Category = auditlog.LogCategory(category)
-	}
-
-	if startTime, ok := parseQueryTime(c, "start_date", false); !ok {
-		return nil, false
-	} else {
-		req.StartTime = startTime
-	}
-	if endTime, ok := parseQueryTime(c, "end_date", true); !ok {
-		return nil, false
-	} else {
-		req.EndTime = endTime
-	}
-
-	if !validQueryTimeRange(c, req.StartTime, req.EndTime) {
-		return nil, false
-	}
-	return req, true
+	return &auditlog.AuditLogStatisticsRequest{
+		Category: auditlog.LogCategory(c.Query("category")),
+		Days:     days, StartTime: start, EndTime: end,
+	}, true
 }
 
 func respondLogList(c *gin.Context, logs []*auditlog.AuditLogSummary, total int64, req *auditlog.ListAuditLogsRequest) {

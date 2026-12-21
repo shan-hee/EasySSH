@@ -1,7 +1,6 @@
 package db
 
 import (
-	"context"
 	"fmt"
 	"log"
 	"os"
@@ -20,7 +19,8 @@ import (
 // NewDB 创建数据库连接，默认使用 SQLite，可通过 DB_DRIVER 切换 postgres/mysql。
 func NewDB(cfg *config.DatabaseConfig) (*gorm.DB, error) {
 	gormConfig := &gorm.Config{
-		Logger: gormLogger(cfg.Debug),
+		Logger:               gormLogger(cfg.Debug),
+		DisableAutomaticPing: true, // Ping once after the pool and driver are configured.
 		NowFunc: func() time.Time {
 			return time.Now().UTC()
 		},
@@ -71,11 +71,13 @@ func NewDB(cfg *config.DatabaseConfig) (*gorm.DB, error) {
 
 	if cfg.Driver == "sqlite" {
 		if err := database.Exec("PRAGMA journal_mode = WAL").Error; err != nil {
+			_ = sqlDB.Close()
 			return nil, fmt.Errorf("failed to configure sqlite: %w", err)
 		}
 	}
 
 	if err := sqlDB.Ping(); err != nil {
+		_ = sqlDB.Close()
 		return nil, fmt.Errorf("failed to ping database: %w", err)
 	}
 
@@ -84,27 +86,17 @@ func NewDB(cfg *config.DatabaseConfig) (*gorm.DB, error) {
 }
 
 func gormLogger(debug bool) logger.Interface {
-	if debug {
-		return logger.New(
-			log.New(os.Stdout, "\r\n", log.LstdFlags),
-			logger.Config{
-				SlowThreshold:             200 * time.Millisecond,
-				LogLevel:                  logger.Info,
-				IgnoreRecordNotFoundError: true,
-				Colorful:                  true,
-			},
-		)
+	cfg := logger.Config{
+		SlowThreshold:             500 * time.Millisecond,
+		LogLevel:                  logger.Warn,
+		IgnoreRecordNotFoundError: true,
 	}
-
-	return logger.New(
-		log.New(os.Stdout, "\r\n", log.LstdFlags),
-		logger.Config{
-			SlowThreshold:             500 * time.Millisecond,
-			LogLevel:                  logger.Warn,
-			IgnoreRecordNotFoundError: true,
-			Colorful:                  false,
-		},
-	)
+	if debug {
+		cfg.SlowThreshold = 200 * time.Millisecond
+		cfg.LogLevel = logger.Info
+		cfg.Colorful = true
+	}
+	return logger.New(log.New(os.Stdout, "\r\n", log.LstdFlags), cfg)
 }
 
 func ensureSQLiteDir(dsn string) error {
@@ -143,17 +135,4 @@ func Close(db *gorm.DB) error {
 		return err
 	}
 	return sqlDB.Close()
-}
-
-// HealthCheck 数据库健康检查
-func HealthCheck(db *gorm.DB) error {
-	return HealthCheckContext(context.Background(), db)
-}
-
-func HealthCheckContext(ctx context.Context, db *gorm.DB) error {
-	sqlDB, err := db.DB()
-	if err != nil {
-		return err
-	}
-	return sqlDB.PingContext(ctx)
 }

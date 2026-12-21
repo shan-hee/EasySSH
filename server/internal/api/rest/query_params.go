@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
 // Omitted values use the documented default; malformed destructive/query inputs never silently fall back.
@@ -27,12 +28,58 @@ func parseBoundedQueryInt(c *gin.Context, key string, fallback, minimum, maximum
 	return value, true
 }
 
-func validQueryTimeRange(c *gin.Context, start, end *time.Time) bool {
+func activityDates(c *gin.Context) (start, end *time.Time, ok bool) {
+	start, ok = parseQueryTime(c, "start_date", false)
+	if !ok {
+		return nil, nil, false
+	}
+	end, ok = parseQueryTime(c, "end_date", true)
+	if !ok {
+		return nil, nil, false
+	}
 	if start != nil && end != nil && start.After(*end) {
 		RespondError(c, http.StatusBadRequest, "invalid_date_range", "start_date must not be after end_date")
-		return false
+		return nil, nil, false
 	}
-	return true
+	return start, end, true
+}
+
+type activityListQuery struct {
+	serverID   *uuid.UUID
+	start, end *time.Time
+	page, size int
+}
+
+func parseActivityListQuery(c *gin.Context) (activityListQuery, bool) {
+	var q activityListQuery
+	if raw := c.Query("server_id"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			RespondError(c, http.StatusBadRequest, "invalid_server_id", "Invalid server_id")
+			return q, false
+		}
+		q.serverID = &id
+	}
+	var ok bool
+	q.start, q.end, ok = activityDates(c)
+	if !ok {
+		return q, false
+	}
+	q.page, ok = parseBoundedQueryInt(c, "page", 1, 1, 1_000_000)
+	if !ok {
+		return q, false
+	}
+	q.size, ok = parseBoundedQueryInt(c, "page_size", 20, 1, 500)
+	return q, ok
+}
+
+func activityStatisticsWindow(c *gin.Context) (days int, start, end *time.Time, ok bool) {
+	days, ok = parseBoundedQueryInt(c, "days", 30, 1, 365)
+	if !ok {
+		return 0, nil, nil, false
+	}
+	start, end, ok = activityDates(c)
+	return days, start, end, ok
 }
 
 func parseQueryTime(c *gin.Context, key string, endOfDay bool) (*time.Time, bool) {
@@ -65,13 +112,10 @@ func firstNonEmptyQuery(c *gin.Context, keys ...string) string {
 	return ""
 }
 
-func splitQueryValues(c *gin.Context, key string) []string {
+// Accept repeated parameters and comma-separated values, preserving first-seen order.
+func queryValues[T ~string](c *gin.Context, key string) []T {
 	rawValues := c.QueryArray(key)
-	if len(rawValues) == 0 {
-		rawValues = []string{c.Query(key)}
-	}
-
-	values := make([]string, 0, len(rawValues))
+	values := make([]T, 0, len(rawValues))
 	seen := make(map[string]struct{})
 	for _, rawValue := range rawValues {
 		for _, part := range strings.Split(rawValue, ",") {
@@ -83,23 +127,20 @@ func splitQueryValues(c *gin.Context, key string) []string {
 				continue
 			}
 			seen[value] = struct{}{}
-			values = append(values, value)
+			values = append(values, T(value))
 		}
 	}
 	return values
 }
 
-func setQuerySelection[T ~string](values []string, single *T, multiple *[]T) {
+func setQuerySelection[T ~string](c *gin.Context, key string, single *T, multiple *[]T) {
+	values := queryValues[T](c, key)
 	switch len(values) {
 	case 0:
 		return
 	case 1:
-		*single = T(values[0])
+		*single = values[0]
 	default:
-		items := make([]T, 0, len(values))
-		for _, value := range values {
-			items = append(items, T(value))
-		}
-		*multiple = items
+		*multiple = values
 	}
 }

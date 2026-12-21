@@ -83,3 +83,31 @@ func TestStartRunsOnceImmediatelyAndStops(t *testing.T) {
 	service.Stop()
 	service.Stop()
 }
+
+func TestRunReportsContentFailureAfterSuccessfulCategories(t *testing.T) {
+	failure := errors.New("storage unavailable")
+	service := &Service{
+		Policy:  func(context.Context) (Policy, error) { return Policy{DeletedDays: 7}, nil },
+		Deleted: func(context.Context, time.Time) (int64, error) { return 4, nil },
+		Content: func(context.Context) error { return failure },
+	}
+	result, err := service.Run(t.Context())
+	if !errors.Is(err, failure) || result.Deleted != 4 {
+		t.Fatalf("partial progress or failure lost: %+v %v", result, err)
+	}
+}
+
+func TestCanceledRunDoesNotBeginAnotherCategory(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	service := &Service{
+		Policy:  func(context.Context) (Policy, error) { return Policy{TaskDays: 7, LogDays: 7}, nil },
+		Tasks:   func(context.Context, time.Time) (int64, error) { cancel(); return 1, nil },
+		Logs:    func(context.Context, time.Time) (int64, error) { t.Fatal("logs ran after cancellation"); return 0, nil },
+		Content: func(context.Context) error { t.Fatal("content ran after cancellation"); return nil },
+	}
+	result, err := service.Run(ctx)
+	if !errors.Is(err, context.Canceled) || result.Tasks != 1 {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+}

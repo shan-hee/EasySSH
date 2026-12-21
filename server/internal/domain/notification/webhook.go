@@ -32,17 +32,21 @@ type webhookService struct {
 
 // NewWebhookService 创建 Webhook 服务
 func NewWebhookService(config *WebhookConfig) (WebhookService, error) {
-	if config.URL == "" {
+	if config == nil || config.URL == "" {
 		return nil, fmt.Errorf("webhook URL is required")
 	}
 
-	// 默认使用 POST 方法
-	if config.Method == "" {
-		config.Method = "POST"
+	// Reject unexpected methods instead of accidentally putting the payload in a URL.
+	cfg := *config
+	switch cfg.Method {
+	case "":
+		cfg.Method = http.MethodPost
+	case http.MethodPost, http.MethodGet:
+	default:
+		return nil, fmt.Errorf("webhook method must be GET or POST")
 	}
-
 	return &webhookService{
-		config: config,
+		config: &cfg,
 		client: &http.Client{
 			Timeout: 10 * time.Second,
 		},
@@ -141,23 +145,4 @@ func signWebhookPayload(secret string, payload []byte) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(payload)
 	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
-}
-
-// TestConnection 测试 Webhook 连接
-func TestWebhookConnection(config *WebhookConfig) error {
-	service, err := NewWebhookService(config)
-	if err != nil {
-		return err
-	}
-
-	// 发送测试通知
-	testData := map[string]interface{}{
-		"message": "This is a test notification from EasySSH",
-		"source":  "EasySSH",
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	return service.SendNotification(ctx, "test", testData)
 }

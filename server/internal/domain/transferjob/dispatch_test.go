@@ -290,7 +290,7 @@ type staleExpiryRepo struct {
 	expired []*TransferJob
 }
 
-func (r *staleExpiryRepo) FindExpired(context.Context, time.Time, int) ([]*TransferJob, error) {
+func (r *staleExpiryRepo) FindExpired(context.Context, time.Time, int, bool) ([]*TransferJob, error) {
 	return r.expired, nil
 }
 
@@ -350,5 +350,17 @@ func TestLostRunningReplyPreservesKnownUnstartedOutcome(t *testing.T) {
 	got, err := repo.GetByID(ctx, job.ID)
 	if err != nil || got.Status != JobStatusFailed || got.BytesProcessed != 0 || !strings.Contains(got.ErrorMessage, "before remote I/O") {
 		t.Fatalf("known unstarted action became unknown/replayed: %+v %v", got, err)
+	}
+}
+
+func TestInvalidQueuePayloadCannotSettleATransfer(t *testing.T) {
+	s := &service{}
+	for _, queueJob := range []*jobqueue.Job{nil, {PayloadJSON: "{}"}, {PayloadJSON: "not JSON"}} {
+		if err := s.HandleQueueJob(t.Context(), queueJob); !errors.Is(err, ErrInvalidJobRequest) {
+			t.Fatalf("handle: %v", err)
+		}
+		if err := s.RejectQueueJob(t.Context(), queueJob, access.ErrForbidden); !errors.Is(err, ErrInvalidJobRequest) {
+			t.Fatalf("reject: %v", err)
+		}
 	}
 }

@@ -28,7 +28,7 @@ func TestCompletionUsesOwnerPreferencesAndOnlySourceSummary(t *testing.T) {
 				t.Fatal(err)
 			}
 			owner := &auth.Owner{ID: item.OwnerID, NotifyTaskSuccess: true, NotifyTaskInApp: enabled}
-			service := NewService(repo, notificationOwnerFixture{owner: owner}, nil, nil, nil).(*service)
+			service := NewService(repo, notificationOwnerFixture{owner: owner}, nil, nil).(*service)
 			for range 2 {
 				if err := service.prepareCompletion(context.Background(), &pending); err != nil {
 					t.Fatal(err)
@@ -66,7 +66,7 @@ func TestCompletionNoiseFilteringAndScheduledRecovery(t *testing.T) {
 			t.Fatal(err)
 		}
 		owner := &auth.Owner{ID: item.OwnerID, NotifyTaskSuccess: true, NotifyTaskFailure: true, NotifyTaskInApp: true, NotifyTaskExternal: true}
-		service := NewService(repo, notificationOwnerFixture{owner: owner}, nil, nil, nil).(*service)
+		service := NewService(repo, notificationOwnerFixture{owner: owner}, nil, nil).(*service)
 		if err := service.prepareCompletion(context.Background(), &pending); err != nil {
 			t.Fatal(err)
 		}
@@ -86,7 +86,7 @@ func TestCompletionNoiseFilteringAndScheduledRecovery(t *testing.T) {
 			t.Fatal(err)
 		}
 		owner := &auth.Owner{ID: item.OwnerID, NotifyTaskSuccess: true, NotifyTaskFailure: true, NotifyTaskInApp: true}
-		service := NewService(repo, notificationOwnerFixture{owner: owner}, nil, nil, nil).(*service)
+		service := NewService(repo, notificationOwnerFixture{owner: owner}, nil, nil).(*service)
 		if err := service.prepareCompletion(context.Background(), &pending); err != nil {
 			t.Fatal(err)
 		}
@@ -108,7 +108,7 @@ func TestCompletionNoiseFilteringAndScheduledRecovery(t *testing.T) {
 			t.Fatal(err)
 		}
 		owner := &auth.Owner{ID: item.OwnerID, NotifyTaskSuccess: true, NotifyTaskFailure: true, NotifyTaskInApp: true}
-		svc := NewService(repo, notificationOwnerFixture{owner: owner}, nil, nil, nil).(*service)
+		svc := NewService(repo, notificationOwnerFixture{owner: owner}, nil, nil).(*service)
 		// Without prior failure, routine scheduled success stays silent.
 		if err := svc.prepareCompletion(context.Background(), &pending); err != nil {
 			t.Fatal(err)
@@ -137,7 +137,7 @@ func TestCompletionNoiseFilteringAndScheduledRecovery(t *testing.T) {
 			t.Fatal(err)
 		}
 		owner2 := &auth.Owner{ID: item2.OwnerID, NotifyTaskSuccess: true, NotifyTaskFailure: true, NotifyTaskInApp: true}
-		svc2 := NewService(repo2, notificationOwnerFixture{owner: owner2}, nil, nil, nil).(*service)
+		svc2 := NewService(repo2, notificationOwnerFixture{owner: owner2}, nil, nil).(*service)
 		if err := svc2.prepareCompletion(context.Background(), &pending2); err != nil {
 			t.Fatal(err)
 		}
