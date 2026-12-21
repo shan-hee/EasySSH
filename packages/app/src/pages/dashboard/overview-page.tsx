@@ -1,5 +1,5 @@
-import { useMemo } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { toast } from "sonner"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
@@ -7,12 +7,10 @@ import { PageHeader } from "@/components/page-header"
 import { useAuthReady } from "@/hooks/use-auth-ready"
 import { dashboardOverviewQueryOptions } from "@/lib/dashboard-query-options"
 import { queryKeys } from "@/lib/query-keys"
-import { localTimezone } from "@/lib/api/dashboard"
+import { dashboardApi, localTimezone, type DashboardOverview } from "@/lib/api/dashboard"
 import { fetchActivityOverview, operationRecordsApi } from "@/lib/api/operation-records"
 import { scheduledTasksApi } from "@/lib/api/scheduled-tasks"
-import { serversApi } from "@/lib/api/servers"
 import { readCatalog } from "@/lib/paged-catalog"
-import { loadAllServers } from "@/lib/server-utils"
 import { MAX_TABLE_PAGE_SIZE } from "@/lib/table-pagination"
 import { isRouteAllowed } from "@/shell/navigation/route-policy"
 import { useRuntime } from "@/shell/runtime/runtime-provider"
@@ -20,17 +18,12 @@ import { DashboardDirectory } from "./components/dashboard-directory"
 
 const refresh = { staleTime: 30_000, refetchInterval: 60_000 }
 
-async function connectedHostIds(signal: AbortSignal) {
-  const running = await readCatalog(async page => {
-    const result = await operationRecordsApi.list({ type: "connection", status: "running", page, page_size: 100 })
-    return { ...result, data: result.records }
-  }, signal)
-  return running.flatMap(row => row.established_at && !row.finished_at && row.server_id ? [row.server_id] : [])
-}
+type Preference = { id: string; favorite: boolean } | { deployment: string }
 
 export default function DashboardPage() {
   const { t } = useTranslation("dashboard")
-  const { ready, authStatus } = useAuthReady()
+  const { ready } = useAuthReady()
+  const client = useQueryClient()
   const { runtime } = useRuntime()
   const navigate = useNavigate()
   const canOpen = (path: string) => Boolean(runtime && isRouteAllowed(runtime, path))
@@ -42,24 +35,25 @@ export default function DashboardPage() {
   const summary = useQuery({
     ...dashboardOverviewQueryOptions(), ...refresh, enabled: ready, refetchOnMount: "always",
   })
-  const inventory = useQuery({
-    queryKey: queryKeys.scripts.servers,
-    queryFn: () => loadAllServers(params => serversApi.list(params)),
-    ...refresh, enabled: ready, refetchOnMount: "always",
-  })
-  const hosts = useMemo(() => (inventory.data ?? []).map(server => ({
-    id: server.id, name: server.name, username: server.username, host: server.host, port: server.port,
-    os: server.os, countryCode: server.country_code, lastConnected: server.last_connected,
-    group: server.group, region: server.country || server.region, jumpServerId: server.jump_server_id,
-  })), [inventory.data])
-
-  // The distribution excludes private and unlocated hosts. Stored server.status is historical.
-  const locatedOnline = summary.data?.distribution.reduce((n, r) => n + r.servers.filter(s => s.connected).length, 0)
-  const needsPresence = !!summary.data && summary.data.stats.connected_servers > (locatedOnline ?? 0)
-  const presence = useQuery({
-    queryKey: ["dashboard", "presence"],
-    queryFn: ({ signal }) => connectedHostIds(signal),
-    ...refresh, enabled: ready && logsAllowed && needsPresence, staleTime: 0,
+  const preference = useMutation({
+    mutationFn: (change: Preference) => "deployment" in change
+      ? dashboardApi.setDeployment(change.deployment)
+      : dashboardApi.setFavorite(change.id, change.favorite),
+    onSuccess: async (_, change) => {
+      await client.cancelQueries({ queryKey: queryKeys.dashboard.overview })
+      client.setQueryData<DashboardOverview>(queryKeys.dashboard.overview, current => {
+        if (!current) return current
+        if ("deployment" in change) return { ...current, deployment_server_id: change.deployment || undefined }
+        return { ...current, distribution: current.distribution.map(region => ({
+          ...region, servers: region.servers.map(server => server.id === change.id
+            ? { ...server, favorite: change.favorite } : server),
+        })) }
+      })
+    },
+    onError: () => {
+      toast.error(t("preferenceFailed"))
+      void summary.refetch()
+    },
   })
 
   const schedules = useQuery({
@@ -90,18 +84,15 @@ export default function DashboardPage() {
     ...refresh, enabled: ready && logsAllowed,
   })
 
-  const queries = [summary, inventory, ...(tasksAllowed ? [schedules] : []),
-    ...(logsAllowed ? [recent, trend, issues, ...(needsPresence ? [presence] : [])] : [])]
-  const scope = authStatus?.user?.id ? `easyssh.dashboard.${authStatus.user.id}` : undefined
+  const queries = [summary, ...(tasksAllowed ? [schedules] : []), ...(logsAllowed ? [recent, trend, issues] : [])]
   return (
     <>
       <PageHeader title={t("title")} />
       <DashboardDirectory
-        key={scope}
-        preferenceKey={scope}
         overview={summary.data}
-        inventory={hosts}
-        activeIds={needsPresence && logsAllowed ? presence.data : undefined}
+        saving={preference.isPending}
+        onFavorite={(id, favorite) => preference.mutate({ id, favorite })}
+        onOrigin={deployment => preference.mutate({ deployment })}
         activities={logsAllowed ? recent.data?.records : undefined}
         trend={logsAllowed ? trend.data : undefined}
         issues={logsAllowed ? issues.data : undefined}
@@ -111,9 +102,9 @@ export default function DashboardPage() {
           upcoming: tasksAllowed && schedules.isError,
           issues: logsAllowed && issues.isError,
         }}
-        loading={inventory.isPending}
+        loading={summary.isPending}
         refreshing={!ready || queries.some(query => query.isFetching)}
-        failed={summary.isError || inventory.isError}
+        failed={summary.isError}
         onRefresh={() => queries.forEach(query => void query.refetch({ cancelRefetch: false }))}
         onConnect={terminalAllowed ? id => navigate(`/dashboard/terminal?serverId=${encodeURIComponent(id)}`) : undefined}
         onOpenSftp={terminalAllowed && canOpen("/dashboard/sftp")
@@ -122,7 +113,6 @@ export default function DashboardPage() {
         onOpenTasks={tasksAllowed ? () => navigate("/dashboard/tasks") : undefined}
         onOpenSchedules={tasksAllowed ? () => navigate("/dashboard/tasks?tab=schedules") : undefined}
         logsAllowed={logsAllowed}
-        inventoryReady={!!inventory.data}
       />
     </>
   )

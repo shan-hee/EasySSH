@@ -482,16 +482,16 @@ func makeExecutionOutcome(status executionStatus, successCount, failureCount int
 
 // ServerExecutionResult 服务器执行结果
 type ServerExecutionResult struct {
-	ServerID     uuid.UUID
-	ServerName   string
-	ServerHost   string
-	Status       executionStatus
-	ExitCode     *int
-	Output       string
-	ErrorMessage string
-	StartTime    time.Time
-	EndTime      *time.Time
-	Duration     int64
+	ServerID     uuid.UUID       `json:"server_id"`
+	ServerName   string          `json:"server_name"`
+	ServerHost   string          `json:"server_host"`
+	Status       executionStatus `json:"status"`
+	ExitCode     *int            `json:"exit_code"`
+	Output       string          `json:"output"`
+	ErrorMessage string          `json:"error_message"`
+	StartTime    time.Time       `json:"start_time"`
+	EndTime      *time.Time      `json:"end_time"`
+	Duration     int64           `json:"duration"`
 }
 
 // resolveCommand 解析要执行的命令

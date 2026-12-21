@@ -75,7 +75,6 @@ import { operationRecordsQueryOptions } from "@/lib/dashboard-query-options"
 import { queryKeys } from "@/lib/query-keys"
 import { groupTargetResults, operationRecordDetailPreview } from "@/pages/dashboard/operation-record-utils"
 import { PageLoading } from "@/components/page-loading"
-import { mockOperationRecordsApi, mockServersApi } from "@/pages/dashboard/operation-log-mock-data"
 
 function createDefaultFilters(type?: OperationRecordType): LogFilterValues {
   return createLogFilters(type ? [type] : [])
@@ -85,12 +84,16 @@ function isOperationRecordType(value: string | null): value is OperationRecordTy
   return value === "connection" || value === "transfer" || value === "execution" || value === "audit"
 }
 
-function sourceLabel(source: string, t: (key: string) => string) {
+type Translate = (key: string, options?: Record<string, unknown>) => string
+
+function sourceLabel(source: string, t: Translate) {
   switch (source?.toLowerCase()) {
     case "scheduled":
     case "schedule": return t("scheduledSource")
     case "manual": return t("manualSource")
     case "mcp": return "MCP"
+    case "agent": return "Agent"
+    case "ai": return "AI"
     case "api": return "API"
     case "ssh": return "SSH"
     default: return source || "—"
@@ -129,31 +132,31 @@ export default function OperationLogsPage() {
   return (
     <>
       <LogPageHeader />
-      <OperationLogsContent api={mockOperationRecordsApi} servers={mockServersApi} />
+      <OperationLogsContent api={operationRecordsApi} servers={serversApi} />
     </>
   )
 }
 
 type OperationLogRow = OperationRecordSummary & { groupedTargets?: OperationRecordSummary[] }
 
-function operationActionDisplay(record: OperationRecordSummary, t: (key: string) => string) {
+function operationActionDisplay(record: OperationRecordSummary, t: Translate) {
   const mappedAction = actionLabel(t, record.action)
   const name = resourceLabel(record.title)
   const label = mappedAction !== record.action ? mappedAction : (name !== record.action && name) || record.action.replaceAll("_", " ") || t("actionOther")
-  const subtitle = name && name !== "SSH session" && name !== record.action ? name.replace(/^MCP:\s+/, "") : resourceLabel(record.resource)
+  const subtitle = name && name !== "SSH session" && name !== record.action ? name : resourceLabel(record.resource)
   const resource = record.source_table === "task_target_runs" ? t("hostResult")
     : subtitle && ![label, record.action, record.server_name].includes(subtitle) ? subtitle : ""
   return { label, resource }
 }
 
-function operationResultDisplay(record: OperationRecordSummary, t: (key: string) => string) {
+function operationResultDisplay(record: OperationRecordSummary, t: Translate) {
   if (record.error_message) return record.error_message
   if (record.total_count > 0) {
     const files = t("filesSummary", { success: record.success_count, total: record.total_count })
     const bytes = record.bytes_processed > 0 ? ` · ${formatLogBytes(record.bytes_processed)}` : ""
     return `${files}${bytes}`
   }
-  return resourceLabel(record.resource) || sourceLabel(record.source, t)
+  return resourceLabel(record.resource) || sourceLabel(record.channel || record.source, t)
 }
 
 function MobileOperationLogList({ rows, selectedId, statusLabels, categoryLabels, t, onSelect }: {
@@ -188,7 +191,7 @@ function MobileOperationLogList({ rows, selectedId, statusLabels, categoryLabels
             <div className="mt-2 flex min-w-0 items-center gap-2 pl-6 text-[11px] text-muted-foreground">
               <LogTimestamp value={record.created_at} inline />
               <span aria-hidden="true">·</span>
-              <span className="shrink-0">{sourceLabel(record.source, t)}</span>
+              <span className="shrink-0">{sourceLabel(record.channel || record.source, t)}</span>
               <span aria-hidden="true">·</span>
               <span className="shrink-0">{categoryLabels[record.category] ?? record.category}</span>
               <span aria-hidden="true">·</span>
@@ -202,7 +205,7 @@ function MobileOperationLogList({ rows, selectedId, statusLabels, categoryLabels
   )
 }
 
-function AuditChangeDetails({ value, t }: { value?: string; t: (key: string) => string }) {
+function AuditChangeDetails({ value, t }: { value?: string; t: Translate }) {
   const details = React.useMemo(() => {
     if (!value) return null
     try {
@@ -499,7 +502,7 @@ export function OperationLogsContent({ api, servers }: {
       minSize: 80,
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnSource")} field="source" sort={sort} onSort={handleSort} />,
-      cell: ({ row }) => <span className="block truncate text-xs text-muted-foreground" title={row.original.source || undefined}>{sourceLabel(row.original.source, t)}</span>,
+      cell: ({ row }) => <span className="block truncate text-xs text-muted-foreground" title={row.original.source || undefined}>{sourceLabel(row.original.channel || row.original.source, t)}</span>,
     },
     {
       id: "ip",
@@ -727,7 +730,7 @@ export function OperationLogsContent({ api, servers }: {
                 <LogDetailItem label={t("columnCategory")} value={categoryLabels[selectedRecord.category]} />
                 <LogDetailItem label={t("columnAction")} value={actionLabel(t, selectedRecord.action)} />
                 {selectedRecord.server_name && <LogDetailItem label={t("columnServer")} value={selectedRecord.server_name} />}
-                {selectedRecord.source && <LogDetailItem label={t("columnSource")} value={sourceLabel(selectedRecord.source, t)} />}
+                {selectedRecord.source && <LogDetailItem label={t("columnSource")} value={sourceLabel(selectedRecord.channel || selectedRecord.source, t)} />}
                 {selectedRecord.ip && <LogDetailItem label={t("columnIp")} value={selectedRecord.ip} />}
                 <LogDetailItem label={t("columnDuration")} value={formatLogDuration(selectedRecord.duration_ms)} />
                 {selectedRecord.started_at && selectedRecord.started_at !== selectedRecord.created_at && <LogDetailItem label={t("detailStartedAt")} value={<LogTimestamp value={selectedRecord.started_at} inline />} />}

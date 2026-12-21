@@ -41,6 +41,7 @@ const (
 
 // OperationRecord 统一承载连接、传输、执行等用户操作型历史。
 type OperationRecord struct {
+	Channel             string                     `gorm:"size:16;not null;default:''" json:"channel,omitempty"`
 	DetailContentID     *uuid.UUID                 `gorm:"type:char(36);index" json:"-"`
 	DetailContentSize   int64                      `gorm:"not null;default:0" json:"-"`
 	DetailContentSHA256 string                     `gorm:"size:64;not null;default:''" json:"-"`

@@ -17,6 +17,7 @@ interface ConnectionRailProps {
   view: ServerView
   query: string
   now: number
+  saving: boolean
   loading: boolean
   failed: boolean
   onView: (view: ServerView) => void
@@ -28,7 +29,7 @@ interface ConnectionRailProps {
 }
 
 export function DashboardConnectionRail({
-  hosts, country, selectedId, favorites, view, query, now, loading, failed,
+  hosts, country, selectedId, favorites, view, query, now, saving, loading, failed,
   onView, onQuery, onClearRegion, onSelect, onHover, onFavorite,
 }: ConnectionRailProps) {
   const { t, i18n } = useTranslation("dashboard")
@@ -41,11 +42,11 @@ export function DashboardConnectionRail({
       if (country && regionCode(server) !== country) return false
       if (view === "activeHosts" && !server.connected) return false
       if (view === "favorites" && !favorites.has(server.id)) return false
-      if (view === "recentHosts" && !Number.isFinite(Date.parse(server.lastConnected ?? ""))) return false
+      if (view === "recentHosts" && !Number.isFinite(Date.parse(server.last_connected ?? ""))) return false
       return !term || [server.name, server.group, server.region, server.countryCode, getServerIdentity(server).address]
         .some(value => value?.toLowerCase().includes(term))
     })
-    if (view === "recentHosts") result.sort((a, b) => Date.parse(b.lastConnected!) - Date.parse(a.lastConnected!))
+    if (view === "recentHosts") result.sort((a, b) => Date.parse(b.last_connected!) - Date.parse(a.last_connected!))
     return result
   }, [country, favorites, hosts, query, view])
 
@@ -88,7 +89,7 @@ export function DashboardConnectionRail({
           const starred = favorites.has(server.id)
           const label = server.name || server.host
           const starLabel = t(starred ? "unfavoriteHost" : "favoriteHost", { name: label })
-          const last = server.lastConnected && Number.isFinite(Date.parse(server.lastConnected)) ? server.lastConnected : undefined
+          const last = server.last_connected && Number.isFinite(Date.parse(server.last_connected)) ? server.last_connected : undefined
           const place = location(regionCode(server), server.region)
           return (
             <div key={server.id} className="console-host group" data-selected={active}
@@ -108,7 +109,7 @@ export function DashboardConnectionRail({
                 </span>
               </button>
               <button type="button" className="console-favorite" title={starLabel} aria-label={starLabel}
-                aria-pressed={starred} onClick={() => onFavorite(server.id)}>
+                disabled={saving} aria-pressed={starred} onClick={() => onFavorite(server.id)}>
                 <Star className="size-3.5" fill={starred ? "currentColor" : "none"} />
               </button>
             </div>

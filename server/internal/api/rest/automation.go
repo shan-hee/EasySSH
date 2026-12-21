@@ -11,6 +11,7 @@ import (
 	"github.com/easyssh/server/internal/api/middleware"
 	"github.com/easyssh/server/internal/domain/aichat/registry"
 	"github.com/easyssh/server/internal/domain/automation"
+	"github.com/easyssh/server/internal/domain/operationrecord"
 	"github.com/easyssh/server/internal/domain/security"
 	"github.com/gin-gonic/gin"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -28,7 +29,7 @@ func NewAutomationHandler(service *automation.Service, securityService security.
 	for _, spec := range service.Tools() {
 		name := spec.Name
 		server.AddTool(&mcp.Tool{Name: name, Description: spec.Description, InputSchema: spec.Parameters, Annotations: toolAnnotations(spec)}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			value, err := service.Call(ctx, name, req.Params.Arguments)
+			value, err := service.Call(operationrecord.WithChannel(ctx, "mcp"), name, req.Params.Arguments)
 			if err != nil {
 				return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}, nil
 			}
@@ -74,7 +75,7 @@ func (h *AutomationHandler) Call(c *gin.Context) {
 		RespondError(c, 400, "invalid_arguments", "Invalid JSON arguments")
 		return
 	}
-	value, err := h.service.Call(c.Request.Context(), c.Param("name"), args)
+	value, err := h.service.Call(operationrecord.WithChannel(c.Request.Context(), "api"), c.Param("name"), args)
 	if err != nil {
 		if errors.Is(err, automation.ErrInvalidArguments) {
 			RespondError(c, http.StatusBadRequest, "invalid_arguments", err.Error())

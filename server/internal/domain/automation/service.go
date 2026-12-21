@@ -214,12 +214,7 @@ func (s *Service) call(ctx context.Context, name string, arguments json.RawMessa
 	case "list_scripts":
 		return s.scripts.Available(ctx, input.ServerID, protocol.ScriptCatalogInput{AfterID: input.AfterID, Limit: input.Limit})
 	case "execute_command", "execute_script":
-		title := "MCP " + name
-		if name == "execute_command" {
-			if preview := mcpCommandTitlePreview(input.Command); preview != "" {
-				title = "MCP: " + preview
-			}
-		}
+		title := name
 		req := &protocol.CreateBatchTaskRequest{TaskName: title, TaskType: "command", Content: input.Command, ServerIDs: []string{input.ServerID}, ExecutionMode: "sequential"}
 		if name == "execute_script" {
 			req.TaskType = "script"
@@ -253,7 +248,7 @@ func (s *Service) call(ctx context.Context, name string, arguments json.RawMessa
 	defer cancel()
 	now := time.Now().UTC()
 	id := uuid.New()
-	record := &operationrecord.OperationRecord{ID: id, WorkID: id, Actor: access.Current(ctx).Actor(), Type: operationrecord.TypeAudit, Category: operationrecord.CategoryAudit, Action: name, Title: name, Source: "automation", SourceTable: "automation_operations", SourceID: id.String(), Status: operationrecord.StatusRunning, CreatedAt: now, StartedAt: &now}
+	record := &operationrecord.OperationRecord{Channel: operationrecord.Channel(ctx), ID: id, WorkID: id, Actor: access.Current(ctx).Actor(), Type: operationrecord.TypeAudit, Category: operationrecord.CategoryAudit, Action: name, Title: name, Source: "automation", SourceTable: "automation_operations", SourceID: id.String(), Status: operationrecord.StatusRunning, CreatedAt: now, StartedAt: &now}
 	if input.ServerID != "" {
 		parsed := uuid.MustParse(input.ServerID) // validated by Call
 		record.ServerID = &parsed
@@ -344,21 +339,6 @@ func newTask(run *taskcenter.TaskRun) (*Task, error) {
 		task.Results = append(task.Results, TaskTarget{ServerID: target.ServerID.String(), ServerName: target.ServerName, Status: string(target.Status), ExitCode: target.ExitCode, Output: target.Output, Error: target.ErrorMessage, DurationMs: target.Duration})
 	}
 	return task, nil
-}
-
-func mcpCommandTitlePreview(command string) string {
-	line := strings.TrimSpace(command)
-	if idx := strings.IndexAny(line, "\r\n"); idx >= 0 {
-		line = strings.TrimSpace(line[:idx])
-	}
-	if line == "" {
-		return ""
-	}
-	runes := []rune(line)
-	if len(runes) > 64 {
-		return string(runes[:64]) + "…"
-	}
-	return line
 }
 
 func utc(t *time.Time) *time.Time {

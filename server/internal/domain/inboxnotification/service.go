@@ -192,7 +192,8 @@ func (s *service) prepareCompletion(ctx context.Context, pending *Delivery) erro
 	data, _ := json.Marshal(map[string]interface{}{
 		"task_id": run.ID, "task_type": run.TaskType, "status": run.Status, "trigger_type": run.TriggerType,
 		"priority": priority, "recovered": recovered,
-		"resource": run.Resource, "success_count": run.SuccessCount, "failure_count": run.FailureCount,
+		"resource": run.Resource, "server_name": run.ServerName, "target_count": run.TotalCount,
+		"success_count": run.SuccessCount, "failure_count": run.FailureCount,
 	})
 	now := time.Now()
 	item := &Notification{
@@ -318,8 +319,10 @@ func taskNotificationMeta(run *taskcenter.TaskRun, recovered bool) (string, stri
 
 func taskNotificationMessage(run *taskcenter.TaskRun) string {
 	message := run.Title
-	if run.Resource != "" {
-		message += " · " + run.Resource
+	if run.ServerName != "" {
+		message += " · " + run.ServerName
+	} else if run.TotalCount > 1 {
+		message += fmt.Sprintf(" · %d 个目标", run.TotalCount)
 	}
 	if run.ErrorMessage != "" {
 		message += "：" + run.ErrorMessage

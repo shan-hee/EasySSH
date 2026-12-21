@@ -202,6 +202,13 @@ func TestRequireOperationRecordActorsPreservesDataAndDependencies(t *testing.T) 
 	if err := Initialize(ctx, fresh, "sqlite"); err != nil {
 		t.Fatal(err)
 	}
+	freshProvider, err := goose.NewProvider(goose.DialectSQLite3, fresh, definition.Files, goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := freshProvider.DownTo(ctx, 8); err != nil {
+		t.Fatal(err)
+	}
 	_, upgradedObjects := operationMigrationObjects(t, db)
 	_, freshObjects := operationMigrationObjects(t, fresh)
 	if !reflect.DeepEqual(upgradedObjects, freshObjects) {
@@ -237,6 +244,67 @@ func TestRequireOperationRecordActorsPreservesDataAndDependencies(t *testing.T) 
 	_, rolledBackObjects := operationMigrationObjects(t, db)
 	if !reflect.DeepEqual(rolledBackObjects, originalObjects) {
 		t.Errorf("Down did not restore original table/index/trigger definitions: got=%v want=%v", rolledBackObjects, originalObjects)
+	}
+}
+
+func TestWorkspacePreferencesMigrationPreservesRowsAndDefaults(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "workspace-preferences.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	if _, err := db.ExecContext(ctx, "PRAGMA foreign_keys = ON"); err != nil {
+		t.Fatal(err)
+	}
+	definition, err := Definition("sqlite")
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider, err := goose.NewProvider(goose.DialectSQLite3, db, definition.Files, goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 12); err != nil {
+		t.Fatal(err)
+	}
+	queries := []string{
+		`INSERT INTO owners (slot,id,username,email,password) VALUES (1,'owner-13','owner','owner@example.test','hash')`,
+		`INSERT INTO servers (id,host,username) VALUES ('server-13','10.0.0.13','root')`,
+		`INSERT INTO task_runs (work_id,work_started_at,id,task_type,title,trigger_type,status) VALUES ('work-13','2026-01-01 00:00:00','run-13','command','preserve','manual','queued')`,
+		`INSERT INTO operation_records (work_id,work_started_at,actor_kind,actor_id,actor_session_id,actor_grant_id,id,type,category,action,status,source_table,source_id) VALUES ('record-work-13','2026-01-01 00:00:00','owner','owner-13','session-13','','record-13','execution','activity','command','success','test','record-13')`,
+		`INSERT INTO ai_tool_executions (id,session_id,task_id,actor_kind,actor_id,actor_session_id,tool_name,status,created_at,updated_at) VALUES ('tool-13','session-13','task-13','owner','owner-13','session-13','execute_command','succeeded','2026-01-01 00:00:00','2026-01-01 00:00:00')`,
+	}
+	for _, query := range queries {
+		if _, err := db.ExecContext(ctx, query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := provider.UpTo(ctx, 13); err != nil {
+		t.Fatal(err)
+	}
+	var host string
+	if err := db.QueryRowContext(ctx, "SELECT host FROM servers WHERE id='server-13'").Scan(&host); err != nil || host != "10.0.0.13" {
+		t.Fatalf("server row changed during migration: host=%q err=%v", host, err)
+	}
+	var favorite bool
+	if err := db.QueryRowContext(ctx, "SELECT favorite FROM servers WHERE id='server-13'").Scan(&favorite); err != nil || favorite {
+		t.Fatalf("favorite default=%t err=%v, want false", favorite, err)
+	}
+	for _, table := range []string{"task_runs", "operation_records", "ai_tool_executions"} {
+		var channel string
+		if err := db.QueryRowContext(ctx, "SELECT channel FROM "+table+" LIMIT 1").Scan(&channel); err != nil || channel != "" {
+			t.Fatalf("%s channel default=%q err=%v, want empty", table, channel, err)
+		}
+	}
+	if _, err := provider.DownTo(ctx, 12); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM task_runs WHERE id='run-13'").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("task row was not retained after Down: count=%d err=%v", count, err)
 	}
 }
 

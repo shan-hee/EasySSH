@@ -252,8 +252,8 @@ export const sftpApi = {
     })
   },
 
-  async writeFile(serverId: string, path: string, content: string): Promise<FileInfo> {
-    return sftpFetch<FileInfo>(serverId, "/write", { method: "POST", body: { path, content } })
+  async writeFile(serverId: string, path: string, content: string, createOnly: boolean): Promise<FileInfo> {
+    return sftpFetch<FileInfo>(serverId, "/write", { method: "POST", body: { path, content, create_only: createOnly } })
   },
 
   async getDiskUsage(serverId: string, path: string = "/"): Promise<DiskUsageResponse> {

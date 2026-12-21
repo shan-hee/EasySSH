@@ -22,4 +22,14 @@ async function getOverview(timezone = localTimezone()): Promise<DashboardOvervie
  */
 export const dashboardApi = {
   getOverview,
+  setFavorite(id: string, favorite: boolean) {
+    return apiFetch<void>(`/dashboard/favorites/${encodeURIComponent(id)}`, {
+      method: "PUT", body: JSON.stringify({ favorite }),
+    })
+  },
+  setDeployment(server_id: string) {
+    return apiFetch<void>("/dashboard/deployment", {
+      method: "PUT", body: JSON.stringify({ server_id }),
+    })
+  },
 }

@@ -33,7 +33,7 @@ export const queryKeys = {
   taskCenter: {
     root: ["task-center"] as const,
     active: ["task-center", "active"] as const,
-    recentApi: ["task-center", "recent-api"] as const,
+    recentMcp: ["task-center", "recent-mcp"] as const,
     runs: (params: unknown) => ["task-center", "runs", params] as const,
     statistics: ["task-center", "statistics"] as const,
     detail: (id: string) => ["task-center", "detail", id] as const,

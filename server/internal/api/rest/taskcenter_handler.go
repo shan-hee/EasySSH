@@ -56,8 +56,19 @@ func (h *TaskCenterHandler) Retry(c *gin.Context) {
 }
 
 func (h *TaskCenterHandler) List(c *gin.Context) {
-	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
-	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	page, ok := parseBoundedQueryInt(c, "page", 1, 1, 1_000_000)
+	if !ok {
+		return
+	}
+	pageSize, ok := parseBoundedQueryInt(c, "page_size", 20, 1, 500)
+	if !ok {
+		return
+	}
+	channel := c.Query("channel")
+	if channel != "" && channel != "mcp" && channel != "api" {
+		RespondError(c, http.StatusBadRequest, "invalid_channel", "Unsupported task channel")
+		return
+	}
 	statuses := queryValues[taskcenter.Status](c, "status")
 	taskTypes := queryValues[string](c, "task_type")
 	triggerTypes := queryValues[taskcenter.TriggerType](c, "trigger_type")
@@ -72,12 +83,12 @@ func (h *TaskCenterHandler) List(c *gin.Context) {
 	}
 	excludeMicro := c.Query("exclude_micro") == "true" || c.Query("exclude_micro") == "1"
 	result, err := h.service.List(c.Request.Context(), &taskcenter.ListRequest{
-		Statuses: statuses, TaskTypes: taskTypes, TriggerTypes: triggerTypes,
+		Channel: channel, Statuses: statuses, TaskTypes: taskTypes, TriggerTypes: triggerTypes,
 		DefinitionID: definitionID, ExcludeMicro: excludeMicro,
 		Keyword: c.Query("keyword"), Page: page, PageSize: pageSize,
 	})
 	if err != nil {
-		RespondError(c, http.StatusInternalServerError, "list_task_runs_failed", err.Error())
+		accessError(c, err)
 		return
 	}
 	runs := make([]*protocol.TaskOverview, 0, len(result.Runs))

@@ -77,12 +77,13 @@ export function ScriptExecutionDialog({
         task_name: `${t("executeTaskPrefix")}: ${script.name}`,
         task_type: "script",
         script_id: script.id,
-        content: script.content,
+        script_version: script.version,
         server_ids: chosen.map(server => server.id),
         execution_mode: mode,
       })
       runId = task.id
-      await adapters.batchTasks.start(task.id)
+      const accepted = await adapters.batchTasks.start(task.id)
+      runId = accepted.task_run_id
     } catch (cause) {
       // A start timeout is not proof that execution failed. Never create a
       // second batch from the same dialog in that ambiguous state.

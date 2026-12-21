@@ -1,5 +1,4 @@
 {
-  "notificationTargets": "{count} servers",
   "githubTooltip": "Open project on GitHub",
   "notificationsTooltip": "Notifications",
   "notificationsTooltipCritical": "{count} critical alerts",

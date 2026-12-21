@@ -51,6 +51,7 @@ const (
 
 // Server 服务器模型
 type Server struct {
+	Favorite           bool `gorm:"not null;default:false" json:"-"`
 	executionScope     access.Scope
 	jumpServerLoader   func(context.Context) ([]*Server, error)
 	JumpServerID       *uuid.UUID   `gorm:"type:char(36);index" json:"jump_server_id,omitempty"`

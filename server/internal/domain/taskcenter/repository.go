@@ -232,6 +232,9 @@ func (r *repository) listSnapshot(ctx context.Context, req *ListRequest) (*ListR
 	if len(req.TaskTypes) > 0 {
 		query = query.Where("task_type IN ?", req.TaskTypes)
 	}
+	if req.Channel != "" {
+		query = query.Where("channel = ?", req.Channel)
+	}
 	if len(req.TriggerTypes) > 0 {
 		query = query.Where("trigger_type IN ?", req.TriggerTypes)
 	}

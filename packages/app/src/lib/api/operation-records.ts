@@ -33,6 +33,7 @@ export interface OperationRecord {
   server_name: string
   title: string
   resource: string
+  channel?: string
   source: string
   ip: string
   user_agent?: string

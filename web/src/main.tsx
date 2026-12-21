@@ -13,19 +13,11 @@ if (!rootElement) {
   throw new Error("Root element #root was not found")
 }
 
-// Neither the owner router nor its transport is imported by the isolated specimen.
-// Production builds cannot select the preview based on a URL or query parameter.
-const Entry = import.meta.env.DEV && window.location.pathname === "/_preview/console"
-  ? React.lazy(() => import("@easyssh/app/pages/dashboard/console-preview"))
-  : import.meta.env.DEV && window.location.pathname === "/_preview/workspace"
-    ? React.lazy(() => import("@easyssh/app/pages/dashboard/workspace-preview"))
-    : WebEntry
-
 createRoot(rootElement).render(
   <React.StrictMode>
     <ResourceBoundary listenForResourceErrors>
       <React.Suspense fallback={<AppLoadingScreen />}>
-        <Entry />
+        <WebEntry />
       </React.Suspense>
     </ResourceBoundary>
   </React.StrictMode>,

@@ -3,19 +3,13 @@ import type { OperationRecordSummary } from "@/lib/api/operation-records"
 import type { ScheduledTask } from "@/lib/api/scheduled-tasks"
 import { formatRegionName } from "@/lib/region-display"
 
-export type DirectoryServer = Omit<OverviewRegionServer, "name" | "connected"> & {
-  name?: string
-  os?: string
-  countryCode?: string
-  group?: string
-  region?: string
-  lastConnected?: string
-  jumpServerId?: string
-  connected?: boolean
+export type DirectoryServer = OverviewRegionServer & {
+  countryCode: string
+  region: string
 }
 
 export type Activity = Pick<OperationRecordSummary,
-  "id" | "server_id" | "server_name" | "source" | "action" | "type" | "title" | "status" | "created_at" | "resources">
+  "id" | "server_id" | "server_name" | "source" | "channel" | "action" | "type" | "title" | "status" | "created_at" | "resources">
 export type Schedule = Pick<ScheduledTask, "id" | "task_name" | "next_run_at" | "server_ids">
 export type Trend = { label: string; started: number; hour?: number }[]
 export type Feed = "recentActivity" | "upcoming" | "issues"
@@ -24,27 +18,18 @@ export type ServerView = "allHosts" | "recentHosts" | "favorites" | "activeHosts
 export function regionCode(server: DirectoryServer) {
   const code = server.countryCode?.trim().toUpperCase()
   if (code === "LAN" || (code && /^[A-Z]{2}$/.test(code))) return code
-  const host = server.host.toLowerCase().replace(/^\[|\]$/g, "")
-  const privateHost = /^(localhost$|10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|::1$|f[cd][\da-f]{2}:|fe[89ab][\da-f]:)/.test(host)
-  return privateHost ? "LAN" : "unknown"
+  return "unknown"
 }
 
 export function regionName(code: string, fallback: string | undefined, language: string, unknown: string) {
   return code === "unknown" ? unknown : formatRegionName(code, fallback, language)
 }
 
-export function directoryIndex(overview: DashboardOverview | undefined, inventory: DirectoryServer[], active?: string[]) {
-  const online = new Set(active)
-  const hosts = new Map<string, DirectoryServer>(inventory.map(server => [server.id, {
-    ...server, connected: server.connected ?? (active ? online.has(server.id) : undefined),
-  }]))
+export function directoryIndex(overview?: DashboardOverview) {
+  const hosts = new Map<string, DirectoryServer>()
   for (const region of overview?.distribution ?? []) {
     for (const server of region.servers) {
-      const existing = hosts.get(server.id)
-      hosts.set(server.id, {
-        ...server, ...existing, connected: server.connected,
-        countryCode: region.country_code, region: existing?.region || region.region,
-      })
+      hosts.set(server.id, { ...server, countryCode: region.country_code, region: region.region })
     }
   }
   return hosts
@@ -54,13 +39,13 @@ export function directoryIndex(overview: DashboardOverview | undefined, inventor
 export function connectionRoute(target: DirectoryServer, hosts: Map<string, DirectoryServer>, origin?: DirectoryServer) {
   const seen = new Set([target.id])
   const chain: DirectoryServer[] = [target]
-  let jump = target.jumpServerId
+  let jump = target.jump_server_id
   while (jump) {
     const next = hosts.get(jump)
     if (!next || seen.has(jump)) break
     chain.push(next)
     seen.add(jump)
-    jump = next.jumpServerId
+    jump = next.jump_server_id
   }
   chain.reverse()
   const route: (DirectoryServer | null)[] = [...chain]

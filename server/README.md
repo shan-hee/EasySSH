@@ -4,6 +4,8 @@ EasySSH 后端采用 Go，提供 SSH/SFTP、服务器管理、任务执行、监
 
 访问令牌、MCP 客户端配置、VNC 要求以及生产数据库升级/回退流程见 [MCP、访问令牌与远程桌面](../docs/automation-vnc.md)。API 契约以 [OpenAPI](../contracts/http/openapi.yaml) 为准。
 
+后端代码约束见 [后端工程规范](../docs/backend-engineering.md)，目录内的执行要求见 [AGENTS.md](AGENTS.md)。
+
 ## 🚀 快速开始
 
 ### 1. 环境要求

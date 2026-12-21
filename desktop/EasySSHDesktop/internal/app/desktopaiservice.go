@@ -2237,7 +2237,7 @@ func (s *DesktopAIService) executeDesktopAIWriteFile(ctx context.Context, args m
 		return desktopAIToolResult{}, errors.New("prepared file does not match this operation")
 	}
 
-	info, err := s.sftpService.WriteFileContext(ctx, DesktopSFTPWriteFileInput{ServerID: serverID, Path: remotePath, Content: content})
+	info, err := s.sftpService.WriteFileContext(ctx, DesktopSFTPWriteFileInput{ServerID: serverID, Path: remotePath, Content: content, CreateOnly: false})
 	if err != nil {
 		result := desktopAIFileMutationError("写入文件", info, err)
 		if info.Operation != nil && info.Operation.Status == "succeeded" {

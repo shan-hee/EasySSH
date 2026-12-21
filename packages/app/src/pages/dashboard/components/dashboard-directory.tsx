@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { useTranslation } from "react-i18next"
 import { RollingNumber } from "@/components/motion/rolling-number"
 import { Button } from "@/components/ui/button"
@@ -6,19 +6,17 @@ import type { DashboardOverview } from "@/lib/api/dashboard"
 import { DashboardRegionPanel, ServerContext } from "./dashboard-region-panel"
 import { DashboardConnectionRail } from "./dashboard-connection-rail"
 import { DashboardActivity, type ActivityProps } from "./dashboard-activity"
-import { connectionRoute, directoryIndex, regionCode, shortTime, type DirectoryServer, type ServerView, type Trend } from "./dashboard-data"
+import { connectionRoute, directoryIndex, regionCode, shortTime, type ServerView, type Trend } from "./dashboard-data"
 import "../overview-page.css"
 
 const Globe = lazy(() => import("./dashboard-globe").then(module => ({ default: module.DashboardGlobe })))
 
 interface DirectoryProps extends ActivityProps {
   overview?: DashboardOverview
-  inventory: DirectoryServer[]
-  preferenceKey?: string
-  initialOrigin?: string
-  activeIds?: string[]
+  saving: boolean
+  onFavorite: (id: string, favorite: boolean) => void
+  onOrigin: (id: string) => void
   trend?: Trend
-  inventoryReady?: boolean
   loading: boolean
   refreshing: boolean
   failed: boolean
@@ -27,19 +25,6 @@ interface DirectoryProps extends ActivityProps {
   onOpenServers?: () => void
   onOpenTasks?: () => void
   onOpenSftp?: (id: string) => void
-  hostActions?: (server: DirectoryServer) => ReactNode
-}
-
-function readPreferences(key?: string) {
-  try {
-    const data = key && JSON.parse(localStorage.getItem(key) || "null")
-    return {
-      favorites: new Set<string>(Array.isArray(data?.favorites) ? data.favorites : []),
-      origin: typeof data?.origin === "string" ? data.origin as string : "",
-    }
-  } catch {
-    return { favorites: new Set<string>(), origin: "" }
-  }
 }
 
 function ExecutionTrend({ trend }: { trend: Trend }) {
@@ -61,9 +46,9 @@ function ExecutionTrend({ trend }: { trend: Trend }) {
 }
 
 export function DashboardDirectory({
-  overview, inventory, preferenceKey, initialOrigin, activeIds, trend, schedules, activities, issues, activityFailed,
-  inventoryReady = true, loading, failed, refreshing, onRefresh, onConnect, onOpenServers, onOpenTasks, onOpenSchedules, logsAllowed,
-  onOpenSftp, hostActions,
+  overview, saving, onFavorite, onOrigin, trend, schedules, activities, issues, activityFailed,
+  loading, failed, refreshing, onRefresh, onConnect, onOpenServers, onOpenTasks, onOpenSchedules, logsAllowed,
+  onOpenSftp,
 }: DirectoryProps) {
   const frameRef = useRef<HTMLDivElement>(null)
   const { t, i18n } = useTranslation("dashboard")
@@ -73,17 +58,6 @@ export function DashboardDirectory({
     const timer = window.setInterval(() => setNow(Date.now()), 30_000)
     return () => window.clearInterval(timer)
   }, [])
-  const [prefs, setPrefs] = useState(() => {
-    const stored = readPreferences(preferenceKey)
-    return { ...stored, origin: initialOrigin || stored.origin }
-  })
-  const save = (next: typeof prefs) => {
-    setPrefs(next)
-    if (!preferenceKey) return
-    try {
-      localStorage.setItem(preferenceKey, JSON.stringify({ ...next, favorites: [...next.favorites] }))
-    } catch { /* Storage can be disabled. Keep the current workspace usable. */ }
-  }
   const [query, setQuery] = useState("")
   const [view, setView] = useState<ServerView>("allHosts")
   const [country, setCountry] = useState<string | null>(null)
@@ -94,7 +68,8 @@ export function DashboardDirectory({
   const statsRef = useRef<HTMLDListElement>(null)
   const rightPanelsRef = useRef<HTMLDivElement>(null)
   const number = (value?: number) => value == null ? "—" : value.toLocaleString(i18n.language)
-  const hosts = useMemo(() => directoryIndex(overview, inventory, activeIds), [overview, inventory, activeIds])
+  const hosts = useMemo(() => directoryIndex(overview), [overview])
+  const favorites = useMemo(() => new Set([...hosts.values()].filter(s => s.favorite).map(s => s.id)), [hosts])
   const regions = useMemo(() => (overview?.distribution ?? []).filter(item => /^[A-Z]{2}$/.test(item.country_code)), [overview?.distribution])
   const groups = useMemo(() => {
     const counts = new Map<string, { code: string; name?: string; count: number }>()
@@ -108,9 +83,9 @@ export function DashboardDirectory({
   }, [hosts])
   const stats = overview?.stats
   const selected = selectedServerId ? hosts.get(selectedServerId) : undefined
-  const origin = hosts.get(prefs.origin)
-  const route = useMemo(() => selected && inventoryReady ? connectionRoute(selected, hosts, origin) : [],
-    [selected, hosts, origin, inventoryReady])
+  const origin = hosts.get(overview?.deployment_server_id ?? "")
+  const route = useMemo(() => selected ? connectionRoute(selected, hosts, origin) : [],
+    [selected, hosts, origin])
   const routeIds = useMemo(() => route.map(host => host?.id ?? null), [route])
   const upcoming = useMemo(() => schedules?.filter(task => task.next_run_at && Date.parse(task.next_run_at) > now)
     .sort((a, b) => Date.parse(a.next_run_at!) - Date.parse(b.next_run_at!)), [schedules, now])
@@ -138,7 +113,7 @@ export function DashboardDirectory({
   useEffect(() => {
     if (loading || failed) return
     if (country && !groups.some(item => item.code === country)) setCountry(null)
-    if (selectedServerId && (!selected || (view === "activeHosts" && !selected.connected) ||
+    if (selectedServerId && (!selected || (view === "activeHosts" && !selected.connected) || (view === "favorites" && !selected.favorite) ||
       (country && regionCode(selected) !== country))) setSelectedServerId(null)
   }, [country, failed, groups, loading, selected, selectedServerId, view])
 
@@ -236,10 +211,8 @@ export function DashboardDirectory({
               <div className="console-insights">
                 {selected ? (
                   <ServerContext server={selected} route={route} hosts={hosts} origin={origin}
-                    onOrigin={id => save({ ...prefs, origin: id })} onClose={() => selectHost(null)}
-                    onConnect={onConnect} onOpenSftp={onOpenSftp}>
-                    {hostActions?.(selected)}
-                  </ServerContext>
+                    onOrigin={onOrigin} saving={saving} onClose={() => selectHost(null)}
+                    onConnect={onConnect} onOpenSftp={onOpenSftp} />
                 ) : (
                   <DashboardRegionPanel regions={groups} country={country} onSelect={selectCountry} />
                 )}
@@ -250,18 +223,11 @@ export function DashboardDirectory({
                 </Suspense>
               </div>
               <DashboardConnectionRail hosts={hosts} country={country} selectedId={selected?.id}
-                loading={loading} failed={failed} favorites={prefs.favorites} view={view} query={query} now={now}
+                loading={loading} failed={failed} saving={saving} favorites={favorites} view={view} query={query} now={now}
                 onView={value => { selectHost(null); setView(value) }}
                 onQuery={value => { selectHost(null); setQuery(value) }}
                 onClearRegion={() => selectCountry(null)} onSelect={selectHost} onHover={setHoveredServerId}
-                onFavorite={id => {
-                  const favorites = new Set(prefs.favorites)
-                  if (favorites.has(id)) {
-                    favorites.delete(id)
-                    if (view === "favorites" && selected?.id === id) selectHost(null)
-                  } else favorites.add(id)
-                  save({ ...prefs, favorites })
-                }} />
+                onFavorite={id => onFavorite(id, !favorites.has(id))} />
             </div>
           </div>
         </div>

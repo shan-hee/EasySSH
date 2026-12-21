@@ -1790,6 +1790,24 @@ func (e GetServerSystemSnapshotParamsKind) Valid() bool {
 	}
 }
 
+// Defines values for GetTasksParamsChannel.
+const (
+	API GetTasksParamsChannel = "api"
+	Mcp GetTasksParamsChannel = "mcp"
+)
+
+// Valid indicates whether the value is a known member of the GetTasksParamsChannel enum.
+func (e GetTasksParamsChannel) Valid() bool {
+	switch e {
+	case API:
+		return true
+	case Mcp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetTransferJobsParamsKind.
 const (
 	SftpDownload GetTransferJobsParamsKind = "sftp_download"
@@ -2776,12 +2794,15 @@ type ActivityRecord struct {
 	Action string `json:"action"`
 
 	// Actor 执行归属信息，不构成授权凭据；本机所有者 ID 不要求 UUID。所有者后台自动任务的 session_id 为空，不创建登录会话；访客和设备必须关联真实会话。
-	Actor                    Actor                      `json:"actor"`
-	Attempt                  int                        `json:"attempt"`
-	BytesCompleted           int64                      `json:"bytes_completed"`
-	BytesProcessed           int64                      `json:"bytes_processed"`
-	BytesTotal               int64                      `json:"bytes_total"`
-	Category                 ActivityCategory           `json:"category"`
+	Actor          Actor            `json:"actor"`
+	Attempt        int              `json:"attempt"`
+	BytesCompleted int64            `json:"bytes_completed"`
+	BytesProcessed int64            `json:"bytes_processed"`
+	BytesTotal     int64            `json:"bytes_total"`
+	Category       ActivityCategory `json:"category"`
+
+	// Channel 实际调用渠道（ai、agent、mcp、api）。未记录时省略。
+	Channel                  string                     `json:"channel,omitempty"`
 	ConnectionUncertainUntil *time.Time                 `json:"connection_uncertain_until,omitempty"`
 	CreatedAt                time.Time                  `json:"created_at"`
 	DetailContent            *ContentReference          `json:"detail_content,omitempty"`
@@ -2841,12 +2862,15 @@ type ActivityRecordSummary struct {
 	Action string `json:"action"`
 
 	// Actor 执行归属信息，不构成授权凭据；本机所有者 ID 不要求 UUID。所有者后台自动任务的 session_id 为空，不创建登录会话；访客和设备必须关联真实会话。
-	Actor                    Actor               `gorm:"embedded;embeddedPrefix:actor_" json:"actor"`
-	Attempt                  int                 `json:"attempt"`
-	BytesCompleted           int64               `json:"bytes_completed"`
-	BytesProcessed           int64               `json:"bytes_processed"`
-	BytesTotal               int64               `json:"bytes_total"`
-	Category                 ActivityCategory    `json:"category"`
+	Actor          Actor            `gorm:"embedded;embeddedPrefix:actor_" json:"actor"`
+	Attempt        int              `json:"attempt"`
+	BytesCompleted int64            `json:"bytes_completed"`
+	BytesProcessed int64            `json:"bytes_processed"`
+	BytesTotal     int64            `json:"bytes_total"`
+	Category       ActivityCategory `json:"category"`
+
+	// Channel 实际调用渠道（ai、agent、mcp、api）。未记录时省略。
+	Channel                  string              `json:"channel,omitempty"`
 	ConnectionUncertainUntil *time.Time          `json:"connection_uncertain_until,omitempty"`
 	CreatedAt                time.Time           `json:"created_at"`
 	DurationMs               int64               `json:"duration_ms"`
@@ -2912,12 +2936,15 @@ type ActivitySummary struct {
 	Action string `json:"action"`
 
 	// Actor 执行归属信息，不构成授权凭据；本机所有者 ID 不要求 UUID。所有者后台自动任务的 session_id 为空，不创建登录会话；访客和设备必须关联真实会话。
-	Actor                    Actor               `json:"actor"`
-	Attempt                  int                 `json:"attempt"`
-	BytesCompleted           int64               `json:"bytes_completed"`
-	BytesProcessed           int64               `json:"bytes_processed"`
-	BytesTotal               int64               `json:"bytes_total"`
-	Category                 ActivityCategory    `json:"category"`
+	Actor          Actor            `json:"actor"`
+	Attempt        int              `json:"attempt"`
+	BytesCompleted int64            `json:"bytes_completed"`
+	BytesProcessed int64            `json:"bytes_processed"`
+	BytesTotal     int64            `json:"bytes_total"`
+	Category       ActivityCategory `json:"category"`
+
+	// Channel 实际调用渠道（ai、agent、mcp、api）。未记录时省略。
+	Channel                  string              `json:"channel,omitempty"`
 	ConnectionUncertainUntil *time.Time          `json:"connection_uncertain_until,omitempty"`
 	CreatedAt                time.Time           `json:"created_at"`
 	DurationMs               int64               `json:"duration_ms"`
@@ -2986,12 +3013,15 @@ type ActivityWorkSummary struct {
 	Action string `json:"action"`
 
 	// Actor 执行归属信息，不构成授权凭据；本机所有者 ID 不要求 UUID。所有者后台自动任务的 session_id 为空，不创建登录会话；访客和设备必须关联真实会话。
-	Actor                    Actor                      `gorm:"embedded;embeddedPrefix:actor_" json:"actor"`
-	Attempt                  int                        `json:"attempt"`
-	BytesCompleted           int64                      `json:"bytes_completed"`
-	BytesProcessed           int64                      `json:"bytes_processed"`
-	BytesTotal               int64                      `json:"bytes_total"`
-	Category                 ActivityCategory           `json:"category"`
+	Actor          Actor            `gorm:"embedded;embeddedPrefix:actor_" json:"actor"`
+	Attempt        int              `json:"attempt"`
+	BytesCompleted int64            `json:"bytes_completed"`
+	BytesProcessed int64            `json:"bytes_processed"`
+	BytesTotal     int64            `json:"bytes_total"`
+	Category       ActivityCategory `json:"category"`
+
+	// Channel 实际调用渠道（ai、agent、mcp、api）。未记录时省略。
+	Channel                  string                     `json:"channel,omitempty"`
 	ConnectionUncertainUntil *time.Time                 `json:"connection_uncertain_until,omitempty"`
 	CreatedAt                time.Time                  `json:"created_at"`
 	DurationMs               int64                      `json:"duration_ms"`
@@ -3191,10 +3221,10 @@ type BatchTask struct {
 	UpdatedAt     time.Time              `json:"updated_at"`
 }
 
-// BatchTaskAccepted 已持久入队，不代表已执行；通过任务中心查询该 task_id。
+// BatchTaskAccepted 批次已持久入队，通过 task_run_id 查询任务中心。
 type BatchTaskAccepted struct {
-	Status BatchTaskAcceptedStatus `json:"status"`
-	TaskID openapi_types.UUID      `json:"task_id"`
+	Status    BatchTaskAcceptedStatus `json:"status"`
+	TaskRunID openapi_types.UUID      `json:"task_run_id"`
 }
 
 // BatchTaskAcceptedStatus defines model for BatchTaskAccepted.Status.
@@ -3511,10 +3541,11 @@ type CreateScheduledTaskRequest struct {
 	Timezone       string            `json:"timezone,omitempty"`
 }
 
-// DashboardOverview 今日执行数与资源概况在同一数据库读取快照内取得；分布忽略未识别国家和局域网。完整的今日活动见活动概览接口。
+// DashboardOverview 今日执行数与资源概况在同一数据库读取快照内取得；分布覆盖所有未删除主机，LAN 表示内网，空地区代码表示未定位。完整的今日活动见活动概览接口。
 type DashboardOverview struct {
-	Distribution []DashboardRegionCount `json:"distribution"`
-	Stats        DashboardStats         `json:"stats"`
+	DeploymentServerID string                 `json:"deployment_server_id,omitempty"`
+	Distribution       []DashboardRegionCount `json:"distribution"`
+	Stats              DashboardStats         `json:"stats"`
 }
 
 // DashboardRegionCount defines model for DashboardRegionCount.
@@ -3528,12 +3559,17 @@ type DashboardRegionCount struct {
 // DashboardRegionServer defines model for DashboardRegionServer.
 type DashboardRegionServer struct {
 	// Connected 同一读取快照内是否存在已建立且仍在运行的连接。
-	Connected bool   `json:"connected"`
-	Host      string `json:"host"`
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Port      int    `json:"port"`
-	Username  string `json:"username"`
+	Connected     bool       `json:"connected"`
+	Favorite      bool       `json:"favorite"`
+	Group         string     `json:"group,omitempty"`
+	Host          string     `json:"host"`
+	ID            string     `json:"id"`
+	JumpServerID  string     `json:"jump_server_id,omitempty"`
+	LastConnected *time.Time `json:"last_connected,omitempty"`
+	Name          string     `json:"name"`
+	OS            string     `json:"os,omitempty"`
+	Port          int        `json:"port"`
+	Username      string     `json:"username"`
 }
 
 // DashboardStats defines model for DashboardStats.
@@ -4672,7 +4708,10 @@ type SFTPRenameRequest struct {
 // SFTPWriteRequest content 最多 5 MiB UTF-8 字节；允许空字符串以清空文件。
 type SFTPWriteRequest struct {
 	Content *string `binding:"required" json:"content"`
-	Path    string  `binding:"required,max=4096" json:"path"`
+
+	// CreateOnly 仅在目标不存在时创建文件。编辑已有文件时必须为 false。
+	CreateOnly *bool  `binding:"required" json:"create_only"`
+	Path       string `binding:"required,max=4096" json:"path"`
 }
 
 // SMTPConfigResponse defines model for SMTPConfigResponse.
@@ -5359,11 +5398,14 @@ type SystemTableSnapshot struct {
 
 // TaskBody 任务执行正文；状态、计数与显示元信息由详情的 run 返回。大正文在写入时落文件，执行器按需恢复。
 type TaskBody struct {
-	Description  string             `json:"description,omitempty"`
-	PayloadJSON  string             `json:"payload_json,omitempty"`
-	ProgressJSON string             `json:"progress_json,omitempty"`
-	ResultJSON   string             `json:"result_json,omitempty"`
-	TaskRunID    openapi_types.UUID `json:"task_run_id"`
+	Description string `json:"description,omitempty"`
+
+	// ExecutionText 所有者手动发起且可披露的批量任务命令快照。无快照时省略。
+	ExecutionText string             `json:"execution_text,omitempty"`
+	PayloadJSON   string             `json:"payload_json,omitempty"`
+	ProgressJSON  string             `json:"progress_json,omitempty"`
+	ResultJSON    string             `json:"result_json,omitempty"`
+	TaskRunID     openapi_types.UUID `json:"task_run_id"`
 }
 
 // TaskCancellation defines model for TaskCancellation.
@@ -6308,6 +6350,17 @@ type GetContentBytesParams struct {
 	Limit  *int   `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// PutDashboardDeploymentJSONBody defines parameters for PutDashboardDeployment.
+type PutDashboardDeploymentJSONBody struct {
+	// ServerID 部署主机 UUID，空字符串表示清除起点。
+	ServerID string `json:"server_id"`
+}
+
+// PutDashboardFavoriteJSONBody defines parameters for PutDashboardFavorite.
+type PutDashboardFavoriteJSONBody struct {
+	Favorite bool `json:"favorite"`
+}
+
 // GetDashboardOverviewParams defines parameters for GetDashboardOverview.
 type GetDashboardOverviewParams struct {
 	// Timezone IANA 时区，决定今日执行数的本地日界。
@@ -6800,6 +6853,9 @@ type GetServerSystemSnapshotParamsKind string
 
 // GetTasksParams defines parameters for GetTasks.
 type GetTasksParams struct {
+	// Channel 按实际自动化调用渠道过滤，分页前生效。
+	Channel *GetTasksParamsChannel `form:"channel,omitempty" json:"channel,omitempty"`
+
 	// Status 逗号分隔的任务状态
 	Status *string `form:"status,omitempty" json:"status,omitempty"`
 
@@ -6812,6 +6868,9 @@ type GetTasksParams struct {
 	Page        *int    `form:"page,omitempty" json:"page,omitempty"`
 	PageSize    *int    `form:"page_size,omitempty" json:"page_size,omitempty"`
 }
+
+// GetTasksParamsChannel defines parameters for GetTasks.
+type GetTasksParamsChannel string
 
 // GetTasksIDEventsParams defines parameters for GetTasksIDEvents.
 type GetTasksIDEventsParams struct {
@@ -6915,6 +6974,12 @@ type SetChatConnectionEnabledJSONRequestBody = ChatConnectionEnabled
 
 // CreateConnectionJSONRequestBody defines body for CreateConnection for application/json ContentType.
 type CreateConnectionJSONRequestBody = CreateConnectionInput
+
+// PutDashboardDeploymentJSONRequestBody defines body for PutDashboardDeployment for application/json ContentType.
+type PutDashboardDeploymentJSONRequestBody PutDashboardDeploymentJSONBody
+
+// PutDashboardFavoriteJSONRequestBody defines body for PutDashboardFavorite for application/json ContentType.
+type PutDashboardFavoriteJSONRequestBody PutDashboardFavoriteJSONBody
 
 // CreateGrantJSONRequestBody defines body for CreateGrant for application/json ContentType.
 type CreateGrantJSONRequestBody = CreateGrantInput

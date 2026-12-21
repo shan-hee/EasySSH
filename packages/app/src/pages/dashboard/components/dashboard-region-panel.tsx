@@ -1,6 +1,5 @@
 import { useTranslation } from "react-i18next"
 import { FolderOpen, MapPinOff, Network, Terminal, X } from "lucide-react"
-import type { ReactNode } from "react"
 
 import { RollingNumber } from "@/components/motion/rolling-number"
 import { Button } from "@/components/ui/button"
@@ -63,7 +62,7 @@ export function DashboardRegionPanel({ regions, country, onSelect }: {
   )
 }
 
-export function ServerContext({ server, route, hosts, origin, onOrigin, onClose, onConnect, onOpenSftp, children }: {
+export function ServerContext({ server, route, hosts, origin, onOrigin, onClose, onConnect, onOpenSftp, saving }: {
   server: DirectoryServer
   route: (DirectoryServer | null)[]
   hosts: Map<string, DirectoryServer>
@@ -72,12 +71,12 @@ export function ServerContext({ server, route, hosts, origin, onOrigin, onClose,
   onClose: () => void
   onConnect?: (id: string) => void
   onOpenSftp?: (id: string) => void
-  children?: ReactNode
+  saving: boolean
 }) {
   const { t, i18n } = useTranslation("dashboard")
   const { label, address, hasDistinctName } = getServerIdentity(server)
-  const last = server.lastConnected && Number.isFinite(Date.parse(server.lastConnected))
-    ? new Date(server.lastConnected).toLocaleString(i18n.language) : "—"
+  const last = server.last_connected && Number.isFinite(Date.parse(server.last_connected))
+    ? new Date(server.last_connected).toLocaleString(i18n.language) : "—"
   const path = route.map((host, index) => host ? host.name || host.host : index ? t("missingJump") : "EasySSH").join(" → ")
   return (
     <section className="console-distribution">
@@ -92,7 +91,7 @@ export function ServerContext({ server, route, hosts, origin, onOrigin, onClose,
           {[server.os, server.group, server.connected && t("statusConnected")].filter(Boolean).join(" · ")}
         </p>
         <p className="tabular-nums"><span className="text-muted-foreground">{t("lastConnected")} </span>{last}</p>
-        {!!route.length && <Select value={origin?.id || "unset"} onValueChange={value => onOrigin(value === "unset" ? "" : value)}>
+        {!!route.length && <Select disabled={saving} value={origin?.id || "unset"} onValueChange={value => onOrigin(value === "unset" ? "" : value)}>
           <SelectTrigger size="sm" className="w-full min-w-0 px-2 text-xs" aria-label={t("deploymentOrigin")} title={t("deploymentOriginHint")}>
             <SelectValue />
           </SelectTrigger>
@@ -104,7 +103,6 @@ export function ServerContext({ server, route, hosts, origin, onOrigin, onClose,
           </SelectContent>
         </Select>}
         {!!path && <p aria-label={t("connectionRoutes")} title={t("routeHint")} className="leading-5 [overflow-wrap:anywhere]">{path}</p>}
-        {children}
       </ListScroll>
       <div className="flex shrink-0 flex-wrap gap-2 pt-2">
         {onConnect && <Button size="sm" onClick={() => onConnect(server.id)}><Terminal />{t("connect")}</Button>}

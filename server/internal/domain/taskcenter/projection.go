@@ -62,7 +62,7 @@ func projectRun(tx *gorm.DB, run *TaskRun) error {
 	record := &operationrecord.OperationRecord{
 		Actor: run.Actor, WorkID: run.WorkID, ParentWorkID: run.ParentWorkID, WorkStartedAt: run.WorkStartedAt, Attempt: run.Attempt,
 		Type: operationrecord.TypeExecution, Category: operationrecord.CategoryActivity, Action: run.TaskType, Status: status,
-		ServerID: run.ServerID, ServerName: run.ServerName, Title: run.Title, Resource: run.Resource, Source: source,
+		ServerID: run.ServerID, ServerName: run.ServerName, Title: run.Title, Resource: run.Resource, Source: source, Channel: run.Channel,
 		StartedAt: run.StartedAt, FinishedAt: run.FinishedAt, Progress: run.Progress, TotalCount: run.TotalCount,
 		SuccessCount: run.SuccessCount, FailureCount: run.FailureCount, BytesTotal: run.BytesTotal, BytesProcessed: run.BytesProcessed,
 		ErrorMessage: run.ErrorMessage, SourceTable: "task_runs", SourceID: run.ID.String(), CreatedAt: run.CreatedAt, UpdatedAt: run.UpdatedAt,
@@ -84,13 +84,13 @@ func projectRun(tx *gorm.DB, run *TaskRun) error {
 	// Execution results are the per-target facts owned by the executor. JSON is
 	// decoded at write time; activity filters never need to query JSON columns.
 	type targetFact struct {
-		ServerID     uuid.UUID
-		ServerName   string
-		Status       string
-		StartTime    time.Time
-		EndTime      *time.Time
-		Duration     int64
-		ErrorMessage string
+		ServerID     uuid.UUID  `json:"server_id"`
+		ServerName   string     `json:"server_name"`
+		Status       string     `json:"status"`
+		StartTime    time.Time  `json:"start_time"`
+		EndTime      *time.Time `json:"end_time"`
+		Duration     int64      `json:"duration"`
+		ErrorMessage string     `json:"error_message"`
 	}
 	var targets []targetFact
 	if strings.HasPrefix(strings.TrimSpace(run.ResultJSON), "[") {
@@ -152,7 +152,7 @@ func projectRun(tx *gorm.DB, run *TaskRun) error {
 		child := &operationrecord.OperationRecord{
 			Actor: run.Actor, WorkID: uuid.NewSHA1(run.WorkID, []byte(target.ServerID.String())), ParentWorkID: &run.WorkID, WorkStartedAt: run.WorkStartedAt, Attempt: run.Attempt,
 			Type: operationrecord.TypeExecution, Category: operationrecord.CategoryActivity, Action: run.TaskType, Status: targetStatus,
-			ServerID: &target.ServerID, ServerName: target.ServerName, Title: run.Title, Source: source, Resource: run.Resource,
+			ServerID: &target.ServerID, ServerName: target.ServerName, Title: run.Title, Source: source, Channel: run.Channel, Resource: run.Resource,
 			StartedAt: &started, FinishedAt: target.EndTime, DurationMs: target.Duration, ErrorMessage: target.ErrorMessage,
 			SourceTable: "task_target_runs", SourceID: run.ID.String() + ":" + target.ServerID.String(), CreatedAt: started, UpdatedAt: run.UpdatedAt,
 		}

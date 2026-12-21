@@ -35,10 +35,11 @@ func (r *repository) transaction(ctx context.Context, fn func(*gorm.DB) error) e
 }
 
 func (run TaskRun) Body() protocol.TaskBody {
-	return protocol.TaskBody{TaskRunID: run.ID, Description: run.Description, PayloadJSON: run.PayloadJSON, ResultJSON: run.ResultJSON, ProgressJSON: run.ProgressJSON}
+	return protocol.TaskBody{TaskRunID: run.ID, ExecutionText: run.ExecutionText, Description: run.Description, PayloadJSON: run.PayloadJSON, ResultJSON: run.ResultJSON, ProgressJSON: run.ProgressJSON}
 }
 
 func (run *TaskRun) applyBody(body protocol.TaskBody) {
+	run.ExecutionText = body.ExecutionText
 	run.Description, run.PayloadJSON, run.ResultJSON, run.ProgressJSON = body.Description, body.PayloadJSON, body.ResultJSON, body.ProgressJSON
 }
 
@@ -77,7 +78,7 @@ func StoreBody(tx *gorm.DB, bodies Bodies, run *TaskRun) error {
 	}
 	result := tx.Model(&TaskRun{}).Where("id=?", run.ID).Updates(map[string]any{
 		"content_id": id, "content_size": size, "content_sha256": hash,
-		"description": inline.Description, "payload_json": inline.PayloadJSON, "result_json": inline.ResultJSON, "progress_json": inline.ProgressJSON,
+		"execution_text": inline.ExecutionText, "description": inline.Description, "payload_json": inline.PayloadJSON, "result_json": inline.ResultJSON, "progress_json": inline.ProgressJSON,
 	})
 	if result.Error != nil {
 		return result.Error

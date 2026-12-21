@@ -21,12 +21,14 @@ import (
 // ExecutionOrigin is created only by this runtime. Conversation sync transfers
 // TaskView, never this provenance. Editing a conversation cannot edit its facts.
 type ExecutionOrigin struct {
+	Channel    string         `json:"channel,omitempty"`
 	Actor      protocol.Actor `json:"actor"`
 	ServerID   uuid.UUID      `json:"server_id"`
 	ServerName string         `json:"server_name"`
 }
 
 type ToolExecutionRecord struct {
+	Channel     string         `gorm:"size:16;not null;default:''"`
 	ID          uuid.UUID      `gorm:"type:char(36);primaryKey;not null"`
 	SessionID   string         `gorm:"type:char(36);not null;uniqueIndex:idx_ai_tool_identity,priority:1;index:idx_ai_tool_session_state,priority:1"`
 	TaskID      string         `gorm:"type:char(36);not null;uniqueIndex:idx_ai_tool_identity,priority:2"`
@@ -50,7 +52,11 @@ func (m *Manager) executionOrigin(ctx context.Context, call registry.ToolCall) (
 	if !trackedExecutionTool(call.Name) {
 		return nil, nil
 	}
-	origin := &ExecutionOrigin{Actor: access.Current(ctx).Actor()}
+	channel := operationrecord.Channel(ctx)
+	if channel == "" {
+		channel = "ai"
+	}
+	origin := &ExecutionOrigin{Actor: access.Current(ctx).Actor(), Channel: channel}
 	if !origin.Actor.Valid() {
 		return nil, access.ErrUnauthenticated
 	}
@@ -135,7 +141,7 @@ func saveToolExecutions(tx *gorm.DB, snapshot SessionSnapshot) error {
 			if view.ID == "" || view.CreatedAt.IsZero() {
 				return ErrSnapshotConflict
 			}
-			row = ToolExecutionRecord{ID: uuid.NewSHA1(uuid.NameSpaceOID, []byte("ai_tool_executions:"+snapshot.ID+":"+view.ID)), SessionID: snapshot.ID, TaskID: view.ID, Actor: origin.Actor, ToolName: view.ToolName, ServerName: origin.ServerName, CreatedAt: view.CreatedAt.UTC()}
+			row = ToolExecutionRecord{Channel: origin.Channel, ID: uuid.NewSHA1(uuid.NameSpaceOID, []byte("ai_tool_executions:"+snapshot.ID+":"+view.ID)), SessionID: snapshot.ID, TaskID: view.ID, Actor: origin.Actor, ToolName: view.ToolName, ServerName: origin.ServerName, CreatedAt: view.CreatedAt.UTC()}
 			if origin.ServerID != uuid.Nil {
 				id := origin.ServerID
 				row.ServerID = &id
@@ -214,7 +220,7 @@ func projectToolExecution(tx *gorm.DB, row ToolExecutionRecord) error {
 	if err != nil {
 		return err
 	}
-	record := &operationrecord.OperationRecord{Actor: row.Actor, WorkID: row.ID, WorkStartedAt: row.CreatedAt, Attempt: 1, Type: operationrecord.TypeExecution, Category: operationrecord.CategoryActivity, Action: "ai_" + row.ToolName, Status: status, ServerID: row.ServerID, ServerName: row.ServerName, Title: row.ToolName, Resource: row.ServerName, StartedAt: row.StartedAt, FinishedAt: row.FinishedAt, TotalCount: 1, DetailJSON: string(encoded), SourceTable: row.TableName(), SourceID: row.ID.String(), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+	record := &operationrecord.OperationRecord{Channel: row.Channel, Actor: row.Actor, WorkID: row.ID, WorkStartedAt: row.CreatedAt, Attempt: 1, Type: operationrecord.TypeExecution, Category: operationrecord.CategoryActivity, Action: "ai_" + row.ToolName, Status: status, ServerID: row.ServerID, ServerName: row.ServerName, Title: row.ToolName, Resource: row.ServerName, StartedAt: row.StartedAt, FinishedAt: row.FinishedAt, TotalCount: 1, DetailJSON: string(encoded), SourceTable: row.TableName(), SourceID: row.ID.String(), CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 	if row.Status == TaskStatusSucceeded {
 		record.SuccessCount = 1
 	}

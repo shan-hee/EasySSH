@@ -432,7 +432,7 @@ export interface SshWorkspaceApiClient {
     rename?: (serverId: string, oldPath: string, newPath: string) => Promise<FileInfo>
     createDirectory?: (serverId: string, path: string) => Promise<FileInfo>
     readFile?: (serverId: string, path: string) => Promise<string>
-    writeFile?: (serverId: string, path: string, content: string) => Promise<FileInfo>
+    writeFile?: (serverId: string, path: string, content: string, createOnly: boolean) => Promise<FileInfo>
     chmod?: (serverId: string, path: string, mode: string) => Promise<unknown>
     batchDelete?: (serverId: string, paths: string[]) => Promise<BatchDeleteResponse>
   }

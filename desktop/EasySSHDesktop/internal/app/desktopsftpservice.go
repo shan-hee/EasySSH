@@ -36,9 +36,10 @@ type DesktopSFTPRenameInput struct {
 }
 
 type DesktopSFTPWriteFileInput struct {
-	ServerID string `json:"serverId"`
-	Path     string `json:"path"`
-	Content  string `json:"content"`
+	ServerID   string `json:"serverId"`
+	Path       string `json:"path"`
+	Content    string `json:"content"`
+	CreateOnly bool   `json:"createOnly"`
 }
 
 type DesktopSFTPChmodInput struct {
@@ -1188,7 +1189,7 @@ func (s *DesktopSFTPService) WriteFileContext(ctx context.Context, input Desktop
 		return info, err
 	}
 	defer closer()
-	return writeDesktopSFTPAtomic(ctx, client, remotePath, 0600, func(file *sftp.File) error {
+	return writeDesktopSFTPCommit(ctx, client, remotePath, 0600, !input.CreateOnly, func(file *sftp.File) error {
 		var copyErr error
 		processed, copyErr = io.Copy(file, strings.NewReader(input.Content))
 		return copyErr

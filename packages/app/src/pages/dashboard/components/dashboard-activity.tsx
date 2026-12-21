@@ -15,11 +15,10 @@ export interface ActivityProps {
 }
 
 function activityKind(row: Activity) {
-  const source = (row.source + " " + row.action).toLowerCase()
-  if (/^MCP:\s*/i.test(row.title)) return { Icon: Plug }
-  if (/(^|[ _.-])mcp([ _.-]|$)/.test(source)) return { Icon: Plug, label: "MCP" }
-  if (/(^|[ _.-])agent([ _.-]|$)/.test(source)) return { Icon: Bot, label: "Agent" }
-  if (/(^|[ _.-])ai([ _.-]|$)/.test(source)) return { Icon: Sparkles, label: "AI" }
+  if (row.channel === "mcp") return { Icon: Plug, label: "MCP" }
+  if (row.channel === "api") return { Icon: Plug, label: "API" }
+  if (row.channel === "agent") return { Icon: Bot, label: "Agent" }
+  if (row.channel === "ai") return { Icon: Sparkles, label: "AI" }
   if (row.source === "automation") return { Icon: Zap }
   if (row.type === "transfer") return { Icon: FolderSync }
   if (row.type === "audit") return { Icon: FileText }

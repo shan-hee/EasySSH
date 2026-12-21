@@ -38,7 +38,7 @@ func (r *repository) CompletionTask(ctx context.Context, delivery *Delivery) (*t
 	if delivery.SourceType != "task_run" {
 		return nil, errors.New("invalid completion source")
 	}
-	err := r.db.WithContext(ctx).Select("id,source_type,trigger_type,definition_id,task_type,title,status,resource,total_count,bytes_total,success_count,failure_count,error_message,started_at,finished_at,created_at").Where("id=? AND status IN ?", delivery.SourceID, []taskcenter.Status{taskcenter.StatusSucceeded, taskcenter.StatusFailed, taskcenter.StatusPartialSuccess, taskcenter.StatusCanceled, taskcenter.StatusTimeout, taskcenter.StatusUnknown}).First(&run).Error
+	err := r.db.WithContext(ctx).Select("id,source_type,trigger_type,definition_id,task_type,title,status,server_name,resource,total_count,bytes_total,success_count,failure_count,error_message,started_at,finished_at,created_at").Where("id=? AND status IN ?", delivery.SourceID, []taskcenter.Status{taskcenter.StatusSucceeded, taskcenter.StatusFailed, taskcenter.StatusPartialSuccess, taskcenter.StatusCanceled, taskcenter.StatusTimeout, taskcenter.StatusUnknown}).First(&run).Error
 	return &run, err
 }
 

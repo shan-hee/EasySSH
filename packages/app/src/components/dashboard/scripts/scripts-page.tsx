@@ -27,7 +27,9 @@ import { ScriptExecutionDialog } from "./script-execution-dialog"
 export interface ScriptsPageAdapters {
   scripts: Pick<typeof scriptsApi, "list" | "create" | "update" | "delete">
   servers: Pick<typeof serversApi, "list">
-  batchTasks: Pick<typeof batchTasksApi, "create" | "start">
+  batchTasks: Pick<typeof batchTasksApi, "create"> & {
+    start: (id: string) => Promise<{ task_run_id: string; status: string }>
+  }
 }
 
 export interface ScriptsPageProps {

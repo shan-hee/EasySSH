@@ -289,8 +289,8 @@ export function useSftpSession(
     createDirectory: (targetServerId, path) => (
       runSftpMutation(() => sessionApi.createDirectory(targetServerId, path), [path])
     ),
-    writeFile: (targetServerId, path, content) => (
-      runSftpMutation(() => sessionApi.writeFile(targetServerId, path, content), [path])
+    writeFile: (targetServerId, path, content, createOnly) => (
+      runSftpMutation(() => sessionApi.writeFile(targetServerId, path, content, createOnly), [path])
     ),
     rename: (targetServerId, oldPath, newPath) => (
       runSftpMutation(() => sessionApi.rename(targetServerId, oldPath, newPath), [oldPath, newPath], [oldPath])

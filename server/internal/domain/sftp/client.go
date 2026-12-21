@@ -437,7 +437,7 @@ func (c *Client) ReadFile(path string) ([]byte, error) {
 	return io.ReadAll(file)
 }
 
-func (c *Client) WriteFile(path string, data []byte, perm os.FileMode) error {
+func (c *Client) WriteFile(path string, data []byte, perm os.FileMode, createOnly bool) error {
 	if len(data) > sftputil.MaxTextFileBytes {
 		return fmt.Errorf("file exceeds text write limit")
 	}
@@ -447,7 +447,7 @@ func (c *Client) WriteFile(path string, data []byte, perm os.FileMode) error {
 	}
 	_, err := sftputil.WriteAtomic(c.ctx, c.sftpClient, sftputil.NormalizePath(path), sftputil.AtomicWrite{
 		Mode:    perm,
-		Replace: true,
+		Replace: !createOnly,
 		Check:   func() error { return access.Current(c.ctx).Check(c.ctx, req) },
 	}, func(file *sftp.File) error {
 		metered, finish := access.MeterWriter(c.ctx, req, file)

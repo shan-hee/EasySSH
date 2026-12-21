@@ -71,7 +71,7 @@ func (r *repository) Upsert(ctx context.Context, record *OperationRecord) error 
 				"server_name",
 				"title",
 				"resource",
-				"source",
+				"source", "channel",
 				"ip",
 				"user_agent",
 				"started_at", "established_at", "connection_uncertain_until",

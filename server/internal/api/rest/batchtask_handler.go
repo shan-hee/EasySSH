@@ -112,5 +112,5 @@ func (h *BatchTaskHandler) Start(c *gin.Context) {
 		batchTaskError(c, err)
 		return
 	}
-	c.JSON(http.StatusAccepted, protocol.BatchTaskAccepted{TaskID: id, Status: "queued"})
+	c.JSON(http.StatusAccepted, protocol.BatchTaskAccepted{TaskRunID: id, Status: "queued"})
 }

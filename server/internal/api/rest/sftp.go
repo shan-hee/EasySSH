@@ -642,7 +642,7 @@ func (h *SFTPHandler) WriteFile(c *gin.Context) {
 		return
 	}
 	// 写入文件
-	if !h.finishSingleFileMutation(c, *run, sftpClient.WriteFile(req.Path, []byte(*req.Content), 0644)) {
+	if !h.finishSingleFileMutation(c, *run, sftpClient.WriteFile(req.Path, []byte(*req.Content), 0644, *req.CreateOnly)) {
 		return
 	}
 

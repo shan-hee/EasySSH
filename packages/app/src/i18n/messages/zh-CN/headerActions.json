@@ -1,5 +1,4 @@
 {
-  "notificationTargets": "{count} 台服务器",
   "githubTooltip": "在 GitHub 上打开项目",
   "notificationsTooltip": "通知",
   "notificationsTooltipCritical": "{count} 条关键提醒",

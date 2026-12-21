@@ -51,6 +51,8 @@ func TestRouteGroupsAndPublicProbes(t *testing.T) {
 		{"POST", "/automation/tools/example", "execution"},
 		{"GET", "/servers", "execution"},
 		{"GET", "/sftp/example/list", "execution"},
+		{"PUT", "/dashboard/deployment", "owner"},
+		{"PUT", "/dashboard/favorites/example", "owner"},
 		{"GET", "/logs", "owner"},
 		{"GET", "/tasks", "execution"},
 		{"GET", "/settings/system", "owner"},

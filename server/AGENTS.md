@@ -1,30 +1,22 @@
-# EasySSH 后端维护指南
+# EasySSH 后端工程规范
 
-本文件适用于 `server/`。只改本任务涉及的后端代码；不要顺手修改前端、覆盖已有改动、连接生产服务或提交密钥、令牌、连接串和业务数据。
+适用于 `server/`。修改前阅读 [后端工程规范](../docs/backend-engineering.md)，按涉及的领域检查相邻调用方。跨端变更还需遵守相应目录的约束。运行与部署见 [README](README.md)。
 
-## 代码放在哪里
+## 开始前
 
-- [cmd/api](cmd/api/)：`main.go` 负责入口与数据库初始化，`application.go` 装配服务，`router.go` 挂载公共中间件，`serve.go` 管理监听、激活与退出。
-- [internal/api/routes](internal/api/routes/)：按业务注册路由和访问策略；[internal/api/rest](internal/api/rest/) 与 [internal/api/ws](internal/api/ws/) 负责协议适配，不承载领域规则。
-- [internal/domain](internal/domain/)：业务规则、状态转换和仓储接口；[internal/infra](internal/infra/) 与 [internal/storage](internal/storage/) 管理部署配置、数据库和迁移。运行与部署说明见 [README](README.md)。
+- 先核对当前迁移链、结构校验、实际读写路径和 [OpenAPI](../contracts/http/openapi.yaml)。数据库版本与实际结构不符时查清原因，禁止用运行时补列、跳过校验或旧字段回退掩盖差异。
+- 说明调用者、可见资源、数据归属和失败语义。复用现有领域、仓储和传输适配器。只改任务涉及的模块，保留其他人的修改。
+- 数据默认保留。新增表、可空列或带默认值的列可直接编写迁移。其他操作先列出表、字段、转换、数据丢失及执行失败风险，确认直接切换或兼容方案。直接切换时删除废弃路径。任何数据丢弃须单独确认。
 
-## 必须保留的行为
+## 实施约束
 
-- 接口以 [OpenAPI](../contracts/http/openapi.yaml) 为准。新增或调整接口时同步契约、路由策略和测试；不要绕开策略登记，也不要把所有者、访客、执行身份或临时票据混用。
-- 托管实例确认激活前，HTTP 请求返回 503，队列和调度不派发工作。启动失败要释放已取得的资源；退出时先停止接收和处理 HTTP 请求，再停止依赖服务。
-- 持久化任务的状态和派发记录应在同一事务写入。远端变更结果未知时，不自动重放或标成成功。传输过期与物理清理分开；只删除当前实例管理的文件，并保留仍被引用的产物。
-- 数据库变更走现有迁移流程，参照[备份与迁移](../docs/backup-and-migrations.md)。不要把测试指向业务库；凭据走现有加密机制，不写入日志或错误响应。
+- 服务装配和释放归 `cmd/api`，路由与策略归 `internal/api/routes`，协议转换归 `internal/api/rest` 或 `ws`，领域规则和事务归 `internal/domain`。依赖按现有入口注入。
+- 接口调整同步契约、生成类型、访问策略、正式消费方和相关测试用例。禁止正式入口使用示例数据、旁路认证、拼接未知业务状态。
+- 业务代码只面向最新 schema。迁移通过仓库根目录 `node scripts/new-migration.mjs server <lower_snake_case>` 创建，三种数据库同版本同名。已执行脚本禁止修改、删除或重编号。
+- 未经授权不执行迁移、不启动可能自动迁移的服务、不连接生产实例。禁止在日志、异常、提交或示例中包含凭据和业务数据。
 
-## 日常检查
+## 交付检查
 
-在 `server/` 运行。Go 源码先用 `gofmt` 格式化；日常先测试受影响的包，跨模块改动再跑全量。路由或契约变更需运行 OpenAPI 核对。
-
-```sh
-go test -mod=readonly ./internal/api/...
-go test -mod=readonly ./...
-go vet -mod=readonly ./...
-node ../scripts/check-openapi-routes.mjs
-git diff --check
-```
-
-默认用本地测试数据。仅在明确准备了独立测试数据库时才设置 `EASYSSH_TEST_POSTGRES_DSN` 或 `EASYSSH_TEST_MYSQL_DSN`。纯文档改动检查链接、命令和差异即可。
+- 核对正向与失败路径、权限边界、关联 ID、事务、重试、分页、时区、取消与资源释放。删除已替换的代码和重复实现。
+- 涉及数据库时说明版本、影响、实际触发方式、命令、回退损失和是否执行。核对 [备份与迁移](../docs/backup-and-migrations.md) 与启动代码及部署配置。
+- Go 文件使用 `gofmt`，检查 `git diff --check`。未经用户要求不自动构建、测试、类型检查、提交或推送。获准后按改动范围选用 README 的检查命令，测试只用独立数据库。

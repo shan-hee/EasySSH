@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { toast } from "@/components/ui/sonner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { resourceIds } from "@/lib/resource-label"
 import { cn } from "@/lib/utils"
 
 export interface NotificationCenterItem {
@@ -295,14 +294,7 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
                 const Icon = severityIcons[item.severity] ?? Info
                 const unread = group.unreadIds.length > 0
                 const title = t(`notificationEvents.${item.event_type}`, { defaultValue: item.title })
-                const message = item.event_type.startsWith("task.")
-                  ? item.message?.trim().replace(/ · ([\da-f,-]+)(?=[：（]|$)/i, (suffix, value: string) => {
-                      const ids = resourceIds(value)
-                      if (!ids.length) return suffix
-                      if (ids.length > 1) return " · " + t("notificationTargets", { count: ids.length })
-                      return item.server_name ? " · " + item.server_name : ""
-                    })
-                  : item.message?.trim()
+                const message = item.message?.trim()
                 const date = new Date(item.created_at)
                 return (
                   <div key={item.id} className="group relative flex gap-3 py-2.5 pl-4 pr-1.5 transition-colors hover:bg-surface-hover focus-within:bg-surface-hover">

@@ -45,7 +45,7 @@ import { useRuntime } from "@/shell/runtime"
 import { PageLoading } from "@/components/page-loading"
 import { LogTimestamp } from "@/components/logs/log-table-parts"
 
-const MCP_TASKS_QUERY_KEY = queryKeys.taskCenter.recentApi
+const MCP_TASKS_QUERY_KEY = queryKeys.taskCenter.recentMcp
 
 export default function MCPPage() {
   const { t } = useTranslation("automation")
@@ -75,7 +75,7 @@ export default function MCPPage() {
   })
   const recentTasks = useQuery({
     queryKey: MCP_TASKS_QUERY_KEY,
-    queryFn: () => taskCenterApi.list({ trigger_type: ["api"], page: 1, page_size: 15 }),
+    queryFn: () => taskCenterApi.list({ channel: "mcp", page: 1, page_size: 15 }),
     enabled: web && activeTab === "runs",
     refetchInterval: 30_000,
   })

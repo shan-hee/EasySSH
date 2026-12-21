@@ -8,8 +8,10 @@ import (
 func (h *Handlers) activity(v1 *middleware.PolicyRoutes, g Guards) {
 	dashboardRoutes := v1.Group("/dashboard", g.Owner)
 	dashboardRoutes.GET("/overview", middleware.OwnerRoute(protocol.WorkspaceRead, ""), h.Dashboard.GetOverview)
+	dashboardRoutes.PUT("/favorites/:id", middleware.OwnerRoute(protocol.OwnerManage, ""), h.Dashboard.SetFavorite)
+	dashboardRoutes.PUT("/deployment", middleware.OwnerRoute(protocol.OwnerManage, ""), h.Dashboard.SetDeployment)
 
-	// 全部日志路由（团队治理，需要管理员审计权限）
+	// 所有者审计记录。
 	logRoutes := v1.Group("/logs", g.Owner)
 	logRoutes.GET("", middleware.OwnerRoute(protocol.ActivityRead, ""), h.AuditLog.ListAll)
 	logRoutes.GET("/statistics", middleware.OwnerRoute(protocol.ActivityRead, ""), h.AuditLog.GetAllStatistics)

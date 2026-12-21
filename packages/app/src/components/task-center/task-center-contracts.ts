@@ -60,6 +60,7 @@ export interface TaskRunListResponse {
 export type TaskStatistics = components["schemas"]["TaskStatistics"]
 
 export interface TaskRunListParams {
+  channel?: "mcp" | "api"
   status?: TaskRunStatus[]
   task_type?: string[]
   trigger_type?: TaskRun["trigger_type"][]
