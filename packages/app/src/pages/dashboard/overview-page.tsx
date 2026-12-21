@@ -1,21 +1,15 @@
 import { useEffect, useState } from "react"
-import { Copy, FolderOpen, Plus, Terminal } from "lucide-react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Link, useNavigate } from "react-router-dom"
-import { toast } from "sonner"
+import { useNavigate } from "react-router-dom"
 
 import { PageHeader } from "@/components/page-header"
-import { Button } from "@/components/ui/button"
 import { useAuthReady } from "@/hooks/use-auth-ready"
 import { dashboardOverviewQueryOptions } from "@/lib/dashboard-query-options"
 import { queryKeys } from "@/lib/query-keys"
 import { serversApi } from "@/lib/api/servers"
-import { getServerIdentity } from "@/lib/server-utils"
-import { writeClipboardText } from "@/lib/clipboard"
 import { isRouteAllowed } from "@/shell/navigation/route-policy"
 import { useRuntime } from "@/shell/runtime/runtime-provider"
-import { useTerminalStore } from "@/stores/terminal-store"
 import { DashboardDirectory, DIRECTORY_PAGE_SIZE, useDirectoryFilter } from "./components/dashboard-directory"
 
 export default function DashboardPage() {
@@ -28,9 +22,6 @@ export default function DashboardPage() {
   const [search, setSearch] = useState("")
   const canOpen = (path: string) => Boolean(runtime && isRouteAllowed(runtime, path))
   const terminalAllowed = canOpen("/dashboard/terminal")
-  const sessions = useTerminalStore(state => state.sessions)
-  const activity = useTerminalStore(state => state.lastActivityBySession)
-  const activate = useTerminalStore(state => state.setActiveSessionId)
 
   useEffect(() => {
     const id = window.setTimeout(() => setSearch(query.trim()), query.trim() ? 180 : 0)
@@ -60,27 +51,12 @@ export default function DashboardPage() {
     if (page > last) setPage(last)
   }, [inventory.isPlaceholderData, page, setPage, total, usingRegion])
 
-  const tabs = terminalAllowed ? sessions.filter(session => session.type === "terminal" && session.serverId)
-    .sort((a, b) => (activity.get(b.id) ?? b.lastActivity) - (activity.get(a.id) ?? a.lastActivity))
-    .map(session => ({
-      id: session.id, name: session.serverName || session.host, serverId: session.serverId,
-      phase: session.status, failed: session.connectionPhase === "failed",
-    })) : []
-
-  const copyServerTarget = (target: string) => {
-    void writeClipboardText(target).then(
-      () => toast.success(t("copied")),
-      () => toast.error(t("addressCopyFailed")),
-    )
-  }
-
   return (
     <>
       <PageHeader title={t("title")} />
       <DashboardDirectory
         filter={filter}
         overview={summary.data}
-        sessions={tabs}
         inventory={(inventory.data?.data ?? []).map(server => ({
           id: server.id,
           name: server.name,
@@ -101,39 +77,12 @@ export default function DashboardPage() {
           void summary.refetch()
           if (!usingRegion) void inventory.refetch()
         }}
-        onResume={id => {
-          activate(id)
-          navigate("/dashboard/terminal")
-        }}
         onConnect={terminalAllowed ? id => navigate(`/dashboard/terminal?serverId=${encodeURIComponent(id)}`) : undefined}
+        onOpenSftp={terminalAllowed && canOpen("/dashboard/sftp")
+          ? id => navigate(`/dashboard/terminal?sftpPicker=1&serverId=${encodeURIComponent(id)}`)
+          : undefined}
         onOpenServers={terminalAllowed ? () => navigate("/dashboard/terminal") : undefined}
         onOpenTasks={canOpen("/dashboard/tasks") ? () => navigate("/dashboard/tasks") : undefined}
-        hostActions={server => (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 px-2 text-xs"
-              onClick={() => copyServerTarget(getServerIdentity(server).address)}
-            >
-              <Copy className="size-3.5" />
-              {t("copyAddress")}
-            </Button>
-            {canOpen("/dashboard/sftp") && (
-              <Button size="sm" variant="outline" className="h-7 px-2 text-xs" asChild>
-                <Link to={`/dashboard/terminal?sftpPicker=1&serverId=${encodeURIComponent(server.id)}`}>
-                  <FolderOpen className="size-3.5" />
-                  SFTP
-                </Link>
-              </Button>
-            )}
-          </div>
-        )}
-        actions={<>
-          {terminalAllowed && <Button asChild><Link to="/dashboard/terminal"><Terminal />{t("openTerminal")}</Link></Button>}
-          {canOpen("/dashboard/sftp") && <Button asChild variant="outline"><Link to="/dashboard/terminal?sftpPicker=1"><FolderOpen />{t("orbitOpenFiles")}</Link></Button>}
-          {terminalAllowed && <Button asChild variant="ghost"><Link to="/dashboard/terminal?addServer=1"><Plus />{t("addServer")}</Link></Button>}
-        </>}
       />
     </>
   )
