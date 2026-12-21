@@ -35,6 +35,7 @@ export function AISessionSidebar({
   const [searchOpen, setSearchOpen] = useState(false)
   return (
     <section aria-label={t("pageTitle")} className="flex min-h-0 flex-1 flex-col gap-2 px-2 pb-2">
+      {navigation}
       <SidebarMenuButton
         tooltip={t("searchPlaceholder")}
         aria-label={t("searchPlaceholder")}
@@ -59,7 +60,6 @@ export function AISessionSidebar({
         </SidebarMenuButton>
         {configuration}
       </div>
-      {navigation}
       <AISessionHistoryList
         activeSessionId={activeSessionId}
         history={history}
@@ -67,7 +67,7 @@ export function AISessionSidebar({
         onRestore={onRestore}
         t={t}
         compact
-        className="-mx-2 flex-1 px-2 group-data-[collapsible=icon]:hidden"
+        className="-mr-2 flex-1 group-data-[collapsible=icon]:hidden"
       />
     </section>
   )

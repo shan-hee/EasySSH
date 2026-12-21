@@ -61,7 +61,7 @@ function FileActionMenuItem({
 }: FileActionMenuItemProps) {
   if (!allowed) return null
   return mode === "dropdown" ? (
-    <DropdownMenuItem className={className} variant={variant} onClick={onClick}>
+    <DropdownMenuItem className={className} variant={variant} onSelect={onClick}>
       {children}
     </DropdownMenuItem>
   ) : (
@@ -84,7 +84,7 @@ function KeyboardShortcut({ mode, children }: { mode: "dropdown" | "context"; ch
     return <ContextMenuShortcut>{children}</ContextMenuShortcut>
   }
 
-  return <span className="ml-auto text-xs tracking-widest text-muted-foreground">{children}</span>
+  return <span className="ml-auto text-xs text-muted-foreground">{children}</span>
 }
 
 /**
@@ -99,7 +99,7 @@ export function FileActionMenu({
 }: FileActionMenuProps) {
   const t = useWorkspaceSftpTranslator()
   const can = useWorkspaceAction()
-  const isMultiSelect = selectedFilesCount > 1
+  const isMultiSelect = mode === "context" && selectedFilesCount > 1
   const isSingleSelect = selectedFilesCount === 1
 
   // 通用样式
@@ -111,10 +111,6 @@ export function FileActionMenu({
     ? cn("bg-border")
     : cn("")
 
-  const deleteClassName = mode === "dropdown"
-    ? cn("")
-    : cn("")
-
   return (
     <>
       {/* 打开/编辑 */}
@@ -124,7 +120,7 @@ export function FileActionMenu({
         allowed={can(file.type === "directory" ? "files.list" : "files.read")}
         onClick={() => onAction("open")}
       >
-        <Eye className="h-4 w-4 mr-2" />
+        <Eye className="size-4" />
         <span className="flex-1">
           {file.type === "directory" ? t("contextOpen") : t("contextEdit")}
         </span>
@@ -139,9 +135,9 @@ export function FileActionMenu({
           allowed={can("files.download")}
         onClick={() => onAction("download")}
         >
-          <Download className="h-4 w-4 mr-2" />
-          <span className="flex-1">{t("actionDownload")}</span>
-          <KeyboardShortcut mode={mode}>⌘D</KeyboardShortcut>
+          <Download className="size-4" />
+          <span className="flex-1">{isMultiSelect ? t("downloadSelection", { count: selectedFilesCount }) : t("actionDownload")}</span>
+          <KeyboardShortcut mode={mode}>{typeof navigator !== "undefined" && navigator.platform.toUpperCase().includes("MAC") ? "⌘D" : "Ctrl+D"}</KeyboardShortcut>
         </FileActionMenuItem>
       ) : (
         null
@@ -157,7 +153,7 @@ export function FileActionMenu({
           allowed={can("files.write")}
         onClick={() => onAction("rename")}
         >
-          <Edit className="h-4 w-4 mr-2" />
+          <Edit className="size-4" />
           <span className="flex-1">{t("actionRename")}</span>
           <KeyboardShortcut mode={mode}>F2</KeyboardShortcut>
         </FileActionMenuItem>
@@ -171,7 +167,7 @@ export function FileActionMenu({
           allowed={can("files.write")}
         onClick={() => onAction("chmod")}
         >
-          <FileText className="h-4 w-4 mr-2" />
+          <FileText className="size-4" />
           <span className="flex-1">{t("actionChangePermissions")}</span>
         </FileActionMenuItem>
       )}
@@ -181,12 +177,12 @@ export function FileActionMenu({
       {/* 删除 */}
       <FileActionMenuItem
         mode={mode}
-        className={deleteClassName}
+        className=""
         variant="destructive"
         allowed={can("files.delete")}
         onClick={() => onAction("delete")}
       >
-        <Trash2 className="h-4 w-4 mr-2" />
+        <Trash2 className="size-4" />
         <span className="flex-1">
           {isMultiSelect
             ? t("actionDeleteMulti", { count: selectedFilesCount })

@@ -2,6 +2,7 @@ package jobqueue
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -162,5 +163,39 @@ func assertNoStart(t *testing.T, started <-chan struct{}) {
 	case <-started:
 		t.Fatal("job started without available execution capacity")
 	case <-time.After(100 * time.Millisecond):
+	}
+}
+
+type retryLeaseRepository struct {
+	Repository
+	calls int
+}
+
+func (r *retryLeaseRepository) RecoverExpiredLeases(ctx context.Context, now time.Time) (int64, error) {
+	r.calls++
+	if r.calls == 1 {
+		return 0, errors.New("recovery failed")
+	}
+	return r.Repository.RecoverExpiredLeases(ctx, now)
+}
+
+func TestQueueStartRetriesFailedRecovery(t *testing.T) {
+	repo := &retryLeaseRepository{Repository: newQueueTestRepository(t)}
+	q := New(repo, Options{StartGate: make(chan struct{})})
+	defer q.Stop()
+	if err := q.Start(t.Context()); err == nil {
+		t.Fatal("initial recovery unexpectedly succeeded")
+	}
+	for i := 0; i < 2; i++ {
+		if err := q.Start(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if repo.calls != 2 {
+		t.Fatalf("recovery calls = %d, want 2", repo.calls)
+	}
+	q.Stop()
+	if err := q.Start(t.Context()); !errors.Is(err, context.Canceled) {
+		t.Fatalf("stopped queue reported a successful restart: %v", err)
 	}
 }

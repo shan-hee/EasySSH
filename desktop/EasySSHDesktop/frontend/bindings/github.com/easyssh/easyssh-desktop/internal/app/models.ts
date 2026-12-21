@@ -2791,6 +2791,7 @@ export class DesktopSFTPWriteFileInput {
     "serverId": string;
     "path": string;
     "content": string;
+    "createOnly": boolean;
 
     /** Creates a new DesktopSFTPWriteFileInput instance. */
     constructor($$source: Partial<DesktopSFTPWriteFileInput> = {}) {
@@ -2802,6 +2803,9 @@ export class DesktopSFTPWriteFileInput {
         }
         if (!("content" in $$source)) {
             this["content"] = "";
+        }
+        if (!("createOnly" in $$source)) {
+            this["createOnly"] = false;
         }
 
         Object.assign(this, $$source);

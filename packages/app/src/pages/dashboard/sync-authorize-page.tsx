@@ -121,9 +121,9 @@ function AuthorizationRequest({ code }: { code: string }) {
   )
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl space-y-5 p-4 sm:p-6">
+    <div className="mx-auto w-full min-w-0 max-w-[var(--reading-width)] space-y-6 px-[var(--workspace-gutter)] py-6">
       <header className="flex items-start gap-3">
-        <div className="rounded-xl bg-primary/10 p-3 text-primary"><ShieldCheck className="size-6" /></div>
+        <div className="mt-1 shrink-0 text-muted-foreground"><ShieldCheck className="size-6" /></div>
         <div className="min-w-0 space-y-1">
           <h1 className="text-xl font-semibold">{t("syncAuthorizeTitle")}</h1>
           <p className="text-sm leading-6 text-muted-foreground">{t("syncAuthorizeDescription")}</p>
@@ -131,7 +131,7 @@ function AuthorizationRequest({ code }: { code: string }) {
       </header>
 
       {loadError ? (
-        <div role="alert" className="space-y-4 rounded-xl border bg-card/40 p-6">
+        <div role="alert" className="space-y-4 border-t pt-5">
           <div className="flex items-start gap-3">
             <AlertCircle className="mt-0.5 size-5 shrink-0 text-destructive" />
             <div className="space-y-1"><p className="font-medium">{t("syncAuthorizeUnavailable")}</p>
@@ -146,11 +146,11 @@ function AuthorizationRequest({ code }: { code: string }) {
           </div>
         </div>
       ) : !info ? (
-        <PageLoading className="min-h-0 rounded-xl border bg-card/40 py-8" />
+        <PageLoading className="min-h-0 py-8" />
       ) : info.status !== "pending" ? (
-        <div role="status" className="space-y-4 rounded-xl border bg-card/40 p-6">
+        <div role="status" className="space-y-4 border-t pt-5">
           <div className="flex items-start gap-3">
-            {info.status === "approved" ? <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-primary" /> : <XCircle className="mt-0.5 size-6 shrink-0 text-muted-foreground" />}
+            {info.status === "approved" ? <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-positive" /> : <XCircle className="mt-0.5 size-6 shrink-0 text-muted-foreground" />}
             <div className="min-w-0 space-y-2">
               <h2 className="text-lg font-semibold">{t(info.status === "approved" ? "syncAuthorizeSuccess" : "syncAuthorizeDenied")}</h2>
               <p className="break-words text-sm font-medium">{info.name}</p>
@@ -163,7 +163,7 @@ function AuthorizationRequest({ code }: { code: string }) {
       ) : (
         <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); void decide("approve") }}>
           <SettingsSection title={t("syncAuthorizeVerifyTitle")} description={t("syncAuthorizeVerifyHint")}
-            icon={<Laptop className="size-5" />} className="rounded-xl border border-border bg-card/40 p-5">
+            icon={<Laptop className="size-5" />} className="border-t pt-5">
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <div><dt className="text-xs text-muted-foreground">{t("syncDeviceName")}</dt>
                 <dd className="mt-1 break-words font-medium">{info.name}</dd></div>
@@ -181,18 +181,18 @@ function AuthorizationRequest({ code }: { code: string }) {
           </SettingsSection>
 
           <SettingsSection title={t("syncAuthorizeScopesTitle")} description={t("syncAuthorizeScopesHint")}
-            className="rounded-xl border border-border bg-card/40 p-5">
-            <div className="flex items-start gap-3 rounded-lg border bg-muted/20 p-4">
+            className="border-t pt-5">
+            <div className="flex items-start gap-3 px-2 py-1">
               <Server className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1 space-y-1"><p className="text-sm font-medium">{t("syncBaseTitle")}</p>
                 <p className="text-xs leading-5 text-muted-foreground">{t("syncAuthorizeBaseHint")}</p></div>
               <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Check className="size-3.5" />{t("syncAuthorizeRequired")}</span>
             </div>
-            <SyncScopeOptions value={scopes} disabled={!canDecide} onChange={setScopes} />
+            <SyncScopeOptions value={scopes} disabled={!canDecide} onChange={next => { setChecked(false); setScopes(next) }} />
             <p className="text-xs leading-5 text-muted-foreground">{t("syncVaultTrustHint")}</p>
           </SettingsSection>
 
-          <SettingsSection title={t("syncAuthorizeConfirmTitle")} className="rounded-xl border border-border bg-card/40 p-5">
+          <SettingsSection title={t("syncAuthorizeConfirmTitle")} className="border-t pt-5">
             <div className="space-y-2 text-sm">
               <p className="break-words">{t("syncAuthorizeGrantTo", { name: info.name, account: user?.username || "" })}</p>
               <div className="flex flex-wrap gap-2" aria-label={t("syncAuthorizeSelection")}>

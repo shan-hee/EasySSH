@@ -65,7 +65,7 @@ export function DesktopPageContent({
       className={cn(
         "flex min-h-0 min-w-0 flex-1 flex-col",
         scrollable
-          ? "overflow-x-hidden overflow-y-auto scrollbar-custom [scrollbar-gutter:stable]"
+          ? "workspace-page overflow-x-hidden overflow-y-auto scrollbar-custom [scrollbar-gutter:stable]"
           : "overflow-hidden",
         className,
       )}

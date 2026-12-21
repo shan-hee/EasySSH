@@ -8,9 +8,8 @@ export function DesktopSSHKeysView({ locale }: {
 }) {
   return (
     <DesktopWebViewShell locale={locale}>
-
       <DesktopPageContent>
-        <div className="min-w-0 p-4"><AccountSSHKeys api={desktopSSHKeyApi} /></div>
+        <div className="workspace-gutters mx-auto w-full min-w-0 max-w-5xl py-5"><AccountSSHKeys api={desktopSSHKeyApi} /></div>
       </DesktopPageContent>
     </DesktopWebViewShell>
   )

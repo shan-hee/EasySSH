@@ -23,18 +23,22 @@ export function ThreadNavigator({ entries, viewportRef, renderedStart, onNavigat
 
   useEffect(() => {
     const viewport = viewportRef.current
-    if (!viewport) return
+    if (!viewport || entries.length < 2) return
+    const anchors = Array.from(viewport.querySelectorAll<HTMLElement>("[data-message-anchor]"))
     let frame = 0
     const update = () => {
       frame = 0
-      const anchors = Array.from(viewport.querySelectorAll<HTMLElement>("[data-message-anchor]"))
+      if (!viewport.clientHeight) return
       const threshold = viewport.getBoundingClientRect().top + viewport.clientHeight * 0.3
-      let current: HTMLElement | undefined = anchors[0]
-      for (const anchor of anchors) {
-        if (anchor.getBoundingClientRect().top > threshold) break
-        current = anchor
+      let low = 0
+      let high = anchors.length
+      while (low < high) {
+        const middle = (low + high) >>> 1
+        if (anchors[middle]!.getBoundingClientRect().top <= threshold) low = middle + 1
+        else high = middle
       }
-      if (viewport.scrollHeight > viewport.clientHeight && viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 4) current = anchors.at(-1)
+      const atEnd = viewport.scrollHeight > viewport.clientHeight && viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 4
+      const current = atEnd ? anchors.at(-1) : anchors[Math.max(0, low - 1)]
       if (current) setActiveId(current.dataset.messageAnchor ?? "")
     }
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update) }
@@ -45,7 +49,7 @@ export function ThreadNavigator({ entries, viewportRef, renderedStart, onNavigat
     if (content) observer.observe(content)
     schedule()
     return () => { viewport.removeEventListener("scroll", schedule); observer.disconnect(); cancelAnimationFrame(frame) }
-  }, [anchorKey, renderedStart, viewportRef])
+  }, [anchorKey, entries.length, renderedStart, viewportRef])
 
   useEffect(() => {
     const nav = navRef.current
@@ -59,7 +63,7 @@ export function ThreadNavigator({ entries, viewportRef, renderedStart, onNavigat
 
   if (entries.length < 2) return null
   return (
-    <nav ref={navRef} aria-label={t("messageNavigator")} className="scrollbar-none absolute left-1.5 top-1/2 z-20 hidden max-h-[65%] w-8 -translate-y-1/2 flex-col overflow-y-auto py-2 @min-[30rem]/thread:flex">
+    <nav ref={navRef} aria-label={t("messageNavigator")} className="scrollbar-none absolute left-1.5 top-1/2 z-20 hidden max-h-[65%] w-8 -translate-y-1/2 flex-col overflow-y-auto py-2 @min-[36rem]/thread:flex">
       {entries.map((entry) => <MessageMarker key={entry.id} entry={entry} active={entry.id === activeId} onNavigate={onNavigate} />)}
     </nav>
   )
@@ -75,7 +79,7 @@ function MessageMarker({ entry, active, onNavigate }: { entry: ThreadNavigationE
           type="button"
           aria-label={t("jumpToMessage", { title: entry.title })}
           aria-current={active ? "location" : undefined}
-          className="group/marker flex h-3 min-h-3 w-8 items-center rounded-sm px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group/marker flex h-5 min-h-5 w-8 items-center rounded-sm px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onClick={() => { onNavigate(entry); setOpen(false) }}

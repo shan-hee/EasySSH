@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/easyssh/shared/protocol"
 	"log"
 	"sync"
 	"sync/atomic"
@@ -14,6 +13,7 @@ import (
 	"github.com/easyssh/server/internal/domain/scheduledtask"
 	"github.com/easyssh/server/internal/domain/taskcenter"
 	"github.com/easyssh/server/internal/domain/taskexecutor"
+	"github.com/easyssh/shared/protocol"
 	"github.com/google/uuid"
 	"github.com/robfig/cron/v3"
 	"gorm.io/gorm"
@@ -36,6 +36,7 @@ type Scheduler struct {
 	cancel      context.CancelFunc
 	started     atomic.Bool
 	lifecycleMu sync.Mutex
+	prepared    bool
 }
 
 // NewScheduler 创建调度器
@@ -54,9 +55,11 @@ func NewScheduler(
 		cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow,
 	)))
 
-	return &Scheduler{bodies: bodies,
-		cron:       c,
-		ownerScope: ownerScope, db: db,
+	return &Scheduler{
+		bodies:      bodies,
+		cron:        c,
+		ownerScope:  ownerScope,
+		db:          db,
 		taskRepo:    taskRepo,
 		queue:       queue,
 		taskRuns:    taskRuns,
@@ -66,17 +69,16 @@ func NewScheduler(
 	}
 }
 
-// Start 启动调度器
-func (s *Scheduler) Start() error {
+// Prepare loads schedules without dispatching jobs before instance activation.
+func (s *Scheduler) Prepare() error {
 	s.lifecycleMu.Lock()
 	defer s.lifecycleMu.Unlock()
-	if s.started.Load() {
-		return nil
-	}
 	if err := s.ctx.Err(); err != nil {
 		return err
 	}
-	log.Println("[TaskScheduler] 启动定时任务调度器...")
+	if s.prepared {
+		return nil
+	}
 
 	after := uuid.Nil
 	total := 0
@@ -98,12 +100,19 @@ func (s *Scheduler) Start() error {
 	}
 	log.Printf("[TaskScheduler] 加载了 %d 个启用的定时任务", total)
 
-	// 启动 cron 调度器
+	s.prepared = true
+	return nil
+}
+
+// Start starts the clock only after a successful Prepare.
+func (s *Scheduler) Start() {
+	s.lifecycleMu.Lock()
+	defer s.lifecycleMu.Unlock()
+	if !s.prepared || s.started.Load() || s.ctx.Err() != nil {
+		return
+	}
 	s.cron.Start()
 	s.started.Store(true)
-	log.Println("[TaskScheduler] 调度器已启动")
-
-	return nil
 }
 
 // Stop 停止调度器
@@ -124,7 +133,6 @@ func (s *Scheduler) Stop() {
 			log.Println("[TaskScheduler] 等待超时，强制停止")
 		}
 	}
-	s.started.Store(false)
 }
 
 // addTask 添加任务到调度器（内部方法）

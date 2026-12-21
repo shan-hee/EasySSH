@@ -24,7 +24,7 @@ export function SftpFileBrowserState({
   const dragOverlay = isDragging ? (
     <div className="absolute inset-0 z-50 flex items-center justify-center bg-primary/10 backdrop-blur-[2px] border-2 border-dashed border-primary/60 m-1 rounded-lg pointer-events-none animate-in fade-in-0 duration-200">
       <div className="text-center">
-        <Upload className="h-10 w-10 text-primary mx-auto mb-3 animate-bounce" />
+        <Upload className="mx-auto mb-3 size-6 text-primary motion-safe:animate-bounce" />
         <p className="text-base font-semibold text-primary">
           {tSftp("overlayDropTitle")}
         </p>
@@ -55,16 +55,14 @@ export function SftpFileBrowserState({
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
           <div className="text-center">
             <FolderOpen className={cn(
-              "h-16 w-16 mx-auto mb-4 text-muted-foreground/30",
+              "mx-auto mb-3 size-6 text-muted-foreground",
             )} />
             <h3 className={cn(
-              "text-lg font-semibold mb-2 text-muted-foreground",
+              "mb-1 text-sm font-medium text-foreground",
             )}>
-              {tSftp("emptyDirTitle")}
+              {searchTerm ? tSftp("emptyDirNoMatch") : tSftp("emptyDirTitle")}
             </h3>
-            <p className="text-sm text-muted-foreground">
-              {searchTerm ? tSftp("emptyDirNoMatch") : tSftp("emptyDirNoFiles")}
-            </p>
+            {!searchTerm && <p className="text-xs text-muted-foreground">{tSftp("emptyDirNoFiles")}</p>}
           </div>
         </div>
       </>

@@ -105,7 +105,7 @@ func TestFileWriteRequiresExplicitContentButAllowsEmpty(t *testing.T) {
 		body  string
 		valid bool
 	}{
-		{`{"path":"/a"}`, false}, {`{"path":"/a","content":null}`, false}, {`{"path":"/a","content":""}`, true},
+		{`{"path":"/a"}`, false}, {`{"path":"/a","content":null}`, false}, {`{"path":"/a","content":"","create_only":false}`, true},
 	} {
 		c, _ := fileMutationContext(context.Background())
 		c.Request = httptest.NewRequest(http.MethodPost, "/sftp/write", strings.NewReader(test.body))

@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react"
-import { Check, CheckCircle2, Copy, XCircle, AlertTriangle, Clock } from "lucide-react"
+import { Check, ChevronDown, Copy } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Badge } from "@/components/ui/badge"
+import { toast } from "sonner"
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
+import { formatDurationMs, isTaskActive, TaskStatusPill } from "./task-visuals"
+import type { TaskRunStatus } from "./task-center-contracts"
 import { Button } from "@/components/ui/button"
 
 interface ServerTargetResult {
@@ -28,19 +31,47 @@ function parseServerTargets(parsed: unknown): ServerTargetResult[] | null {
   return looksLikeTargets ? (parsed as ServerTargetResult[]) : null
 }
 
-function formatDurationMs(ms?: number) {
-  if (ms === undefined || ms === null || Number.isNaN(ms)) return ""
-  if (ms < 1000) return `${ms}ms`
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`
-  const mins = Math.floor(ms / 60_000)
-  const secs = Math.round((ms % 60_000) / 1000)
-  return `${mins}m ${secs}s`
+function targetStatus(value: unknown): TaskRunStatus {
+  switch (value) {
+    case "success":
+    case "succeeded": return "succeeded"
+    case "error":
+    case "failed": return "failed"
+    case "cancelled":
+    case "canceled": return "canceled"
+    case "queued":
+    case "running":
+    case "canceling":
+    case "timeout":
+    case "partial_success": return value
+    default: return "unknown"
+  }
+}
+
+function safeText(value: unknown) {
+  return typeof value === "string" ? value.trim() : ""
+}
+
+function TargetOutput({ content }: { content: string }) {
+  const { t } = useTranslation("taskCenter")
+  const { isCopied, copyToClipboard } = useCopyToClipboard()
+  return (
+    <div className="relative">
+      <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1 bg-background/90"
+        title={t("copyOutput")} aria-label={t("copyOutput")}
+        onClick={() => void copyToClipboard(content).catch(() => toast.error(t("copyFailed")))}>
+        {isCopied ? <Check className="text-positive" /> : <Copy />}
+      </Button>
+      <pre tabIndex={0} className="scrollbar-custom max-h-80 overflow-auto whitespace-pre rounded-md bg-muted/60 p-3 pr-11 font-mono text-xs leading-5 [overflow-wrap:anywhere]">
+        {content}
+      </pre>
+    </div>
+  )
 }
 
 export function ExecutionResult({ raw }: { raw?: string }) {
   const { t } = useTranslation("taskCenter")
-  const [targetFilter, setTargetFilter] = useState<"all" | "failed">("all")
-  const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
+  const [targetFilter, setTargetFilter] = useState<"all" | "issues">("all")
 
   const parsedResult = useMemo(() => {
     if (!raw) return { empty: true as const }
@@ -54,9 +85,7 @@ export function ExecutionResult({ raw }: { raw?: string }) {
   if (parsedResult.empty) return null
   if ("text" in parsedResult) {
     return (
-      <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded border bg-muted/40 p-3 font-mono text-xs">
-        {parsedResult.text}
-      </pre>
+      <TargetOutput content={parsedResult.text ?? ""} />
     )
   }
 
@@ -64,128 +93,89 @@ export function ExecutionResult({ raw }: { raw?: string }) {
   const serverTargets = parseServerTargets(parsed)
 
   if (serverTargets) {
-    const failedTargets = serverTargets.filter((item) => item.Status && item.Status !== "success" && item.Status !== "succeeded")
-    const visibleTargets = targetFilter === "failed" ? failedTargets : serverTargets
-
-    const handleCopy = (index: number, content: string) => {
-      void navigator.clipboard?.writeText(content).then(() => {
-        setCopiedIndex(index)
-        window.setTimeout(() => setCopiedIndex((cur) => (cur === index ? null : cur)), 1500)
-      })
-    }
+    const targets = serverTargets.map((target, index) => ({ target, index, status: targetStatus(target.Status) }))
+    const issueTargets = targets.filter(({ status }) => status !== "succeeded" && !isTaskActive(status))
+    const filter = targetFilter === "issues" && issueTargets.length ? "issues" : "all"
+    const visibleTargets = filter === "issues" ? issueTargets : targets
 
     return (
-      <div className="space-y-2.5 text-sm">
+      <section className="space-y-2 text-sm" aria-label={t("serverResultsTitle")}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              {t("serverResultsTitle", { defaultValue: "主机执行结果" })}
-            </h3>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
-              {serverTargets.length}
-            </span>
-          </div>
-          {failedTargets.length > 0 && (
-            <div className="inline-flex items-center rounded-lg bg-muted/70 p-0.5">
-              <Button
-                type="button"
-                size="sm"
-                variant={targetFilter === "all" ? "secondary" : "ghost"}
-                className="h-6 px-2 text-[11px]"
-                onClick={() => setTargetFilter("all")}
-              >
-                {t("filterAll")} ({serverTargets.length})
+          <h3 className="text-sm font-semibold">
+            {t("serverResultsTitle")}
+            <span className="ml-2 text-xs font-medium tabular-nums text-muted-foreground">{targets.length}</span>
+          </h3>
+          {issueTargets.length > 0 && (
+            <div className="flex flex-wrap items-center gap-0.5">
+              <Button type="button" size="sm" variant={filter === "all" ? "secondary" : "ghost"}
+                aria-pressed={filter === "all"} className="h-8 px-2 text-xs" onClick={() => setTargetFilter("all")}>
+                {t("filterAll")}
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={targetFilter === "failed" ? "secondary" : "ghost"}
-                className="h-6 px-2 text-[11px] text-destructive"
-                onClick={() => setTargetFilter("failed")}
-              >
-                {t("filterOnlyFailed", { defaultValue: "仅异常" })} ({failedTargets.length})
+              <Button type="button" size="sm" variant={filter === "issues" ? "secondary" : "ghost"}
+                aria-pressed={filter === "issues"} className="h-8 px-2 text-xs" onClick={() => setTargetFilter("issues")}>
+                {t("filterOnlyFailed")}<span className="tabular-nums text-muted-foreground">{issueTargets.length}</span>
               </Button>
             </div>
           )}
         </div>
 
-        <div className="space-y-2">
-          {visibleTargets.map((target, index) => {
-            const isSuccess = target.Status === "success" || target.Status === "succeeded"
-            const isWarning = target.Status === "canceled" || target.Status === "unknown"
-            const outputText = target.Output || target.ErrorMessage || ""
+        <ul className="divide-y divide-divider border-y border-divider">
+          {visibleTargets.map(({ target, index, status }) => {
+            const host = safeText(target.ServerHost)
+            const name = safeText(target.ServerName)
+            const id = safeText(target.ServerID)
+            const error = safeText(target.ErrorMessage)
+            const output = typeof target.Output === "string" && target.Output.trim() ? target.Output : ""
+            const hasContent = Boolean(error || output)
+            const exitCode = target.ExitCode
+            const duration = typeof target.Duration === "number" && target.Duration > 0 ? formatDurationMs(target.Duration) : ""
+            const identity = name || host || id || t("targetNumber", { number: index + 1 })
+            const distinctHost = name && host && name.toLowerCase() !== host.toLowerCase()
+            const summary = (
+              <>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium" title={identity}>{identity}</span>
+                  {distinctHost && <span className="block truncate font-mono text-xs text-muted-foreground" title={host}>{host}</span>}
+                </span>
+                <span className="flex shrink-0 flex-wrap items-center justify-end gap-x-2.5 gap-y-0.5">
+                  {typeof exitCode === "number" && Number.isFinite(exitCode) && (exitCode !== 0 || status !== "succeeded") && (
+                    <span className="tabular-nums text-muted-foreground">{t("exitCodeValue", { code: exitCode })}</span>
+                  )}
+                  {duration && <span className="hidden whitespace-nowrap tabular-nums text-muted-foreground sm:inline">{duration}</span>}
+                  <TaskStatusPill status={status} t={t} compact />
+                </span>
+              </>
+            )
+            const rowClass = "flex min-h-10 items-center gap-2 px-1.5 py-1.5 text-xs"
             return (
-              <details
-                key={`${target.ServerID ?? index}`}
-                open={!isSuccess || visibleTargets.length <= 2}
-                className="overflow-hidden rounded-lg border bg-muted/15"
-              >
-                <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 text-xs select-none">
-                  {isSuccess ? (
-                    <CheckCircle2 className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                  ) : isWarning ? (
-                    <AlertTriangle className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-                  ) : (
-                    <XCircle className="size-3.5 shrink-0 text-destructive" />
-                  )}
-                  <span className="min-w-0 flex-1 truncate font-medium">
-                    {target.ServerName || target.ServerHost || target.ServerID || `#${index + 1}`}
-                  </span>
-                  {target.ServerHost && target.ServerName && (
-                    <span className="hidden truncate font-mono text-[11px] text-muted-foreground sm:inline">
-                      {target.ServerHost}
-                    </span>
-                  )}
-                  {target.ExitCode !== undefined && target.ExitCode !== null && (
-                    <Badge variant={target.ExitCode === 0 ? "outline" : "destructive"} className="h-5 px-1.5 font-mono text-[10px]">
-                      exit {target.ExitCode}
-                    </Badge>
-                  )}
-                  {target.Duration !== undefined && target.Duration > 0 && (
-                    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
-                      <Clock className="size-3" />
-                      {formatDurationMs(target.Duration)}
-                    </span>
-                  )}
-                </summary>
-                <div className="border-t px-3 py-2.5 space-y-2">
-                  {target.ErrorMessage && (
-                    <div className="rounded border-l-2 border-destructive bg-destructive/5 px-2.5 py-1.5 text-xs text-destructive">
-                      {target.ErrorMessage}
+              <li key={id + ":" + index}>
+                {hasContent ? (
+                  <details className="group">
+                    <summary className={rowClass + " cursor-pointer list-none rounded-md hover:bg-surface-hover [&::-webkit-details-marker]:hidden"}>
+                      {summary}
+                      <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                    </summary>
+                    <div className="space-y-2 px-1.5 pt-1 pb-2.5 [overflow-wrap:anywhere]">
+                      {error && <p className="rounded-md border-l-2 border-negative/35 bg-negative/5 px-2.5 py-1.5 text-xs text-negative">{error}</p>}
+                      {output && <TargetOutput content={output} />}
                     </div>
-                  )}
-                  {target.Output ? (
-                    <div className="relative">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="absolute right-1.5 top-1.5 size-6 bg-background/80"
-                        title={t("copyOutput", { defaultValue: "复制输出" })}
-                        onClick={() => handleCopy(index, outputText)}
-                      >
-                        {copiedIndex === index ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
-                      </Button>
-                      <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-muted/60 p-3 pr-9 font-mono text-xs leading-5">
-                        {target.Output}
-                      </pre>
-                    </div>
-                  ) : !target.ErrorMessage ? (
-                    <p className="text-xs text-muted-foreground">{t("emptyOutput", { defaultValue: "无输出内容" })}</p>
-                  ) : null}
-                </div>
-              </details>
+                  </details>
+                ) : <div className={rowClass + " pr-7"}>{summary}</div>}
+              </li>
             )
           })}
-        </div>
+        </ul>
+        {visibleTargets.length === 1 && !safeText(visibleTargets[0].target.ErrorMessage) && !safeText(visibleTargets[0].target.Output) && (
+          <p className="text-xs text-muted-foreground">{t("emptyOutput")}</p>
+        )}
 
-        <details>
-          <summary className="cursor-pointer text-xs text-muted-foreground">{t("rawResultTitle", { defaultValue: "查看原始 JSON" })}</summary>
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><ChevronDown className="size-3.5 -rotate-90 group-open:rotate-0" />{t("rawResultTitle", { defaultValue: "查看原始 JSON" })}</summary>
           <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3 font-mono text-xs">
             {JSON.stringify(parsed, null, 2)}
           </pre>
         </details>
-      </div>
+      </section>
     )
   }
 

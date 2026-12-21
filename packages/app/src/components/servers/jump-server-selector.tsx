@@ -9,6 +9,8 @@ import type { serversApi } from "@/lib/api/servers"
 import type { Server } from "@/lib/server-types"
 import { getErrorMessage } from "@/lib/error-utils"
 import { cn } from "@/lib/utils"
+import { readCatalog } from "@/lib/paged-catalog"
+import { formatHostPort } from "@/lib/server-utils"
 
 export type JumpServerApi = Pick<typeof serversApi, "list">
 
@@ -32,19 +34,13 @@ export function JumpServerSelector({ api, value, onChange, serverId }: {
     setError("")
     // Load from the current instance independently of the main list's filters
     // and pagination, otherwise valid jump hosts disappear on another page.
-    const load = async () => {
-      const items: Server[] = []
-      for (let page = 1; active; page++) {
-        const result = await api.list({ page, limit: 100 })
-        items.push(...result.data)
-        if (!result.data.length || items.length >= result.total) break
-      }
-      if (active) setServers(items)
-    }
-    void load().catch(err => {
+    const controller = new AbortController()
+    void readCatalog(page => api.list({ page, limit: 100 }), controller.signal)
+      .then(items => { if (active) setServers(items) })
+      .catch(err => {
       if (active) setError(getErrorMessage(err, t("jumpServerLoadFailed")))
     }).finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
+    return () => { active = false; controller.abort() }
   }, [api, reload, t])
 
   const candidates = useMemo(() => {
@@ -73,7 +69,7 @@ export function JumpServerSelector({ api, value, onChange, serverId }: {
         <Button id={id} type="button" variant="outline" aria-expanded={open} disabled={loading} className="w-full justify-between font-normal">
           <span className="min-w-0 truncate">
             {selected
-              ? `${selected.name || selected.host} (${selected.username}@${selected.host}:${selected.port})`
+              ? `${selected.name || selected.host} (${selected.username}@${formatHostPort(selected.host, selected.port)})`
               : value ? t("jumpServerUnavailable", { id: value }) : t("quickFormJumpServerNone")}
           </span>
           <ChevronsUpDown className="size-4 shrink-0 opacity-50" />
@@ -93,7 +89,7 @@ export function JumpServerSelector({ api, value, onChange, serverId }: {
                 <Check className={cn("size-4 shrink-0", value === server.id ? "opacity-100" : "opacity-0")} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{server.name || server.host}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{server.username}@{server.host}:{server.port}</span>
+                  <span className="block truncate text-xs text-muted-foreground dark:text-detail-foreground">{server.username}@{formatHostPort(server.host, server.port)}</span>
                 </span>
               </CommandItem>)}
             </CommandGroup>

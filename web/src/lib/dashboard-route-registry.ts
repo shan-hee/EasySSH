@@ -13,7 +13,6 @@ import {
   operationRecordsQueryOptions,
   scriptsListQueryOptions,
   taskCenterRunsQueryOptions,
-  taskCenterStatisticsQueryOptions,
 } from "@easyssh/app/lib/dashboard-query-options"
 
 type DashboardPageModule = { default: ComponentType }
@@ -52,6 +51,12 @@ export const dashboardRouteRegistry: readonly DashboardRouteDefinition[] = [
     load: () => import("@easyssh/app/pages/dashboard/terminal-page"),
   },
   {
+    url: "/dashboard/ssh-keys",
+    namespaces: ["accountSettings", "servers"],
+    path: "ssh-keys",
+    load: () => import("@easyssh/app/pages/dashboard/ssh-keys-page"),
+  },
+  {
     url: "/dashboard/ai-assistant",
     namespaces: ["aiAssistant"],
     path: "ai-assistant",
@@ -66,6 +71,7 @@ export const dashboardRouteRegistry: readonly DashboardRouteDefinition[] = [
       const action = getSearchParams(url).get("action") || undefined
       return queryClient.ensureQueryData({ ...auditLogsQueryOptions({
         ...defaultAuditLogListParams,
+        category: "audit",
         action,
       }, logsApi), revalidateIfStale: true })
     },
@@ -77,11 +83,12 @@ export const dashboardRouteRegistry: readonly DashboardRouteDefinition[] = [
     load: () => import("@easyssh/app/pages/dashboard/operation-logs-page"),
     loadData: (queryClient, url) => {
       const type = getSearchParams(url).get("type")
-      const validType = type === "connection" || type === "transfer" || type === "execution" || type === "audit"
+      const validType = type === "connection" || type === "transfer" || type === "execution"
         ? type
         : undefined
       return queryClient.ensureQueryData({ ...operationRecordsQueryOptions({
         ...defaultOperationRecordListParams,
+        category: "activity",
         type: validType ? [validType] : undefined,
       }), revalidateIfStale: true })
     },
@@ -98,12 +105,10 @@ export const dashboardRouteRegistry: readonly DashboardRouteDefinition[] = [
     namespaces: ["taskCenter"],
     path: "tasks",
     load: () => import("@easyssh/app/pages/dashboard/task-center-page"),
-    loadData: async (queryClient) => {
-      await Promise.all([
-        queryClient.ensureQueryData({ ...taskCenterRunsQueryOptions(undefined, taskCenterApi), revalidateIfStale: true }),
-        queryClient.ensureQueryData({ ...taskCenterStatisticsQueryOptions(taskCenterApi), revalidateIfStale: true }),
-      ])
-    },
+    loadData: (queryClient) => queryClient.ensureQueryData({
+      ...taskCenterRunsQueryOptions(undefined, taskCenterApi),
+      revalidateIfStale: true,
+    }),
   },
   {
     url: "/dashboard/chat-connections",

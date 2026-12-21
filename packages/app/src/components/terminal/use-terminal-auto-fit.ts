@@ -35,7 +35,6 @@ export function useTerminalAutoFit({
     let resizeObserver: ResizeObserver | null = null
     let removeWindowResize: (() => void) | null = null
     let fitFrame: number | null = null
-    const workspace = containerRef.current.closest('[data-terminal-layout]')
     let lastNotified: { cols: number; rows: number } | null = null
     const syncSize = () => {
       if (lastNotified?.cols === terminal.cols && lastNotified.rows === terminal.rows) return
@@ -58,16 +57,7 @@ export function useTerminalAutoFit({
         return
       }
 
-      const animating = Array.from(workspace?.querySelectorAll('[data-terminal-panel]') ?? [])
-        .some(panel => panel.getAnimations().some(animation => (
-          animation instanceof CSSTransition &&
-          ['width', 'max-width'].includes(animation.transitionProperty) &&
-          animation.playState === 'running'
-        )))
-      if (animating) {
-        scheduleFit()
-        return
-      }
+      // Grid dimensions settle directly. Panel animation only affects opacity and translation.
       fitAddon.fit()
       // xterm.resize 自带重绘；像素变化未跨越字符格时不发送重复 PTY resize。
       syncSize()
@@ -85,17 +75,6 @@ export function useTerminalAutoFit({
           applyFit()
         })
       }, delay)
-    }
-
-    const handleTransition = (event: Event) => {
-      const transition = event as TransitionEvent
-      const target = transition.target
-      if (!(target instanceof HTMLElement) || !target.hasAttribute('data-terminal-panel')) return
-      if (!['width', 'max-width'].includes(transition.propertyName)) return
-      scheduleFit(0)
-    }
-    for (const type of ['transitionend', 'transitioncancel']) {
-      workspace?.addEventListener(type, handleTransition)
     }
 
     if (typeof ResizeObserver !== "undefined") {
@@ -120,9 +99,6 @@ export function useTerminalAutoFit({
       }
       if (fitFrame !== null) cancelAnimationFrame(fitFrame)
       resizeSubscription.dispose()
-      for (const type of ['transitionend', 'transitioncancel']) {
-        workspace?.removeEventListener(type, handleTransition)
-      }
       resizeObserver?.disconnect()
       resizeObserver = null
       removeWindowResize?.()

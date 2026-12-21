@@ -86,6 +86,8 @@ export function useServerConnectionList({ api, ready, search, group, busy }: {
       setHasMore(response.data.length > 0 && offsetRef.current < response.total)
     } catch (error) {
       if (sequence !== sequenceRef.current) return
+      // Never leave the previous filter's rows actionable under a failed new query.
+      if (replace && !background) setServers([])
       failedRequestRef.current = replace ? "reload" : "more"
       setError(error)
     } finally {
@@ -97,12 +99,17 @@ export function useServerConnectionList({ api, ready, search, group, busy }: {
     }
   }, [api, group, query])
 
-  const reload = useCallback(() => fetchPage(1, true), [fetchPage])
+  const reload = useCallback(() => {
+    const pages = Math.ceil(offsetRef.current / PAGE_SIZE)
+    return fetchPage(Math.max(1, pages), true, pages > 0)
+  }, [fetchPage])
   useEffect(() => {
     if (!ready) return
-    void reload()
+    // 切换分组或搜索条件才重新加载首屏。同一范围的同步、保存和重试保留已加载页。
+    offsetRef.current = 0
+    void fetchPage(1, true)
     return () => { sequenceRef.current += 1 }
-  }, [ready, reload])
+  }, [ready, fetchPage])
 
   useEffect(() => {
     if (!ready) return
@@ -113,13 +120,13 @@ export function useServerConnectionList({ api, ready, search, group, busy }: {
         return
       }
       pendingSyncRefreshRef.current = false
-      void fetchPage(Math.max(1, Math.ceil(offsetRef.current / PAGE_SIZE)), true, true)
+      void reload()
       void refreshStatistics()
     }
     if (pendingSyncRefreshRef.current && !busy) refresh()
     window.addEventListener("easyssh:sync-applied", refresh)
     return () => window.removeEventListener("easyssh:sync-applied", refresh)
-  }, [ready, busy, fetchPage, refreshStatistics])
+  }, [ready, busy, reload, refreshStatistics])
 
   const loadMore = useCallback(async () => {
     if (!ready || busy || loading || loadingMoreRef.current || !hasMore || search.trim() !== query) return
@@ -130,10 +137,10 @@ export function useServerConnectionList({ api, ready, search, group, busy }: {
     if (busy || loading || loadingMoreRef.current) return
     const replace = failedRequestRef.current === "reload"
     await Promise.all([
-      error ? fetchPage(replace ? 1 : Math.floor(offsetRef.current / PAGE_SIZE) + 1, replace) : Promise.resolve(),
+      error && (replace ? reload() : fetchPage(Math.floor(offsetRef.current / PAGE_SIZE) + 1, false)),
       refreshStatistics(),
     ])
-  }, [busy, error, fetchPage, loading, refreshStatistics])
+  }, [busy, error, fetchPage, loading, refreshStatistics, reload])
 
   // Cancel an in-flight page before mutating its ordering or membership.
   const cancelPendingPage = useCallback(() => {

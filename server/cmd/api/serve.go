@@ -36,15 +36,16 @@ func (app *application) serve(ctx context.Context, router http.Handler) error {
 	if err := app.tasks.queue.Start(workers); err != nil {
 		return fmt.Errorf("start database job queue: %w", err)
 	}
-	if err := app.tasks.scheduler.Start(); err != nil {
+	if err := app.tasks.scheduler.Prepare(); err != nil {
 		if app.launcher != nil {
-			return fmt.Errorf("start scheduler: %w", err)
+			return fmt.Errorf("prepare scheduler: %w", err)
 		}
-		log.Printf("Warning: Failed to start task scheduler: %v", err)
+		log.Printf("Warning: Failed to prepare task scheduler: %v", err)
 	}
 	handedOff = true
 	return lifecycle.Serve(ctx, listener, router, app.launcher, func() {
 		close(app.tasks.startGate)
+		app.tasks.scheduler.Start()
 		grants.Go(func() {
 			if err := app.identity.grants.Run(workers); err != nil && workers.Err() == nil {
 				log.Printf("grant session maintenance: %v", err)

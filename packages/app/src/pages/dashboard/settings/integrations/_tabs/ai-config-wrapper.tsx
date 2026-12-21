@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { useSettingsForm } from "@/hooks/settings/use-settings-form"
@@ -43,9 +43,9 @@ function AIContextSettings() {
     },
   })
   if (isLoading) return null
-  return <section className="space-y-4 border-t pt-4">
+  return <section className="space-y-4 pt-3">
     <FormSwitch form={form} name="compaction_enabled" label={t("compactionLabel")} description={t("compactionDesc")} />
-    {form.watch("compaction_enabled") && <div className="grid gap-4 sm:grid-cols-3">
+    {form.watch("compaction_enabled") && <div className="grid gap-4 @2xl/settings:grid-cols-3">
       <FormInput form={form} name="context_window_k" label={t("contextWindowLabel")} description={t("contextWindowDesc")} type="number" min={4} max={10000} />
       <FormInput form={form} name="threshold_percent" label={t("thresholdLabel")} description={t("thresholdDesc")} type="number" min={50} max={95} />
       <FormInput form={form} name="keep_turns" label={t("keepTurnsLabel")} description={t("keepTurnsDesc")} type="number" min={1} max={20} />
@@ -90,11 +90,16 @@ export function AIConfigWrapper() {
   const endpoint = form.watch("endpoint")
   const apiKey = form.watch("api_key")
 
+  const probeId = useRef(0)
   useEffect(() => {
     setAvailableModels([])
+    setIsProbingModels(false)
+    return () => { probeId.current += 1 }
   }, [provider, endpoint, apiKey])
 
   const handleProbeModels = async () => {
+    if (isProbingModels) return
+    const request = ++probeId.current
     setAvailableModels([])
     setIsProbingModels(true)
     try {
@@ -104,6 +109,7 @@ export function AIConfigWrapper() {
         endpoint: endpoint.trim(),
         ...(key ? { api_key: key } : {}),
       })
+      if (request !== probeId.current) return
       const probed = Array.from(
         new Set(
           response.models.map((m) => m.trim()).filter((m) => m.length > 0),
@@ -116,10 +122,11 @@ export function AIConfigWrapper() {
         toast.info(t("noDetectedModels"))
       }
     } catch (error) {
+      if (request !== probeId.current) return
       const msg = error instanceof Error ? error.message : t("probeModelsFailed")
       toast.error(msg)
     } finally {
-      setIsProbingModels(false)
+      if (request === probeId.current) setIsProbingModels(false)
     }
   }
 
@@ -130,11 +137,11 @@ export function AIConfigWrapper() {
   const hasApiKey = form.watch("has_api_key")
 
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4">
       <FormSwitch form={form} name="enabled" label={t("fieldEnabledLabel")} description={t("fieldEnabledDesc")} />
 
       {form.watch("enabled") && <>
-        <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
+        <div className="grid gap-4 @2xl/settings:grid-cols-[16rem_1fr]">
           <FormSelect form={form} name="provider" label={t("fieldProviderLabel")} placeholder={t("fieldProviderPlaceholder")} options={providerOptions} />
           <FormInput form={form} name="endpoint" label={t("fieldApiEndpointLabel")} description={t("fieldApiEndpointDesc")} type="url" placeholder="https://api.openai.com/v1" />
         </div>

@@ -1,13 +1,16 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
+import { ListScroll } from "@/components/ui/scroll-area"
 import * as React from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { CircleStop, ExternalLink, ListChecks, Loader2 } from "lucide-react"
+import { ArrowRight, CircleStop, ListChecks, Loader2 } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
+import { queryKeys } from "@/lib/query-keys"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Progress } from "@/components/ui/progress"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type {
   SubscribeRealtimeEvents,
@@ -17,11 +20,11 @@ import type {
 } from "@/components/task-center/task-center-contracts"
 import { patchTaskRunList, taskRealtimePatchFromEvent } from "@/components/task-center/task-center-realtime"
 import { formatTaskTypeLabel } from "@/components/task-center/task-labels"
+import { ACTIVE_STATUSES, formatTaskListTitle, TaskStatusPill, TaskTypeAvatar } from "@/components/task-center/task-visuals"
 import { getErrorMessage } from "@/lib/error-utils"
 import { cn } from "@/lib/utils"
 
-const ACTIVE_STATUSES = ["queued", "running", "canceling"] as const
-const ACTIVE_TASKS_QUERY_KEY = ["header", "active-tasks"] as const
+const ACTIVE_TASKS_QUERY_KEY = queryKeys.taskCenter.active
 
 export interface ActiveTasksPopoverProps {
   api: TaskCenterApi
@@ -37,8 +40,10 @@ export function ActiveTasksPopover({
   enabled = true,
 }: ActiveTasksPopoverProps) {
   const { t } = useTranslation("headerActions")
+  const { t: tCommon } = useTranslation("common")
   const { t: tTask } = useTranslation("taskCenter")
   const queryClient = useQueryClient()
+  const { confirm, confirmDialog } = useConfirmDialog()
   const [open, setOpen] = React.useState(false)
   const [cancelingIds, setCancelingIds] = React.useState<Record<string, boolean>>({})
 
@@ -100,12 +105,16 @@ export function ActiveTasksPopover({
   }, [enabled, queryClient, subscribeEvents])
 
   const handleCancel = React.useCallback(async (run: TaskRunSummary) => {
-    if (cancelingIds[run.id]) return
+    if (cancelingIds[run.id] || !enabled) return
+    if (!await confirm({
+      title: tTask("cancelTask"), confirmText: tTask("cancelTask"), variant: "destructive",
+      description: tTask("confirmCancel", { name: run.title || formatTaskTypeLabel(run.task_type, tTask) }),
+    })) return
     setCancelingIds((prev) => ({ ...prev, [run.id]: true }))
     try {
       await api.cancel(run.id)
       toast.success(tTask("cancelRequested"))
-      await queryClient.invalidateQueries({ queryKey: ACTIVE_TASKS_QUERY_KEY })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.taskCenter.root })
     } catch (error) {
       toast.error(getErrorMessage(error, tTask("cancelFailed")))
     } finally {
@@ -115,7 +124,7 @@ export function ActiveTasksPopover({
         return next
       })
     }
-  }, [api, cancelingIds, queryClient, tTask])
+  }, [api, cancelingIds, confirm, enabled, queryClient, tTask])
 
   const tooltipText = activeCount > 0
     ? t("activeTasksTooltipCount", { count: activeCount, defaultValue: `${activeCount} 个任务正在运行` })
@@ -126,7 +135,7 @@ export function ActiveTasksPopover({
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        if (next) void activeQuery.refetch()
+        if (next && enabled) void activeQuery.refetch()
       }}
     >
       <Tooltip>
@@ -137,12 +146,13 @@ export function ActiveTasksPopover({
               variant="ghost"
               size="icon-sm"
               className={cn("relative", activeCount > 0 && "text-primary")}
+              disabled={!enabled}
               aria-label={tooltipText}
             >
-              {activeCount > 0 ? <Loader2 className="animate-spin" /> : <ListChecks />}
+              <ListChecks aria-hidden="true" />
               {activeCount > 0 ? (
                 <span className="absolute right-0.5 top-0.5 flex min-h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold leading-none text-primary-foreground tabular-nums">
-                  {activeCount > 99 ? "99+" : activeCount}
+                  <RollingNumber value={activeCount > 99 ? "99+" : activeCount} />
                 </span>
               ) : null}
             </Button>
@@ -151,12 +161,12 @@ export function ActiveTasksPopover({
         <TooltipContent side="bottom">{tooltipText}</TooltipContent>
       </Tooltip>
       <PopoverContent align="end" sideOffset={8} className="w-[min(380px,calc(100vw-24px))] p-0 [--wails-draggable:no-drag]">
-        <div className="flex h-11 items-center justify-between gap-2 border-b px-3">
+        <div className="flex h-11 items-center justify-between gap-2 border-b border-divider px-3">
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold">{t("activeTasksTitle", { defaultValue: "运行中的任务" })}</span>
             {activeCount > 0 && (
-              <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-primary">
-                {activeCount}
+              <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                <RollingNumber value={activeCount} />
               </span>
             )}
           </div>
@@ -171,38 +181,45 @@ export function ActiveTasksPopover({
             }}
           >
             {t("activeTasksManage", { defaultValue: "任务管理" })}
-            <ExternalLink className="ml-1 size-3" />
+            <ArrowRight className="size-3" />
           </Button>
         </div>
 
-        <ScrollArea className="max-h-[min(360px,55vh)]">
+        <ListScroll className="max-h-[min(22.5rem,55dvh)]" aria-busy={activeQuery.isPending}>
+          {activeQuery.isError && (
+            <div className="flex items-center justify-between gap-2 px-3 py-3 text-sm" role="alert">
+              {tCommon("loadingFailed")}
+              <Button size="sm" variant="outline" disabled={activeQuery.isFetching} onClick={() => void activeQuery.refetch()}>{tCommon("retry")}</Button>
+            </div>
+          )}
           {runs.length > 0 ? (
-            <div className="divide-y">
+            <div className="divide-y divide-divider">
               {runs.map((run) => {
                 const isCanceling = Boolean(cancelingIds[run.id]) || run.status === "canceling"
                 const canCancel = run.cancelable && (run.status === "queued" || run.status === "running")
+                const title = formatTaskListTitle(run, tTask)
+                const type = formatTaskTypeLabel(run.task_type, tTask)
+                const facts = [run.server_name !== title && run.server_name, type !== title && type].filter(Boolean).join(" · ")
                 return (
-                  <div key={run.id} className="flex items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-muted/40">
-                    <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin text-primary" />
+                  <div key={run.id} className="flex items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-surface-hover focus-within:bg-surface-hover">
+                    <TaskTypeAvatar taskType={run.task_type} active size="sm" />
                     <button
                       type="button"
-                      className="min-w-0 flex-1 text-left outline-none"
+                      className="min-w-0 flex-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring"
                       onClick={() => {
                         setOpen(false)
                         onOpenTask(run.id)
                       }}
                     >
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-sm font-medium">{run.title}</span>
-                        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{run.progress}%</span>
+                        <span className="min-w-0 truncate text-sm font-medium" title={run.title}>{title}</span>
+                        <TaskStatusPill status={run.status} t={tTask} compact />
                       </div>
-                      <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                        {formatTaskTypeLabel(run.task_type, tTask)}
-                        {run.server_name ? ` · ${run.server_name}` : ""}
-                        {run.status === "queued" ? ` · ${tTask("statusQueued")}` : ""}
-                        {run.status === "canceling" ? ` · ${tTask("statusCanceling")}` : ""}
-                      </div>
-                      <Progress value={run.progress} className="mt-1.5 h-1" />
+                      {facts && <p className="mt-0.5 truncate text-xs text-muted-foreground" title={facts}>{facts}</p>}
+                      {run.status !== "queued" && <div className="mt-1 flex items-center gap-2">
+                        <Progress value={run.progress} aria-label={tTask("detailProgress")} className="h-1 flex-1" />
+                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground"><RollingNumber value={run.progress} />%</span>
+                      </div>}
                     </button>
                     {canCancel && (
                       <Button
@@ -212,7 +229,7 @@ export function ActiveTasksPopover({
                         className="size-7 shrink-0 text-muted-foreground hover:text-destructive"
                         disabled={isCanceling}
                         title={tTask("cancelTask")}
-                        aria-label={tTask("cancelTask")}
+                        aria-label={tTask("cancelTask") + " · " + title}
                         onClick={() => void handleCancel(run)}
                       >
                         {isCanceling ? <Loader2 className="size-3.5 animate-spin" /> : <CircleStop className="size-3.5" />}
@@ -222,28 +239,17 @@ export function ActiveTasksPopover({
                 )
               })}
             </div>
-          ) : (
+          ) : activeQuery.isPending ? (
+            <div role="status" className="px-4 py-10 text-center text-sm text-muted-foreground">{tCommon("loading")}</div>
+          ) : !activeQuery.isError && (
             <div className="px-4 py-10 text-center text-sm text-muted-foreground">
               {t("activeTasksEmpty", { defaultValue: "当前没有正在运行的后台任务" })}
             </div>
           )}
-        </ScrollArea>
+        </ListScroll>
 
-        <div className="border-t p-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="w-full text-xs text-muted-foreground"
-            onClick={() => {
-              setOpen(false)
-              onOpenTask()
-            }}
-          >
-            {t("notificationsViewAll")}
-          </Button>
-        </div>
       </PopoverContent>
+      {confirmDialog}
     </Popover>
   )
 }

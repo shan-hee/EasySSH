@@ -1,6 +1,7 @@
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { useWorkspaceAction } from "@/components/ssh-workspace/use-workspace-action"
 /**
- * 容器卡片组件
+ * 容器详情与操作
  */
 
 import { useState, useMemo } from 'react'
@@ -8,7 +9,6 @@ import { cn } from '@/lib/utils'
 import type {
   DockerContainer,
   DockerAction,
-  ContainerState,
 } from '../types'
 import { STATE_COLORS, STATE_TEXT_COLORS, getComposeInfo, generateUpdateRestartCommand } from '../types'
 import { ContainerActions } from './ContainerActions'
@@ -43,6 +43,7 @@ export function ContainerItem({
   onViewLogs,
 }: ContainerItemProps) {
   const { t } = useTranslation('terminal')
+  const [pendingAction, setPendingAction] = useState<DockerAction | null>(null)
   const [loading, setLoading] = useState<DockerAction | null>(null)
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false)
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null)
@@ -63,7 +64,7 @@ export function ContainerItem({
     return getComposeInfo(container.labels || {})
   }, [container.labels])
 
-  // 格式化端口（仅显示第一条，其余省略；完整列表放到 title）
+  // 折叠时只显示第一组端口。
   const portsInfo = useMemo(() => {
     if (!container.ports?.length) return null
 
@@ -92,7 +93,7 @@ export function ContainerItem({
 
   // 处理操作
   const handleAction = async (action: DockerAction) => {
-    if (!can("docker.manage")) return
+    if (loading || !can("docker.manage")) return
     setLoading(action)
     try {
       switch (action) {
@@ -167,16 +168,10 @@ export function ContainerItem({
     }
   }
 
-  const state = container.state as ContainerState
+  const state = container.state
 
   return (
-    <div
-      className={cn(
-        'rounded-lg border border-border',
-        'p-2.5 transition-colors',
-        'hover:bg-muted/50'
-      )}
-    >
+    <div role="group" aria-label={displayName} className="min-w-0 border-b px-1 py-2 last:border-b-0 hover:bg-surface-hover focus-within:bg-surface-hover motion-safe:transition-colors">
       {/* 头部：状态 + 名称 + 状态文本 */}
       <div className="flex items-center gap-2 mb-1">
         <span
@@ -187,9 +182,10 @@ export function ContainerItem({
         </span>
         <span
           className={cn(
-            'text-xs flex-shrink-0',
+            'max-w-[47%] truncate text-xs tabular-nums',
             STATE_TEXT_COLORS[state]
           )}
+          title={container.status}
         >
           {container.status}
         </span>
@@ -202,23 +198,24 @@ export function ContainerItem({
 
       {/* 端口映射 */}
       {portsInfo && (
-        <div className="text-xs text-muted-foreground mb-1.5 pl-4" title={portsInfo.title}>
-          <span className="opacity-60">Ports: </span>
-          {portsInfo.text}
-        </div>
+        <details className="mb-1.5 pl-4 text-xs text-muted-foreground">
+          <summary className="cursor-pointer">{t('systemTool_ports')} · {portsInfo.text}</summary>
+          <p className="mt-1 select-text break-all font-mono">{portsInfo.title}</p>
+        </details>
       )}
 
       {/* 操作按钮 */}
-      <div className="flex justify-end items-center gap-1 -mr-1 -mb-0.5">
+      <div className="flex flex-wrap items-center justify-end gap-1">
         {/* 更新镜像按钮 */}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
               size="icon"
-              className="h-6 w-6"
+              className="size-7"
+              aria-label={t("dockerCheckUpdate")}
               onClick={handlePullUpdate}
-              disabled={!canUpdate}
+              disabled={!canUpdate || !!loading}
             >
               <Download className="h-3 w-3" />
             </Button>
@@ -231,9 +228,10 @@ export function ContainerItem({
             <Button
               variant="ghost"
               size="icon"
-              className="h-6 w-6"
+              className="size-7"
+              aria-label={t("dockerUpdateRestart")}
               onClick={handlePullAndRestart}
-              disabled={!canUpdate}
+              disabled={!canUpdate || !!loading}
             >
               <RefreshCw className="h-3 w-3" />
             </Button>
@@ -242,11 +240,24 @@ export function ContainerItem({
         </Tooltip>
         <ContainerActions
           state={state}
-          onAction={handleAction}
+          onAction={action => {
+            if (action === "start" || action === "unpause") void handleAction(action)
+            else setPendingAction(action)
+          }}
           onViewLogs={() => onViewLogs(container.id, displayName)}
           loading={loading}
         />
       </div>
+
+      <ConfirmDialog
+        open={pendingAction !== null}
+        title={t(pendingAction === "remove" ? "dockerActionRemove" : pendingAction === "restart"
+          ? "dockerActionRestart" : pendingAction === "stop" ? "dockerActionStop" : "dockerActionPause")}
+        description={t(pendingAction === "remove" ? "dockerRemoveConfirm" : "dockerPauseConfirm", { name: displayName })}
+        variant="destructive"
+        onOpenChange={open => { if (!open) setPendingAction(null) }}
+        onConfirm={() => { if (pendingAction) void handleAction(pendingAction) }}
+      />
 
       {/* 更新弹窗 */}
       <UpdateDialog

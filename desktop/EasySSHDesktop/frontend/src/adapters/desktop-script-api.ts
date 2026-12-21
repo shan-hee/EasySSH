@@ -80,7 +80,7 @@ function toDesktopScriptInput(input: CreateScriptRequest | UpdateScriptRequest):
 
 function toDesktopBatchTaskInput(input: CreateBatchTaskRequest): DesktopBatchTaskInput {
   return {
-    script_version: "",
+    script_version: input.script_version ?? "",
     parameters: {},
     task_name: input.task_name,
     task_type: input.task_type,
@@ -160,9 +160,9 @@ export function createDesktopScriptAdapters(serverApi: ServerConnectionConfigsAp
       async create(input: CreateBatchTaskRequest): Promise<BatchTask> {
         return mapDesktopBatchTask(await DesktopScriptService.CreateBatchTask(toDesktopBatchTaskInput(input)))
       },
-      async start(id: string): Promise<{ message: string }> {
+      async start(id: string) {
         const result = await DesktopScriptService.StartBatchTask(id)
-        return { message: result.status || "batch task started" }
+        return { task_run_id: result.task_id, status: result.status }
       },
     },
   }

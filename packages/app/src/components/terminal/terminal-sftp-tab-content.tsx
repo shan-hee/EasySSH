@@ -8,6 +8,7 @@ import { useSftpSession } from "@/hooks/useSftpSession"
 import { assertCompleteSftpSessionApi } from "@/lib/session/sftp-session-api"
 import { mergeTransferTaskActions, type TransferTaskActions } from "@/lib/session/transfer-controller"
 import type { Server } from "@/lib/server-types"
+import { getServerDisplayName } from "@/lib/server-utils"
 import { useTerminalAuthFlowAdapters } from "@/components/terminal/use-terminal-auth-flow-adapters"
 import { getServerAuthMethod, useSftpAuthRetry } from "@/components/sftp/use-sftp-auth-retry"
 
@@ -111,7 +112,7 @@ export function TerminalSftpTabContent({
     t: tSftp,
     transferManager: workspace?.adapters.transferManager,
     taskTracker: workspace?.adapters.taskTracker,
-    serverName: server.name || `${server.username}@${server.host}:${server.port}`,
+    serverName: getServerDisplayName(server),
     authMethod: getServerAuthMethod(server),
     runWithCredentialRetry: canRetrySftpCredentials ? runWithCredentialRetry : undefined,
     initialPathBackStack,
@@ -157,7 +158,7 @@ export function TerminalSftpTabContent({
       <SftpWorkspacePanel
         keyboardShortcutsEnabled={isActive && chrome !== "toolbar"}
         serverId={String(server.id)}
-        serverName={server.name || `${server.username}@${server.host}:${server.port}`}
+        serverName={getServerDisplayName(server)}
         host={server.host}
         username={server.username}
         isConnected={sftp.isConnected}

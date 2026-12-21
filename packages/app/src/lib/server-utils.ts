@@ -1,15 +1,27 @@
+import { readCatalog } from "@/lib/paged-catalog"
 import type { Server, ServerListParams, ServerListResponse } from "@/lib/server-types"
 
 /** 选择器需要完整列表；按服务端每页最多 100 条的限制读取。 */
 export async function loadAllServers(
   list: (params: ServerListParams) => Promise<ServerListResponse>,
 ): Promise<Server[]> {
-  const servers: Server[] = []
-  for (let page = 1; ; page++) {
-    const result = await list({ page, limit: 100 })
-    servers.push(...result.data)
-    if (result.data.length === 0 || servers.length >= result.total) return servers
-  }
+  return readCatalog(page => list({ page, limit: 100 }))
+}
+
+/** Brackets disambiguate a bare IPv6 host from its port. */
+export function formatHostPort(host: string, port: number) {
+  return `${host.includes(":") && !host.startsWith("[") ? `[${host}]` : host}:${port}`
+}
+
+/** The visible label and address are distinct only when the label adds identity. */
+export function getServerIdentity(server: Pick<Server, "host" | "port" | "username"> & { name?: string }) {
+  const endpoint = formatHostPort(server.host, server.port)
+  const address = server.username ? `${server.username}@${endpoint}` : endpoint
+  const name = server.name?.trim()
+  const distinct = name && name !== address &&
+    name.toLowerCase() !== server.host.toLowerCase() &&
+    name.toLowerCase() !== endpoint.toLowerCase()
+  return { label: distinct && name ? name : address, address, hasDistinctName: Boolean(distinct) }
 }
 
 /**
@@ -20,7 +32,7 @@ export function getServerDisplayName(server: Server): string {
   if (server.name && server.name.trim()) {
     return server.name
   }
-  return `${server.username}@${server.host}:${server.port}`
+  return `${server.username}@${formatHostPort(server.host, server.port)}`
 }
 
 /**

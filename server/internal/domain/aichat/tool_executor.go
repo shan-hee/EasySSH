@@ -520,7 +520,7 @@ func (s *ToolExecutorService) executeWriteFile(ctx context.Context, toolCall *To
 	}
 
 	// 写入文件
-	if err := client.WriteFile(args.Path, []byte(args.Content), 0644); err != nil {
+	if err := client.WriteFile(args.Path, []byte(args.Content), 0644, false); err != nil {
 		result.Content = fmt.Sprintf("写入文件未完成: %v", err)
 		result.Unknown = errors.Is(err, sftputil.ErrMutationOutcomeUnknown)
 		result.IsError = !result.Unknown

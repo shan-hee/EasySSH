@@ -1,3 +1,4 @@
+import { ListScroll } from "@easyssh/app/components/ui/scroll-area"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Link, useLocation } from "react-router-dom"
@@ -24,6 +25,7 @@ import { useClientAuth } from "@easyssh/app/components/client-auth-provider"
 import { useRuntime } from "@easyssh/app/shell/runtime/runtime-provider"
 import { buildNavigationGroups } from "@easyssh/app/shell/navigation/navigation-registry"
 import { motionDurations } from "@easyssh/app/lib/motion"
+import { isWorkspaceFrameRoute } from "../lib/workspace-frame-route"
 
 export const AppSidebar = React.memo(function AppSidebar({
   ...props
@@ -34,6 +36,7 @@ export const AppSidebar = React.memo(function AppSidebar({
   const { pathname } = useLocation()
   const reduceMotion = useReducedMotion()
   const aiSidebar = useAISidebarHost()
+  const isWorkspaceFrame = isWorkspaceFrameRoute(pathname)
   const isAIWorkspace =
     pathname === "/dashboard/ai-assistant" || pathname.startsWith("/dashboard/ai-assistant/")
   const showAI = isAIWorkspace && Boolean(aiSidebar?.ready)
@@ -53,8 +56,8 @@ export const AppSidebar = React.memo(function AppSidebar({
   )
 
   return (
-    <Sidebar collapsible="icon" {...props}>
-      <SidebarHeader>
+    <Sidebar collapsible="icon" {...props} data-workspace-frame-route={isWorkspaceFrame ? "true" : undefined}>
+      <SidebarHeader className="h-(--header-height) shrink-0 justify-center">
         <SidebarBrand />
       </SidebarHeader>
       <SidebarContent className="relative overflow-hidden gap-0 [scrollbar-gutter:auto]">
@@ -70,20 +73,19 @@ export const AppSidebar = React.memo(function AppSidebar({
           className="relative min-h-0 w-full flex-1"
         >
           {/* inert 同时禁用焦点和辅助技术访问，避免 aria-hidden 隐藏仍持有焦点的导航。 */}
-          <div
-            inert={showAI}
-            className="absolute inset-0 flex flex-col gap-2 overflow-y-auto overflow-x-hidden scrollbar-custom group-data-[collapsible=icon]:overflow-hidden"
-          >
-            <QuickAccess />
-            {navigationGroups.workbench.length > 0 && (
-              <NavMain label={tNav("workbench")} items={navigationGroups.workbench} />
-            )}
-            {navigationGroups.automation.length > 0 && (
-              <NavMain label={tNav("automation")} items={navigationGroups.automation} />
-            )}
-            {navigationGroups.systemOrg.length > 0 && (
-              <NavMain label={tNav("systemOrg")} items={navigationGroups.systemOrg} />
-            )}
+          <div inert={showAI} className="absolute inset-0">
+            <ListScroll className="h-full group-data-[collapsible=icon]:[--scroll-rail:0px] group-data-[collapsible=icon]:[&>.list-scroll-bar]:hidden" contentClassName="flex flex-col gap-2">
+              <QuickAccess />
+              {navigationGroups.workbench.length > 0 && (
+                <NavMain label={tNav("workbench")} items={navigationGroups.workbench} />
+              )}
+              {navigationGroups.automation.length > 0 && (
+                <NavMain label={tNav("automation")} items={navigationGroups.automation} />
+              )}
+              {navigationGroups.systemOrg.length > 0 && (
+                <NavMain label={tNav("systemOrg")} items={navigationGroups.systemOrg} />
+              )}
+            </ListScroll>
           </div>
           <div
             inert={!showAI}
@@ -96,7 +98,7 @@ export const AppSidebar = React.memo(function AppSidebar({
                     <SidebarMenuButton
                       asChild
                       tooltip={tNav("backToMainMenu")}
-                      className="text-xs font-medium text-sidebar-foreground/70"
+                      className="text-xs font-medium text-sidebar-foreground/70 dark:text-detail-foreground"
                     >
                       <Link
                         to={

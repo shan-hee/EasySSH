@@ -16,18 +16,22 @@ export function SettingsFormActions({
   onSave,
 }: SettingsFormActionsProps) {
   const { t } = useTranslation("common")
+  const { t: settings } = useTranslation("settingsMain")
+  const buttonClass = "max-[34rem]:w-8 max-[34rem]:has-[>svg]:px-0"
 
   if (!visible) return null
 
   return (
-    <div className="flex items-center gap-2">
-      <Button type="button" size="sm" variant="outline" onClick={onReset} disabled={isSaving}>
-        <RotateCcw className="mr-2 h-4 w-4" />
-        {t("reset")}
+    <div className="flex shrink-0 items-center gap-1.5" aria-busy={isSaving}>
+      <Button type="button" size="sm" variant="outline" className={buttonClass}
+        onClick={onReset} disabled={isSaving} title={settings("resetChanges")}>
+        <RotateCcw />
+        <span className="max-[34rem]:sr-only">{settings("resetChanges")}</span>
       </Button>
-      <Button type="button" size="sm" onClick={() => void onSave()} disabled={isSaving}>
-        {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-        {isSaving ? t("saving") : t("save")}
+      <Button type="button" size="sm" className={buttonClass}
+        onClick={() => void onSave()} disabled={isSaving} title={t(isSaving ? "saving" : "save")} aria-label={t(isSaving ? "saving" : "save")}>
+        {isSaving ? <Loader2 className="animate-spin" /> : <Save />}
+        <span className="max-[34rem]:sr-only">{t("save")}</span>
       </Button>
     </div>
   )

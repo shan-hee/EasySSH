@@ -58,3 +58,27 @@ func TestActivityQueriesAcceptMaxPageSize500(t *testing.T) {
 		}
 	})
 }
+
+func TestActivityQueriesShareFiltersAndInclusiveDates(t *testing.T) {
+	const url = "/?type=connection&type=connection,transfer&category=activity&status=success,failure&status=failure&q=backup&start_date=2026-05-01&end_date=2026-05-01"
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodGet, url, nil)
+	audit, ok := parseAuditLogListRequest(c)
+	if !ok {
+		t.Fatal("audit query rejected")
+	}
+	ops, ok := parseOperationRecordListRequest(c)
+	if !ok {
+		t.Fatal("activity query rejected")
+	}
+	if audit.Keyword != "backup" || ops.Keyword != audit.Keyword || len(ops.Types) != 2 || len(audit.Types) != 2 ||
+		audit.Types[0] != "connection" || ops.Types[1] != "transfer" || len(ops.Statuses) != 2 || len(audit.Statuses) != 2 ||
+		audit.Category != "activity" || ops.Category != "activity" || audit.Page != 1 || ops.PageSize != 20 {
+		t.Fatalf("different filters: %+v %+v", audit, ops)
+	}
+	if audit.StartTime == nil || audit.EndTime == nil || ops.StartTime == nil || ops.EndTime == nil ||
+		!audit.StartTime.Equal(*ops.StartTime) || !audit.EndTime.Equal(*ops.EndTime) ||
+		!audit.EndTime.Add(1).Equal(audit.StartTime.AddDate(0, 0, 1)) {
+		t.Fatal("date-only filters must cover the entire day")
+	}
+}

@@ -34,12 +34,12 @@ export function AccountPassword() {
     finally { setBusy(false) }
   }
   return <SettingsSection title={t("securityPasswordTitle")} description={t("securityPasswordDescription")}>
-    <form className="max-w-md space-y-4" onSubmit={submit}>
-      <Field><FieldLabel htmlFor="password-current">{t("securityCurrentPasswordLabel")}</FieldLabel><Input id="password-current" type="password" autoComplete="current-password" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} required /></Field>
-      <Field><FieldLabel htmlFor="password-new">{t("securityNewPasswordLabel")}</FieldLabel><Input id="password-new" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required /></Field>
-      <Field><FieldLabel htmlFor="password-confirm">{t("securityConfirmPasswordLabel")}</FieldLabel><Input id="password-confirm" type="password" autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} required /></Field>
+    <form className="max-w-md space-y-4" onSubmit={submit} aria-busy={busy}>
+      <Field><FieldLabel htmlFor="password-current">{t("securityCurrentPasswordLabel")}</FieldLabel><Input disabled={busy} id="password-current" type="password" autoComplete="current-password" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} required /></Field>
+      <Field><FieldLabel htmlFor="password-new">{t("securityNewPasswordLabel")}</FieldLabel><Input disabled={busy} id="password-new" type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required /></Field>
+      <Field><FieldLabel htmlFor="password-confirm">{t("securityConfirmPasswordLabel")}</FieldLabel><Input disabled={busy} id="password-confirm" type="password" autoComplete="new-password" value={confirmation} onChange={(e) => setConfirmation(e.target.value)} required /></Field>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <Button disabled={busy}>{busy && <Loader2 className="animate-spin" />}{t("securitySavePasswordButton")}</Button>
+      <Button disabled={busy || !newPassword || !confirmation}>{busy && <Loader2 className="animate-spin" />}{t("securitySavePasswordButton")}</Button>
     </form>
   </SettingsSection>
 }

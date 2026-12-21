@@ -3,22 +3,31 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import type { AuthStatusResponse, User } from "@easyssh/app/lib/api/auth"
 import { DEFAULT_SYSTEM_CONFIG, SystemConfigContextProvider } from "@easyssh/app/contexts/system-config-context"
 import { authStatusQueryKey, authStatusQueryOptions } from "./auth-status-query"
+import { systemConfigQueryOptions } from "./system-config-query"
 import { ownerSession } from "./owner-session"
 
 interface SystemConfigProviderProps {
   children: ReactNode
 }
 
-/** 认证状态与路由加载器共享缓存，刷新配置时保留已显示的内容。 */
+/** 认证状态与路由加载器共享缓存，系统配置在认证完成后独立加载。 */
 export function SystemConfigProvider({ children }: SystemConfigProviderProps) {
   const queryClient = useQueryClient()
-  const query = useQuery(authStatusQueryOptions())
-  const authStatus = query.data ?? null
-  const config = authStatus?.system_config ?? (query.isError ? DEFAULT_SYSTEM_CONFIG : null)
+  const authQuery = useQuery(authStatusQueryOptions())
+  const authStatus = authQuery.data ?? null
+  const configQuery = useQuery({
+    ...systemConfigQueryOptions(),
+    enabled: authStatus?.is_authenticated === true,
+  })
+  const config = configQuery.data ?? authStatus?.system_config ?? (authStatus ? DEFAULT_SYSTEM_CONFIG : null)
 
-  const refreshConfig = async () => {
+  const refreshAuthStatus = useCallback(async () => {
     await queryClient.fetchQuery({ ...authStatusQueryOptions(), staleTime: 0 })
-  }
+  }, [queryClient])
+
+  const refreshConfig = useCallback(async () => {
+    await queryClient.fetchQuery({ ...systemConfigQueryOptions(), staleTime: 0 })
+  }, [queryClient])
 
   const markLoggedOut = useCallback(() => {
     ownerSession.end()
@@ -39,7 +48,7 @@ export function SystemConfigProvider({ children }: SystemConfigProviderProps) {
   }, [queryClient])
 
   return (
-    <SystemConfigContextProvider value={{ config, isLoading: query.isPending, error: query.error, refreshConfig, markLoggedOut, updateAuthUser, authStatus }}>
+    <SystemConfigContextProvider value={{ config, isLoading: authQuery.isPending, error: authQuery.error, configError: configQuery.error, refreshAuthStatus, refreshConfig, markLoggedOut, updateAuthUser, authStatus }}>
       {children}
     </SystemConfigContextProvider>
   )

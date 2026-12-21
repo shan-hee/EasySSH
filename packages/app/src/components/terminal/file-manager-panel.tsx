@@ -3,7 +3,6 @@ import { useEffect } from "react"
 import { X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { TerminalSftpPanel, type TerminalSftpPanelProps } from "@/components/terminal/terminal-sftp-panel"
-import { PanelPositionControl } from "./panel-position-control"
 import type { TerminalPanelPosition } from "@/stores/tab-ui-store"
 import { useWorkspaceSftpTranslator } from "@/components/ssh-workspace/use-workspace-translator"
 import type { TransferTaskActions } from "@/lib/session/transfer-controller"
@@ -14,7 +13,6 @@ import type { BatchDeleteResult } from "@/lib/session/sftp-operations"
 export interface FileManagerPanelProps {
   directorySource: SftpDirectorySource
   position: TerminalPanelPosition
-  onPositionChange: (position: TerminalPanelPosition) => void
   layoutStyle?: React.CSSProperties
   keyboardActive?: boolean
   isOpen: boolean
@@ -65,7 +63,6 @@ export interface FileManagerPanelProps {
 
 export function FileManagerPanel({
   position,
-  onPositionChange,
   layoutStyle,
   keyboardActive = true,
   isOpen,
@@ -83,14 +80,14 @@ export function FileManagerPanel({
     if (!isOpen || !keyboardActive) return
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return
-      if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"], .monaco-editor')) return
-      if ((e.ctrlKey || e.metaKey) && e.key === 'e') {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.repeat) return
+      if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [contenteditable="true"], [inert], input, textarea, select, .monaco-editor, .xterm')) return
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') {
         e.preventDefault()
         onClose()
       }
       // Esc 关闭
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && e.target instanceof Element && e.target.closest('[data-terminal-tool="files"]')) {
         e.preventDefault()
         onClose()
       }
@@ -112,7 +109,8 @@ export function FileManagerPanel({
         pointerEvents: isOpen ? "auto" : "none",
         ...layoutStyle,
       } as React.CSSProperties}
-      data-terminal-panel
+      data-terminal-panel={position}
+      data-terminal-tool="files"
       aria-hidden={!isOpen}
       inert={!isOpen}
     >
@@ -133,7 +131,6 @@ export function FileManagerPanel({
           {sftpProps.isConnected ? (
             <TerminalSftpPanel
               {...sftpProps}
-              toolbarActions={<div className="hidden md:block"><PanelPositionControl position={position} onChange={onPositionChange} /></div>}
               keyboardShortcutsEnabled={isOpen && keyboardActive}
               isFullscreen={false}
               onDisconnect={onClose}

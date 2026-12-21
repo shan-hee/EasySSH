@@ -90,7 +90,6 @@
   "syncForkSaved": "已保存为独立会话；原冲突仍保留，可继续选择版本。",
   "syncVersionDesktop": "桌面端版本",
   "syncVersionServer": "服务端版本",
-  "syncToggleLabel": "启用同步",
   "nativeTitle": "实例完整备份与恢复",
   "instanceDescription": "使用数据库原生快照备份整个实例，包含业务数据、外部文件和根密钥。备份在后台创建并加密保存，用于同端整体恢复或迁机；跨端个人数据使用设备同步。",
   "instanceCreate": "创建完整备份",
@@ -227,5 +226,8 @@
   "syncEditScopes": "调整设备范围",
   "syncAffectedShares": "本次同步影响的分享，请检查后确认资源。",
   "syncSharedResourceDeleted": "资源已删除",
-  "syncSharedConnectionChanged": "连接信息已改变"
+  "syncSharedConnectionChanged": "连接信息已改变",
+  "instanceRestartInvalid": "链接无效，无法查询本次重启状态。请重新登录查看。",
+  "syncDeviceToggleLabel": "同步此设备",
+  "syncAccountToggleLabel": "启用账户同步"
 }

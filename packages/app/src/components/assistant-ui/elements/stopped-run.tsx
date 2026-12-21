@@ -25,7 +25,7 @@ export function StoppedRun({
       <div className="flex flex-wrap items-center gap-2">
         <span
           role="status"
-          className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 font-mono text-xs text-muted-foreground"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
         >
           <SquareIcon aria-hidden className="size-2.5 fill-current" />
           {t("auiRunStopped")}
@@ -34,7 +34,7 @@ export function StoppedRun({
         <Button
           size="sm"
           variant="ghost"
-          className="ms-auto h-7 rounded-full px-2.5 text-xs"
+          className="ms-auto h-7 rounded-md px-2 text-xs"
           disabled={disabled}
           onClick={onContinue}
         >
@@ -44,7 +44,7 @@ export function StoppedRun({
         <Button
           size="sm"
           variant="ghost"
-          className="h-7 rounded-full px-2.5 text-xs text-muted-foreground"
+          className="h-7 rounded-md px-2 text-xs text-muted-foreground"
           disabled={disabled}
           onClick={onDiscard}
         >

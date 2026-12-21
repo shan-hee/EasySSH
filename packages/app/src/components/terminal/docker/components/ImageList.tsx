@@ -3,18 +3,14 @@
  */
 
 import { useMemo } from 'react'
-import { Package, RefreshCw } from 'lucide-react'
+import { Package } from 'lucide-react'
 import { useTranslation } from "react-i18next"
-import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
 import type { DockerContainer, DockerImage } from '../types'
 import { getComposeInfo } from '../types'
 
 interface ImageListProps {
   images: DockerImage[]
   containers?: DockerContainer[]
-  onRefresh: () => void
-  isLoading?: boolean
 }
 
 interface ComposeMapping {
@@ -116,8 +112,6 @@ function isContainerUsingImage(container: DockerContainer, image: DockerImage): 
 export function ImageList({
   images,
   containers = [],
-  onRefresh,
-  isLoading = false,
 }: ImageListProps) {
   const { t } = useTranslation('terminal')
 
@@ -251,27 +245,23 @@ export function ImageList({
     return (
       <div
         key={`${project || 'plain'}:${imageRowKey}`}
-        className={cn(
-          'rounded-lg border border-border',
-          'p-2 transition-colors',
-          'hover:bg-muted/50'
-        )}
+        className="min-w-0 border-b px-1 py-2 last:border-b-0 hover:bg-surface-hover focus-within:bg-surface-hover motion-safe:transition-colors"
       >
         {/* 仓库:标签 */}
         <div className="flex items-center gap-2 mb-1">
           <Package className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-          <span className="font-medium text-sm truncate">
+          <span className="min-w-0 break-all font-mono text-[13px]" title={image.repository}>
             {image.repository || '<none>'}
           </span>
           {image.tag && image.tag !== '<none>' && (
-            <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+            <span className="max-w-[45%] truncate rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground" title={image.tag}>
               {image.tag}
             </span>
           )}
         </div>
 
         {/* 详情 */}
-        <div className="flex items-center gap-3 text-xs text-muted-foreground pl-5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-5 text-xs tabular-nums text-muted-foreground">
           <span className="tabular-nums" title={image.id}>{image.id.slice(0, 12)}</span>
           <span className="tabular-nums">{formatSize(image.size)}</span>
           <span>{formatDate(image.created)}</span>
@@ -280,18 +270,18 @@ export function ImageList({
         {/* Compose 映射 */}
         {mappings.length > 0 && (
           <div className="mt-1.5 pl-5 space-y-1">
-            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground flex-wrap">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap">
               <span className="opacity-70">{t('dockerImageComposeMapping')}:</span>
               {visibleMappings.map((mapping) => (
                 <span
                   key={`${mapping.project}:${mapping.service}`}
-                  className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[11px]"
+                  className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-xs"
                 >
                   {mapping.project}/{mapping.service}
                 </span>
               ))}
               {hiddenMappings > 0 && (
-                <span className="text-[11px]">
+                <span className="text-xs">
                   {t('dockerImageComposeMore', { count: hiddenMappings })}
                 </span>
               )}
@@ -299,7 +289,7 @@ export function ImageList({
 
             {firstComposeFile && (
               <div
-                className="text-[11px] text-muted-foreground truncate"
+                className="text-xs text-muted-foreground truncate"
                 title={composeFiles.join(', ')}
               >
                 <span className="opacity-70">{t('dockerImageComposeFiles')}:</span>{' '}
@@ -328,33 +318,22 @@ export function ImageList({
 
   return (
     <div className="flex flex-col">
-      {/* 统计 + 刷新按钮 */}
+      {/* 统计 */}
       <div className="flex items-center pb-2 mb-2 border-b border-border">
         <span className="text-xs text-muted-foreground">
           {t('dockerImagesCount', { count: images.length })}
         </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-6 w-6 ml-auto"
-          onClick={onRefresh}
-          disabled={isLoading}
-        >
-          <RefreshCw
-            className={cn('h-3.5 w-3.5', isLoading && 'animate-spin')}
-          />
-        </Button>
       </div>
 
       {/* 镜像列表 */}
       <div className="flex flex-col gap-3">
         {composeProjectGroups.map((group) => (
           <section key={group.project} className="space-y-1.5">
-            <div className="flex items-center justify-between px-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 break-all px-0.5">
               <span className="text-xs font-medium">
                 {t('dockerImageGroupComposeProject', { project: group.project })}
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {t('dockerImageGroupImagesCount', { count: group.images.length })}
               </span>
             </div>
@@ -366,11 +345,11 @@ export function ImageList({
 
         {ungroupedImages.length > 0 && (
           <section className="space-y-1.5">
-            <div className="flex items-center justify-between px-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 break-all px-0.5">
               <span className="text-xs font-medium text-muted-foreground">
                 {t('dockerImageGroupUnassigned')}
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {t('dockerImageGroupImagesCount', { count: ungroupedImages.length })}
               </span>
             </div>

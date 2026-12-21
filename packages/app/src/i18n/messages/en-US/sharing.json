@@ -152,7 +152,7 @@
   "reviewGrants": "Review shares",
   "affectedHint": "Shares containing this server are listed below. Review the current connection identity before confirming a paused resource.",
   "updateScriptVersion": "Use current script version",
-  "scriptChanged": "The script changed; this grant still references its previous version",
+  "scriptChanged": "This script changed or is no longer available. Select it again.",
   "noResources": "No resources available",
   "transferStatus": {
     "running": "Transferring",
@@ -199,5 +199,16 @@
   "setIndividually": "Set per server",
   "applyToAll": "Apply “{name}” to all",
   "noScripts": "No scripts to approve yet. Create one in the script library first.",
-  "scriptParameters": "Allowed parameters (optional)"
+  "scriptParameters": "Allowed parameters (optional)",
+  "showLink": "Show",
+  "hideLink": "Hide",
+  "leaveConfirm": "This will close the shared workspace and its sessions.",
+  "overwriteScopes": "The current permissions will replace the settings on all {count} servers.",
+  "endSessionConfirm": "End this {name} visitor session?",
+  "confirmScript": "Run the approved script “{name}” on the current server?",
+  "noMatch": "No matching servers",
+  "clearSearch": "Clear search",
+  "recentEmpty": "No recently opened shares.",
+  "openShareFailed": "Could not open this share. Check the link, origin and authorization.",
+  "inboxFailed": "Could not load shared workspaces on this device."
 }

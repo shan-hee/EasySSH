@@ -10,6 +10,8 @@ import (
 
 // BatchTask 批量任务模型
 type BatchTask struct {
+	// Resolved during validation and bound to the checked definition at dispatch.
+	executionText string
 	Actor         protocol.Actor    `gorm:"embedded;embeddedPrefix:actor_" json:"actor"`
 	ScriptVersion string            `gorm:"size:64" json:"script_version,omitempty"`
 	Parameters    map[string]string `gorm:"serializer:json;type:text" json:"parameters"`

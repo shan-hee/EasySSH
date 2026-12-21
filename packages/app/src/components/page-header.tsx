@@ -24,8 +24,9 @@ const routeTitles = [
   { path: "/dashboard/chat-connections", navKey: "chatConnections", namespace: "chatConnections", key: "title" },
   { path: "/dashboard/ai-assistant", navKey: "aiAssistant", namespace: "nav", key: "aiAssistant" },
   { path: "/dashboard/terminal", navKey: "terminal", namespace: "nav", key: "terminal" },
-  { path: "/dashboard/logs", navKey: "logs", namespace: "logsAudit", key: "logsPageTitle" },
-  { path: "/dashboard/operation-logs", navKey: "operationLogs", namespace: "operationLogs", key: "pageTitle" },
+  { path: "/dashboard/ssh-keys", navKey: "sshKeys", namespace: "accountSettings", key: "navSSHKeys" },
+  { path: "/dashboard/logs", navKey: "logCenter", namespace: "nav", key: "logCenter" },
+  { path: "/dashboard/operation-logs", navKey: "logCenter", namespace: "nav", key: "logCenter" },
   { path: "/dashboard/scripts", navKey: "scripts", namespace: "scripts", key: "pageTitle" },
   { path: "/dashboard/tasks", navKey: "tasks", namespace: "taskCenter", key: "title" },
   { path: "/dashboard/mcp", navKey: "mcp", namespace: "automation", key: "mcpTitle" },
@@ -80,8 +81,8 @@ export function WorkspaceHeaderHost({
 
   return (
     <PageHeaderContext.Provider value={targets}>
-      <header data-slot="page-header" className="z-30 flex h-16 shrink-0 items-center gap-2 bg-transparent transition-none group-data-[ready=true]/sidebar-wrapper:transition-[height] group-data-[ready=true]/sidebar-wrapper:duration-200 group-data-[ready=true]/sidebar-wrapper:ease-in-out group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-        <div className="flex min-w-0 flex-1 items-center gap-2 px-4">
+      <header data-slot="page-header" className="workspace-gutters scrollbar-custom overflow-hidden [scrollbar-gutter:stable] z-30 flex h-(--header-height) shrink-0 items-center justify-between gap-2 bg-background">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           {showSidebarTrigger && (
             <SidebarTrigger
               className="-ml-1 md:hidden"
@@ -90,13 +91,13 @@ export function WorkspaceHeaderHost({
             />
           )}
           {!hasPageTitle && fallbackTitle ? (
-            <h1 className="truncate text-sm font-semibold text-foreground md:text-base">
+            <h1 className="workspace-page-title truncate">
               {fallbackTitle}
             </h1>
           ) : null}
           <div ref={setTitleTarget} className="contents" />
         </div>
-        <div className="flex min-w-0 max-w-[72vw] items-center justify-end gap-2 px-4 md:max-w-none">
+        <div className="flex min-w-0 max-w-[68%] items-center justify-end gap-1 sm:max-w-[76%] md:gap-3">
           <div ref={setContentTarget} className="contents" />
           {actions}
         </div>
@@ -121,11 +122,11 @@ export function PageHeader({ title, titleActions, children }: PageHeaderProps) {
       {targets.title
         ? createPortal(
             <React.Suspense fallback={null}>
-              <h1 className="truncate text-sm font-semibold text-foreground md:text-base">
+              <h1 className="workspace-page-title truncate">
                 {title}
               </h1>
               {titleActions ? (
-                <div className="flex shrink-0 items-center gap-1">
+                <div className="flex min-w-0 items-center gap-1">
                   {titleActions}
                 </div>
               ) : null}

@@ -1,12 +1,4 @@
-
-import * as React from "react"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import type * as React from "react"
 import { cn } from "@/lib/utils"
 
 interface SettingsSectionProps {
@@ -18,10 +10,6 @@ interface SettingsSectionProps {
   className?: string
 }
 
-/**
- * 设置区块组件
- * 用于包裹设置表单的标准卡片布局
- */
 export function SettingsSection({
   title,
   description,
@@ -31,20 +19,17 @@ export function SettingsSection({
   className,
 }: SettingsSectionProps) {
   return (
-    <Card className={cn("border-none shadow-none bg-transparent py-0 gap-0", className)}>
-      {(title || description || actions) && <CardHeader className="p-0 pb-4 border-none">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2 pt-1">
-            {icon}
-            <CardTitle className="border-none">{title}</CardTitle>
+    <section className={cn("min-w-0 space-y-4", className)}>
+      {(title || description || actions) && (
+        <header className="space-y-1.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
+            {title && <h3 className="workspace-section-heading flex min-w-0 items-center gap-2">{icon}<span className="[overflow-wrap:anywhere]">{title}</span></h3>}
+            {actions && <div className="shrink-0 empty:hidden">{actions}</div>}
           </div>
-          {actions && <div className="shrink-0 empty:hidden">{actions}</div>}
-        </div>
-        {description && <CardDescription>{description}</CardDescription>}
-      </CardHeader>}
-      <CardContent className="p-0 space-y-4 border-none">
-        {children}
-      </CardContent>
-    </Card>
+          {description && <p className="max-w-prose text-sm leading-6 text-muted-foreground text-pretty">{description}</p>}
+        </header>
+      )}
+      <div className="space-y-4">{children}</div>
+    </section>
   )
 }

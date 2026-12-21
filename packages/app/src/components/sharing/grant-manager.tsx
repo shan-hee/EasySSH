@@ -1,6 +1,7 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { GrantResourcesEditor } from "./grant-resources-editor"
-import { useCallback, useEffect, useId, useState } from "react"
+import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Copy, Share2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -26,6 +27,9 @@ import {
   type GrantDetail,
   type GrantInput,
 } from "@/lib/api/grants"
+import { formatHostPort } from "@/lib/server-utils"
+import { readCatalog } from "@/lib/paged-catalog"
+import { writeClipboardText } from "@/lib/clipboard"
 import { serversApi } from "@/lib/api/servers"
 import type { Server } from "@/lib/server-types"
 import { scriptsApi } from "@/lib/api/scripts"
@@ -86,33 +90,62 @@ export function GrantManager({
         )}
         title={t("share")}
         aria-label={t("share")}
-        onClick={() => setOpen(true)}
+        onClick={() => { setReviewServer(""); setOpen(true) }}
       >
         <Share2 className="h-4 w-4" />
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="flex max-h-[90svh] flex-col overflow-hidden p-0 sm:max-w-4xl">
-          <DialogHeader className="shrink-0 border-b px-6 py-4">
-            <DialogTitle>{t("manage")}</DialogTitle>
-          </DialogHeader>
-          {open && (
-            <GrantManagerContent
-              initialServer={server}
-              initialGrantId={grantId}
-              reviewServer={reviewServer}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <GrantManagerDialog open={open} onOpenChange={setOpen} server={server} grantId={grantId} reviewServer={reviewServer} />
     </>
   )
 }
 
+/** The row menu outlives its items, so open the same dialog outside the menu. */
+export function GrantManagerDialog({ open, onOpenChange, server, grantId, reviewServer, restoreFocus }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  server?: Server
+  grantId?: string
+  reviewServer?: string
+  restoreFocus?: () => void
+}) {
+  const { t } = useTranslation("sharing")
+  const [busy, setBusy] = useState(false)
+  return (
+    <Dialog open={open} onOpenChange={value => { if (!busy) onOpenChange(value) }}>
+      <DialogContent
+        showCloseButton={!busy}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden p-0 sm:max-w-[var(--reading-width)]"
+        onCloseAutoFocus={restoreFocus ? event => {
+          event.preventDefault()
+          restoreFocus()
+        } : undefined}
+      >
+        <DialogHeader className="shrink-0 border-b border-divider px-6 py-4">
+          <DialogTitle>{t("manage")}</DialogTitle>
+        </DialogHeader>
+        {open && (
+          <GrantManagerContent
+            busy={busy}
+            setBusy={setBusy}
+            initialServer={server}
+            initialGrantId={grantId}
+            reviewServer={reviewServer}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function GrantManagerContent({
+  busy,
+  setBusy,
   initialServer,
   initialGrantId,
   reviewServer,
 }: {
+  busy: boolean
+  setBusy: (value: boolean) => void
   initialServer?: Server
   initialGrantId?: string
   reviewServer?: string
@@ -132,7 +165,13 @@ function GrantManagerContent({
     initialServer ? fresh(initialServer) : null,
   )
   const [link, setLink] = useState("")
-  const [busy, setBusy] = useState(false)
+  const [linkVisible, setLinkVisible] = useState(false)
+  const [listLoading, setListLoading] = useState(true)
+  const [listError, setListError] = useState("")
+  const [catalogError, setCatalogError] = useState("")
+  const [listRevision, setListRevision] = useState(0)
+  const lock = useRef(false)
+  const editing = Boolean(form)
   const loadList = useCallback(async () => {
     if (!reviewServer) return grantsApi.list(offset)
     const matched: Grant[] = []
@@ -152,69 +191,58 @@ function GrantManagerContent({
     }
     return { items: matched.slice(offset, offset + 30), total: matched.length }
   }, [offset, reviewServer])
-  const refresh = async () => {
-    const result = await loadList()
-    setItems(result.items)
-    setTotal(result.total)
-  }
+  const refresh = () => setListRevision(current => current + 1)
   useEffect(() => {
+    if (editing) return
     let active = true
-    loadList()
-      .then((r) => {
-        if (active) {
-          setItems(r.items)
-          setTotal(r.total)
+    setListLoading(true)
+    setListError("")
+    void loadList()
+      .then(result => {
+        if (!active) return
+        if (!result.items.length && offset > 0 && offset >= result.total) {
+          setOffset(Math.max(0, offset - 30))
+          return
         }
+        setItems(result.items)
+        setTotal(result.total)
       })
-      .catch((e) => {
-        if (active) toast.error(e instanceof Error ? e.message : String(e))
-      })
-    return () => {
-      active = false
-    }
-  }, [loadList])
+      .catch(error => { if (active) setListError(error instanceof Error ? error.message : String(error)) })
+      .finally(() => { if (active) setListLoading(false) })
+    return () => { active = false }
+  }, [editing, listRevision, loadList, offset])
+
   useEffect(() => {
-    let active = true
-    void (async () => {
-      const all: Server[] = []
-      const allScripts: Script[] = []
-      for (let page = 1; ; page++) {
-        const r = await serversApi.list({ page, limit: 100 })
-        all.push(...r.data)
-        if (!r.data.length || all.length >= r.total) break
-      }
-      for (let page = 1; ; page++) {
-        const r = await scriptsApi.list({ page, limit: 100 })
-        allScripts.push(...r.data)
-        if (!r.data.length || allScripts.length >= r.total) break
-      }
-      if (active) {
-        setServers(all)
-        setScripts(allScripts)
-        setCatalogReady(true)
-      }
-    })().catch((e) => {
-      if (active) toast.error(e instanceof Error ? e.message : String(e), {
-        action: {
-          label: t("refresh"),
-          onClick: () => setCatalogRequest((value) => value + 1),
-        },
-      })
+    if (!editing) return
+    const controller = new AbortController()
+    setCatalogReady(false)
+    setCatalogError("")
+    void Promise.all([
+      readCatalog(page => serversApi.list({ page, limit: 100 }), controller.signal),
+      readCatalog(page => scriptsApi.list({ page, limit: 100 }), controller.signal),
+    ]).then(([all, allScripts]) => {
+      if (controller.signal.aborted) return
+      setServers(all)
+      setScripts(allScripts)
+      setCatalogReady(true)
+    }).catch(error => {
+      if (!controller.signal.aborted) setCatalogError(error instanceof Error ? error.message : String(error))
     })
-    return () => {
-      active = false
-    }
-  }, [catalogRequest, t])
+    return () => controller.abort()
+  }, [catalogRequest, editing])
   const run = useCallback(async (fn: () => Promise<void>) => {
+    if (lock.current) return
+    lock.current = true
     setBusy(true)
     try {
       await fn()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     } finally {
+      lock.current = false
       setBusy(false)
     }
-  }, [])
+  }, [setBusy])
   const inspect = useCallback((id: string) =>
     run(async () => {
       setDetail(await grantsApi.detail(id))
@@ -252,18 +280,17 @@ function GrantManagerContent({
   }, [initialGrantId, inspect])
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-4">
+      <ListScroll className="flex-1" contentClassName="space-y-5 px-4 py-5 sm:px-6">
         {reviewServer && (
           <p className="text-xs text-muted-foreground">{t("affectedHint")}</p>
         )}
-        <p className="text-xs text-muted-foreground">
-          {t("originHint")}
-        </p>
+        {(form || link) && <p className="text-xs leading-5 text-muted-foreground">{t("originHint")}</p>}
         {link && (
           <div className="space-y-2 rounded-lg border p-3">
             <p className="text-sm">{t("linkOnce")}</p>
             <div className="flex items-center gap-2">
-              <Input className="min-w-0 flex-1" readOnly value={link} aria-label={t("shareLink")} />
+              <Input className="min-w-0 flex-1 font-mono" readOnly autoComplete="off" value={linkVisible ? link : "••••••••••••••••"} aria-label={t("shareLink")} />
+              <Button type="button" variant="ghost" size="sm" aria-pressed={linkVisible} onClick={() => setLinkVisible(!linkVisible)}>{t(linkVisible ? "hideLink" : "showLink")}</Button>
               <Button
                 type="button"
                 variant="outline"
@@ -271,8 +298,7 @@ function GrantManagerContent({
                 title={t("copy")}
                 aria-label={t("copy")}
                 onClick={() =>
-                  void navigator.clipboard
-                    .writeText(link)
+                  void writeClipboardText(link)
                     .then(() => toast.success(t("copied")))
                     .catch(() => toast.error(t("copyFailed")))
                 }
@@ -315,8 +341,8 @@ function GrantManagerContent({
               variant="outline"
               disabled={busy}
               onClick={() => {
-                setCatalogRequest((value) => value + 1)
-                void run(refresh)
+                refresh()
+                if (detail) void run(async () => setDetail(await grantsApi.detail(detail.grant.id)))
               }}
             >
               {t("refresh")}
@@ -324,16 +350,18 @@ function GrantManagerContent({
           </div>
         )}
         {!form && !detail && (
-          <div className="space-y-2">
-            {items.map((g) => (
+          <div className="divide-y divide-divider" aria-busy={listLoading}>
+            {listLoading && <p role="status" className="py-5 text-sm text-muted-foreground">{t("opening")}</p>}
+            {listError && <p role="alert" className="break-words py-3 text-sm text-negative">{listError}</p>}
+            {!listLoading && !listError && items.map((g) => (
               <button
                 key={g.id}
                 disabled={busy}
-                className="flex w-full items-center justify-between rounded border p-3 text-left text-sm hover:bg-accent"
+                className="flex min-h-12 w-full flex-wrap items-center justify-between gap-2 py-2 text-left text-sm hover:bg-surface-hover"
                 onClick={() => void inspect(g.id)}
               >
-                <span>{g.name}</span>
-                <span className="text-muted-foreground">
+                <span className="min-w-0 break-all font-medium">{g.name}</span>
+                <span className="text-xs tabular-nums text-muted-foreground">
                   {g.revoked_at
                     ? t("revoked")
                     : g.expires_at
@@ -342,30 +370,31 @@ function GrantManagerContent({
                 </span>
               </button>
             ))}
-            {items.length === 0 && (
+            {!listLoading && !listError && items.length === 0 && (
               <p className="text-sm text-muted-foreground">{t("empty")}</p>
             )}
-            <div className="flex gap-2">
+            {total > 30 && <div className="flex items-center justify-end gap-2 py-2">
+              <span className="mr-auto text-xs tabular-nums text-muted-foreground">{offset + 1}–{offset + items.length} / {total}</span>
               <Button
                 variant="ghost"
-                disabled={offset === 0 || busy}
+                disabled={offset === 0 || busy || listLoading}
                 onClick={() => setOffset(Math.max(0, offset - 30))}
               >
                 {t("previous")}
               </Button>
               <Button
                 variant="ghost"
-                disabled={offset + items.length >= total || busy}
+                disabled={offset + items.length >= total || busy || listLoading}
                 onClick={() => setOffset(offset + 30)}
               >
                 {t("next")}
               </Button>
-            </div>
+            </div>}
           </div>
         )}
         {detail && !form && (
-          <section className="space-y-3 rounded-lg border p-3">
-            <h3 className="font-medium">{detail.grant.name}</h3>
+          <section className="space-y-3 border-t pt-5">
+            <h3 className="break-all text-base font-semibold">{detail.grant.name}</h3>
             <p className="text-sm">
               {t("usage", {
                 upload: detail.grant.uploaded_bytes,
@@ -374,15 +403,15 @@ function GrantManagerContent({
               })}
             </p>
             {detail.resources.map((r) => (
-              <div key={r.id} className="rounded border p-2 text-sm">
+              <div key={r.id} className="space-y-1 break-all border-t pt-3 text-sm">
                 <div>
-                  {r.name} · {r.username}@{r.host}:{r.port}
+                  {r.name} · {r.username}@{formatHostPort(r.host, r.port)}
                 </div>
                 <div className="text-muted-foreground">
                   {r.actions.map((a) => t(`actions.${a}`)).join(" · ")}
                 </div>
                 {r.paused && (
-                  <div className="mt-2 flex items-center gap-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-caution">
                     <span>{t("paused")}</span>
                     <Button
                       size="sm"
@@ -418,9 +447,10 @@ function GrantManagerContent({
                     void run(async () => {
                       if (!await confirm({ description: t("rotateConfirm"), variant: "destructive" })) return
                       const r = await grantsApi.rotate(detail.grant.id)
+                      setLinkVisible(false)
                       setLink(new URL(r.link, window.location.origin).href)
                       setDetail(await grantsApi.detail(r.grant.id))
-                      await refresh()
+                      refresh()
                     })
                   }}
                 >
@@ -435,7 +465,7 @@ function GrantManagerContent({
                       await grantsApi.revoke(detail.grant.id)
                       setDetail(await grantsApi.detail(detail.grant.id))
                       setLink("")
-                      await refresh()
+                      refresh()
                     })
                   }}
                 >
@@ -465,6 +495,7 @@ function GrantManagerContent({
                     disabled={busy}
                     onClick={() =>
                       void run(async () => {
+                        if (!await confirm({ title: t("endSession"), description: t("endSessionConfirm", { name: s.client_kind }), variant: "destructive" })) return
                         await grantsApi.endSession(s.id)
                         setDetail(await grantsApi.detail(detail.grant.id))
                       })
@@ -480,9 +511,12 @@ function GrantManagerContent({
         {form && (
           <form
             id={formId}
-            className="space-y-4"
+            className="space-y-5"
+            aria-busy={busy}
+            inert={busy}
             onSubmit={(e) => {
               e.preventDefault()
+              if (!catalogReady || !form.name.trim() || !form.resources.length) return
               void run(async () => {
                 const missingInteractive = form.resources.find(
                   (r) => r.allow_interactive === undefined,
@@ -506,8 +540,8 @@ function GrantManagerContent({
                             files: "files.list",
                             monitor: "monitor.read",
                             docker: "docker.read",
-  vnc: "vnc.connect",
-                          rdp: "rdp.connect",
+                            vnc: "vnc.connect",
+                            rdp: "rdp.connect",
                           } as const
                         )[form.default_content ?? "terminal"],
                       ),
@@ -526,14 +560,17 @@ function GrantManagerContent({
                     detail.grant.version,
                     form,
                   )
+                  setForm(null)
+                  setDetail(null)
                   setDetail(await grantsApi.detail(detail.grant.id))
                 } else {
                   const r = await grantsApi.create(form)
+                  setForm(null)
+                  setLinkVisible(false)
                   setLink(new URL(r.link, window.location.origin).href)
                   setDetail(await grantsApi.detail(r.grant.id))
                 }
-                setForm(null)
-                await refresh()
+                refresh()
               })
             }}
           >
@@ -613,16 +650,22 @@ function GrantManagerContent({
                 />
               </label>
             )}
+            {catalogError && (
+              <div role="alert" className="space-y-2">
+                <p className="break-words text-sm text-negative">{catalogError}</p>
+                <Button type="button" variant="outline" size="sm" onClick={() => setCatalogRequest(value => value + 1)}>{t("refresh")}</Button>
+              </div>
+            )}
             <GrantResourcesEditor
               servers={servers}
               scripts={scripts}
               value={form.resources}
               defaultContent={form.default_content}
               disabled={!catalogReady || busy}
-              loading={!catalogReady}
+              loading={!catalogReady && !catalogError}
               onChange={(resources) => setForm({ ...form, resources })}
             />
-            <details className="rounded border p-3">
+            <details className="border-t pt-4">
               <summary className="cursor-pointer text-sm">
                 {t("limits")}
               </summary>
@@ -660,9 +703,9 @@ function GrantManagerContent({
             </details>
           </form>
         )}
-      </div>
+      </ListScroll>
       {form && (
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t px-6 py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-5 py-3">
           <span className="text-xs text-muted-foreground">
             {t("selectedResourceCount", { count: form.resources.length })}
           </span>
@@ -670,7 +713,7 @@ function GrantManagerContent({
             <Button
               type="submit"
               form={formId}
-              disabled={busy || !catalogReady || !form.resources.length}
+              disabled={busy || !catalogReady || !form.name.trim() || !form.resources.length}
             >
               {busy ? t("saving") : t("save")}
             </Button>

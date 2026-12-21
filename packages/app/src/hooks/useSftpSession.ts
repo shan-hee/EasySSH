@@ -289,8 +289,8 @@ export function useSftpSession(
     createDirectory: (targetServerId, path) => (
       runSftpMutation(() => sessionApi.createDirectory(targetServerId, path), [path])
     ),
-    writeFile: (targetServerId, path, content) => (
-      runSftpMutation(() => sessionApi.writeFile(targetServerId, path, content), [path])
+    writeFile: (targetServerId, path, content, createOnly) => (
+      runSftpMutation(() => sessionApi.writeFile(targetServerId, path, content, createOnly), [path])
     ),
     rename: (targetServerId, oldPath, newPath) => (
       runSftpMutation(() => sessionApi.rename(targetServerId, oldPath, newPath), [oldPath, newPath], [oldPath])
@@ -443,7 +443,7 @@ export function useSftpSession(
    * 刷新当前目录
    */
   const refresh = useCallback(() => {
-    void loadDirectory(currentPathRef.current, { force: true, overlay: true });
+    void loadDirectory(currentPathRef.current, { force: true });
   }, [loadDirectory]);
 
   /**

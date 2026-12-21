@@ -6,7 +6,7 @@ export function MessagePair({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="message-pair"
-      className={cn("flex w-full min-w-0 flex-col gap-5", className)}
+      className={cn("flex w-full min-w-0 flex-col gap-3", className)}
       {...props}
     />
   )

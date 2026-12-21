@@ -23,7 +23,7 @@ func TestExecutionProgressSurvivesRestartWithoutLosingKnownTargets(t *testing.T)
 	if err := s.Create(ctx, &run); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := json.Marshal([]map[string]any{{"ServerID": done, "ServerName": "completed target", "Status": "success", "StartTime": started, "EndTime": finished, "Duration": 1000, "Output": "confirmed output"}})
+	raw, err := json.Marshal([]map[string]any{{"server_id": done, "server_name": "completed target", "status": "success", "start_time": started, "end_time": finished, "duration": 1000, "output": "confirmed output"}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,7 +5,7 @@
  * 使用 WebSocket + Protobuf 二进制传输获取真实监控数据
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { createMonitorViewData } from './monitor-view-data';
 import type { MonitorMetrics } from './hooks/useMonitorWebSocket';
@@ -60,7 +60,6 @@ interface MonitorPanelProps {
   className?: string;
   isLive?: boolean;
   horizontal?: boolean;
-  headerActions?: React.ReactNode;
 }
 
 /**
@@ -79,7 +78,6 @@ const MonitorPanelComponent: React.FC<MonitorPanelProps> = ({
   className,
   isLive = true,
   horizontal = false,
-  headerActions,
 }) => {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [panelSize, setPanelSize] = useState<{ width: number; height: number } | null>(null);
@@ -115,24 +113,28 @@ const MonitorPanelComponent: React.FC<MonitorPanelProps> = ({
   }, [horizontal, panelHeight]);
   const layout = DENSITY_LAYOUT[density];
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = panelRef.current;
     if (!node) return;
 
     let frame = 0;
+    const update = () => {
+      const rect = node.getBoundingClientRect();
+      const width = Math.round(rect.width);
+      const height = Math.round(rect.height);
+      setPanelSize((current) => (
+        current?.width === width && current.height === height ? current : { width, height }
+      ));
+    };
     const measure = () => {
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(() => {
-        const rect = node.getBoundingClientRect();
-        const width = Math.round(rect.width);
-        const height = Math.round(rect.height);
-        setPanelSize((current) => (
-          current?.width === width && current.height === height ? current : { width, height }
-        ));
+        update();
       });
     };
 
-    measure();
+    // 先同步测量，避免首帧先显示 full 骨架再切换到实际密度。
+    update();
 
     if (typeof ResizeObserver !== "undefined") {
       const observer = new ResizeObserver(measure);
@@ -162,7 +164,7 @@ const MonitorPanelComponent: React.FC<MonitorPanelProps> = ({
     if (!formattedMetrics) {
       return (
         <div className={cn(twoColumns && "col-span-2")}>
-          <MonitorSkeleton density={density} headerActions={headerActions} />
+          <MonitorSkeleton density={density} />
         </div>
       );
     }
@@ -170,7 +172,7 @@ const MonitorPanelComponent: React.FC<MonitorPanelProps> = ({
     return (
       <>
         <div className={cn(twoColumns && "col-span-2")}>
-          <SystemInfo data={formattedMetrics.systemInfo} density={density} headerActions={headerActions} />
+          <SystemInfo data={formattedMetrics.systemInfo} density={density} />
         </div>
 
         <CPUChart
@@ -200,7 +202,7 @@ const MonitorPanelComponent: React.FC<MonitorPanelProps> = ({
         <DiskUsage data={formattedMetrics.disks} density={density} />
       </>
     );
-  }, [formattedMetrics, density, layout, headerActions, twoColumns]);
+  }, [formattedMetrics, density, layout, twoColumns]);
 
   return (
     <div

@@ -18,23 +18,12 @@ import {
   useSidebar,
 } from "@easyssh/app/components/ui/sidebar"
 import { useClientAuth } from "@easyssh/app/components/client-auth-provider"
-import { SettingsDialog } from "../components/settings-dialog"
 
 /** 侧边栏底部的所有者账户：账户设置与登出。 */
 export const NavUser = React.memo(function NavUser() {
   const { isMobile } = useSidebar()
   const { user, logout } = useClientAuth()
   const { t: tCommon } = useTranslation("common")
-  const [settingsOpen, setSettingsOpen] = React.useState(() => (
-    new URLSearchParams(window.location.search).get("account_settings") === "security"
-  ))
-
-  React.useEffect(() => {
-    const onOpenSettings = () => setSettingsOpen(true)
-    window.addEventListener("easyssh:open-account-settings", onOpenSettings)
-    return () => window.removeEventListener("easyssh:open-account-settings", onOpenSettings)
-  }, [])
-
   const handleLogout = React.useCallback(async () => {
     try {
       await logout()
@@ -47,7 +36,7 @@ export const NavUser = React.memo(function NavUser() {
 
   const avatar = (
     <SmartAvatar
-      className="h-8 w-8 rounded-lg"
+      className="size-8 rounded-lg dark:[&_img]:brightness-90"
       src={user.avatar || undefined}
       displayName={user.username}
       username={user.username}
@@ -55,9 +44,9 @@ export const NavUser = React.memo(function NavUser() {
     />
   )
   const identity = (
-    <div className="grid flex-1 text-left text-sm leading-tight">
+    <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
       <span className="truncate font-medium">{user.username}</span>
-      <span className="truncate text-xs">{user.email}</span>
+      <span className="truncate text-xs text-muted-foreground" title={user.email}>{user.email}</span>
     </div>
   )
 
@@ -68,11 +57,12 @@ export const NavUser = React.memo(function NavUser() {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              aria-label={`${user.username} · ${tCommon("accountSettings")}`}
+              className="gap-1.5 px-1.5 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               {avatar}
               {identity}
-              <ChevronsUpDown className="ml-auto size-4" />
+              <ChevronsUpDown className="ml-auto size-3.5 opacity-70" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -88,18 +78,17 @@ export const NavUser = React.memo(function NavUser() {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setSettingsOpen(true)}>
+            <DropdownMenuItem onSelect={() => window.dispatchEvent(new CustomEvent("easyssh:open-account-settings"))}>
               <Settings />
               {tCommon("accountSettings")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleLogout}>
+            <DropdownMenuItem onClick={handleLogout} className="text-negative focus:text-negative">
               <LogOut />
               {tCommon("logout")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       </SidebarMenuItem>
     </SidebarMenu>
   )

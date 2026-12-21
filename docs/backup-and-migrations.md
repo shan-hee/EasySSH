@@ -48,81 +48,11 @@ Agent 接入初始化直接创建 `chat_connections`、`chat_bindings`、`chat_a
 
 ## 服务端启动自动迁移
 
-服务端默认启用 `EASYSSH_AUTO_MIGRATE=on`。更新程序并重新启动时，在现有文件锁和数据库会话锁内读取 Goose 版本；旧实例必须先停止，HTTP 和后台任务均在迁移及校验通过后才启动。当前服务端 schema 为 12；从 schema 1 升级时先执行 `00002_remove_csrf_trusted_origins.sql`，删除废弃的 `security_config.csrf_trusted_origins` 列和旧来源列表，再执行 `00003_remove_public_url.sql`，删除 `system_config.public_url` 列和原来保存的固定公开地址，然后执行 `00004_add_automation_token_cipher.sql`，为 `automation_tokens` 新增可空的 `token_cipher` 列，最后执行 `00005_reset_sync_documents.sql`，清空 `sync_states.document` 以及 `sync_vault_documents` 的 `document` 和 `conflicts`；schema 2 从第二项开始，依此类推。协议 6 的同步文档与此前的 Automerge 文档互不兼容，清空后丢失的只有同步历史和未解决的冲突；服务器、脚本、凭据及其引用的载荷对象不变，设备授权和数据加入关系也保留。清空文档等同于换了一条同步时间线：各设备升级后无需重新授权或重新加入数据，下一次同步自动重新对齐（见下文“恢复与同步时间线”）。之后的 `00006_add_data_retention.sql` 为 `system_config` 新增 `task_retention_days` 和 `log_retention_days` 两列，默认 90 天；`00007_add_recycle_bin.sql` 新增 `recycle_bin` 表和 `system_config.deleted_retention_days`（默认 30 天），先把此前软删除的脚本转入回收站（从升级时间重新计算保留期），禁用引用这些脚本的计划任务，再移除原表中的软删除记录和 `scripts.deleted_at` 列。`00008_require_operation_record_actors.sql` 将 `operation_records` 的 `actor_kind`、`actor_id`、`actor_session_id`、`actor_grant_id` 中已有的 NULL 回填为空字符串，再设为 NOT NULL；保留各方言现有类型、长度和默认值（SQLite 为 TEXT，PostgreSQL/MySQL 为 varchar(36)，四列均不新增默认值），迁移完成后父、子表业务行全部保留。分享授权、密钥及其他系统配置不变，分享链接改用当前访问地址；已有访问令牌继续可用，其加密副本为空，轮转后才能查看。旧字段迁移的回滚只恢复空字段；同步协议切换必须通过完整的升级前恢复点回退，不能原地回滚。SQLite/PostgreSQL 在事务内迁移；MySQL DDL 隐式提交，中断时按下文恢复流程处理。`00010_add_chat_agent_settings.sql` 新增 `chat_bind_requests` 表（聊天账号的待批准接入申请）和可空的 `chat_connections.system_prompt` 列；`bind_code_hash`、`bind_expires_at` 两列不再使用但保留，回滚只删除新表与新列，已有绑定不变。`00011_add_ai_context_compaction.sql` 为 `ai_sessions` 新增可空的 `context_summary` 和默认 0 的 `context_summary_turns`，为 `system_config` 新增 `ai_compaction_enabled`（默认开启）、`ai_context_window`（默认 128000）、`ai_compaction_threshold`（默认 80）、`ai_compaction_keep_turns`（默认 4）；摘要只替换发给模型的较早轮次，完整历史不变，回滚只丢弃摘要和这些设置。`00012_prune_redundant_history.sql` 清理已删除 AI 会话的残留正文和孤立的资源关联，并让同一执行者的任务与操作日志共享内容完全一致的内联结果。回退会重建仍有来源的日志详情，清除的历史数据只能通过升级前恢复点找回。不使用 GORM AutoMigrate，不自动下载新程序，桌面端独立管理自己的版本。
+服务端默认启用 `EASYSSH_AUTO_MIGRATE=on`。更新程序并重新启动时，在现有文件锁和数据库会话锁内读取 Goose 版本。旧实例必须先停止，HTTP 和后台任务均在迁移及校验通过后才启动。当前服务端 schema 为 **13**，从 schema 12 增量执行 `00013_add_workspace_preferences_and_execution_context.sql`。该迁移只新增保留性字段：`servers.favorite`（默认 false）、`owners.deployment_server_id`（可空）、`task_runs.execution_text`（可空）以及任务、操作记录、AI 工具执行的 `channel`（默认空字符串）。既有业务行不被改写，旧客户端不会提供这些新字段，因此后端代码只按 schema 13 读取和写入。
 
-| 数据库状态 | 行为 |
-| --- | --- |
-| 空库 | 初始化当前 schema |
-| 当前版本，且无未完成的迁移记录 | 检查实际表和字段后启动，不重复创建恢复点；结构不匹配则拒绝启动 |
-| 支持的旧版本 | 预检 → 加密恢复点 → 逐版迁移 → 校验 → 开放业务 |
-| 高于程序版本 | 拒绝启动，要求使用匹配程序；不自动降级 |
-| 非空库无版本记录、过旧版本、迁移路径不完整 | 拒绝猜测版本或覆盖结构 |
-| 当前版本，但迁移记录仍未完成 | 验证原恢复点并完成校验，不能仅凭版本号放行 |
+自动升级由普通启动触发，**本轮未执行**。离线升级需先停服，在部署环境运行 `./easyssh-api maintenance schema-upgrade`，每次只推进一版；回退使用 `./easyssh-api maintenance schema-rollback`。程序会在升级前创建并校验恢复点。SQLite/PostgreSQL 的迁移在事务内执行。MySQL DDL 会隐式提交，遇到中断或版本标记与结构不一致时必须停止并按恢复点处理，不能盲目重试。
 
-配置项：
-
-- `EASYSSH_AUTO_MIGRATE=off`：应急关闭启动自动迁移；旧库或待校验的迁移仍会阻止启动。离线 `maintenance schema-upgrade` 明确执行升级，不受此关闭开关限制。
-- `EASYSSH_MIGRATION_TIMEOUT=30m`：预检、快照、迁移和校验的总时间上限，支持 `1m` 至 `24h`。启动器通过认证的本地通道接收每 10 秒一次的阶段心跳；45 秒失去心跳或超过总上限即失败，心跳不会无限延长总上限。迁移完成后重新给予普通启动 90 秒。
-- `EASYSSH_BACKUP_DIR`：复用现有备份目录；升级恢复点写入其 `migrations/` 子目录。默认位于数据目录旁的 `backups/`，应持久化保存。
-- Compose 的 `EASYSSH_HEALTH_START_PERIOD=32m`：覆盖 30 分钟迁移及后续启动；增加迁移超时也要同步增加健康检查启动宽限。健康检查成功即可提前就绪，不会固定等待 32 分钟。直接 `docker run` 部署使用镜像默认的 32 分钟，可用 Docker 的 `--health-start-period` 调整。外部编排器的启动探针也要采用相同原则；Docker 本身不会仅因 unhealthy 自动重启容器。
-
-### 恢复点与升级检查
-
-恢复点复用原生数据库快照和 age 加密归档，使用实例根密钥经过 HMAC-SHA256 域隔离派生的密码，无需交互。归档包含 `database.dump`、加密封装内的 `root.key`、`upgrade.json` 和 manifest（数据库类型、原数据目录、源 schema、应用/数据库版本及文件校验和）。它的 profile 为 `server-migration`，与完整实例备份分开，不能通过普通完整备份恢复入口启用。
-
-当前迁移只修改数据库，恢复点不复制传输文件、部署 `.env` 或外部数据库连接密码。原数据目录、传输存储和部署配置必须保留；未来若迁移修改文件，必须先扩展恢复范围。**解密仍需要外部保存的原实例根密钥**；归档内的密钥不能解决外部密钥丢失的问题，独立密码完整备份继续用于灾备。
-
-归档先写临时文件并刷盘，再发布最终文件；随后解密校验所有文件。SQLite 还以只读连接检查快照实际 schema 与完整性。失败时不会执行升级 SQL。恢复点和最终结果报告不会自动清理；管理员可在确认升级稳定且另有灾备后清理旧成功记录，未完成迁移依赖的恢复点必须保留。失败重启复用同一恢复点和暂存路径，不不断创建新归档。
-
-预检包括数据库物理完整性（SQLite）、存储空间估算、旧版凭据能否由当前根密钥解密，以及已知新增对象与 Goose 版本是否一致。PostgreSQL/MySQL 原生快照本身也检查备份工具与读取权限；MySQL 仍要求 InnoDB。备份成功后，PostgreSQL 检查 schema 创建权限及 `grants` 所有权，MySQL 在保留命名空间 `__easyssh_migration_probe_` 下创建并清理临时检查用的持久表/存储过程，以验证实际 DDL/DML/例程权限（包含角色授权）。检查对象不承载业务数据；中断后下次预检清理这些对象。外部数据库服务器自身磁盘空间仍由数据库运维管理，本机空间估算不是配额预留。
-
-SQLite 历史外键异常不会被擅自修复或直接忽略。迁移记录保存按逻辑主键、引用值、父表和约束生成的异常摘要及重复次数，升级后出现新增异常就阻止业务启动。使用逻辑主键避免 `VACUUM INTO` 重排行号造成误判；`WITHOUT ROWID` 表若存在历史异常，需先人工修复。对当前部署此前发现的历史异常，升级仅记录基线，不修改异常业务行。完整实例备份原有的严格校验策略不变。
-
-00008 的 SQLite Up 和 Down 都在 Goose 的单个事务内重建 `operation_records`：先将父表以及 `operation_resources` 子表的数据暂存到临时表，再清空已暂存的子行、删除旧父表、按原名创建目标表、恢复全部父行和索引，最后恢复子行并移除临时表。整个过程保持外键开启，不重命名旧父表，子表外键仍引用 `operation_records(id)`；任何步骤失败都会回滚本次迁移。PostgreSQL 在事务内回填并修改列约束。MySQL 使用 `NO TRANSACTION`：先通过临时用途的存储过程 `__easyssh_migration_00008_fill_actors` 在独立事务中执行四次幂等 UPDATE，异常处理器会 ROLLBACK 并重新抛出错误；删除过程后，再用单条 ALTER TABLE 的四个 MODIFY 收紧约束。DDL 和 Goose 版本记录不属于回填事务，不能将整个迁移视作可回滚事务；恢复流程见下文。
-
-### 中断与失败处理
-
-每个数据库的数据目录保存 `.easyssh-migration-<数据库标识摘要>.json`，包含源/目标版本、脚本摘要、恢复点校验和、阶段和时间。完成后的报告另存于恢复点旁的 `.age.json`。状态写入通过临时文件、刷盘和原子替换完成。不得在未确认数据库状态时删除或手动改写这份记录，也不要修改已经发布的版本化 SQL。
-
-SQLite/PostgreSQL 每个迁移文件及其 Goose 版本记录处于同一事务。失败只回滚当前步骤：例如未来 1 → 2 已完成、2 → 3 失败时会停在 2。重启确认脚本和结构一致、恢复点可用后从 2 继续，不重新备份。新增非事务迁移不能直接进入这条自动重试路径。
-
-MySQL DDL 隐式提交。持久化记录显示已开始迁移、但尚未达到目标版本时，自动重启会停止，不盲目重复 DDL。先核对 Goose 版本、SQL 和实际结构；恢复为与已记录版本完全一致的结构后，可以显式执行：
-
-```sh
-./easyssh-api maintenance schema-upgrade --resume
-```
-
-00008 的 UPDATE 只处理 NULL，MODIFY 保留原有类型和默认值，重复执行不再改变已处理的数据；过程创建前的 DROP PROCEDURE IF EXISTS 会清理本次迁移遗留的同名过程。但 SQL 可重跑不等于允许自动恢复：如果 Goose 仍记录 schema 7，而部分或全部四列已经 NOT NULL，`CheckUpgradeSource` 会拒绝该状态。应停机核对，将四列约束恢复为 schema 7 的可空定义（空字符串无需改回 NULL）后，再用 `--resume` 继续；若 Goose 已记录 schema 8，则需核对四列全部非空并完成原有待校验流程，不要把结构改回 7。Down 的 MODIFY 同样可重复执行，但程序不会自动回滚或自动重试回滚；若无法确认状态，使用升级前恢复点恢复到新的目标库。
-
-`--resume` 仍检查结构、脚本摘要、恢复点和凭据，不会强行跳过已有的未记录表/字段。若状态无法确认，应提取升级前恢复点并恢复到新目标。普通 `maintenance schema-upgrade` 使用同一套备份及校验流程，不能绕过上述保护。所有维护命令须指向实际活动数据库与根密钥；使用启动器切换过副本的部署，要以启动器选择记录中的目标为准，不能默认 `.env` 仍指向活动实例。
-
-服务端 schema 9 统一 MySQL 的 `operation_resources` 和 `activity_coverage`：两张表使用 InnoDB，表默认值和已有字符列均使用 `utf8mb4_bin`。已符合设置的表不重建；不同设置的表可能被锁定或重建，需预留停机窗口和磁盘空间。迁移不删除业务记录；如果旧引擎没有建立级联外键，迁移会重新建立并校验它，遇到孤立记录会失败而不是删除记录。DDL 中断且状态不确定时，从升级前恢复点恢复。回滚至 schema 8 只退版本，保留统一后的设置；如需恢复实例原先的设置，使用升级前恢复点。PostgreSQL 和 SQLite 仅同步版本。
-
-如果旧库确实有非 InnoDB 表，启动和离线升级都会在创建一致性恢复点时停止，尚未执行 `00009`。不要跳过备份：停止写入，由 DBA 创建并验证覆盖非事务表的备份，将非 InnoDB 表转为 InnoDB 后再升级。若只是字符集或排序规则不同，无需此人工步骤。
-
-新装 MySQL 时请创建专用空库，例如 `CREATE DATABASE easyssh CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`，并确保应用连接的 `default_storage_engine=InnoDB`。已发布的初始化脚本在创建外键时依赖这些默认值；初始化会在写入前检查，不会修改数据库默认值。已有实例升级不要求改库级默认值。
-
-失败会退出而不开放业务，日志保留阶段与恢复点路径。程序不会因迁移失败或后续应用启动故障自动执行 Down，也不会自动覆盖原数据库。升级成功后需要回到旧程序，应先停机，结合旧程序支持的 schema 和新增数据保留要求选择人工回退或恢复副本。
-
-### 提取升级恢复点
-
-此命令不连接或修改当前数据库，也不依赖服务能否启动。`--into` 必须是尚不存在的目录：
-
-```sh
-./easyssh-api maintenance migration-extract \
-  --file /backups/migrations/schema-1-to-2-ID-TIMESTAMP.age \
-  --root-key-file /secure/original-instance-root.key \
-  --into /srv/easyssh-upgrade-recovery
-```
-
-密钥文件必须包含创建恢复点时的 Base64 实例根密钥；从 `ENCRYPTION_KEY` 或启动器选择所指向的密钥存储中安全取得，不把密钥内容放入命令参数或日志。提取结果是权限受限的明文快照和配置，应按敏感数据管理。
-
-- SQLite：`database.dump` 是独立数据库文件，可在新目录中作为数据库使用，配合提取的 `root.key` 及原有传输存储。先停机、验证副本，再切换部署数据库配置；如由启动器管理，还必须按实例切换规则处理持久化选择，单改 `.env` 不会覆盖已选副本。
-- PostgreSQL：使用 `pg_restore --single-transaction --no-owner --no-acl` 导入另建的空数据库。
-- MySQL：使用匹配版本的原生客户端将 dump 导入另建的空数据库；导入失败保留原库，重新准备空目标，不在原库上反复导入。
-
-确认后使用与恢复 schema 匹配的程序启动。若再次启动当前新程序，默认会重新向上迁移。恢复旧快照可能丢失快照之后的新数据，因此这里只提供提取入口，切换仍由操作者明确执行。
-
+`00013` 的 Down 会删除上述新增列，因此会丢失升级后保存的收藏、部署起点、执行原文和渠道归属。回退前应确认这些值可以从升级前恢复点重建。该 Down 不会删除 schema 12 及更早的业务数据。
 ## 系统内置操作与历史
 
 Web 和桌面端均提供创建、上传、下载、校验、恢复副本、删除、搜索和分页。创建、校验、恢复在后台执行，页面每 3 秒更新状态。备份密码仅存于当前任务内存，不写入历史或日志；每次校验和恢复重新输入密码。
@@ -340,8 +270,7 @@ EasySSHDesktop maintenance schema-rollback --file /backup/before-rollback.age --
 
 桌面端 schema 2 的 `00002_reset_sync_documents.sql` 清空 `desktop_sync_spaces.document` 以及 `desktop_sync_vault` 的 `document` 和 `conflicts`，把 `desktop_sync_vault.current_ref` 重置为本机实际应用的版本，并删除已废弃的 `desktop_sync_spaces.remote_heads` 和 `desktop_sync_vault.heads` 列（同步游标改存在文档内）。设备绑定、数据加入关系和本地业务数据保留，升级后的第一次同步自动重新对齐。这是桌面端的第一个增量迁移，schema 1 的数据库在新版本首次启动时自动升级。
 
-当前服务端有 schema 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 增量迁移，桌面端有 schema 1 → 2 → 3（`00003_add_recycle_bin.sql` 新增 `desktop_recycle_bin` 表）。`schema-rollback` 每次仅退一版，不能回退到初始化基线之前。服务端 schema 8 的 Down 恢复四个操作者列为可空，SQLite 同样通过事务内暂存和重建保留父、子表数据；已回填的空字符串不会还原为 NULL，无法恢复原来 NULL 与空字符串的区别。服务端 schema 5 与桌面端 schema 2（均为 `reset_sync_documents`）的 Down 同样清空同步文档，因为旧程序读不了协议 6 的文档；桌面端的 Down 另外恢复空的 `desktop_sync_spaces.remote_heads` 和 `desktop_sync_vault.heads` 列。被清空的 Automerge 历史只存在于升级前的备份中。服务端 schema 4 的 Down 删除 `token_cipher`；schema 3 的 Down 只恢复空的 `public_url`；schema 2 的 Down 只恢复空的 CSRF Origin 字段，旧值均需从升级前备份恢复。
-
+当前服务端迁移链为 schema 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13，桌面端为 schema 1 → 2 → 3（`00003_add_recycle_bin.sql` 新增 `desktop_recycle_bin` 表）。`schema-rollback` 每次仅退一版，不能回退到初始化基线之前。历史迁移的回退限制仍按各版本说明处理，尤其是同步文档、AI 历史及本轮 schema 13 新增字段，无法从 Down 恢复已丢失的数据。
 ## 数据保留
 
 服务端在“系统设置 → 数据保留”中分别设置任务、日志和已删除数据的保留期，可选 7、14、30、60、90、180、365 天或永久。新实例默认分别保留 **14、30、7 天**。升级保留现有实例的选择。`system_config` 中对应的字段为 `task_retention_days`、`log_retention_days` 和 `deleted_retention_days`，0 表示永久保留。

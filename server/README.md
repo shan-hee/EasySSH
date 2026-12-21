@@ -4,6 +4,8 @@ EasySSH 后端采用 Go，提供 SSH/SFTP、服务器管理、任务执行、监
 
 访问令牌、MCP 客户端配置、VNC 要求以及生产数据库升级/回退流程见 [MCP、访问令牌与远程桌面](../docs/automation-vnc.md)。API 契约以 [OpenAPI](../contracts/http/openapi.yaml) 为准。
 
+后端代码约束见 [后端工程规范](../docs/backend-engineering.md)，目录内的执行要求见 [AGENTS.md](AGENTS.md)。
+
 ## 🚀 快速开始
 
 ### 1. 环境要求
@@ -14,15 +16,9 @@ EasySSH 后端采用 Go，提供 SSH/SFTP、服务器管理、任务执行、监
 
 ### 2. 配置环境
 
-```bash
-# 复制环境变量模板
-cp .env.example .env
+以下命令均在 `server/` 目录执行。默认 SQLite 可直接启动。需要覆盖部署配置时，先确认仓库根目录没有已有 `.env`，再复制根目录的 [`.env.example`](../.env.example) 为 `.env`。
 
-# 编辑配置文件
-vim .env
-```
-
-默认 SQLite 单实例没有必需环境变量。以下值均已有默认值，仅在切换数据库或显式管理根密钥时填写：
+下列配置只在切换数据库或显式管理根密钥时需要修改：
 ```env
 DB_DRIVER=sqlite
 DB_DSN=./data/easyssh.db
@@ -55,12 +51,12 @@ air
 curl http://localhost:8520/api/v1/health
 ```
 
-预期响应：
+本地开发版本的响应示例（HTTP 200 只表示进程可响应，数据库状态见 `dependencies.database`）：
 ```json
 {
   "status": "ok",
   "service": "easyssh-api",
-  "version": "1.0.0",
+  "version": "dev",
   "dependencies": {
     "database": "ok"
   }
@@ -71,111 +67,48 @@ curl http://localhost:8520/api/v1/health
 
 ## 🏗️ 项目结构
 
-```
-server/
-├── cmd/
-│   └── api/
-│       └── main.go              # 应用入口
-├── internal/
-│   ├── api/                     # API 层
-│   │   ├── middleware/          # 中间件
-│   │   │   ├── auth.go          # Owner/访客身份认证
-│   │   │   ├── audit.go         # 审计日志
-│   │   │   ├── cors.go          # CORS
-│   │   │   ├── logger.go        # 日志
-│   │   │   ├── recovery.go      # 错误恢复
-│   │   │   └── request_id.go    # 请求 ID
-│   │   ├── rest/                # REST API 处理器
-│   │   │   ├── auth.go          # 认证 API
-│   │   │   ├── server.go        # 服务器管理
-│   │   │   ├── ssh.go           # SSH 会话
-│   │   │   ├── sftp.go          # SFTP 文件
-│   │   │   ├── monitoring.go    # 监控
-│   │   │   └── auditlog.go      # 审计日志
-│   │   └── ws/                  # WebSocket
-│   │       └── terminal.go      # SSH 终端
-│   ├── domain/                  # 领域层（业务逻辑）
-│   │   ├── auth/                # 认证域
-│   │   │   ├── model.go         # 用户模型
-│   │   │   ├── repository.go    # 数据访问
-│   │   │   ├── service.go       # 业务逻辑
-│   │   │   └── service.go       # 登录与用户会话服务
-│   │   ├── server/              # 服务器域
-│   │   ├── ssh/                 # SSH 域
-│   │   ├── sftp/                # SFTP 域
-│   │   ├── monitoring/          # 监控域
-│   │   └── auditlog/            # 审计日志域
-│   ├── infra/                   # 基础设施层
-│   │   ├── config/              # 配置管理
-│   │   └── db/                  # 数据库
-│   └── pkg/                     # 公共包
-│       └── crypto/              # 加密工具
-├── .env.example                 # 环境变量示例
-├── go.mod                       # Go 依赖
-└── README.md                    # 本文件
-```
+| 位置 | 职责 |
+| --- | --- |
+| [cmd/api/main.go](cmd/api/main.go) | 入口、维护命令、实例锁与数据库初始化 |
+| [cmd/api/application.go](cmd/api/application.go) | 装配领域服务和 HTTP 处理器，按依赖顺序释放资源 |
+| [cmd/api/serve.go](cmd/api/serve.go) | 监听、实例激活、请求放行与退出 |
+| [cmd/api/router.go](cmd/api/router.go) | 全局中间件、路由策略审计与可选的静态资源托管 |
+| [internal/api/routes](internal/api/routes) | 按业务域注册路由，集中声明访问策略 |
+| [internal/api/rest](internal/api/rest)、[internal/api/ws](internal/api/ws) | HTTP 与 WebSocket 协议适配 |
+| [internal/domain](internal/domain) | 业务规则、领域服务和仓储接口 |
+| [internal/infra](internal/infra)、[internal/storage](internal/storage) | 部署配置、连接池、数据访问与版本迁移 |
+
+### 启动与退出
+
+- 先取得实例和数据库锁，执行迁移与恢复，再绑定端口并准备队列及调度器。
+- 托管实例由启动器确认激活。确认前，HTTP 请求返回 503，队列等待，调度器不派发任务。
+- 初始化失败或正常退出都会释放已创建的资源。退出时先停止接收请求，再关闭后台服务、连接池和数据库。
+
+### 任务与清理
+
+- [jobqueue](internal/domain/jobqueue) 处理持久化队列，[taskscheduler](internal/domain/taskscheduler) 负责定时触发，[taskcenter](internal/domain/taskcenter) 汇总任务进度与结果。
+- [transferjob](internal/domain/transferjob) 按调度、执行、传输进度和本地文件管理拆分。文件过期与物理清理是两个状态：停用自动清理不会抹掉待清理记录，重新启用后可继续回收。
+- [retention](internal/domain/retention) 按保留策略清理完成记录和回收站，最后清理失去引用的内容文件。任何一步失败都不会报告整次清理成功。
+- [notificationconfig](internal/domain/notificationconfig) 管理渠道设置、校验及连接检查，[notification](internal/domain/notification) 负责实际发送，[inboxnotification](internal/domain/inboxnotification) 管理站内消息和投递任务。
 
 ---
 
-## 🎯 API 端点
+## 🎯 API 契约与维护
 
-### 认证与授权
-- `POST /api/v1/owner/initialize` - 初始化所有者
-- `POST /api/v1/owner/login` - 所有者登录
-- `POST /api/v1/owner/logout` - 撤销当前登录会话
-- `GET /api/v1/owner/profile` - 当前所有者资料
-- `/api/v1/grants` - 所有者管理资源授权
-- `GET/POST /api/v1/access-tokens`、`DELETE /api/v1/access-tokens/:id` - 令牌列表、签发与撤销
-- `GET /api/v1/access-tokens/:id/secret`、`POST /api/v1/access-tokens/:id/rotate` - 查看令牌与原地轮转；编辑按用途创建的令牌权限使用 `PUT /api/v1/grants/:id`
-- `POST /api/v1/mcp` - 使用自动化 Bearer 令牌调用 MCP Streamable HTTP
-- `POST /api/v1/automation/tools/:name` - 调用与 MCP 相同的业务工具
-- `GET/PUT /api/v1/vnc/:server_id/config` - VNC 配置；修改仅限所有者
-- `GET /api/v1/vnc/:server_id/ws` - 绑定逻辑连接的一次性票据认证，代理 VNC 数据
+以 [OpenAPI](../contracts/http/openapi.yaml) 为接口清单，不在这里重复维护路径和数量。新增或调整接口时：
 
-### 服务器管理 (7 个)
-- `GET /api/v1/servers` - 服务器列表
-- `POST /api/v1/servers` - 创建服务器
-- `GET /api/v1/servers/:id` - 服务器详情
-- `PUT /api/v1/servers/:id` - 更新服务器
-- `DELETE /api/v1/servers/:id` - 删除服务器
-- `POST /api/v1/servers/:id/test` - 测试连接
-- `GET /api/v1/servers/statistics` - 统计信息
+1. 更新契约与对应处理器，在 [routes](internal/api/routes) 下的业务文件注册方法、路径和访问策略。
+2. 需要新依赖时在 [application.go](cmd/api/application.go) 组装，领域服务不直接依赖 HTTP 请求对象。
+3. 运行路由契约检查和后端测试：
 
-### SSH 终端 (4 个)
-- `WS /ws/terminal/:server_id` - WebSocket 终端连接
-- `GET /api/v1/ssh/sessions` - 会话列表
-- `GET /api/v1/ssh/sessions/:id` - 会话详情
-- `DELETE /api/v1/ssh/sessions/:id` - 关闭会话
+```bash
+node ../scripts/check-openapi-routes.mjs
+go test ./internal/api/...
+go test ./...
+go vet ./...
+```
 
-### SFTP 文件 (12 个)
-- `GET /api/v1/sftp/:server_id/list` - 列出目录
-- `GET /api/v1/sftp/:server_id/stat` - 文件信息
-- `POST /api/v1/sftp/:server_id/upload` - 上传文件
-- `GET /api/v1/sftp/:server_id/download` - 下载文件
-- `POST /api/v1/sftp/:server_id/mkdir` - 创建目录
-- `DELETE /api/v1/sftp/:server_id/delete` - 删除文件/目录
-- `POST /api/v1/sftp/:server_id/rename` - 重命名
-- `POST /api/v1/sftp/:server_id/move` - 移动
-- `POST /api/v1/sftp/:server_id/copy` - 复制
-- `GET /api/v1/sftp/:server_id/read` - 读取文件
-- `POST /api/v1/sftp/:server_id/write` - 写入文件
-- `GET /api/v1/sftp/:server_id/disk-usage` - 磁盘使用
-
-### 系统监控 (6 个)
-- `GET /api/v1/monitoring/:server_id/system` - 系统综合信息
-- `GET /api/v1/monitoring/:server_id/cpu` - CPU 信息
-- `GET /api/v1/monitoring/:server_id/memory` - 内存信息
-- `GET /api/v1/monitoring/:server_id/disk` - 磁盘信息
-- `GET /api/v1/monitoring/:server_id/network` - 网络信息
-- `GET /api/v1/monitoring/:server_id/processes` - 进程列表
-
-### 日志与操作记录
-- `GET /api/v1/logs` - 活动日志/安全审计统一列表
-- `GET /api/v1/logs/statistics` - 日志统计
-- `GET /api/v1/logs/:id` - 日志详情
-- `GET /api/v1/operation-records` - 历史连接、传输、执行统一操作记录
-- `GET /api/v1/operation-records/statistics` - 操作记录统计
-- `GET /api/v1/operation-records/:id` - 操作记录详情
+默认测试使用本地测试数据。只有明确准备了独立测试数据库时，才设置 `EASYSSH_TEST_POSTGRES_DSN` 或 `EASYSSH_TEST_MYSQL_DSN`；不要指向业务数据库。
 
 ---
 
@@ -298,18 +231,9 @@ ENCRYPTION_KEY=$(openssl rand -base64 32)
 
 ## 📖 文档
 
-### 完整文档
-- [后端开发流程](../docs/后端开发流程.md)
-- [后端开发完成总结](../docs/后端开发完成总结.md)
-- [项目状态](../PROJECT_STATUS.md)
-
-### Phase 文档
-- [Phase 1 - 基础架构](../docs/Phase1-基础架构完成.md)
-- [Phase 2 - 用户认证](../docs/Phase2-认证系统完成.md)
-- [Phase 3 - 服务器管理](../docs/Phase3-服务器管理完成.md)
-- [Phase 4 - SSH 终端](../docs/Phase4-SSH连接终端完成.md)
-- [Phase 5 - SFTP 文件](../docs/Phase5-SFTP文件传输完成.md)
-- [Phase 6 - 监控日志](../docs/Phase6-监控日志完成.md)
+- [HTTP 接口契约](../contracts/http/openapi.yaml)
+- [访问令牌与远程桌面](../docs/automation-vnc.md)
+- [备份与数据库迁移](../docs/backup-and-migrations.md)
 
 ---
 

@@ -1,30 +1,37 @@
-import { PanelLeft, PanelRight, PanelBottom } from "lucide-react"
+import { PanelLeft, PanelRight, PanelTop, PanelBottom, Check } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import type { TerminalPanelPosition } from "@/stores/tab-ui-store"
-import { cn } from "@/lib/utils"
+
+const icons = { left: PanelLeft, right: PanelRight, top: PanelTop, bottom: PanelBottom }
 
 export function PanelPositionControl({ position, onChange }: {
   position: TerminalPanelPosition
   onChange: (position: TerminalPanelPosition) => void
 }) {
   const { t } = useTranslation("terminal")
+  const Current = icons[position]
+  const label = t("panelPosition")
   return (
-    <div role="group" aria-label={t("panelPosition")} className="flex shrink-0 items-center gap-0.5">
-      {([["left", PanelLeft], ["right", PanelRight], ["bottom", PanelBottom]] as const).map(([value, Icon]) => (
-        <Button
-          key={value}
-          variant="ghost"
-          size="icon"
-          className={cn("size-6", position === value && "bg-accent text-accent-foreground")}
-          aria-pressed={position === value}
-          aria-label={t(`panelPosition_${value}`)}
-          title={t(`panelPosition_${value}`)}
-          onClick={() => onChange(value)}
-        >
-          <Icon className="size-3.5" />
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="size-7 text-muted-foreground data-[state=open]:bg-surface-selected"
+          aria-label={label} title={label}>
+          <Current className="size-3.5" />
         </Button>
-      ))}
-    </div>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {(Object.keys(icons) as TerminalPanelPosition[]).map(value => {
+          const Icon = icons[value]
+          return (
+            <DropdownMenuItem key={value} onSelect={() => onChange(value)}>
+              <Icon />{t(`panelPosition_${value}`)}
+              {value === position && <Check className="ml-auto" />}
+            </DropdownMenuItem>
+          )
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
 import type { Terminal } from "@xterm/xterm"
 import { useTranslation } from "react-i18next"
 import { toast } from "@/components/ui/sonner"
@@ -53,7 +53,7 @@ export function useTerminalInputActions(options: UseTerminalInputActionsOptions)
     setPendingPaste(null)
     const current = currentOptions.current
     if (approved && text && current.canSendInput && current.isActive) current.terminal?.paste(text)
-    current.terminal?.focus()
+    if (current.isActive && text !== null) current.terminal?.focus()
   }, [])
 
   useEffect(() => {
@@ -63,12 +63,18 @@ export function useTerminalInputActions(options: UseTerminalInputActionsOptions)
     }
   }, [canSendInput, isActive])
 
+  // Invalidate pending reads even if the user switches away and back before the clipboard resolves.
+  const clipboardGeneration = useRef(0)
+  useLayoutEffect(() => () => { clipboardGeneration.current++ }, [terminal, canSendInput, isActive])
+
   const readClipboard = useCallback(async () => {
+    const generation = ++clipboardGeneration.current
     try {
       if (!navigator.clipboard?.readText) throw new Error("clipboard_unavailable")
-      requestPaste(await navigator.clipboard.readText())
+      const text = await navigator.clipboard.readText()
+      if (generation === clipboardGeneration.current) requestPaste(text)
     } catch {
-      toast.error(t("clipboardReadFailed"))
+      if (generation === clipboardGeneration.current) toast.error(t("clipboardReadFailed"))
     }
   }, [requestPaste, t])
 
@@ -147,7 +153,8 @@ export function useTerminalInputActions(options: UseTerminalInputActionsOptions)
     if (!terminal || !terminalReady) return
     terminal.attachCustomKeyEventHandler((event) => {
       const current = currentOptions.current
-      if (!current.isActive) return true
+      if (!current.isActive) return false
+      if (event.isComposing || event.keyCode === 229) return true
       const actions = {
         copyShortcut: () => {
           void copySelection()

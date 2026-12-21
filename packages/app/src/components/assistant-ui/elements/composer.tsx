@@ -16,7 +16,7 @@ export function ComposerBar({
       data-drag-active={dragActive || undefined}
       className={cn(
         paper,
-        "flex w-full flex-col gap-2 rounded-[calc(var(--radius)+12px)] p-2.5 transition-colors",
+        "flex w-full min-w-0 flex-col gap-1 rounded-xl border-input p-2 transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20",
         dragActive && "bg-primary/10",
         className
       )}
@@ -29,7 +29,7 @@ export function ComposerToolbar({ className, ...props }: ComponentProps<"div">) 
   return (
     <div
       data-slot="composer-toolbar"
-      className={cn("flex items-center justify-between", className)}
+      className={cn("flex min-w-0 items-center justify-between gap-x-2", className)}
       {...props}
     />
   )
@@ -37,7 +37,7 @@ export function ComposerToolbar({ className, ...props }: ComponentProps<"div">) 
 
 export function ComposerActions({ className, ...props }: ComponentProps<"div">) {
   return (
-    <div data-slot="composer-actions" className={cn("flex items-center gap-1.5", className)} {...props} />
+    <div data-slot="composer-actions" className={cn("flex min-w-0 items-center gap-0.5", className)} {...props} />
   )
 }
 
@@ -70,7 +70,7 @@ export function ComposerVoiceButton({
       data-slot="composer-voice-button"
       className={cn(
         active
-          ? cn(inkButton, "flex size-8 items-center justify-center rounded-full")
+          ? cn(inkButton, "flex size-8 items-center justify-center rounded-md")
           : cn(ghostButton, "size-8"),
         className
       )}
@@ -97,7 +97,7 @@ export function ComposerSend({
       aria-label={t(streaming ? "stopGenerating" : "send")}
       data-slot="composer-send"
       className={cn(
-        "grid size-8 place-items-center rounded-full disabled:cursor-not-allowed disabled:opacity-40",
+        "grid size-8 place-items-center rounded-md disabled:cursor-not-allowed disabled:opacity-40",
         streaming || !idle
           ? inkButton
           : "bg-foreground/[0.06] text-foreground/30 dark:bg-foreground/[0.09] transition-colors",

@@ -372,11 +372,12 @@ export function createDesktopSftpApi(gateway?: DesktopGatewayInfo, runtimeReady 
     async readFile(serverId, remotePath) {
       return await DesktopSFTPService.ReadFile({ serverId, path: remotePath })
     },
-    async writeFile(serverId, remotePath, content) {
+    async writeFile(serverId, remotePath, content, createOnly) {
       return normalizeFileInfo(await DesktopSFTPService.WriteFile({
         serverId,
         path: remotePath,
         content,
+        createOnly,
       }) as FileInfo)
     },
     async chmod(serverId, remotePath, mode) {

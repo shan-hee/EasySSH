@@ -1,6 +1,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import type { FormEvent, RefObject } from "react"
+import type { FormEvent } from "react"
 import { KeyRound } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -22,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
+import { PrivateKeyInput } from "@/components/servers/private-key-input"
 import type { TerminalAuthMethod, TerminalAuthPrompt, TerminalAuthResponsePayload } from "@/lib/websocket-terminal"
 import {
   authMethodCredentialFields,
@@ -57,7 +57,12 @@ function getAutocomplete(promptText: string, echo: boolean) {
   return "current-password"
 }
 
-export function TerminalAuthChallengeDialog({
+export function TerminalAuthChallengeDialog(props: TerminalAuthChallengeDialogProps) {
+  // Each challenge starts with empty local answers, before any browser paint.
+  return <ChallengeForm key={props.prompt?.request_id} {...props} />
+}
+
+function ChallengeForm({
   prompt,
   serverName,
   onSubmit,
@@ -65,8 +70,8 @@ export function TerminalAuthChallengeDialog({
 }: TerminalAuthChallengeDialogProps) {
   const { t: tTerminal } = useTranslation("terminal")
   const { t: tServers } = useTranslation("servers")
-  const [answers, setAnswers] = useState<string[]>([])
-  const [authMethod, setAuthMethod] = useState<TerminalAuthMethod>("password")
+  const [answers, setAnswers] = useState<string[]>(() => prompt?.prompts?.map(() => "") ?? [])
+  const [authMethod, setAuthMethod] = useState<TerminalAuthMethod>(() => normalizeSSHAuthMethod(prompt?.auth_method))
   const [password, setPassword] = useState("")
   const [privateKey, setPrivateKey] = useState("")
   const firstInputRef = useRef<HTMLInputElement | null>(null)
@@ -82,53 +87,14 @@ export function TerminalAuthChallengeDialog({
   const needsPrivateKey = credentialFields.includes("key")
 
   useEffect(() => {
-    let frame = 0
-    if (!prompt) {
-      frame = window.requestAnimationFrame(() => {
-        setAnswers([])
-        setAuthMethod("password")
-        setPassword("")
-        setPrivateKey("")
-      })
-      return () => window.cancelAnimationFrame(frame)
-    }
-
-    frame = window.requestAnimationFrame(() => {
-      setAnswers(new Array(prompt.prompts.length).fill(""))
-      setAuthMethod(normalizeSSHAuthMethod(prompt.auth_method))
-      setPassword("")
-      setPrivateKey("")
+    if (!prompt?.request_id) return
+    const frame = window.requestAnimationFrame(() => {
+      const input = credentialFields[0] === "key" ? firstTextAreaRef.current : firstInputRef.current
+      input?.focus()
+      input?.select()
     })
-    const timer = window.setTimeout(() => {
-      const firstCredentialField = authMethodCredentialFields(prompt.auth_method)[0]
-      if (prompt.kind === "credential_retry" && firstCredentialField === "key") {
-        firstTextAreaRef.current?.focus()
-        firstTextAreaRef.current?.select()
-      } else {
-        firstInputRef.current?.focus()
-        firstInputRef.current?.select()
-      }
-    }, 0)
-
-    return () => {
-      window.cancelAnimationFrame(frame)
-      window.clearTimeout(timer)
-    }
-  }, [prompt])
-
-  useEffect(() => {
-    if (!prompt) return
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault()
-        onCancel()
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [onCancel, prompt])
+    return () => window.cancelAnimationFrame(frame)
+  }, [prompt?.request_id, credentialFields])
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -142,7 +108,7 @@ export function TerminalAuthChallengeDialog({
       return
     }
 
-    onSubmit(answers, isCredentialRetry ? authMethod : undefined)
+    onSubmit(answers)
   }
 
   const updateAnswer = (index: number, value: string) => {
@@ -157,19 +123,14 @@ export function TerminalAuthChallengeDialog({
     setAuthMethod(nextAuthMethod)
     setPassword("")
     setPrivateKey("")
-
-    window.setTimeout(() => {
-      if (authMethodCredentialFields(nextAuthMethod)[0] === "key") {
-        firstTextAreaRef.current?.focus()
-      } else {
-        firstInputRef.current?.focus()
-      }
-    }, 0)
   }
 
   return (
     <Dialog open={Boolean(prompt)} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="flex max-h-[min(680px,calc(100vh-3rem))] w-[min(560px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0">
+      <DialogContent
+        dismissOnEscape
+        onEscapeKeyDown={event => { if (event.isComposing || event.keyCode === 229) event.preventDefault() }}
+        className="flex max-h-[min(680px,calc(100dvh-2rem))] w-[min(560px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0">
         {prompt && (
           <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
             <div className="shrink-0 px-6 pt-6">
@@ -191,7 +152,7 @@ export function TerminalAuthChallengeDialog({
               </DialogHeader>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 [overflow-wrap:anywhere]">
               {(prompt.name || prompt.instruction) && (
                 <div className="rounded-md border border-border bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
                   {prompt.name && <div className="font-medium">{prompt.name}</div>}
@@ -208,7 +169,7 @@ export function TerminalAuthChallengeDialog({
                   <Label htmlFor={`terminal-auth-${prompt.request_id}-method`}>
                     {tTerminal("authRetryMethodLabel")}
                   </Label>
-                  <Select value={authMethod} onValueChange={(value) => switchAuthMethod(value as TerminalAuthMethod)}>
+                  <Select value={authMethod} onValueChange={(value) => switchAuthMethod(normalizeSSHAuthMethod(value))}>
                     <SelectTrigger id={`terminal-auth-${prompt.request_id}-method`} className="w-full">
                       <SelectValue />
                     </SelectTrigger>
@@ -268,14 +229,15 @@ export function TerminalAuthChallengeDialog({
                         </div>
                       </div>
                     ) : (
-                      <PrivateKeyCredentialInput
-                        key="key"
+                      <PrivateKeyInput
+                        key={authMethod}
+                        required
                         id={`terminal-auth-${prompt.request_id}-private-key`}
                         value={privateKey}
                         onChange={setPrivateKey}
                         label={tTerminal("authRetryPrivateKeyLabel")}
                         placeholder={tTerminal("authRetryPrivateKeyPlaceholder")}
-                        refCallback={credentialFields[0] === "key" ? firstTextAreaRef : undefined}
+                        inputRef={credentialFields[0] === "key" ? firstTextAreaRef : undefined}
                       />
                     )
                   ))
@@ -321,39 +283,5 @@ export function TerminalAuthChallengeDialog({
         )}
       </DialogContent>
     </Dialog>
-  )
-}
-
-function PrivateKeyCredentialInput({
-  id,
-  value,
-  onChange,
-  label,
-  placeholder,
-  refCallback,
-}: {
-  id: string
-  value: string
-  onChange: (value: string) => void
-  label: string
-  placeholder: string
-  refCallback?: RefObject<HTMLTextAreaElement | null>
-}) {
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id} className="text-foreground">
-        {label}
-      </Label>
-      <Textarea
-        ref={refCallback}
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        rows={8}
-        required
-        className="font-mono text-sm"
-      />
-    </div>
   )
 }

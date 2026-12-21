@@ -7,6 +7,8 @@ export type ColumnSticky = "left" | "right"
 
 export interface DataTableColumnMeta {
   align?: ColumnAlign
+  /** Let this column take spare width without giving up its minSize. */
+  grow?: boolean
   sticky?: ColumnSticky
   headerClassName?: string
   cellClassName?: string
@@ -31,17 +33,17 @@ export function resolveStickyClass(
   position: "head" | "cell"
 ): string {
   if (!sticky) return ""
-  // sticky 列需配合 box-shadow 边线，避免滚动时和后续列重叠
-  const side = sticky === "left" ? "left-0" : "right-0"
-  const shadow =
-    sticky === "left"
-      ? "shadow-[2px_0_0_0_var(--table-sticky-shadow,transparent)]"
-      : "shadow-[-2px_0_0_0_var(--table-sticky-shadow,transparent)]"
+  // Leave room for the resource name at very narrow widths.
   return cn(
-    "sticky z-[2] bg-inherit",
-    side,
-    shadow,
-    position === "head" && "bg-table-header"
+    "@sm/data-table:sticky",
+    sticky === "left"
+      ? position === "head"
+        ? "@sm/data-table:left-0 @sm/data-table:shadow-[inset_-1px_0_var(--divider),inset_0_-1px_var(--border)]"
+        : "@sm/data-table:left-0 @sm/data-table:shadow-[inset_-1px_0_var(--divider)]"
+      : position === "head"
+        ? "@sm/data-table:right-0 @sm/data-table:shadow-[inset_1px_0_var(--divider),inset_0_-1px_var(--border)]"
+        : "@sm/data-table:right-0 @sm/data-table:shadow-[inset_1px_0_var(--divider)]",
+    position === "head" ? "z-[3] bg-table-header" : "z-[1] bg-inherit",
   )
 }
 

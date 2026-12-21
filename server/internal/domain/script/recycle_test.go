@@ -94,6 +94,11 @@ func TestLegacySoftDeletedScriptCanBeRestoredAfterMigration(t *testing.T) {
 	if _, err = provider.UpTo(ctx, 7); err != nil {
 		t.Fatal(err)
 	}
+	// The production model targets the current schema. Finish the upgrade before
+	// invoking it, while retaining the legacy rows created above.
+	if _, err = provider.UpTo(ctx, schema.Version); err != nil {
+		t.Fatal(err)
+	}
 	bin := recyclebin.Service{DB: db, Restorers: map[string]recyclebin.Restorer{recyclebin.KindScript: RestoreArchived}}
 	entries, err := bin.List(ctx)
 	if err != nil || len(entries) != 1 || entries[0].ResourceID != id.String() || entries[0].RemovedAt.Before(started) {

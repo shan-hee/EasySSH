@@ -1,7 +1,9 @@
+import { ListScroll } from "@/components/ui/scroll-area"
+import { InlineStatusBadge } from "@/components/ui/inline-status-badge"
 
 import * as React from "react"
-import { Activity, AlertTriangle, CheckCircle, Clock, Loader2, RefreshCw, XCircle } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
+import { Activity, Loader2, RefreshCw } from "lucide-react"
+import { LogTimestamp } from "@/components/logs/log-table-parts"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useOptionalSshWorkspace } from "@/components/ssh-workspace/ssh-workspace"
@@ -11,27 +13,6 @@ import { PageLoading } from "@/components/page-loading"
 
 type ActivityLogStatus = WorkspaceActivityLogItem["status"]
 
-function formatCreatedAt(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return value
-  }
-  return date.toLocaleString()
-}
-
-function getStatusIcon(status: ActivityLogStatus) {
-  if (status === "success") {
-    return <CheckCircle className="h-3 w-3 text-green-600" />
-  }
-  if (status === "pending" || status === "running") {
-    return <Clock className="h-3 w-3 text-blue-600" />
-  }
-  if (status === "warning" || status === "partial" || status === "timeout") {
-    return <AlertTriangle className="h-3 w-3 text-amber-600" />
-  }
-  return <XCircle className="h-3 w-3 text-red-600" />
-}
-
 function getStatusLabel(t: (key: string) => string, status: ActivityLogStatus) {
   if (status === "success") return t("filterStatusSuccessLabel")
   if (status === "warning") return t("filterStatusWarningLabel")
@@ -40,7 +21,7 @@ function getStatusLabel(t: (key: string) => string, status: ActivityLogStatus) {
   if (status === "partial") return t("statusPartial")
   if (status === "canceled") return t("statusCanceled")
   if (status === "timeout") return t("statusTimeout")
-  return t("filterStatusFailureLabel")
+  return t(status === "failure" ? "filterStatusFailureLabel" : "statusUnknown")
 }
 
 export function ActivityLogPane({ compact = false }: { compact?: boolean }) {
@@ -66,6 +47,7 @@ function ActivityLogPaneContent({ compact, adapter }: {
   const { t } = useTranslation("logsAudit")
   const [open, setOpen] = React.useState(false)
   const [loading, setLoading] = React.useState(false)
+  const [loadFailed, setLoadFailed] = React.useState(false)
   const [items, setItems] = React.useState<WorkspaceActivityLogItem[]>([])
   const actionLabels = React.useMemo(() => ({
     ssh_connect: t("actionConnect"),
@@ -83,8 +65,11 @@ function ActivityLogPaneContent({ compact, adapter }: {
   const loadItems = React.useCallback(async () => {
     try {
       setLoading(true)
+      setLoadFailed(false)
       const result = await adapter.list({ page: 1, limit: 8 })
       setItems(result.items)
+    } catch {
+      setLoadFailed(true)
     } finally {
       setLoading(false)
     }
@@ -109,7 +94,7 @@ function ActivityLogPaneContent({ compact, adapter }: {
           <Activity className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
+      <PopoverContent align="end" className="w-[min(21rem,calc(100vw-1.5rem))] p-0">
         <div className="flex items-center justify-between border-b px-3 py-2">
           <div className="text-sm font-medium">{t("activityPageTitle")}</div>
           <Button
@@ -128,37 +113,34 @@ function ActivityLogPaneContent({ compact, adapter }: {
             )}
           </Button>
         </div>
-        <div className="max-h-80 overflow-y-auto p-2">
+        <ListScroll className="max-h-[min(20rem,55dvh)]" contentClassName="p-2" aria-busy={loading}>
+          {loadFailed && <p role="alert" className="px-2 py-2 text-xs text-negative">{t("toastLoadFailed")}</p>}
           {loading && items.length === 0 ? (
             <PageLoading className="h-24 min-h-0" />
-          ) : items.length === 0 ? (
+          ) : !loadFailed && items.length === 0 ? (
             <div className="flex h-24 items-center justify-center text-sm text-muted-foreground">
               {t("activityEmpty")}
             </div>
           ) : (
             <div className="space-y-1">
-              {items.map((item) => (
-                <div key={item.id} className="rounded-md px-2 py-2 hover:bg-muted">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0 truncate text-sm font-medium">
-                      {actionLabels[item.action as keyof typeof actionLabels] || item.action}
+              {items.map((item) => {
+                const knownLabel = actionLabels[item.action as keyof typeof actionLabels]
+                const label = typeof knownLabel === "string" ? knownLabel : t("actionOther")
+                const resource = item.resource?.trim()
+                return (
+                  <div key={item.id} className="rounded-md px-2 py-2 hover:bg-surface-hover">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="min-w-0 truncate text-sm font-medium" title={typeof knownLabel === "string" ? label : item.action}>{label}</div>
+                      <InlineStatusBadge label={getStatusLabel(t, item.status)} status={item.status ?? "unknown"} />
                     </div>
-                    <Badge variant="outline" className="shrink-0 gap-1">
-                      {getStatusIcon(item.status)}
-                      {getStatusLabel(t, item.status)}
-                    </Badge>
+                    {resource && resource !== label && <div className="mt-0.5 truncate text-xs text-muted-foreground" title={resource}>{resource}</div>}
+                    <div className="mt-0.5 text-xs text-muted-foreground"><LogTimestamp value={item.createdAt} inline /></div>
                   </div>
-                  <div className="mt-1 truncate text-xs text-muted-foreground" title={item.resource}>
-                    {item.resource || "-"}
-                  </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {formatCreatedAt(item.createdAt)}
-                  </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
-        </div>
+        </ListScroll>
       </PopoverContent>
     </Popover>
   )

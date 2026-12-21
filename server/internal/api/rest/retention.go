@@ -2,6 +2,7 @@ package rest
 
 import (
 	"errors"
+	"log"
 	"net/http"
 
 	"github.com/easyssh/server/internal/domain/recyclebin"
@@ -60,7 +61,8 @@ func (h *RetentionHandler) Patch(c *gin.Context) {
 func (h *RetentionHandler) Run(c *gin.Context) {
 	result, err := h.retention.Run(c.Request.Context())
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		log.Printf("[Retention] manual cleanup failed: %v", err)
+		RespondError(c, http.StatusInternalServerError, "retention_cleanup_failed", "Retention cleanup failed")
 		return
 	}
 	c.JSON(http.StatusOK, protocol.RetentionRunResult{DeletedTasks: result.Tasks, DeletedLogs: result.Logs, DeletedEntries: result.Deleted})

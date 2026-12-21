@@ -1,4 +1,5 @@
 
+import { RollingNumber } from "@/components/motion/rolling-number"
 import React from 'react';
 import { useTranslation } from "react-i18next"
 import type { EChartsOption } from "echarts";
@@ -35,17 +36,17 @@ const Usage: React.FC<Omit<CPUChartProps, "history" | "density" | "chartHeight">
       {currentWait > 0 && (
         <span className="flex items-center gap-1 text-muted-foreground" title={`${t("cpuIowaitLabel")} + ${t("cpuStealLabel")}`}>
           <span className="size-1.5 rounded-full" style={{ backgroundColor: chartTheme.cpuWait }} />
-          {t("cpuWaitLabel")} {currentWait}%
+          {t("cpuWaitLabel")} <span><RollingNumber value={currentWait} />%</span>
         </span>
       )}
       {peakCore && (
         <span className={cn("flex items-center gap-1", usageClassName(peakCore.usage))} title={t("cpuPeakCoreLabel")}>
           <span className="size-1.5 rounded-full" style={{ backgroundColor: chartTheme.cpu }} />
-          C{peakCore.index} {peakCore.usage}%
+          C{peakCore.index} <span><RollingNumber key={peakCore.index} value={peakCore.usage} />%</span>
         </span>
       )}
-      <span className={cn("transition-colors duration-500", usageClassName(currentUsage))}>
-        {currentUsage}%
+      <span className={cn("motion-safe:transition-colors motion-safe:duration-500", usageClassName(currentUsage))}>
+        <RollingNumber value={currentUsage} />%
       </span>
     </div>
   );
@@ -63,7 +64,7 @@ const MiniCPUChart: React.FC<Omit<CPUChartProps, "history" | "density" | "chartH
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
-          className="h-full rounded-full transition-all duration-500"
+          className="h-full rounded-full motion-safe:transition-[width,background-color] motion-safe:duration-500"
           style={{
             width: `${Math.max(0, Math.min(100, props.currentUsage))}%`,
             backgroundColor: chartTheme.cpu,

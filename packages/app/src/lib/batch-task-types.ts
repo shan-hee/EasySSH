@@ -17,6 +17,7 @@ export interface BatchTask {
 }
 
 export interface CreateBatchTaskRequest {
+  script_version?: string
   task_name: string
   task_type: "command" | "script"
   content?: string

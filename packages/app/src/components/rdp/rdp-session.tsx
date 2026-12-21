@@ -119,21 +119,21 @@ export function RDPSession({ serverId, isActive, onPhase, createSocket }: { serv
   }
 
   return <div ref={root} className="flex h-full min-h-0 flex-col bg-background">
-    <SessionWorkspaceToolbar kind="rdp"><div className="flex flex-wrap items-center gap-2 border-b p-2">
-      <span className="text-xs">RDP · {phase === "ready" ? t("vncConnected") : t("vncNotConnected")}</span>
-      <Button size="sm" variant="outline" disabled={!busy && phase !== "ready"} onClick={() => { generation.current++; dispose.current(); update("closed") }}>{t("vncDisconnect")}</Button>
+    <SessionWorkspaceToolbar kind="rdp"><div className="flex max-w-full items-center gap-1.5 overflow-x-auto overscroll-x-contain border-b px-2 py-1.5 scrollbar-custom [&>*]:shrink-0">
+      <span role="status" className={phase === "ready" ? "text-xs text-positive" : "text-xs text-muted-foreground"}>RDP · {phase === "ready" ? t("rdpConnected") : t("rdpNotConnected")}</span>
+      <Button size="sm" variant="outline" disabled={!busy && phase !== "ready"} onClick={() => { generation.current++; dispose.current(); update("closed") }}>{t("rdpDisconnect")}</Button>
       <Button size="sm" variant="outline" disabled={phase !== "ready"} onClick={() => { for (const key of [0xffe3, 0xffe9, 0xffff]) client.current?.sendKeyEvent(1, key); for (const key of [0xffff, 0xffe9, 0xffe3]) client.current?.sendKeyEvent(0, key) }}>Ctrl+Alt+Del</Button>
-      <Button size="sm" variant="outline" onClick={() => { void root.current?.requestFullscreen().catch(() => setError(t("vncFullscreenFailed"))) }}>{t("vncFullscreen")}</Button>
-      <Input className="h-8 w-48" maxLength={65536} aria-label={t("vncClipboard")} placeholder={t("vncClipboard")} value={clipboard} onChange={e => setClipboard(e.target.value)} />
-      <Button size="sm" variant="outline" disabled={phase !== "ready"} onClick={async () => { const { default: G } = await import("guacamole-common-js"); if (!client.current) return; const writer = new G.StringWriter(client.current.createClipboardStream("text/plain")); writer.sendText(clipboard); writer.sendEnd() }}>{t("vncSendClipboard")}</Button>
+      <Button size="sm" variant="outline" onClick={() => { void root.current?.requestFullscreen().catch(() => setError(t("rdpFullscreenFailed"))) }}>{t("rdpFullscreen")}</Button>
+      <Input className="h-8 w-48" spellCheck={false} autoComplete="off" maxLength={65536} aria-label={t("rdpClipboard")} placeholder={t("rdpClipboard")} value={clipboard} onChange={e => setClipboard(e.target.value)} />
+      <Button size="sm" variant="outline" disabled={phase !== "ready"} onClick={async () => { const { default: G } = await import("guacamole-common-js"); if (!client.current) return; const writer = new G.StringWriter(client.current.createClipboardStream("text/plain")); writer.sendText(clipboard); writer.sendEnd() }}>{t("rdpSendClipboard")}</Button>
     </div></SessionWorkspaceToolbar>
-    {phase !== "ready" && <form className="flex flex-wrap items-center gap-2 p-3" onSubmit={e => { e.preventDefault(); void connect() }}>
-      <Input required disabled={busy} className="w-40" maxLength={256} aria-label={t("rdpUsername")} placeholder={t("rdpUsername")} value={username} onChange={e => setUsername(e.target.value)} />
+    {phase !== "ready" && <form className="flex max-h-[45dvh] flex-wrap items-center gap-2 overflow-auto border-b p-3 [&_input]:min-w-36 [&_input]:flex-1" onSubmit={e => { e.preventDefault(); if (!busy && username.trim()) void connect() }}>
+      <Input required spellCheck={false} autoComplete="off" disabled={busy} className="w-40" maxLength={256} aria-label={t("rdpUsername")} placeholder={t("rdpUsername")} value={username} onChange={e => setUsername(e.target.value)} />
       <Input disabled={busy} className="w-40" maxLength={256} aria-label={t("rdpDomain")} placeholder={t("rdpDomain")} value={domain} onChange={e => setDomain(e.target.value)} />
-      <Input disabled={busy} className="w-40" maxLength={4096} type="password" autoComplete="off" aria-label={t("vncPassword")} placeholder={t("rdpPassword")} value={password} onChange={e => setPassword(e.target.value)} />
-      <Button disabled={busy || !username.trim()} type="submit">{t("vncConnect")}</Button><span className="text-xs text-muted-foreground">{t("vncPasswordTransient")}</span>
+      <Input disabled={busy} className="w-40" maxLength={4096} type="password" autoComplete="off" aria-label={t("rdpPassword")} placeholder={t("rdpPassword")} value={password} onChange={e => setPassword(e.target.value)} />
+      <Button disabled={busy || !username.trim()} type="submit">{t("rdpConnect")}</Button><span className="basis-full text-xs leading-5 text-muted-foreground">{t("rdpPasswordTransient")}</span>
     </form>}
-    {error && <p role="alert" className="p-2 text-sm text-destructive">{error}</p>}
+    {error && <p role="alert" className="max-h-24 overflow-y-auto break-all px-3 py-2 text-sm text-negative">{error}</p>}
     <div ref={surface} className="min-h-0 flex-1 overflow-hidden bg-black" />
   </div>
 }

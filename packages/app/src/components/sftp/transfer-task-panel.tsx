@@ -1,3 +1,4 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { useMemo } from "react"
 import { ListChecks, RotateCw, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -47,11 +48,13 @@ function TransferTaskItem({ task, transfers }: { task: WorkspaceTransferTask; tr
       case "unknown":
         return tSftp("transferUnknownHint")
       default:
-        return [
-          `${progress}%`,
-          task.speed,
-          task.timeRemaining ? tSftp("transferRemaining", { time: task.timeRemaining }) : undefined,
-        ].filter(Boolean).join(" · ")
+        return (
+          <>
+            <RollingNumber value={progress} />%
+            {task.speed && <> · <RollingNumber value={task.speed} /></>}
+            {task.timeRemaining && ` · ${tSftp("transferRemaining", { time: task.timeRemaining })}`}
+          </>
+        )
     }
   })()
 

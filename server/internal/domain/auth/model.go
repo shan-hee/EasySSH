@@ -20,6 +20,7 @@ const (
 
 // Owner 用户模型
 type Owner struct {
+	DeploymentServerID        *uuid.UUID `gorm:"type:char(36)" json:"-"`
 	Slot                      int        `gorm:"not null;uniqueIndex;check:slot = 1" json:"-"`
 	PendingTwoFactorSecret    string     `gorm:"type:text" json:"-"`
 	PendingTwoFactorExpiresAt *time.Time `json:"-"`

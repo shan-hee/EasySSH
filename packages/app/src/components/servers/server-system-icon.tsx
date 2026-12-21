@@ -76,46 +76,21 @@ const LUCIDE_SYSTEM_ICON_DEFINITIONS: LucideSystemIconDefinition[] = [
 ]
 
 function normalizeSearchText(value: string) {
-  return value.toLowerCase().replace(/[_-]+/g, " ")
+  return " " + value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " "
 }
 
-function buildSystemIconSearchText(server: ServerIconSource) {
-  return normalizeSearchText([
-    server.os,
-    server.name,
-    server.group,
-    server.description,
-    server.host,
-    ...(server.tags || []),
-  ].filter(Boolean).join(" "))
-}
+function matchSystemIcon(value: string) {
+  const source = normalizeSearchText(value)
+  const matches = (definition: { keywords: string[] }) =>
+    definition.keywords.some(keyword => source.includes(normalizeSearchText(keyword)))
 
-function matchesKeyword(searchText: string, keyword: string) {
-  return searchText.includes(normalizeSearchText(keyword))
-}
+  // Explicit descriptors win over generic "Linux". A defined OS never
+  // inherits a conflicting icon from the server name or a group.
+  const platform = LUCIDE_SYSTEM_ICON_DEFINITIONS.find(matches)
+  if (platform) return { kind: "monitor" as const, ...platform }
 
-function findSystemIcon(server: ServerIconSource) {
-  const searchText = buildSystemIconSearchText(server)
-
-  for (const definition of SYSTEM_ICON_DEFINITIONS) {
-    if (definition.keywords.some((keyword) => matchesKeyword(searchText, keyword))) {
-      return definition
-    }
-  }
-
-  return null
-}
-
-function findLucideSystemIcon(server: ServerIconSource) {
-  const searchText = buildSystemIconSearchText(server)
-
-  for (const definition of LUCIDE_SYSTEM_ICON_DEFINITIONS) {
-    if (definition.keywords.some((keyword) => matchesKeyword(searchText, keyword))) {
-      return definition
-    }
-  }
-
-  return null
+  const distro = SYSTEM_ICON_DEFINITIONS.find(matches)
+  return distro ? { kind: "distro" as const, ...distro } : null
 }
 
 export function ServerSystemIcon({
@@ -127,15 +102,16 @@ export function ServerSystemIcon({
   className?: string
   size?: number
 }) {
-  const match = findSystemIcon(server)
+  const os = server.os?.trim()
+  const match = matchSystemIcon(os || [...(server.tags ?? []), server.name, server.group].filter(Boolean).join(" / "))
 
-  if (match) {
+  if (match?.kind === "distro") {
     const Icon = match.icon
 
     return (
       <Icon
         aria-hidden="true"
-        className={cn("flex-shrink-0", className)}
+        className={cn("flex-shrink-0 dark:brightness-150 dark:saturate-125", className)}
         color="default"
         focusable="false"
         size={size}
@@ -144,14 +120,12 @@ export function ServerSystemIcon({
     )
   }
 
-  const lucideSystemIcon = findLucideSystemIcon(server)
-
-  if (lucideSystemIcon) {
+  if (match?.kind === "monitor") {
     return (
       <Monitor
         aria-hidden="true"
         className={cn("flex-shrink-0", className)}
-        color={lucideSystemIcon.color}
+        color={match.color}
         focusable="false"
         size={size}
       />
@@ -161,7 +135,7 @@ export function ServerSystemIcon({
   return (
     <ServerIcon
       aria-hidden="true"
-      className={cn("flex-shrink-0 text-muted-foreground transition-colors group-hover:text-primary", className)}
+      className={cn("flex-shrink-0 text-muted-foreground transition-colors", className)}
       focusable="false"
       size={size}
     />

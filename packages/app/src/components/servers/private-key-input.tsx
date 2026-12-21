@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 
 export interface PrivateKeyInputProps {
   id?: string
+  inputRef?: React.Ref<HTMLTextAreaElement>
   label?: string
   value: string
   onChange: (value: string) => void
@@ -33,6 +34,7 @@ function likelyPrivateKey(text: string) {
 
 export function PrivateKeyInput({
   id = "privateKey",
+  inputRef,
   label,
   value,
   onChange,
@@ -47,6 +49,10 @@ export function PrivateKeyInput({
   const { t: tServers } = useTranslation("servers")
   const fileInputRef = React.useRef<HTMLInputElement>(null)
   const [dragActive, setDragActive] = React.useState(false)
+  const [revealed, setRevealed] = React.useState(false)
+  const [readError, setReadError] = React.useState(false)
+  const readerRef = React.useRef<FileReader | null>(null)
+  React.useEffect(() => () => readerRef.current?.abort(), [])
   const warning = !value.trim() || likelyPrivateKey(value)
     ? null
     : tServers(/^(?:ssh-|ecdsa-sha2-|sk-)/.test(value.trim()) ? "formPrivateKeyPublicKeyWarning" : "formPrivateKeyWarning")
@@ -56,7 +62,12 @@ export function PrivateKeyInput({
     placeholder ?? tServers("formPrivateKeyPlaceholder")
 
   const readFile = (file: File) => {
+    readerRef.current?.abort()
     const reader = new FileReader()
+    readerRef.current = reader
+    setReadError(false)
+    setRevealed(false)
+    reader.onerror = () => setReadError(true)
     reader.onload = () => {
       const text = String(reader.result ?? "")
       onChange(text)
@@ -97,12 +108,16 @@ export function PrivateKeyInput({
 
   return (
     <div className={cn("min-w-0 space-y-2", className)}>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Label htmlFor={id}>
           {labelText}
           {required ? " *" : ""}
         </Label>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="ghost" size="sm" aria-pressed={revealed}
+            disabled={disabled} onClick={() => setRevealed(!revealed)}>
+            {tServers(revealed ? "privateKeyHide" : "privateKeyShow")}
+          </Button>
           <input
             ref={fileInputRef}
             type="file"
@@ -113,6 +128,7 @@ export function PrivateKeyInput({
           />
           <Button
             type="button"
+            size="sm"
             variant="outline"
             disabled={disabled}
             onClick={() => fileInputRef.current?.click()}
@@ -128,30 +144,46 @@ export function PrivateKeyInput({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={cn(
-          "min-w-0 rounded-md border transition-colors",
+          "min-w-0 rounded-md border transition-colors focus-within:ring-2 focus-within:ring-ring/40",
           dragActive ? "ring-2 ring-primary border-ring" : "border-input"
         )}
       >
         <Textarea
+          ref={inputRef}
+          required={required}
           disabled={disabled}
           autoComplete="off"
+          spellCheck={false}
+          autoCorrect="off"
+          autoCapitalize="none"
           data-bwignore="true"
           id={id}
-          placeholder={placeholderText}
-          value={value}
-          onChange={(e) => {
-            const text = e.target.value
-            onChange(text)
+          placeholder={revealed ? placeholderText : tServers("privateKeyPaste")}
+          value={!revealed && value ? "••••••••••••••••" : value}
+          onBeforeInput={event => { if (!revealed) event.preventDefault() }}
+          onPaste={event => {
+            if (disabled || revealed) return
+            event.preventDefault()
+            readerRef.current?.abort()
+            setReadError(false)
+            onChange(event.clipboardData.getData("text/plain"))
           }}
-          rows={8}
+          onChange={(e) => {
+            if (!revealed) return
+            readerRef.current?.abort()
+            setReadError(false)
+            onChange(e.target.value)
+          }}
+          rows={revealed ? 8 : 4}
           className="min-w-0 max-w-full field-sizing-fixed resize-y font-mono text-sm border-0 focus-visible:ring-0 focus-visible:ring-offset-0"
         />
       </div>
 
+      {readError && <p role="alert" className="text-sm text-negative">{tServers("privateKeyReadError")}</p>}
       {errorText ? (
         <p className="text-sm text-destructive">{errorText}</p>
       ) : warning ? (
-        <p className="text-xs text-status-warning">{warning}</p>
+        <p className="text-xs text-caution">{warning}</p>
       ) : null}
     </div>
   )

@@ -1,4 +1,4 @@
-import { TerminalSearch, TerminalPasteConfirmation } from "./terminal-input-overlays"
+import { LatestOutput, TerminalSearch, TerminalPasteConfirmation } from "./terminal-input-overlays"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -43,6 +43,8 @@ export interface WebTerminalProps {
   host: string
   username: string
   isActive: boolean
+  keyboardActive?: boolean
+  targetLabel?: string
   shouldConnect: boolean
   onConnectionPhaseChange?: (phase: TerminalConnectionPhase) => void
   onAuthCancelled?: () => void
@@ -108,6 +110,8 @@ export function WebTerminal({
   host,
   username,
   isActive,
+  keyboardActive = isActive,
+  targetLabel,
   shouldConnect,
   onConnectionPhaseChange,
   onAuthCancelled,
@@ -347,7 +351,7 @@ export function WebTerminal({
 
   const inputActions = useTerminalInputActions({
     canSendInput,
-    isActive,
+    isActive: keyboardActive,
     multiLinePasteWarning,
     findShortcut,
     zoomInShortcut,
@@ -387,7 +391,8 @@ export function WebTerminal({
       />
 
       <TerminalSearch terminal={terminal} inputRef={searchInputRef} open={searchOpen && isActive} onClose={() => setSearchOpen(false)} />
-      <TerminalPasteConfirmation text={inputActions.pendingPaste} onFinish={inputActions.finishPaste} />
+      <LatestOutput terminal={terminal} />
+      <TerminalPasteConfirmation target={targetLabel || `${username}@${host}`} text={inputActions.pendingPaste} onFinish={inputActions.finishPaste} />
 
       {terminalCompletion.completionState.visible && terminal && (
         <TerminalThemeProvider theme={terminalTheme}>

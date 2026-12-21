@@ -9,7 +9,7 @@ export function BackupRestoreTab({
   showHeader?: boolean
 }) {
   return (
-    <div className="min-w-0 p-4">
+    <div className={showHeader ? "min-w-0 p-4" : "min-w-0"}>
       <InstanceBackupPanel adapter={adapter} showHeader={showHeader} />
     </div>
   )

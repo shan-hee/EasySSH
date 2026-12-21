@@ -12,12 +12,13 @@ import { getErrorMessage } from "@/lib/error-utils"
 // 选择框不接受空值，以该值表示“不使用已保存密钥”。
 const TEMPORARY_KEY = "temporary"
 
-export function SSHKeySelector({ api, value, onChange, onPendingChange }: {
+export function SSHKeySelector({ api, value, onChange, onPendingChange, onBusyChange }: {
   api: SSHKeyApi
   /** 已保存密钥的 ID；空字符串表示不使用已保存密钥。 */
   value: string
   onChange: (id: string) => void
   onPendingChange: (pending: boolean) => void
+  onBusyChange: (busy: boolean) => void
 }) {
   const { t } = useTranslation("servers")
   const id = useId()
@@ -32,6 +33,11 @@ export function SSHKeySelector({ api, value, onChange, onPendingChange }: {
   const [passphrase, setPassphrase] = useState("")
   const [reload, setReload] = useState(0)
   const selected = keys.find(key => key.id === value)
+
+  useEffect(() => {
+    onBusyChange(busy)
+    return () => onBusyChange(false)
+  }, [busy, onBusyChange])
 
   useEffect(() => {
     onPendingChange(importing || busy)

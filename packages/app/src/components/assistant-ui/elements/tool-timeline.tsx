@@ -45,7 +45,7 @@ export function ToolTimeline({
         )}
       </CollapsibleTrigger>
       <CollapsibleContent className="overflow-hidden data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up motion-reduce:animate-none">
-        <div className="ms-1.5 flex min-w-0 flex-col gap-2 border-s border-border ps-3 pt-2 pb-1">
+        <div className="ms-1.5 flex min-w-0 flex-col gap-2 border-s border-divider ps-3 pt-2 pb-1">
           <ToolTimelineExpansionContext.Provider value={onChildExpand}>
             {children}
           </ToolTimelineExpansionContext.Provider>

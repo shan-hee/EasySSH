@@ -8,6 +8,7 @@ export const queryKeys = {
   },
   scripts: {
     all: ["scripts"] as const,
+    catalog: ["scripts", "catalog"] as const,
     list: (page: number, pageSize: number) => ["scripts", "list", page, pageSize] as const,
     servers: ["scripts", "servers"] as const,
   },
@@ -31,6 +32,8 @@ export const queryKeys = {
   },
   taskCenter: {
     root: ["task-center"] as const,
+    active: ["task-center", "active"] as const,
+    recentMcp: ["task-center", "recent-mcp"] as const,
     runs: (params: unknown) => ["task-center", "runs", params] as const,
     statistics: ["task-center", "statistics"] as const,
     detail: (id: string) => ["task-center", "detail", id] as const,

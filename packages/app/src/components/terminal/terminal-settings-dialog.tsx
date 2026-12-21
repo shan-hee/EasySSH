@@ -20,15 +20,16 @@ export function TerminalSettingsDialog(props: TerminalSettingsContentProps) {
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent
         dismissOnEscape
+        onEscapeKeyDown={event => { if (event.isComposing || event.keyCode === 229) event.preventDefault() }}
         className="flex h-[720px] max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden p-0 sm:max-w-3xl"
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           titleRef.current?.focus()
         }}
       >
-        <DialogHeader className="shrink-0 px-6 pt-6">
+        <DialogHeader className="shrink-0 px-4 pt-4 pr-11 sm:px-6 sm:pt-5">
           <DialogTitle ref={titleRef} tabIndex={-1} className="flex items-center gap-2">
-            <Settings className="h-5 w-5" />
+            <Settings className="size-4 text-muted-foreground" />
             {t("ariaSettings")}
           </DialogTitle>
         </DialogHeader>

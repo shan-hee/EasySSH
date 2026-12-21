@@ -1,3 +1,4 @@
+import { useMarkdownOptions } from "./use-markdown-options"
 import { StreamdownTextPrimitive } from "@assistant-ui/react-streamdown"
 import "katex/dist/katex.min.css"
 import { cjk } from "@streamdown/cjk"
@@ -5,6 +6,7 @@ import { createCodePlugin, type ThemeInput } from "@streamdown/code"
 import { math } from "@streamdown/math"
 import { mermaid } from "./lazy-mermaid"
 import type { MermaidOptions } from "streamdown"
+import { useReducedMotion } from "motion/react"
 import { useAuiState } from "@assistant-ui/react"
 import { StreamingText, streamingTextAnimation } from "./streaming-text"
 
@@ -57,18 +59,21 @@ const diagramOptions: MermaidOptions = {
   }
 }
 export function MarkdownText() {
+  const options = useMarkdownOptions()
+  const reducedMotion = useReducedMotion()
   const streaming = useAuiState((s) => s.message.status?.type === "running")
   return (
     <StreamingText streaming={streaming}>
       <StreamdownTextPrimitive
+        {...options}
         plugins={plugins}
         shikiTheme={syntaxThemes}
         mermaid={diagramOptions}
         defer
-        smooth
-        animated={streaming ? streamingTextAnimation : false}
+        smooth={!reducedMotion}
+        animated={streaming && !reducedMotion ? streamingTextAnimation : false}
         caret="block"
-        className="min-w-0 w-full text-sm leading-6 break-words [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
+        className="assistant-prose w-full min-w-0 max-w-full text-sm leading-6 [overflow-wrap:anywhere] [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
       />
     </StreamingText>
   )

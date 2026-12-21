@@ -1,9 +1,10 @@
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 import { AnimatePresence, motion } from "motion/react"
 import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 
-import { ModalOpenContext, useModalMotion, useModalOpenState } from "./modal-motion"
+import { ModalOpenContext, useModalMotion, useModalOpenState, useModalReturnFocus } from "./modal-motion"
 import { cn } from "@/lib/utils"
 
 function Sheet({
@@ -47,7 +48,7 @@ function SheetOverlay({
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/50",
+        "fixed inset-0 z-50 bg-black/35 dark:bg-black/55",
         className
       )}
       {...props}
@@ -64,14 +65,18 @@ function SheetContent({
   side = "right",
   showOverlay = true,
   showCloseButton = true,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
   showOverlay?: boolean
   showCloseButton?: boolean
 }) {
+  const { t } = useTranslation("common")
   const open = React.useContext(ModalOpenContext)
   const animation = useModalMotion(side)
+  const focus = useModalReturnFocus(onOpenAutoFocus, onCloseAutoFocus)
   return (
     <AnimatePresence>
       {open && (
@@ -82,25 +87,26 @@ function SheetContent({
             asChild
             data-slot="sheet-content"
             className={cn(
-              "bg-background data-[state=closed]:pointer-events-none fixed z-50 flex flex-col gap-4 shadow-lg",
+              "bg-background dark:bg-popover dark:text-popover-foreground data-[state=closed]:pointer-events-none fixed z-50 flex flex-col gap-4 shadow-lg",
               side === "right" &&
-                "inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm",
+                "inset-y-0 right-0 h-dvh w-[min(92vw,30rem)] border-l sm:max-w-sm",
               side === "left" &&
-                "inset-y-0 left-0 h-full w-3/4 border-r sm:max-w-sm",
+                "inset-y-0 left-0 h-dvh w-[min(92vw,30rem)] border-r sm:max-w-sm",
               side === "top" &&
                 "inset-x-0 top-0 h-auto border-b",
               side === "bottom" &&
                 "inset-x-0 bottom-0 h-auto border-t",
               className
             )}
+            {...focus}
             {...props}
           >
             <motion.div {...animation}>
               {children}
               {showCloseButton && (
-                <SheetPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-secondary absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none">
+                <SheetPrimitive.Close className="ring-offset-background focus:ring-ring text-muted-foreground absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-md opacity-75 hover:bg-accent dark:hover:bg-surface-hover dark:hover:text-foreground transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none">
                   <XIcon className="size-4" />
-                  <span className="sr-only">Close</span>
+                  <span className="sr-only">{t("close")}</span>
                 </SheetPrimitive.Close>
               )}
             </motion.div>

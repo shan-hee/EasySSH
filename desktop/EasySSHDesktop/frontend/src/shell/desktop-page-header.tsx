@@ -16,13 +16,13 @@ export function DesktopPageHeader({ view, onReturnToTerminal, actions }: {
   const expanded = isMobile ? openMobile : open
 
   return (
-    <header className="flex h-10 shrink-0 items-center gap-2 border-b border-border/60 bg-transparent pl-3 [--wails-draggable:drag]">
-      <Button variant="ghost" size="sm" className="h-8 [--wails-draggable:no-drag]" onClick={() => {
+    <header className="flex h-10 shrink-0 items-center gap-1 bg-background pl-1 sm:gap-2 sm:pl-3 [--wails-draggable:drag]">
+      <Button variant="ghost" size="sm" aria-label={t("returnToTerminalLabel")} title={t("returnToTerminalLabel")} className="h-8 px-2 [--wails-draggable:no-drag]" onClick={() => {
         setOpenMobile(false)
         onReturnToTerminal()
       }}>
-        <ArrowLeft className="mr-2 h-4 w-4" />
-        {t("returnToTerminalLabel")}
+        <ArrowLeft className="size-4" />
+        <span className="hidden md:inline">{t("returnToTerminalLabel")}</span>
       </Button>
       {view === "ai" && <SidebarTrigger
         className="[--wails-draggable:no-drag]"
@@ -30,7 +30,7 @@ export function DesktopPageHeader({ view, onReturnToTerminal, actions }: {
         aria-expanded={expanded}
         title={t(expanded ? "collapseSidebarLabel" : "expandSidebarLabel")}
       />}
-      <div className="min-w-0 truncate text-sm font-medium">{t(desktopViews[view].titleKey)}</div>
+      <h1 className="min-w-0 workspace-page-title truncate" title={t(desktopViews[view].titleKey)}>{t(desktopViews[view].titleKey)}</h1>
       <div className="min-w-0 flex-1 [--wails-draggable:drag]" />
       {actions}
     </header>

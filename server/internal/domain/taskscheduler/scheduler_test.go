@@ -163,3 +163,48 @@ func TestSchedulerDispatchIsAtomicAndDeduplicatesRetry(t *testing.T) {
 		t.Fatalf("stale definition accepted: %v", err)
 	}
 }
+
+type scheduleLoader struct {
+	scheduledtask.Repository
+	fail  bool
+	calls int
+}
+
+func (r *scheduleLoader) GetEnabledTasks(context.Context, uuid.UUID, int) ([]scheduledtask.ScheduledTask, error) {
+	r.calls++
+	if r.fail {
+		return nil, errors.New("load failed")
+	}
+	return nil, nil
+}
+
+func TestSchedulerOnlyDispatchesAfterPreparationAndActivation(t *testing.T) {
+	repo := &scheduleLoader{fail: true}
+	s := NewScheduler(nil, repo, nil, nil, nil, nil)
+	defer s.Stop()
+	if err := s.Prepare(); err == nil {
+		t.Fatal("unexpectedly prepared an invalid scheduler")
+	}
+	s.Start()
+	if s.IsStarted() {
+		t.Fatal("started after failed preparation")
+	}
+	repo.fail = false
+	for i := 0; i < 2; i++ {
+		if err := s.Prepare(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s.IsStarted() || repo.calls != 2 {
+		t.Fatalf("started=%t, load calls=%d before activation", s.IsStarted(), repo.calls)
+	}
+	s.Start()
+	if !s.IsStarted() {
+		t.Fatal("not started after activation")
+	}
+	s.Stop()
+	s.Start()
+	if s.IsStarted() || !errors.Is(s.Prepare(), context.Canceled) {
+		t.Fatal("scheduler restarted after shutdown")
+	}
+}

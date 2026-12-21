@@ -1,11 +1,9 @@
 {
+  "resetChanges": "Reset changes",
   "pageTitle": "System settings",
   "navigationTitle": "Settings navigation",
   "groupGeneral": "General",
-  "groupIdentity": "Identity & security",
-  "groupWorkspace": "Workspace",
-  "groupAutomation": "Task scheduling",
-  "groupNetwork": "Network & connections",
+  "groupIdentity": "Security & connections",
   "groupIntegrations": "Integrations",
   "groupData": "Data protection",
   "itemBasic": "Basic info",
@@ -29,5 +27,9 @@
   "itemNotificationConfigDescription": "External channels that deliver task notifications; sending follows each account's notification preferences.",
   "itemBackupDescription": "Full instance backup, verification and restore. Use device sync for personal data across devices.",
   "itemRetention": "Data retention",
-  "itemRetentionDescription": "Retention periods and cleanup for task records and logs."
+  "itemRetentionDescription": "Retention periods and cleanup for task records and logs.",
+  "discardTitle": "Discard your changes?",
+  "discardHint": "Leaving this section will discard your unsaved changes.",
+  "discard": "Discard and leave",
+  "unsaved": "Unsaved changes"
 }

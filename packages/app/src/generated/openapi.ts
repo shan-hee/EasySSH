@@ -1310,6 +1310,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/favorites/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["putDashboardFavorite"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/deployment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["putDashboardDeployment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/overview": {
         parameters: {
             query?: never;
@@ -5370,6 +5402,8 @@ export interface components {
         TaskBody: {
             /** Format: uuid */
             task_run_id: string;
+            /** @description 所有者手动发起且可披露的批量任务命令快照。无快照时省略。 */
+            execution_text?: string;
             description?: string;
             payload_json?: string;
             result_json?: string;
@@ -5675,6 +5709,8 @@ export interface components {
         SFTPWriteRequest: {
             path: string;
             content: string;
+            /** @description 仅在目标不存在时创建文件。编辑已有文件时必须为 false。 */
+            create_only: boolean;
         };
         /** @description 同步删除普通文件；目录必须使用 delete-paths。 */
         SFTPBatchDeleteRequest: {
@@ -6453,6 +6489,13 @@ export interface components {
             host: string;
             port: number;
             username: string;
+            favorite: boolean;
+            os?: string;
+            group?: string;
+            /** Format: date-time */
+            last_connected?: string;
+            /** Format: uuid */
+            jump_server_id?: string;
             /** @description 同一读取快照内是否存在已建立且仍在运行的连接。 */
             connected: boolean;
         };
@@ -6462,8 +6505,10 @@ export interface components {
             count: number;
             servers: components["schemas"]["DashboardRegionServer"][];
         };
-        /** @description 今日执行数与资源概况在同一数据库读取快照内取得；分布忽略未识别国家和局域网。完整的今日活动见活动概览接口。 */
+        /** @description 今日执行数与资源概况在同一数据库读取快照内取得；分布覆盖所有未删除主机，LAN 表示内网，空地区代码表示未定位。完整的今日活动见活动概览接口。 */
         DashboardOverview: {
+            /** Format: uuid */
+            deployment_server_id?: string;
             stats: components["schemas"]["DashboardStats"];
             distribution: components["schemas"]["DashboardRegionCount"][];
         };
@@ -6842,10 +6887,10 @@ export interface components {
                 [key: string]: number;
             };
         };
-        /** @description 已持久入队，不代表已执行；通过任务中心查询该 task_id。 */
+        /** @description 批次已持久入队，通过 task_run_id 查询任务中心。 */
         BatchTaskAccepted: {
             /** Format: uuid */
-            task_id: string;
+            task_run_id: string;
             /** @enum {string} */
             status: "queued";
         };
@@ -7251,6 +7296,8 @@ export interface components {
             server_name: string;
             title: string;
             resource: string;
+            /** @description 实际调用渠道（ai、agent、mcp、api）。未记录时省略。 */
+            channel?: string;
             source: string;
             ip: string;
             /** Format: date-time */
@@ -7396,6 +7443,8 @@ export interface components {
             server_name: string;
             title: string;
             resource: string;
+            /** @description 实际调用渠道（ai、agent、mcp、api）。未记录时省略。 */
+            channel?: string;
             source: string;
             ip: string;
             user_agent: string;
@@ -7455,6 +7504,8 @@ export interface components {
             server_name: string;
             title: string;
             resource: string;
+            /** @description 实际调用渠道（ai、agent、mcp、api）。未记录时省略。 */
+            channel?: string;
             source: string;
             ip: string;
             /** Format: date-time */
@@ -9147,6 +9198,8 @@ export interface operations {
     getTasks: {
         parameters: {
             query?: {
+                /** @description 按实际自动化调用渠道过滤，分页前生效。 */
+                channel?: "mcp" | "api";
                 /** @description 逗号分隔的任务状态 */
                 status?: string;
                 /** @description 逗号分隔的任务类型 */
@@ -10261,6 +10314,61 @@ export interface operations {
                 };
             };
             default: components["responses"]["Error"];
+        };
+    };
+    putDashboardFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    favorite: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description 已保存收藏状态 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    putDashboardDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 部署主机 UUID，空字符串表示清除起点。 */
+                    server_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 已保存部署起点 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     getDashboardOverview: {

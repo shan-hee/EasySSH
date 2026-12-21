@@ -9,6 +9,7 @@ import { AgentWorkspaceFileLink, useAgentWorkspace } from "./agent-workspace-pan
 import { AgentCommandCard } from "./agent-command-card"
 import { AgentComposerInput } from "./agent-composer"
 import { parseServerReferenceText, readServerReferences, serializeServerReferenceText, splitServerReferenceText } from "@/lib/ai-agent/server-mentions"
+import { formatHostPort } from "@/lib/server-utils"
 import type { Server as ManagedServer } from "@/lib/api"
 import type { AgentServerReference } from "@/lib/ai-agent-types"
 import type { AssistantLoadingState, TimelineTranslate } from "@/lib/ai-agent/timeline-utils"
@@ -58,9 +59,9 @@ function AgentTool(part: ToolCallMessagePartProps) {
       disabled={running}
     >
       {waiting && (target || metadata.dangerous === true) && (
-        <div className="space-y-1 border-l-2 border-status-warning/40 pl-3 text-xs text-muted-foreground">
-          {target && <p>{tText("approvalTarget")}: {target}</p>}
-          {metadata.dangerous === true && <p>{tText("approvalImpactDangerous")}</p>}
+        <div role="status" className="space-y-1 border-l-2 border-caution/60 py-1 pl-3 text-xs leading-5 [overflow-wrap:anywhere]">
+          {target && <p className="text-muted-foreground">{tText("approvalTarget")}: <span className="font-medium text-foreground">{target}</span></p>}
+          {metadata.dangerous === true && <p className="font-medium text-caution">{tText("approvalImpactDangerous")}</p>}
         </div>
       )}
       {task && <AgentWorkspaceFileLink task={task} />}
@@ -111,7 +112,7 @@ function ReferenceEditComposer() {
 function ReferenceMessageText({ text }: TextMessagePartProps) {
   const saved = useAuiState((s) => s.message.metadata.custom?.serverReferences)
   return <span className="whitespace-pre-wrap">{splitServerReferenceText(text, readServerReferences(saved)).map(({ text: part, reference }, index) => reference
-    ? <span key={index} className="inline rounded bg-accent px-1 text-accent-foreground" title={`${reference.username}@${reference.host}:${reference.port}`} data-server-id={reference.server_id}>{part}</span>
+    ? <span key={index} className="inline rounded bg-accent px-1 text-accent-foreground" title={`${reference.username}@${formatHostPort(reference.host, reference.port)}`} data-server-id={reference.server_id}>{part}</span>
     : part)}</span>
 }
 

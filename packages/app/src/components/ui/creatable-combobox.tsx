@@ -122,6 +122,7 @@ export function CreatableCombobox({
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     if (event.key === "ArrowDown") {
       event.preventDefault()
       setOpen(true)

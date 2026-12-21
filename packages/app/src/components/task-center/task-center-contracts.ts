@@ -10,6 +10,7 @@ export interface TaskRun {
   task_type: string
   title: string
   description?: string
+  execution_text?: string
   trigger_type: "manual" | "scheduled" | "system" | "api"
   runner: string
   status: TaskRunStatus
@@ -46,7 +47,7 @@ export interface TaskEvent {
   created_at: string
 }
 
-export type TaskRunSummary = Omit<TaskRun, "description" | "result_json" | "progress_json">
+export type TaskRunSummary = Omit<TaskRun, "description" | "execution_text" | "result_json" | "progress_json">
 
 export interface TaskRunListResponse {
   runs: TaskRunSummary[]
@@ -59,6 +60,7 @@ export interface TaskRunListResponse {
 export type TaskStatistics = components["schemas"]["TaskStatistics"]
 
 export interface TaskRunListParams {
+  channel?: "mcp" | "api"
   status?: TaskRunStatus[]
   task_type?: string[]
   trigger_type?: TaskRun["trigger_type"][]

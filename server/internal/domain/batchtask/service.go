@@ -70,6 +70,7 @@ func (s *service) validate(ctx context.Context, task *BatchTask) error {
 	}
 	switch task.TaskType {
 	case "command":
+		task.executionText = task.Content
 		if task.Content == "" || len(task.Content) > 1<<20 || task.ScriptID != nil || len(task.Parameters) > 0 || task.ScriptVersion != "" {
 			return ErrInvalidBatchTaskData
 		}
@@ -87,6 +88,7 @@ func (s *service) validate(ctx context.Context, task *BatchTask) error {
 			return err
 		}
 		task.ScriptVersion = execution.Version
+		task.executionText = execution.Command
 	default:
 		return ErrInvalidBatchTaskData
 	}

@@ -1,4 +1,5 @@
 
+import { RollingNumber } from "@/components/motion/rolling-number"
 import React from 'react';
 import { useTranslation } from "react-i18next"
 import type { EChartsOption } from "echarts";
@@ -42,8 +43,8 @@ const Speeds: React.FC<{ speed: Speed; className?: string }> = ({ speed, classNa
   const chartTheme = useMonitorChartTheme();
   return (
     <div className={cn("flex items-center gap-2 font-mono font-semibold tabular-nums", className)}>
-      <span style={{ color: chartTheme.download }}>↓ {formatSpeed(speed.download)}</span>
-      <span style={{ color: chartTheme.upload }}>↑ {formatSpeed(speed.upload)}</span>
+      <span style={{ color: chartTheme.download }}>↓ <RollingNumber value={formatSpeed(speed.download)} /></span>
+      <span style={{ color: chartTheme.upload }}>↑ <RollingNumber value={formatSpeed(speed.upload)} /></span>
     </div>
   );
 };

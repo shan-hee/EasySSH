@@ -1,4 +1,6 @@
 {
+  "brandingGroup": "品牌标识",
+  "regionalGroup": "语言与时间",
   "fieldSystemName": "系统名称",
   "fieldSystemNameDesc": "显示在浏览器标题和页面中的系统名称",
   "fieldSystemLogo": "系统 Logo URL",

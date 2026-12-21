@@ -10,7 +10,7 @@ export type SftpFileListUpdater<T> = (updater: T[] | ((files: T[]) => T[])) => v
 export interface SftpOperationsApi {
   delete: (serverId: string, path: string) => Promise<FileInfo>
   createDirectory: (serverId: string, path: string) => Promise<FileInfo>
-  writeFile: (serverId: string, path: string, content: string) => Promise<FileInfo>
+  writeFile: (serverId: string, path: string, content: string, createOnly: boolean) => Promise<FileInfo>
   rename: (serverId: string, oldPath: string, newPath: string) => Promise<FileInfo>
   batchDelete: (serverId: string, paths: string[]) => Promise<BatchDeleteResponse>
   deletePaths: (serverId: string, paths: string[]) => Promise<SftpDeletePathsResult>
@@ -209,7 +209,7 @@ export async function performCreateFile<T extends { name: string }>({
 }: CreateFileOperationConfig<T>): Promise<void> {
   const fullPath = joinSftpRemotePath(currentPath, name)
 
-  const createPromise = api.writeFile(serverId, fullPath, "").then((info) => {
+  const createPromise = api.writeFile(serverId, fullPath, "", true).then((info) => {
     const item = convertFileInfo(info)
     setFiles((prev) => upsertFileItem(prev, item))
   })
@@ -302,7 +302,7 @@ export async function performSaveFile<T extends { name: string }>({
 }: SaveFileOperationConfig<T>): Promise<void> {
   const fullPath = joinSftpRemotePath(currentPath, fileName)
 
-  const savePromise = api.writeFile(serverId, fullPath, content).then((info) => {
+  const savePromise = api.writeFile(serverId, fullPath, content, false).then((info) => {
     const updated = convertFileInfo(info)
     setFiles((prev) => upsertFileItem(prev, updated))
   })

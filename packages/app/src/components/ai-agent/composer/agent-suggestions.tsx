@@ -12,7 +12,7 @@ const templates = [
 export function AgentSuggestions({ onUseTemplate }: { onUseTemplate: (prompt: string) => void }) {
   const { t } = useTranslation("aiAssistant")
   return (
-    <EmptyStateSuggestions className="mt-4">
+    <EmptyStateSuggestions className="mt-3 gap-x-3 gap-y-1">
       {templates.map(({ name, icon: Icon }) => (
         <EmptyStateSuggestion
           key={name}
@@ -20,7 +20,7 @@ export function AgentSuggestions({ onUseTemplate }: { onUseTemplate: (prompt: st
           title={t(`template${name}Desc`)}
           onClick={() => onUseTemplate(t(`template${name}Prompt`))}
         >
-          <Icon className="size-3.5 text-muted-foreground" />
+          <Icon aria-hidden="true" className="size-3.5 shrink-0" />
           {t(`template${name}Title`)}
         </EmptyStateSuggestion>
       ))}

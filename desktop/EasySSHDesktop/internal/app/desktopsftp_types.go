@@ -12,9 +12,10 @@ type DesktopSFTPRenameInput struct {
 }
 
 type DesktopSFTPWriteFileInput struct {
-	ServerID string `json:"serverId"`
-	Path     string `json:"path"`
-	Content  string `json:"content"`
+	ServerID   string `json:"serverId"`
+	Path       string `json:"path"`
+	Content    string `json:"content"`
+	CreateOnly bool   `json:"createOnly"`
 }
 
 type DesktopSFTPChmodInput struct {

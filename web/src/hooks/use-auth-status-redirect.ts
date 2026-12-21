@@ -23,7 +23,7 @@ interface UseAuthStatusRedirectResult {
  *
  * 对 login 页有一个额外优化:
  * - 挂载时若全局认证检查已经完成，直接沿用结果，不额外闪现启动占位
- * - 后续 refreshConfig 触发的 isLoading 不再重置为初始检查状态
+ * - 后续认证状态刷新触发的 isLoading 不再重置为初始检查状态
  */
 export function useAuthStatusRedirect(page: EntryPage): UseAuthStatusRedirectResult {
   const navigate = useNavigate()

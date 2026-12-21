@@ -18,6 +18,8 @@ export interface SftpFileItem {
   size: string
   sizeBytes: number
   modified: string
+  /** Sort the original instant, not the localized display text. */
+  modifiedAt?: number
   permissions: string
 }
 
@@ -140,6 +142,7 @@ export function convertSftpFileInfo(info: SftpBackendFileInfo, options?: Convert
     size: isDir && showDirSizeDash ? "-" : formatBytesString(sizeBytes),
     sizeBytes,
     modified: formatSftpModTime(info.mod_time, options),
+    modifiedAt: Date.parse(info.mod_time),
     permissions: formatSftpPermissions(info.mode, isDir, info.permission),
   }
 }

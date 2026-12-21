@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "re
 import { MotionConfig } from "motion/react"
 import { Outlet, useLocation, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
+import { SettingsDialog } from "../components/settings-dialog"
 import SidebarProviderServer from "../components/sidebar-provider-server"
 import { AppSidebar } from "../shell/app-sidebar"
 import { AISidebarHost } from "@easyssh/app/components/ai-agent/ai-sidebar-host"
@@ -16,6 +17,8 @@ import { getRouteFallback, isRouteAllowed } from "@easyssh/app/shell/navigation/
 import { Button } from "@easyssh/app/components/ui/button"
 import { AppLoadingScreen } from "@easyssh/app/components/app-loading"
 import { cn } from "@easyssh/app/lib/utils"
+import { isWorkspaceFrameRoute } from "../lib/workspace-frame-route"
+import { toast } from "@easyssh/app/components/ui/sonner"
 
 const AIAssistantPage = lazy(() => import("@easyssh/app/pages/dashboard/ai-assistant-page"))
 
@@ -39,7 +42,7 @@ function MobileSidebarRouteCloser() {
   return null
 }
 
-function DashboardRouteOutlet({ usesViewportWorkspace }: { usesViewportWorkspace: boolean }) {
+function DashboardRouteOutlet({ usesViewportWorkspace, usesWorkspaceFrame }: { usesViewportWorkspace: boolean; usesWorkspaceFrame: boolean }) {
   const { pathname } = useLocation()
   const aiActive = pathname.replace(/\/$/, "") === "/dashboard/ai-assistant"
   const [aiVisited, setAIVisited] = useState(aiActive)
@@ -57,8 +60,10 @@ function DashboardRouteOutlet({ usesViewportWorkspace }: { usesViewportWorkspace
         </div>
       )}
       {!aiActive && (
-        <div className={usesViewportWorkspace
-          ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+        <div className={usesWorkspaceFrame
+          ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:overflow-visible"
+          : usesViewportWorkspace
+            ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
           : "flex min-h-full w-full min-w-0 flex-1 flex-col"}>
           <Outlet />
         </div>
@@ -81,18 +86,40 @@ function DashboardLayoutContent() {
   const pageScrollRef = useRef<HTMLDivElement>(null)
   const { t } = useTranslation("common")
   const { pathname } = useLocation()
-  const { authStatus, error, isLoading, refreshConfig } = useSystemConfig()
+  const { authStatus, error, configError, isLoading, refreshAuthStatus, refreshConfig } = useSystemConfig()
   const { runtime, isLoading: isRuntimeLoading } = useRuntime()
-  const usesViewportWorkspace = ["/dashboard/terminal", "/dashboard/ai-assistant"].some(
-    (route) => pathname === route || pathname.startsWith(`${route}/`),
-  )
-  const usesPageManagedScroll = usesViewportWorkspace || pathname === "/dashboard/settings"
+  const configErrorToastId = useRef<string | number | null>(null)
+  const usesViewportWorkspace = pathname.replace(/\/$/, "") === "/dashboard" ||
+    ["/dashboard/terminal", "/dashboard/ai-assistant", "/dashboard/tasks", "/dashboard/settings"].some(
+      (route) => pathname === route || pathname.startsWith(`${route}/`),
+    )
+  const usesWorkspaceFrame = isWorkspaceFrameRoute(pathname)
   useLayoutEffect(() => {
     if (pageScrollRef.current) {
       pageScrollRef.current.scrollTop = 0
       pageScrollRef.current.scrollLeft = 0
     }
   }, [pathname])
+
+  useEffect(() => {
+    if (!configError || configErrorToastId.current !== null) return
+    configErrorToastId.current = toast.error(t("systemConfigUnavailable"), {
+      duration: Infinity,
+      action: {
+        label: t("retry"),
+        onClick: () => {
+          const toastId = configErrorToastId.current
+          configErrorToastId.current = null
+          if (toastId !== null) toast.dismiss(toastId)
+          void refreshConfig().catch(() => undefined)
+        },
+      },
+    })
+  }, [configError, refreshConfig, t])
+
+  useEffect(() => () => {
+    if (configErrorToastId.current !== null) toast.dismiss(configErrorToastId.current)
+  }, [])
 
   useEffect(() => {
     if (isLoading || (error && !authStatus?.is_authenticated)) return
@@ -129,7 +156,7 @@ function DashboardLayoutContent() {
       <div className="flex min-h-screen items-center justify-center p-6">
         <div className="max-w-md space-y-4 text-center">
           <p className="text-muted-foreground">{t("authStatusUnavailable")}</p>
-          <Button onClick={() => void refreshConfig().catch(() => undefined)}>{t("retry")}</Button>
+          <Button onClick={() => void refreshAuthStatus().catch(() => undefined)}>{t("retry")}</Button>
         </div>
       </div>
     )
@@ -142,22 +169,28 @@ function DashboardLayoutContent() {
   return (
     <MotionConfig reducedMotion="user"><ClientAuthProvider>
       <DashboardI18nProvider>
-        <SidebarProviderServer className="h-svh overflow-hidden">
+        <SidebarProviderServer className="h-svh overflow-hidden bg-background">
           <AISidebarHost>
             <MobileSidebarRouteCloser />
+            <SettingsDialog />
             <AppSidebar />
-            <SidebarInset className="h-svh overflow-hidden">
+            <SidebarInset
+              data-workspace-frame-route={usesWorkspaceFrame ? "true" : undefined}
+              className={cn("h-svh overflow-hidden", usesWorkspaceFrame && "md:overflow-visible")}
+            >
               <PageHeaderHost>
                 <div
                   ref={pageScrollRef}
                   className={cn(
                     "flex min-h-0 min-w-0 flex-1 flex-col scrollbar-custom",
-                    usesPageManagedScroll
-                      ? "overflow-hidden"
-                      : "overflow-y-scroll overscroll-y-contain",
+                    usesWorkspaceFrame
+                      ? "overflow-hidden md:overflow-visible"
+                      : usesViewportWorkspace
+                        ? "overflow-hidden"
+                      : "overflow-y-auto overscroll-y-contain [scrollbar-gutter:stable]",
                   )}
                 >
-                  <DashboardRouteOutlet usesViewportWorkspace={usesViewportWorkspace} />
+                  <DashboardRouteOutlet usesViewportWorkspace={usesViewportWorkspace} usesWorkspaceFrame={usesWorkspaceFrame} />
                 </div>
               </PageHeaderHost>
             </SidebarInset>

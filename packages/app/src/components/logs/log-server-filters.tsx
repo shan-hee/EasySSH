@@ -1,29 +1,19 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
-import { CheckIcon, PlusCircledIcon } from "@radix-ui/react-icons"
-import { CalendarIcon, Search, X } from "lucide-react"
+import { CalendarIcon, Search, SlidersHorizontal, X } from "lucide-react"
 import type { DateRange } from "react-day-picker"
 
-import { cn } from "@/lib/utils"
-import { Badge } from "@/components/ui/badge"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from "@/components/ui/command"
+import { DataTableFacetedFilter } from "@/components/ui/data-table-faceted-filter"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { Input } from "@/components/ui/input"
-import { Separator } from "@/components/ui/separator"
+import { Input, SearchInput } from "@/components/ui/input"
 import type { serversApi } from "@/lib/api/servers"
 import { queryKeys } from "@/lib/query-keys"
 import { getServerDisplayName, loadAllServers } from "@/lib/server-utils"
@@ -59,12 +49,6 @@ export function createLogFilters(type: string[] = []): LogFilterValues {
   }
 }
 
-export function hasActiveLogFilters(filters: LogFilterValues) {
-  return Object.values(filters).some((value) => (
-    Array.isArray(value) ? value.length > 0 : value.trim() !== ""
-  ))
-}
-
 export type LogServersApi = Pick<typeof serversApi, "list">
 
 /** 服务器筛选的选项；Web 与桌面端各自传入服务器列表接口。 */
@@ -75,10 +59,11 @@ export function useLogServerOptions(api: LogServersApi, enabled: boolean) {
     enabled,
     staleTime: 60_000,
   })
-  return React.useMemo<ServerFilterOption[]>(
+  const options = React.useMemo<ServerFilterOption[]>(
     () => (query.data ?? []).map((server) => ({ label: getServerDisplayName(server), value: server.id })),
     [query.data],
   )
+  return { options, error: query.isError, retry: query.refetch }
 }
 
 function parseDateValue(value: string) {
@@ -94,113 +79,6 @@ function formatDateValue(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, "0")
   const day = String(date.getDate()).padStart(2, "0")
   return `${year}-${month}-${day}`
-}
-
-export function LogServerFilterButton({
-  title,
-  values,
-  options,
-  selectedLabel,
-  clearLabel,
-  emptyLabel,
-  onValuesChange,
-  single = false,
-}: {
-  title: string
-  values: string[]
-  options: ServerFilterOption[]
-  selectedLabel: (count: number) => string
-  clearLabel: string
-  emptyLabel: string
-  onValuesChange: (values: string[]) => void
-  /** 单选：选中即替换并关闭弹层，再次点击已选项取消选择。 */
-  single?: boolean
-}) {
-  const [open, setOpen] = React.useState(false)
-  const selectedValues = React.useMemo(() => new Set(values), [values])
-
-  const renderCheck = (checked: boolean) => (
-    <div
-      className={cn(
-        "mr-2 flex h-4 w-4 items-center justify-center rounded-sm border border-primary",
-        checked ? "bg-primary text-primary-foreground" : "opacity-50 [&_svg]:invisible"
-      )}
-    >
-      <CheckIcon className="h-4 w-4" />
-    </div>
-  )
-
-  const toggleValue = (value: string) => {
-    if (single) {
-      onValuesChange(selectedValues.has(value) ? [] : [value])
-      setOpen(false)
-      return
-    }
-    const nextValues = new Set(selectedValues)
-    if (nextValues.has(value)) {
-      nextValues.delete(value)
-    } else {
-      nextValues.add(value)
-    }
-    onValuesChange(Array.from(nextValues))
-  }
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 max-w-full justify-start border-dashed">
-          <PlusCircledIcon className="mr-2 h-4 w-4" />
-          {title}
-          {values.length > 0 ? (
-            <>
-              <Separator orientation="vertical" className="mx-2 h-4" />
-              <div className="flex min-w-0 gap-1">
-                {values.length > 2 ? (
-                  <Badge variant="secondary" className="rounded-sm px-1 font-normal">
-                    {selectedLabel(values.length)}
-                  </Badge>
-                ) : (
-                  options
-                    .filter((option) => selectedValues.has(option.value))
-                    .map((option) => (
-                      <Badge variant="secondary" key={option.value} className="max-w-32 rounded-sm px-1 font-normal">
-                        <span className="truncate">{option.label}</span>
-                      </Badge>
-                    ))
-                )}
-              </div>
-            </>
-          ) : null}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[220px] p-0" align="start">
-        <Command>
-          <CommandInput placeholder={title} />
-          <CommandList>
-            <CommandEmpty>{emptyLabel}</CommandEmpty>
-            <CommandGroup>
-              {options.map((option) => (
-                <CommandItem key={option.value} value={option.value} keywords={[option.label]} onSelect={() => toggleValue(option.value)}>
-                  {renderCheck(selectedValues.has(option.value))}
-                  <span>{option.label}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-            {values.length > 0 ? (
-              <>
-                <CommandSeparator />
-                <CommandGroup>
-                  <CommandItem onSelect={() => onValuesChange([])} className="justify-center text-center">
-                    {clearLabel}
-                  </CommandItem>
-                </CommandGroup>
-              </>
-            ) : null}
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  )
 }
 
 export function LogDateRangeFilterButton({
@@ -260,16 +138,11 @@ export function LogDateRangeFilterButton({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 max-w-full justify-start border-dashed">
-          <CalendarIcon className="mr-2 h-4 w-4" />
+        <Button variant="outline" size="sm" className="h-8 max-w-full justify-start">
+          <CalendarIcon />
           {title}
           {rangeLabel ? (
-            <>
-              <Separator orientation="vertical" className="mx-2 h-4" />
-              <Badge variant="secondary" className="rounded-sm px-1 font-normal">
-                {rangeLabel}
-              </Badge>
-            </>
+            <span className="min-w-0 truncate text-xs font-normal text-muted-foreground" title={rangeLabel}>{rangeLabel}</span>
           ) : null}
         </Button>
       </PopoverTrigger>
@@ -283,7 +156,7 @@ export function LogDateRangeFilterButton({
           defaultMonth={anchorDate}
           numberOfMonths={1}
         />
-        <div className="flex items-center justify-between border-t px-3 pb-3 pt-3">
+        <div className="flex items-center justify-between border-t border-divider px-3 pb-3 pt-3">
           <Button type="button" variant="ghost" size="sm" className="h-8" onClick={selectToday}>
             {todayLabel}
           </Button>
@@ -307,118 +180,107 @@ export function LogDateRangeFilterButton({
   )
 }
 
-/**
- * 日志页共用的服务端筛选栏。控件宽度固定、清除按钮常驻（无筛选时禁用），
- * 输入筛选条件时工具栏不会因按钮出现而重新换行。
- */
+/** Filters are a draft until Apply. Chips always describe the actual request. */
 export function LogFilterBar({
-  filters,
-  onFiltersChange,
-  onApply,
-  onReset,
-  canReset,
-  typeOptions,
-  categoryOptions,
-  statusOptions,
-  serverOptions,
-  showOriginFilters = true,
-  t,
+  applied, onApply, onReset, typeOptions, categoryOptions, statusOptions, serverOptions,
+  showOriginFilters = true, t,
 }: {
-  filters: LogFilterValues
-  onFiltersChange: React.Dispatch<React.SetStateAction<LogFilterValues>>
-  onApply: () => void
+  applied: LogFilterValues
+  onApply: (values: LogFilterValues) => void
   onReset: () => void
-  canReset: boolean
   typeOptions: ServerFilterOption[]
-  /** 不传时隐藏分类筛选。 */
   categoryOptions?: ServerFilterOption[]
   statusOptions: ServerFilterOption[]
-  /** 不传时隐藏服务器筛选。 */
   serverOptions?: ServerFilterOption[]
-  /** 是否显示来源与 IP 输入框。 */
   showOriginFilters?: boolean
   t: (key: string, options?: Record<string, unknown>) => string
 }) {
-  const updateFilter = <K extends keyof LogFilterValues>(key: K, value: LogFilterValues[K]) => {
-    onFiltersChange((current) => ({ ...current, [key]: value }))
+  const { t: common } = useTranslation("common")
+  const [advanced, setAdvanced] = React.useState(false)
+  const [draft, setDraft] = React.useState(applied)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(applied)
+  function apply() {
+    onApply({ ...draft, source: draft.source.trim(), ip: draft.ip.trim(), keyword: draft.keyword.trim() })
   }
-
-  const handleKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (event) => {
-    if (event.key === "Enter") onApply()
+  function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+      event.preventDefault()
+      apply()
+    }
   }
-
+  const chips: { key: string; label: string; remove: Partial<LogFilterValues> }[] = []
   const optionFilter = (key: "type" | "category" | "status", title: string, options: ServerFilterOption[]) => (
-    <LogServerFilterButton
-      title={title}
-      values={filters[key]}
-      options={options}
-      selectedLabel={(count) => t("filterSelectedCount", { count })}
-      clearLabel={t("clearServerFilters")}
-      emptyLabel={t("filterEmpty")}
-      onValuesChange={(values) => updateFilter(key, values)}
-    />
+    <DataTableFacetedFilter title={title} values={draft[key]} options={options}
+      onValuesChange={values => setDraft(current => ({ ...current, [key]: values }))} />
   )
-
+  for (const key of ["type", "category", "status"] as const) {
+    const options = key === "type" ? typeOptions : key === "category" ? categoryOptions : statusOptions
+    for (const item of applied[key]) {
+      chips.push({
+        key: key + ":" + item,
+        label: options?.find(option => option.value === item)?.label || item,
+        remove: { [key]: applied[key].filter(value => value !== item) },
+      })
+    }
+  }
+  if (applied.server_id) chips.push({
+    key: "server_id",
+    label: serverOptions?.find(option => option.value === applied.server_id)?.label || applied.server_id,
+    remove: { server_id: "" },
+  })
+  if (applied.start_date || applied.end_date) chips.push({
+    key: "range", label: [applied.start_date || "…", applied.end_date || "…"].join(" – "),
+    remove: { start_date: "", end_date: "" },
+  })
+  for (const key of ["keyword", "source", "ip"] as const) {
+    if (applied[key]) chips.push({ key, label: applied[key], remove: { [key]: "" } })
+  }
   return (
-    <div className="flex w-full flex-wrap items-center gap-2">
-      <Input
-        value={filters.keyword}
-        placeholder={t("filterKeywordPlaceholder")}
-        onChange={(event) => updateFilter("keyword", event.target.value)}
-        onKeyDown={handleKeyDown}
-        className="h-8 w-[220px] max-w-full"
-      />
-      {optionFilter("type", t("filterTypeTitle"), typeOptions)}
-      {categoryOptions ? optionFilter("category", t("filterCategoryTitle"), categoryOptions) : null}
+    <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-2">
+      <SearchInput aria-label={t("filterKeywordPlaceholder")} value={draft.keyword}
+        placeholder={t("filterKeywordPlaceholder")} onChange={event => setDraft({ ...draft, keyword: event.target.value })}
+        onKeyDown={handleKeyDown} className="h-8 w-full sm:w-64" />
       {optionFilter("status", t("filterStatusTitle"), statusOptions)}
-      {serverOptions ? (
-        <LogServerFilterButton
-          single
-          title={t("filterServerTitle")}
-          values={filters.server_id ? [filters.server_id] : []}
-          options={serverOptions}
-          selectedLabel={(count) => t("filterSelectedCount", { count })}
-          clearLabel={t("clearServerFilters")}
-          emptyLabel={t("filterEmpty")}
-          onValuesChange={(values) => updateFilter("server_id", values[0] ?? "")}
-        />
-      ) : null}
-      {showOriginFilters ? (
-        <>
-          <Input
-            value={filters.source}
-            placeholder={t("filterSourcePlaceholder")}
-            onChange={(event) => updateFilter("source", event.target.value)}
-            onKeyDown={handleKeyDown}
-            className="h-8 w-[150px] max-w-full"
-          />
-          <Input
-            value={filters.ip}
-            placeholder={t("filterIpPlaceholder")}
-            onChange={(event) => updateFilter("ip", event.target.value)}
-            onKeyDown={handleKeyDown}
-            className="h-8 w-[150px] max-w-full"
-          />
-        </>
-      ) : null}
-      <LogDateRangeFilterButton
-        title={t("filterDateRange")}
-        startValue={filters.start_date}
-        endValue={filters.end_date}
-        onRangeChange={(range) => {
-          onFiltersChange((current) => ({ ...current, start_date: range.start, end_date: range.end }))
-        }}
-        clearLabel={t("clearServerFilters")}
-        todayLabel={t("filterToday")}
-      />
-      <Button type="button" size="sm" className="h-8" onClick={onApply}>
-        <Search className="mr-2 h-4 w-4" />
-        {t("applyFilters")}
-      </Button>
-      <Button type="button" variant="ghost" size="sm" className="h-8" disabled={!canReset} onClick={onReset}>
-        <X className="mr-2 h-4 w-4" />
-        {t("clearServerFilters")}
-      </Button>
+      <Button type="button" variant={advanced ? "secondary" : "outline"} size="sm" aria-expanded={advanced}
+        onClick={() => setAdvanced(!advanced)}><SlidersHorizontal />{t("moreFilters")}</Button>
+      <Button size="sm" onClick={apply} disabled={!dirty}><Search />{t("applyFilters")}</Button>
+      {dirty && <Button size="sm" variant="ghost" onClick={() => setDraft(applied)}>{common("cancel")}</Button>}
+      {advanced && (
+        <div className="flex min-w-0 basis-full flex-wrap items-center gap-2">
+          {typeOptions.length > 0 && optionFilter("type", t("filterTypeTitle"), typeOptions)}
+          {categoryOptions && optionFilter("category", t("filterCategoryTitle"), categoryOptions)}
+          {serverOptions && (
+            <DataTableFacetedFilter single title={t("filterServerTitle")} values={draft.server_id ? [draft.server_id] : []}
+              options={serverOptions}
+              onValuesChange={values => setDraft({ ...draft, server_id: values[0] ?? "" })} />
+          )}
+          <LogDateRangeFilterButton title={t("filterDateRange")} startValue={draft.start_date} endValue={draft.end_date}
+            onRangeChange={range => setDraft({ ...draft, start_date: range.start, end_date: range.end })}
+            clearLabel={t("clearServerFilters")} todayLabel={t("filterToday")} />
+          {showOriginFilters && (
+            <>
+              <Input aria-label={t("filterSourcePlaceholder")} value={draft.source} placeholder={t("filterSourcePlaceholder")}
+                onChange={event => setDraft({ ...draft, source: event.target.value })}
+                onKeyDown={handleKeyDown} className="h-8 w-36 max-w-full" />
+              <Input aria-label={t("filterIpPlaceholder")} value={draft.ip} placeholder={t("filterIpPlaceholder")}
+                onChange={event => setDraft({ ...draft, ip: event.target.value })}
+                onKeyDown={handleKeyDown} className="h-8 w-52 max-w-full font-mono" />
+            </>
+          )}
+        </div>
+      )}
+      {chips.length > 0 && (
+        <ListScroll className="max-h-28 basis-full" contentClassName="flex flex-wrap items-center gap-1">
+          {chips.map(chip => (
+            <Button key={chip.key} size="sm" variant="secondary" disabled={dirty} className="max-w-full" title={chip.label}
+              aria-label={t("clearServerFilters") + ": " + chip.label}
+              onClick={() => onApply({ ...applied, ...chip.remove })}>
+              <span className="max-w-60 truncate">{chip.label}</span><X />
+            </Button>
+          ))}
+          <Button variant="ghost" size="sm" onClick={onReset}>{t("clearServerFilters")}</Button>
+        </ListScroll>
+      )}
     </div>
   )
 }

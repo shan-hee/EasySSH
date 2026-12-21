@@ -4,6 +4,7 @@
  * 支持点击复制功能
  */
 
+import { RollingNumber } from "@/components/motion/rolling-number"
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from "react-i18next"
 import { Check, Copy } from 'lucide-react';
@@ -13,7 +14,6 @@ import { cn } from '@/lib/utils';
 interface SystemInfoProps {
   data: SystemInfoType;
   density?: MonitorPanelDensity;
-  headerActions?: React.ReactNode;
 }
 
 /**
@@ -23,10 +23,12 @@ const InfoRow = React.memo(function InfoRow({
   label,
   value,
   monospace = false,
+  uptime = false,
 }: {
   label: string;
   value: string;
   monospace?: boolean;
+  uptime?: boolean;
 }) {
   const { t } = useTranslation("terminalMonitor");
   const [copied, setCopied] = useState(false);
@@ -77,13 +79,15 @@ const InfoRow = React.memo(function InfoRow({
           monospace && "font-mono text-[11px]",
           copied && "text-status-connected"
         )}>
-          {value}
+          {uptime ? value.split(" ").map((part, index) => (
+            <RollingNumber key={index} value={index ? ` ${part}` : part} />
+          )) : value}
         </span>
         {copied ? (
           <Check className="size-3 shrink-0 text-status-connected" aria-hidden="true" />
         ) : (
           <Copy
-            className="size-3 shrink-0 text-muted-foreground/35 transition-colors group-hover:text-muted-foreground"
+            className="size-3 shrink-0 text-muted-foreground/75 transition-colors group-hover:text-foreground"
             aria-hidden="true"
           />
         )}
@@ -98,7 +102,7 @@ const InfoRow = React.memo(function InfoRow({
 /**
  * 系统信息组件
  */
-export const SystemInfo: React.FC<SystemInfoProps> = React.memo(({ data, density = "full", headerActions }) => {
+export const SystemInfo: React.FC<SystemInfoProps> = React.memo(({ data, density = "full" }) => {
   const { t } = useTranslation("terminalMonitor");
   const rows = React.useMemo(() => {
     if (density === "mini") {
@@ -112,7 +116,7 @@ export const SystemInfo: React.FC<SystemInfoProps> = React.memo(({ data, density
       return [
         { label: t("labelHost"), value: data.hostname, monospace: true },
         { label: "OS", value: data.os },
-        { label: t("labelUptime"), value: data.uptime, monospace: true },
+        { label: t("labelUptime"), value: data.uptime, monospace: true, uptime: true },
       ];
     }
 
@@ -122,7 +126,7 @@ export const SystemInfo: React.FC<SystemInfoProps> = React.memo(({ data, density
       { label: "CPU", value: data.cpu },
       { label: t("labelArch"), value: data.arch, monospace: true },
       { label: t("labelLoad"), value: data.load, monospace: true },
-      { label: t("labelUptime"), value: data.uptime, monospace: true },
+      { label: t("labelUptime"), value: data.uptime, monospace: true, uptime: true },
     ];
   }, [data, density, t]);
 
@@ -131,7 +135,6 @@ export const SystemInfo: React.FC<SystemInfoProps> = React.memo(({ data, density
       {/* 模块标题 - 高度 28px */}
       <div className={cn("flex items-center justify-between gap-1", density === "full" ? "h-7" : "h-6")}>
         <span className="text-xs font-semibold">{t("systemInfoTitle")}</span>
-        {headerActions}
       </div>
 
       <div className="space-y-0">
@@ -141,6 +144,7 @@ export const SystemInfo: React.FC<SystemInfoProps> = React.memo(({ data, density
             label={row.label}
             value={row.value}
             monospace={row.monospace}
+            uptime={"uptime" in row && row.uptime}
           />
         ))}
       </div>

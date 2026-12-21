@@ -120,7 +120,7 @@ export function ThreadList({
                   key={thread.id}
                   data-active={active || undefined}
                   className={cn(
-                    "group/thread relative flex w-full items-center gap-1 rounded-xl px-2 py-1 transition-colors",
+                    "group/thread relative flex w-full items-center gap-1 rounded-md px-2 py-1 transition-colors",
                     active ? field : "hover:bg-foreground/[0.03]",
                   )}
                 >
@@ -182,7 +182,7 @@ export function ThreadList({
                             aria-current={active || undefined}
                             disabled={busy || Boolean(editing.id)}
                             onClick={() => void onSelect(thread.id)}
-                            className="min-w-0 flex-1 rounded-lg px-1 py-1 text-start text-[13.5px] outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                            className="min-w-0 flex-1 rounded-md px-1 py-1 text-start text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
                           >
                             <span className="block truncate">{thread.title}</span>
                           </button>
@@ -200,10 +200,7 @@ export function ThreadList({
                             <TooltipIconButton
                               tooltip={t("moreActions")}
                               disabled={busy || Boolean(editing.id)}
-                              className={cn(
-                                "absolute right-1 top-1/2 size-7 -translate-y-1/2 bg-sidebar shadow-[-6px_0_8px_var(--sidebar)] transition-opacity group-hover/thread:opacity-100 group-hover/thread:pointer-events-auto group-focus-within/thread:opacity-100 group-focus-within/thread:pointer-events-auto data-[state=open]:opacity-100 data-[state=open]:pointer-events-auto",
-                                busyId !== thread.id && "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:pointer-events-none",
-                              )}
+                              className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
                             >
                               {busyId === thread.id ? (
                                 <Loader2Icon className="size-3.5 animate-spin" />

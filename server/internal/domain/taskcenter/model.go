@@ -32,6 +32,8 @@ const (
 )
 
 type TaskRun struct {
+	Channel       string     `gorm:"size:16;not null;default:''" json:"-"`
+	ExecutionText string     `gorm:"type:text" json:"-"`
 	ContentID     *uuid.UUID `gorm:"type:char(36);index" json:"-"`
 	ContentSize   int64      `gorm:"not null;default:0" json:"-"`
 	ContentSHA256 string     `gorm:"size:64;not null;default:''" json:"-"`
@@ -131,6 +133,7 @@ type TaskEvent struct {
 func (TaskEvent) TableName() string { return "task_events" }
 
 type ListRequest struct {
+	Channel      string
 	Statuses     []Status
 	TaskTypes    []string
 	TriggerTypes []TriggerType

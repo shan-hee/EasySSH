@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next"
 export default function Home() {
   const { t } = useTranslation("common")
   const { isChecking } = useAuthStatusRedirect("home")
-  const { error, refreshConfig } = useSystemConfig()
+  const { error, refreshAuthStatus } = useSystemConfig()
 
   // 显示加载状态
   if (!isChecking) {
@@ -19,10 +19,10 @@ export default function Home() {
 
   if (error) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-6">
+      <div role="alert" className="flex min-h-dvh items-center justify-center p-6">
         <div className="max-w-md space-y-4 text-center">
-          <p className="text-muted-foreground">{t("authStatusUnavailable")}</p>
-          <Button onClick={() => void refreshConfig().catch(() => undefined)}>
+          <p className="text-sm leading-6 text-muted-foreground">{t("authStatusUnavailable")}</p>
+          <Button onClick={() => void refreshAuthStatus().catch(() => undefined)}>
             {t("retry")}
           </Button>
         </div>

@@ -1,136 +1,205 @@
-import type { LucideIcon } from "lucide-react"
-import { Card } from "@/components/ui/card"
+import type { Table } from "@tanstack/react-table"
+import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
+import { CopyCheckIcon } from "@/components/animate-ui/icons/copy-check"
+import { PageLoading } from "@/components/page-loading"
+import { Button } from "@/components/ui/button"
+import { TableColumnVisibility } from "@/components/ui/column-visibility"
+import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
+import type { OperationRecordSummary, OperationRecordStatus } from "@/lib/api/operation-records"
+import { formatLogBytes, formatLogDuration } from "@/components/logs/log-table-parts"
 import { cn } from "@/lib/utils"
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock3,
+  HardDrive,
+  ListChecks,
+  PlayCircle,
+  Server,
+  TrendingUp,
+} from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
-export type DashboardTone = "emerald" | "blue" | "violet" | "amber" | "rose" | "cyan" | "slate"
-
-const TONE_STYLES: Record<
-  DashboardTone,
-  {
-    icon: string
-    spark: string
-    soft: string
-  }
-> = {
-  emerald: {
-    icon: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-    spark: "text-emerald-500",
-    soft: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-  },
-  blue: {
-    icon: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-    spark: "text-blue-500",
-    soft: "bg-blue-500/10 text-blue-700 dark:text-blue-300",
-  },
-  violet: {
-    icon: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
-    spark: "text-violet-500",
-    soft: "bg-violet-500/10 text-violet-700 dark:text-violet-300",
-  },
-  amber: {
-    icon: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-    spark: "text-amber-500",
-    soft: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
-  },
-  rose: {
-    icon: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
-    spark: "text-rose-500",
-    soft: "bg-rose-500/10 text-rose-700 dark:text-rose-300",
-  },
-  cyan: {
-    icon: "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400",
-    spark: "text-cyan-500",
-    soft: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-300",
-  },
-  slate: {
-    icon: "bg-muted text-muted-foreground",
-    spark: "text-muted-foreground",
-    soft: "bg-muted text-muted-foreground",
-  },
+// Keep the time, action and outcome visible. Do not surface web-only fields on desktop.
+const optionalColumns: Record<string, string> = {
+  server_name: "columnServer", resource: "columnResource",
+  duration: "columnDuration", duration_ms: "columnDuration", type: "columnType",
+  category: "columnCategory", ip: "columnIp", source: "columnSource", files: "columnFiles",
+  progress: "columnProgress", result: "columnResult", details: "columnDetails",
 }
 
-function buildSparkPath(data: number[], width: number, height: number) {
-  if (data.length === 0) return ""
-  const max = Math.max(...data)
-  const min = Math.min(...data)
-  const range = max - min || 1
-  const step = data.length > 1 ? width / (data.length - 1) : width
-
-  return data
-    .map((value, index) => {
-      const x = index * step
-      const y = height - ((value - min) / range) * (height - 4) - 2
-      return `${index === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`
-    })
-    .join(" ")
+export function LogColumns<T>({ table, t }: { table: Table<T>; t: (key: string) => string }) {
+  const labels = Object.fromEntries(Object.entries(optionalColumns).map(([id, key]) => [id, t(key)]))
+  return <TableColumnVisibility table={table} labels={labels} />
 }
 
-export function DashboardMetricCard({
-  title,
-  value,
-  icon: Icon,
-  tone = "blue",
-  spark = [],
-  loading,
+export function LogPayload({
+  title, value, rawValue, loading, copyLabel, copyFailed,
 }: {
   title: string
-  value: string | number
-  icon: LucideIcon
-  tone?: DashboardTone
-  spark?: number[]
-  loading?: boolean
+  value: string
+  rawValue?: string
+  loading: boolean
+  copyLabel: string
+  copyFailed: string
 }) {
-  const toneStyle = TONE_STYLES[tone]
-  const linePath = buildSparkPath(spark, 96, 30)
-
+  const { isCopied, copyToClipboard } = useCopyToClipboard()
+  if (!loading && (!value?.trim() || value === "-" || value === "—")) return null
   return (
-    <Card className="gap-0 p-5 transition-shadow hover:shadow-md">
-      {loading ? (
-        <div className="space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 animate-pulse rounded-lg bg-primary/10" />
-            <div className="space-y-2">
-              <div className="h-3 w-20 animate-pulse rounded bg-primary/10" />
-              <div className="h-7 w-16 animate-pulse rounded bg-primary/10" />
-            </div>
-          </div>
-          <div className="h-8 w-full animate-pulse rounded bg-primary/10" />
-        </div>
-      ) : (
-        <>
-          <div className="flex items-start gap-3">
-            <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-lg", toneStyle.icon)}>
-              <Icon className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-sm text-muted-foreground">{title}</p>
-              <p className="text-2xl font-bold leading-tight tabular-nums">{value}</p>
-            </div>
-          </div>
-          {/* 固定高度，加载前后与有无走势数据时卡片高度一致 */}
-          <div className="mt-4 flex h-8 items-end justify-end">
-            {linePath && (
-              <svg viewBox="0 0 96 30" className={cn("h-8 w-24", toneStyle.spark)} aria-hidden="true">
-                <path d={linePath} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
-            )}
-          </div>
-        </>
+    <section className="pt-1">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        <Button variant="ghost" size="icon-sm" disabled={!value || value === "-" || loading}
+          aria-label={copyLabel} title={copyLabel}
+          onClick={() => void copyToClipboard(rawValue ?? value).catch(() => toast.error(copyFailed))}>
+          <CopyCheckIcon copied={isCopied} size={16} />
+        </Button>
+      </div>
+      {loading ? <PageLoading className="min-h-24" /> : (
+        <pre tabIndex={0} className="scrollbar-custom max-h-[42dvh] overflow-auto overscroll-contain rounded-md bg-surface-hover p-3 font-mono text-xs leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {value || "—"}
+        </pre>
       )}
-    </Card>
+    </section>
   )
 }
 
-export function InlineStatusBadge({
-  label,
-  tone = "slate",
-}: {
+export function LogLoadError({ message, retry, pending }: { message: string; retry: () => void; pending: boolean }) {
+  const { t } = useTranslation("common")
+  return (
+    <div role="alert" className="flex min-w-0 items-center justify-between gap-2 text-sm text-negative">
+      <span className="min-w-0 [overflow-wrap:anywhere]">{message}</span>
+      <Button size="sm" variant="outline" disabled={pending} onClick={retry}>{t("retry")}</Button>
+    </div>
+  )
+}
+
+type LogInsightsProps = {
+  records: OperationRecordSummary[]
+  total: number
+  statusLabels: Record<string, string>
+  typeLabels: Record<string, string>
+  t: (key: string, options?: Record<string, unknown>) => string
+}
+
+const toneClasses: Record<string, string> = {
+  positive: "text-positive",
+  negative: "text-negative",
+  warning: "text-warning",
+  info: "text-info",
+  neutral: "text-muted-foreground",
+}
+
+function statusTone(status: OperationRecordStatus) {
+  if (status === "success") return "positive"
+  if (status === "failure" || status === "timeout") return "negative"
+  if (status === "warning" || status === "partial") return "warning"
+  if (status === "running" || status === "pending") return "info"
+  return "neutral"
+}
+
+function Metric({ label, value, detail, icon: Icon, tone = "neutral" }: {
   label: string
-  tone?: DashboardTone
+  value: string
+  detail?: string
+  icon: typeof ListChecks
+  tone?: string
 }) {
   return (
-    <span className={cn("inline-flex max-w-full items-center whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium", TONE_STYLES[tone].soft)} title={label}>
-      <span className="truncate">{label}</span>
-    </span>
+    <div className="min-w-0 rounded-lg border border-divider/80 bg-card px-3 py-3">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Icon aria-hidden="true" className={cn("size-4", toneClasses[tone])} />
+        <span className="truncate">{label}</span>
+      </div>
+      <div className="mt-2 flex items-baseline gap-2">
+        <span className="text-xl font-semibold tabular-nums tracking-tight">{value}</span>
+        {detail ? <span className="truncate text-xs text-muted-foreground">{detail}</span> : null}
+      </div>
+    </div>
+  )
+}
+
+/** A compact overview of the current result set. It intentionally uses the same records as the table. */
+export function LogInsights({ records, total, statusLabels, typeLabels, t }: LogInsightsProps) {
+  const successful = records.filter(record => record.status === "success").length
+  const failed = records.filter(record => record.status === "failure" || record.status === "timeout").length
+  const attention = records.filter(record => record.status === "warning" || record.status === "partial").length
+  const running = records.filter(record => record.status === "running" || record.status === "pending").length
+  const servers = new Set(records.map(record => record.server_id).filter(Boolean)).size
+  const traffic = records.reduce((sum, record) => sum + record.bytes_processed, 0)
+  const duration = records.length ? records.reduce((sum, record) => sum + record.duration_ms, 0) / records.length : 0
+  const successRate = records.length ? Math.round((successful / records.length) * 100) : 0
+  const statusCounts = records.reduce<Record<string, number>>((result, record) => {
+    result[record.status] = (result[record.status] ?? 0) + 1
+    return result
+  }, {})
+  const typeCounts = records.reduce<Record<string, number>>((result, record) => {
+    result[record.type] = (result[record.type] ?? 0) + 1
+    return result
+  }, {})
+  const serverCounts = records.reduce<Record<string, number>>((result, record) => {
+    const label = record.server_name || t("localWorkspace")
+    result[label] = (result[label] ?? 0) + 1
+    return result
+  }, {})
+  const serverRanking = Object.entries(serverCounts).sort((a, b) => b[1] - a[1]).slice(0, 5)
+  const maxServerCount = Math.max(1, ...serverRanking.map(([, count]) => count))
+  const trend = records.slice().reverse().slice(-10)
+  const maxDuration = Math.max(1, ...trend.map(record => record.duration_ms))
+
+  return (
+    <section aria-label={t("overviewTitle")} className="space-y-3">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+        <Metric label={t("metricOperations")} value={String(total)} detail={t("metricCurrentPage", { count: records.length })} icon={ListChecks} />
+        <Metric label={t("metricSuccessRate")} value={`${successRate}%`} detail={t("metricSuccessCount", { count: successful })} icon={CheckCircle2} tone="positive" />
+        <Metric label={t("metricAttention")} value={String(failed + attention)} detail={t("metricFailureWarning", { failure: failed, warning: attention })} icon={AlertTriangle} tone={failed ? "negative" : "warning"} />
+        <Metric label={t("metricRunning")} value={String(running)} detail={running ? t("metricInProgress") : t("metricNoRunning")} icon={PlayCircle} tone="info" />
+        <Metric label={t("metricServers")} value={String(servers)} detail={t("metricAffectedServers")} icon={Server} />
+        <Metric label={t("metricTraffic")} value={formatLogBytes(traffic)} detail={duration ? t("metricAverageDuration", { duration: formatLogDuration(duration) }) : undefined} icon={HardDrive} />
+      </div>
+
+      <div className="grid gap-3 xl:grid-cols-[1.1fr_1fr_1fr]">
+        <Card className="min-w-0 gap-3 border-divider/80 py-4">
+          <CardHeader className="px-4 pb-0">
+            <CardTitle className="flex items-center gap-2 text-sm"><TrendingUp className="size-4 text-muted-foreground" />{t("trendTitle")}</CardTitle>
+          </CardHeader>
+          <CardContent className="px-4">
+            {trend.length ? <div className="flex h-28 items-end gap-1.5" aria-label={t("trendTitle")}>
+              {trend.map(record => {
+                const height = Math.max(8, Math.round((record.duration_ms / maxDuration) * 100))
+                return <div key={record.id} className="group flex h-full min-w-0 flex-1 flex-col justify-end gap-1" title={`${record.title} · ${formatLogDuration(record.duration_ms)}`}>
+                  <div className={cn("min-h-1.5 rounded-sm bg-info/70 transition-colors group-hover:bg-info", statusTone(record.status) === "negative" && "bg-negative/70 group-hover:bg-negative", statusTone(record.status) === "warning" && "bg-warning/70 group-hover:bg-warning")} style={{ height: `${height}%` }} />
+                </div>
+              })}
+            </div> : <div className="flex h-28 items-center justify-center text-sm text-muted-foreground">{t("empty")}</div>}
+            <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground"><span>{t("trendOldest")}</span><span>{t("trendLatest")}</span></div>
+          </CardContent>
+        </Card>
+
+        <Card className="min-w-0 gap-3 border-divider/80 py-4">
+          <CardHeader className="px-4 pb-0"><CardTitle className="flex items-center gap-2 text-sm"><Server className="size-4 text-muted-foreground" />{t("serverActivityTitle")}</CardTitle></CardHeader>
+          <CardContent className="space-y-3 px-4">
+            {serverRanking.length ? serverRanking.map(([name, count]) => <div key={name} className="space-y-1">
+              <div className="flex items-center justify-between gap-2 text-xs"><span className="truncate" title={name}>{name}</span><span className="tabular-nums text-muted-foreground">{count}</span></div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-surface-hover"><div className="h-full rounded-full bg-info/70" style={{ width: `${Math.round((count / maxServerCount) * 100)}%` }} /></div>
+            </div>) : <div className="py-5 text-center text-sm text-muted-foreground">{t("empty")}</div>}
+          </CardContent>
+        </Card>
+
+        <Card className="min-w-0 gap-3 border-divider/80 py-4">
+          <CardHeader className="px-4 pb-0"><CardTitle className="flex items-center gap-2 text-sm"><Clock3 className="size-4 text-muted-foreground" />{t("distributionTitle")}</CardTitle></CardHeader>
+          <CardContent className="space-y-3 px-4">
+            {Object.entries(statusCounts).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([status, count]) => <div key={status} className="flex items-center justify-between gap-3 text-xs">
+              <span className={cn("truncate", toneClasses[statusTone(status as OperationRecordStatus)])}>{statusLabels[status] ?? status}</span><span className="tabular-nums text-muted-foreground">{count}</span>
+            </div>)}
+            <div className="border-t border-divider pt-2">
+              {Object.entries(typeCounts).sort((a, b) => b[1] - a[1]).map(([type, count]) => <div key={type} className="flex items-center justify-between gap-3 py-0.5 text-xs"><span className="truncate text-muted-foreground">{typeLabels[type] ?? type}</span><span className="tabular-nums text-muted-foreground">{count}</span></div>)}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+    </section>
   )
 }

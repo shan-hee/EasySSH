@@ -13,12 +13,11 @@ import type { TerminalConnectionPhase, TerminalSession } from "@/components/term
 import { PreloadedTerminalSftpTabContent as TerminalSftpTabContent } from "@/lib/terminal-preload"
 import type { WorkbenchSessions } from "./use-workbench-sessions"
 
-const RDPLauncher = lazy(() => import("@/components/rdp/rdp-launcher").then(m => ({ default: m.RDPLauncher })))
-const VNCLauncher = lazy(() => import("@/components/vnc/vnc-launcher").then(m => ({ default: m.VNCLauncher })))
+const RemoteDesktopLauncher = lazy(() => import("@/components/terminal/remote-desktop-launcher"))
 
 type TerminalPresentationProps = Pick<
   TerminalComponentProps,
-  "aiAssistantAdapters" | "hidePageHeader" | "unframed" | "settingsDialogOpen" | "onSettingsDialogOpenChange" | "tabBarEndContent" | "serverToolbarActions"
+  "aiAssistantAdapters" | "hidePageHeader" | "unframed" | "settingsDialogOpen" | "onSettingsDialogOpenChange" | "tabBarEndContent" | "serverToolbarActions" | "onCloseServerCreation"
 >
 
 export interface WorkbenchProps extends TerminalPresentationProps {
@@ -98,8 +97,8 @@ export function Workbench({
 
   return (
     <>
-      {enableRdp && rdpOpen && <Suspense fallback={null}><RDPLauncher open={rdpOpen} onOpenChange={setRdpOpen} serverApi={serverApi} onConnect={workbench.createRdpTab} /></Suspense>}
-      {enableVnc && vncOpen && <Suspense fallback={null}><VNCLauncher open={vncOpen} onOpenChange={setVncOpen} serverApi={serverApi} onConnect={workbench.createVncTab} /></Suspense>}
+      {enableRdp && rdpOpen && <Suspense fallback={<PageLoading className="pointer-events-none fixed inset-0 z-50" />}><RemoteDesktopLauncher protocol="rdp" onOpenChange={setRdpOpen} serverApi={serverApi} onConnect={workbench.createRdpTab} /></Suspense>}
+      {enableVnc && vncOpen && <Suspense fallback={<PageLoading className="pointer-events-none fixed inset-0 z-50" />}><RemoteDesktopLauncher protocol="vnc" onOpenChange={setVncOpen} serverApi={serverApi} onConnect={workbench.createVncTab} /></Suspense>}
       <SftpServerPickerDialog
         open={canUseSftp && workbench.sftpPickerOpen}
         ready={serversReady}

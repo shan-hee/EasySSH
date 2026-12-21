@@ -1,82 +1,113 @@
-import { ArrowUpRight, Server, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { Link } from "react-router-dom"
+import { FolderOpen, MapPinOff, Network, Terminal, X } from "lucide-react"
 
-import { FadeIn } from "@/components/motion/fade-in"
-import type { OverviewRegionCount } from "@/lib/api/dashboard"
+import { RollingNumber } from "@/components/motion/rolling-number"
+import { Button } from "@/components/ui/button"
+import { ListScroll } from "@/components/ui/scroll-area"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { getServerIdentity } from "@/lib/server-utils"
+import { regionName, type DirectoryServer } from "./dashboard-data"
 
-export function DashboardRegionPanel({
-  region,
-  onClose,
-}: {
-  region: OverviewRegionCount
-  onClose: () => void
+interface Region {
+  code: string
+  name?: string
+  count: number
+}
+
+export function DashboardRegionPanel({ regions, country, onSelect }: {
+  regions: Region[]
+  country: string | null
+  onSelect: (code: string | null) => void
 }) {
-  const { t } = useTranslation("dashboard")
-
+  const { t, i18n } = useTranslation("dashboard")
+  const maxCount = Math.max(1, ...regions.map(item => item.count))
   return (
-    <FadeIn
-      key={region.country_code}
-      offsetY={8}
-      id="dashboard-region-servers"
-      role="region"
-      aria-labelledby="dashboard-region-title"
-      className="dashboard-region-panel"
-    >
-      <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
-        <div className="min-w-0" aria-live="polite">
-          <p className="text-[0.62rem] font-semibold tracking-[0.16em] text-muted-foreground">
-            {t("orbitRegionServers")}
-          </p>
-          <h3 id="dashboard-region-title" className="mt-1.5 truncate text-base font-semibold text-foreground">
-            {region.region}
-          </h3>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {t("mapServerCount", { count: region.count })}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t("orbitCloseRegionServers")}
-          className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <X className="size-4" />
-        </button>
-      </div>
-
-      <ul className="dashboard-region-server-list mt-2 divide-y divide-border">
-        {region.servers.map((server) => {
-          const host = server.host.includes(":") ? `[${server.host}]` : server.host
-          const name = server.name || `${server.username}@${host}`
-
+    <section className="console-distribution">
+      <h2 className="flex h-8 shrink-0 items-center text-sm font-semibold">{t("distribution")}</h2>
+      <ListScroll outside className="console-regions">
+        {!regions.length && <p className="console-empty">{t("noLocatedHosts")}</p>}
+        {regions.map(({ code, name, count }) => {
+          const label = regionName(code, name, i18n.language, t("unlocatedRegion"))
+          const special = code === "LAN" || code === "unknown"
           return (
-            <li key={server.id}>
-              <Link
-                to={`/dashboard/terminal?serverId=${encodeURIComponent(server.id)}`}
-                aria-label={t("orbitConnectServer", { name })}
-                className="group flex w-full items-center gap-3 rounded-md py-3 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
-              >
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted/55 text-muted-foreground transition-colors group-hover:border-primary/30 group-hover:text-primary">
-                  <Server className="size-3.5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-medium text-foreground/80" title={name}>
-                    {name}
-                  </span>
-                  <span className="mt-0.5 block truncate text-[0.64rem] text-muted-foreground" title={`${host}:${server.port}`}>
-                    {host}:{server.port}
-                  </span>
-                </span>
-                <span className={server.connected ? "shrink-0 text-[0.66rem] text-status-connected" : "shrink-0 text-[0.66rem] text-muted-foreground"}>
-                  {t(server.connected ? "statusConnected" : "statusDisconnected")}
-                </span>
-                <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-foreground/80" />
-              </Link>
-            </li>
+            <button key={code} type="button" className="console-region-row w-full cursor-pointer rounded-md text-left transition-colors hover:bg-surface-hover aria-pressed:bg-surface-selected"
+              aria-pressed={country === code} aria-controls="dashboard-region-servers"
+              aria-label={t("orbitInteractiveLocationLabel", { region: label, count })} title={label}
+              onClick={event => {
+                onSelect(code === country ? null : code)
+                if (window.matchMedia("(max-width: 39.99rem)").matches) {
+                  const results = document.getElementById("dashboard-region-servers")
+                  results?.scrollIntoView({ block: "start" })
+                  if (!event.detail) results?.focus({ preventScroll: true })
+                }
+              }}>
+              <span className="console-region-identity" aria-hidden>
+                {special ? <>
+                  {code === "LAN" ? <Network className="size-3.5" /> : <MapPinOff className="size-3.5" />}
+                  <span className="truncate text-xs">{label}</span>
+                </> : <>
+                  <span className="console-region-flag" data-country={code} />
+                  <span className="font-mono text-xs text-muted-foreground">{code}</span>
+                </>}
+              </span>
+              <span aria-hidden className="h-1 overflow-hidden rounded-full bg-muted">
+                <span className="block h-full rounded-full bg-foreground/30" style={{ width: `${Math.max(4, 100 * count / maxCount)}%` }} />
+              </span>
+              <span className="text-end tabular-nums"><RollingNumber value={count.toLocaleString(i18n.language)} /></span>
+            </button>
           )
         })}
-      </ul>
-    </FadeIn>
+      </ListScroll>
+    </section>
+  )
+}
+
+export function ServerContext({ server, route, hosts, origin, onOrigin, onClose, onConnect, onOpenSftp, saving }: {
+  server: DirectoryServer
+  route: (DirectoryServer | null)[]
+  hosts: Map<string, DirectoryServer>
+  origin?: DirectoryServer
+  onOrigin: (id: string) => void
+  onClose: () => void
+  onConnect?: (id: string) => void
+  onOpenSftp?: (id: string) => void
+  saving: boolean
+}) {
+  const { t, i18n } = useTranslation("dashboard")
+  const { label, address, hasDistinctName } = getServerIdentity(server)
+  const last = server.last_connected && Number.isFinite(Date.parse(server.last_connected))
+    ? new Date(server.last_connected).toLocaleString(i18n.language) : "—"
+  const path = route.map((host, index) => host ? host.name || host.host : index ? t("missingJump") : "EasySSH").join(" → ")
+  return (
+    <section className="console-distribution">
+      <div className="flex h-8 shrink-0 items-center justify-between gap-2">
+        <h2 className="truncate text-sm font-semibold" title={label}>{label}</h2>
+        <Button type="button" size="icon-sm" variant="ghost" className="size-6" aria-label={t("closeHost")}
+          title={t("closeHost")} onClick={onClose}><X /></Button>
+      </div>
+      <ListScroll outside className="min-h-0" key={server.id} contentClassName="space-y-2 py-1 text-xs">
+        {hasDistinctName && <p className="font-mono break-all select-text">{address}</p>}
+        <p className="text-muted-foreground [overflow-wrap:anywhere]">
+          {[server.os, server.group, server.connected && t("statusConnected")].filter(Boolean).join(" · ")}
+        </p>
+        <p className="tabular-nums"><span className="text-muted-foreground">{t("lastConnected")} </span>{last}</p>
+        {!!route.length && <Select disabled={saving} value={origin?.id || "unset"} onValueChange={value => onOrigin(value === "unset" ? "" : value)}>
+          <SelectTrigger size="sm" className="w-full min-w-0 px-2 text-xs" aria-label={t("deploymentOrigin")} title={t("deploymentOriginHint")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="unset">{t("chooseDeployment")}</SelectItem>
+            {[...hosts.values()].map(host => <SelectItem key={host.id} value={host.id}>
+              <span className="truncate">EasySSH · {host.name || host.host}</span>
+            </SelectItem>)}
+          </SelectContent>
+        </Select>}
+        {!!path && <p aria-label={t("connectionRoutes")} title={t("routeHint")} className="leading-5 [overflow-wrap:anywhere]">{path}</p>}
+      </ListScroll>
+      <div className="flex shrink-0 flex-wrap gap-2 pt-2">
+        {onConnect && <Button size="sm" onClick={() => onConnect(server.id)}><Terminal />{t("connect")}</Button>}
+        {onOpenSftp && <Button size="sm" variant="outline" onClick={() => onOpenSftp(server.id)}><FolderOpen />SFTP</Button>}
+      </div>
+    </section>
   )
 }

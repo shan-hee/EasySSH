@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -25,7 +25,7 @@ import { Upload, Download, Server, Clock, Settings2, FileText } from "lucide-rea
 import type { ScheduledTaskType, Server as ApiServer, Script } from "@/lib/api"
 import { ServerTagSelector } from "./server-tag-selector"
 
-type ScheduledTaskDialogTask = {
+export type ScheduledTaskDialogTask = {
   task_name: string
   description: string
   task_type: ScheduledTaskType
@@ -52,6 +52,10 @@ type ScheduledTaskDialogProps = {
   servers: ApiServer[]
   scripts: Script[]
   onSubmit: () => void
+  saving: boolean
+  loading: boolean
+  loadError: boolean
+  onRetry: () => void
   onOpenScriptLibrary: () => void
   t: (key: string) => string
 }
@@ -79,7 +83,11 @@ export function ScheduledTaskDialog({
   onOpenChange,
   mode,
   task,
-  onTaskChange,
+  onTaskChange: update,
+  saving,
+  loading,
+  loadError,
+  onRetry,
   servers,
   scripts,
   onSubmit,
@@ -88,30 +96,57 @@ export function ScheduledTaskDialog({
 }: ScheduledTaskDialogProps) {
   const [currentTab, setCurrentTab] = useState("basic")
 
-  useEffect(() => {
-    if (open) {
-      setCurrentTab("basic")
-    }
-  }, [open])
+  const [error, setError] = useState("")
+  const onTaskChange = (value: ScheduledTaskDialogTask) => {
+    if (saving) return
+    setError("")
+    update(value)
+  }
 
   const isSftpTask = task.task_type === "sftp_upload" || task.task_type === "sftp_download"
   const selectedScript = task.script_id ? scripts.find((s) => s.id === task.script_id) ?? null : null
   const hasCustomTimezone = Boolean(task.timezone && !BASE_TIMEZONES.some((tz) => tz.value === task.timezone))
 
+  function submit() {
+    function invalid(tab: string, message: string) {
+      setCurrentTab(tab)
+      setError(message)
+    }
+    if (!task.task_name.trim()) return invalid("basic", t("toastMustName"))
+    if (mode === "create" && currentTab === "basic") return setCurrentTab("config")
+    if (task.task_type === "command" && !task.command.trim()) return invalid("config", t("toastCmdRequired"))
+    if (task.task_type === "script" && !selectedScript) return invalid("config", t("toastScriptRequired"))
+    if (isSftpTask && !servers.some(server => server.id === task.sftp_server_id)) return invalid("config", t("toastSelectServer"))
+    if (task.task_type === "sftp_upload" && (!task.sftp_target_path.trim() || (!task.sftp_upload_file && !task.sftp_staged_job_id))) {
+      return invalid("config", t("toastSftpUploadRequired"))
+    }
+    if (task.task_type === "sftp_download" && !task.sftp_source_path.trim()) return invalid("config", t("toastSftpDownloadRequired"))
+    if (isSftpTask && (!Number.isInteger(task.sftp_retention_days) || task.sftp_retention_days < 1 || task.sftp_retention_days > 30)) return invalid("config", t("invalidRetention"))
+    if (mode === "create" && currentTab === "config") return setCurrentTab("schedule")
+    if (!isSftpTask && (!task.server_ids.length || task.server_ids.some(id => !servers.some(server => server.id === id)))) {
+      return invalid("schedule", t("toastSelectServer"))
+    }
+    if (!task.cron_expression.trim()) return invalid("schedule", t("toastMustNameCron"))
+    if (task.cron_expression.trim().split(/\s+/).length !== 5) return invalid("schedule", t("fieldCronHelp"))
+    onSubmit()
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col">
+      <DialogContent showCloseButton={!saving} dismissOnEscape={!saving}
+        onEscapeKeyDown={event => { if (event.isComposing || event.keyCode === 229) event.preventDefault() }}
+        className="flex h-[min(42rem,90dvh)] min-w-0 flex-col sm:max-w-3xl">
         <DialogHeader className="shrink-0">
           <DialogTitle>
             {mode === "create" ? t("dialogCreateTitle") : t("dialogEditTitle")}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="sr-only">
             {mode === "create" ? t("dialogCreateDescription") : t("dialogEditDescription")}
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs value={currentTab} onValueChange={setCurrentTab} className="flex-1 min-h-0 flex flex-col">
-          <TabsList className="grid w-full grid-cols-3 shrink-0">
+        <Tabs value={currentTab} onValueChange={value => { setError(""); setCurrentTab(value) }} className="flex-1 min-h-0 flex flex-col">
+          <TabsList className="grid w-full grid-cols-3 shrink-0 [&_svg]:hidden sm:[&_svg]:inline-flex">
             <TabsTrigger value="basic" className="gap-2">
               <Settings2 className="h-4 w-4" />
               {t("dialogTabBasic")}
@@ -155,7 +190,7 @@ export function ScheduledTaskDialog({
                 {t("fieldTaskType")} <span className="text-destructive">*</span>
               </Label>
               {mode === "edit" ? (
-                <div className="p-3 rounded-md border bg-muted/30">
+                <div className="p-3 rounded-md bg-surface-hover">
                   <Badge variant="outline">{getTaskTypeLabel(task.task_type, t)}</Badge>
                   <p className="text-xs text-muted-foreground mt-2">{t("dialogTaskTypeReadonly")}</p>
                 </div>
@@ -165,14 +200,15 @@ export function ScheduledTaskDialog({
                   onValueChange={(value) =>
                     onTaskChange({
                       ...task,
-                      task_type: value as ScheduledTaskType,
+                      task_type: value === "sftp_upload" || value === "sftp_download" || value === "script" ? value : "command",
                       server_ids: (value === "sftp_upload" || value === "sftp_download") ? [] : task.server_ids,
-                      command: (value === "sftp_upload" || value === "sftp_download") ? "" : task.command,
+                      command: value === task.task_type ? task.command : "",
+                      sftp_upload_file: value === "sftp_upload" ? task.sftp_upload_file : null,
                       script_id: value === "script" ? task.script_id : null,
                     })
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="task-type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -197,7 +233,7 @@ export function ScheduledTaskDialog({
                 <Textarea
                   id="task-command"
                   placeholder={t("fieldCommandPlaceholder")}
-                  className="font-mono min-h-[200px]"
+                  className="min-h-52 font-mono leading-6" spellCheck={false} autoCapitalize="off"
                   value={task.command}
                   onChange={(e) => onTaskChange({ ...task, command: e.target.value })}
                 />
@@ -222,10 +258,10 @@ export function ScheduledTaskDialog({
                 </div>
 
                 {selectedScript ? (
-                  <div className="rounded-md border bg-muted/30 p-3 space-y-2">
+                  <div className="rounded-md bg-surface-hover p-3 space-y-2">
                     <div className="flex items-center gap-2 text-sm font-medium">
                       <FileText className="size-4 text-muted-foreground" />
-                      <span>{selectedScript.name}</span>
+                      <span className="min-w-0 break-all">{selectedScript.name}</span>
                     </div>
                     {selectedScript.description ? (
                       <p className="text-xs text-muted-foreground">{selectedScript.description}</p>
@@ -235,16 +271,13 @@ export function ScheduledTaskDialog({
                     </pre>
                   </div>
                 ) : task.script_id ? (
-                  <div className="rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
+                  <div className="rounded-md bg-surface-hover p-3 text-xs text-muted-foreground">
                     ID: <code className="font-mono">{task.script_id}</code>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed bg-muted/20 p-6 text-center text-sm text-muted-foreground">
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
                     <FileText className="size-6 opacity-50" />
                     <p>{t("scriptChoosePlaceholder")}</p>
-                    <Button type="button" variant="outline" size="sm" onClick={onOpenScriptLibrary}>
-                      {t("scriptLibraryButton")}
-                    </Button>
                   </div>
                 )}
               </div>
@@ -252,8 +285,8 @@ export function ScheduledTaskDialog({
 
             {/* SFTP 上传任务 */}
             {task.task_type === "sftp_upload" && (
-              <div className="rounded-lg border bg-gradient-to-br from-emerald-50/50 to-background p-4 space-y-4">
-                <div className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                   <Upload className="h-5 w-5" />
                   <span>{t("sftpUploadConfigTitle")}</span>
                 </div>
@@ -306,7 +339,7 @@ export function ScheduledTaskDialog({
                       })}
                     />
                     <p className="text-xs text-muted-foreground">
-                      {mode === "edit"
+                      {task.sftp_upload_file ? task.sftp_upload_file.name : mode === "edit"
                         ? t("sftpReplaceFileHint")
                         : t("sftpStagedFileHint")}
                     </p>
@@ -332,8 +365,8 @@ export function ScheduledTaskDialog({
 
             {/* SFTP 下载任务 */}
             {task.task_type === "sftp_download" && (
-              <div className="rounded-lg border bg-gradient-to-br from-cyan-50/50 to-background p-4 space-y-4">
-                <div className="flex items-center gap-2 text-sm font-medium text-cyan-700 dark:text-cyan-400">
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                   <Download className="h-5 w-5" />
                   <span>{t("sftpDownloadConfigTitle")}</span>
                 </div>
@@ -429,7 +462,7 @@ export function ScheduledTaskDialog({
                     type="button"
                     variant={task.cron_expression === preset.value ? "secondary" : "outline"}
                     size="sm"
-                    className="h-6 px-2 text-xs"
+                    className="h-8 px-2 text-xs"
                     onClick={() => onTaskChange({ ...task, cron_expression: preset.value })}
                   >
                     {t(preset.labelKey)}
@@ -448,7 +481,7 @@ export function ScheduledTaskDialog({
                 value={task.timezone}
                 onValueChange={(value) => onTaskChange({ ...task, timezone: value })}
               >
-                <SelectTrigger>
+                <SelectTrigger id="timezone">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -478,12 +511,19 @@ export function ScheduledTaskDialog({
           </TabsContent>
         </Tabs>
 
+        {loading && <p role="status" className="text-sm text-muted-foreground">{t("loading")}</p>}
+        {loadError && (
+          <div role="alert" className="flex items-center justify-between gap-2 text-sm text-negative">
+            {t("toastLoadFailed")}
+            <Button variant="outline" size="sm" onClick={onRetry}>{t("retry")}</Button>
+          </div>
+        )}
+        {error && <p role="alert" className="text-sm text-negative">{error}</p>}
         <DialogFooter className="shrink-0">
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("dialogCancel")}
-          </Button>
-          <Button onClick={onSubmit}>
-            {mode === "create" ? t("dialogCreateSubmit") : t("dialogEditSubmit")}
+          <Button variant="outline" disabled={saving} onClick={() => onOpenChange(false)}>{t("dialogCancel")}</Button>
+          <Button onClick={submit} disabled={loading || saving || loadError}>
+            {saving ? t("saving") : mode === "edit" ? t("dialogEditSubmit")
+              : currentTab === "schedule" ? t("dialogCreateSubmit") : t("next")}
           </Button>
         </DialogFooter>
       </DialogContent>

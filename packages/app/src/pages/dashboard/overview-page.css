@@ -1,426 +1,596 @@
-.dashboard-overview-shell {
-  container-name: dashboard-overview;
-  container-type: inline-size;
-}
-
-.dashboard-orbit {
-  isolation: isolate;
-  min-height: 900px;
-  container-type: inline-size;
-  background:
-    radial-gradient(circle at 73% 73%, color-mix(in oklab, var(--primary) 11%, transparent), transparent 34%),
-    radial-gradient(circle at 18% 18%, color-mix(in oklab, var(--primary) 6%, transparent), transparent 30%),
-    linear-gradient(145deg, color-mix(in oklab, var(--card) 65%, var(--background)) 0%, var(--background) 100%);
-  border: 1px solid var(--border);
-  /* Keep depth inside the card so the scroll boundary cannot clip an outer shadow. */
-  box-shadow: inset 0 1px color-mix(in oklab, var(--foreground) 5%, transparent);
-}
-
-.dashboard-orbit::before {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  content: "";
-  pointer-events: none;
-  opacity: 0.56;
-  background-image:
-    radial-gradient(circle at 8% 17%, color-mix(in oklab, var(--foreground) 78%, transparent) 0 0.55px, transparent 0.75px),
-    radial-gradient(circle at 24% 62%, color-mix(in oklab, var(--primary) 62%, transparent) 0 0.65px, transparent 0.9px),
-    radial-gradient(circle at 48% 28%, color-mix(in oklab, var(--foreground) 58%, transparent) 0 0.45px, transparent 0.7px),
-    radial-gradient(circle at 67% 12%, color-mix(in oklab, var(--primary) 52%, transparent) 0 0.6px, transparent 0.9px),
-    radial-gradient(circle at 83% 39%, color-mix(in oklab, var(--foreground) 64%, transparent) 0 0.45px, transparent 0.75px),
-    radial-gradient(circle at 93% 74%, color-mix(in oklab, var(--foreground) 62%, transparent) 0 0.5px, transparent 0.8px);
-  background-size: 290px 270px, 410px 390px, 330px 350px, 520px 440px, 370px 310px, 460px 420px;
-}
-
-.dashboard-orbit-grid {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0.18;
-  background-image:
-    linear-gradient(color-mix(in oklab, var(--foreground) 10%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in oklab, var(--foreground) 10%, transparent) 1px, transparent 1px);
-  background-size: 72px 72px;
-  mask-image: linear-gradient(to bottom, transparent 5%, black 48%, transparent 94%);
-}
-
-.dashboard-orbit-vignette {
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, color-mix(in oklab, var(--background) 34%, transparent) 0%, transparent 54%),
-    radial-gradient(ellipse at center, transparent 48%, color-mix(in oklab, var(--background) 72%, transparent) 118%);
-}
-
-.dashboard-live-dot {
+.console-frame {
   position: relative;
-  width: 0.38rem;
-  height: 0.38rem;
-  border-radius: 999px;
-  background: var(--status-connected);
-  box-shadow: 0 0 12px color-mix(in oklab, var(--status-connected) 68%, transparent);
-}
-
-.dashboard-live-dot::after {
-  position: absolute;
-  inset: -0.28rem;
-  content: "";
-  border: 1px solid color-mix(in oklab, var(--status-connected) 42%, transparent);
-  border-radius: inherit;
-  animation: dashboard-live-pulse 2.4s ease-out infinite;
-}
-
-.dashboard-live-dot.is-loading {
-  background: var(--status-warning);
-  box-shadow: 0 0 12px color-mix(in oklab, var(--status-warning) 68%, transparent);
-}
-
-.dashboard-live-dot.is-loading::after {
-  border-color: color-mix(in oklab, var(--status-warning) 42%, transparent);
-}
-
-.dashboard-live-dot.is-error {
-  background: var(--status-danger);
-  box-shadow: 0 0 12px color-mix(in oklab, var(--status-danger) 68%, transparent);
-}
-
-.dashboard-live-dot.is-error::after {
-  border-color: color-mix(in oklab, var(--status-danger) 42%, transparent);
-}
-
-.dashboard-primary-action {
-  background: var(--primary);
-  box-shadow:
-    inset 0 1px color-mix(in oklab, var(--primary-foreground) 24%, transparent),
-    0 10px 30px color-mix(in oklab, var(--primary) 14%, transparent);
-  transition: transform 220ms ease, box-shadow 220ms ease, filter 220ms ease;
-}
-
-.dashboard-primary-action:hover {
-  transform: translateY(-1px);
-  filter: saturate(1.08) brightness(1.04);
-  box-shadow:
-    inset 0 1px color-mix(in oklab, var(--primary-foreground) 32%, transparent),
-    0 14px 36px color-mix(in oklab, var(--primary) 22%, transparent);
-}
-
-.dashboard-hero-copy {
-  width: min(46rem, 48cqi);
-  padding-top: clamp(4rem, 8vh, 6rem);
-}
-
-.dashboard-orbit-headline {
-  max-width: 9.5ch;
-  font-size: clamp(3.5rem, 4.65cqi, 5rem);
-  line-height: 0.94;
-  letter-spacing: -0.062em;
-  text-wrap: balance;
-}
-
-.dashboard-orbit-description {
-  max-width: 36rem;
-}
-
-.dashboard-globe-stage {
-  position: absolute;
-  z-index: 2;
-  right: clamp(-1rem, -0.5cqi, 0rem);
-  bottom: clamp(-9rem, -8vh, -5.5rem);
-  width: clamp(50rem, 60cqi, 66rem);
-  aspect-ratio: 1;
-}
-
-.dashboard-globe-aura {
-  position: absolute;
-  inset: 14%;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--primary) 9%, transparent);
-  filter: blur(64px);
-  animation: dashboard-aura 7s ease-in-out infinite alternate;
-}
-
-.dashboard-region-panel {
-  position: absolute;
-  z-index: 20;
-  right: 2.5rem;
-  bottom: 2rem;
-  width: min(22rem, 30cqi);
-  padding: 1.1rem 1.2rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 1.15rem;
-  background: linear-gradient(
-    135deg,
-    color-mix(in oklab, var(--card) 84%, transparent),
-    color-mix(in oklab, var(--background) 70%, transparent)
-  );
-  box-shadow:
-    inset 0 1px color-mix(in oklab, var(--foreground) 5%, transparent),
-    0 20px 60px color-mix(in oklab, var(--foreground) 8%, transparent);
-  backdrop-filter: blur(18px) saturate(1.15);
-  -webkit-backdrop-filter: blur(18px) saturate(1.15);
-}
-
-.dashboard-region-server-list {
-  max-height: min(22rem, 42vh);
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-
-.dashboard-metrics {
-  position: absolute;
-  z-index: 20;
-  left: 2.5rem;
-  bottom: 2rem;
-  width: min(25rem, 34cqi);
+  isolation: isolate;
   display: flex;
-  align-items: stretch;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  background: color-mix(in oklab, var(--card) 76%, transparent);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-}
-
-.dashboard-metric {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  align-items: flex-start;
-  gap: 0.7rem;
-  padding: 0.9rem 0.85rem;
-}
-
-.dashboard-metric > svg {
-  flex-shrink: 0;
-}
-
-.dashboard-metric + .dashboard-metric {
-  border-left: 1px solid var(--border);
-}
-
-.dashboard-interactive-marker {
-  position: absolute;
-  z-index: 30;
-  display: flex;
-  max-width: 10rem;
+  height: 100%;
+  min-height: 0;
   flex-direction: column;
-  align-items: center;
-  gap: 0.15rem;
-  padding: 0.42rem 0.68rem;
-  border: 1px solid var(--border);
-  border-radius: calc(var(--radius) + 0.2rem);
-  background: color-mix(in oklab, var(--popover) 88%, transparent);
-  color: var(--popover-foreground);
-  box-shadow:
-    inset 0 1px color-mix(in oklab, var(--foreground) 6%, transparent),
-    0 8px 28px color-mix(in oklab, var(--foreground) 10%, transparent);
-  white-space: nowrap;
-  backdrop-filter: blur(14px) saturate(1.12);
-  -webkit-backdrop-filter: blur(14px) saturate(1.12);
-  transition:
-    opacity 260ms ease,
-    filter 260ms ease,
-    padding 220ms ease,
-    color 220ms ease,
-    background-color 220ms ease,
-    transform 220ms ease;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 
-.dashboard-interactive-marker:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in oklab, var(--primary) 42%, var(--border));
+.console-home {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  /* workspace-frame-inset 已有 pt-2 (0.5rem)，叠加 0.5rem / md:0.75rem 与日志页 DashboardPageContent (py-4 / md:py-5) 顶部齐平。 */
+  padding-block: .5rem 1.75rem;
+  font-size: .875rem;
 }
 
-.dashboard-interactive-marker.is-expanded {
-  padding: 0.52rem 0.78rem;
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--primary-foreground);
+@media (min-width: 48rem) {
+  .console-home {
+    padding-block-start: .75rem;
+  }
 }
 
-.dashboard-interactive-name {
-  overflow: hidden;
-  max-width: 8.5rem;
-  font-size: 0.68rem;
-  font-weight: 650;
+.console-stats {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .75rem clamp(1rem, 2vw, 2rem);
+  margin-block-start: 0;
+  padding-block: .75rem;
+}
+
+.console-stats > div { min-width: 0; }
+.console-stats :is(button, time, svg) { pointer-events: auto; }
+.console-stats button { min-width: 1.5rem; text-align: start; }
+.console-stats dt {
+  font-size: .75rem;
   line-height: 1rem;
+  color: var(--muted-foreground);
+}
+.console-stats dd {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-top: .5rem;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.console-stat-detail {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: .75rem;
+  font-weight: 400;
+  letter-spacing: normal;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.dashboard-interactive-detail {
-  font-size: 0.6rem;
-  line-height: 0.85rem;
-  opacity: 0.72;
+/* 地球直接以终端容器（workspace-frame）为裁剪边界，右侧保留地区分布和服务器信息栏。 */
+.console-map-workspace {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-block-start: .75rem;
 }
 
-@keyframes dashboard-live-pulse {
-  0% { transform: scale(0.65); opacity: 0.8; }
-  70%, 100% { transform: scale(1.45); opacity: 0; }
-}
-
-@keyframes dashboard-aura {
-  from { transform: scale(0.94); opacity: 0.6; }
-  to { transform: scale(1.08); opacity: 1; }
-}
-
-@container dashboard-overview (max-width: 84rem) {
-  .dashboard-hero-copy {
-    width: min(42rem, 56cqi);
-    padding-top: clamp(3.5rem, 7vh, 5rem);
-  }
-
-  .dashboard-orbit-headline {
-    max-width: 9.5ch;
-    font-size: clamp(3.35rem, 5.6cqi, 4.6rem);
-  }
-
-  .dashboard-globe-stage {
-    right: -4rem;
-    bottom: -5.5rem;
-    width: clamp(48rem, 70cqi, 54rem);
-  }
-
-  .dashboard-metrics {
-    width: min(24rem, 43cqi);
+@media (min-width: 40rem) {
+  .console-map-workspace {
+    margin-block-start: 1rem;
   }
 }
 
-@container dashboard-overview (max-width: 64rem) {
-  .dashboard-hero-copy {
-    width: min(38rem, 67cqi);
-    padding-top: 4rem;
-  }
-
-  .dashboard-orbit-headline {
-    max-width: 9ch;
-    font-size: clamp(3rem, 7cqi, 4.1rem);
-  }
-
-  .dashboard-orbit-description {
-    max-width: min(32rem, 62cqi);
-  }
-
-  .dashboard-globe-stage {
-    right: -7.5rem;
-    bottom: -2rem;
-    width: min(50rem, 82cqi);
-    opacity: 0.9;
-  }
-
-  .dashboard-metrics {
-    left: 1.75rem;
-    bottom: 1.75rem;
-    width: min(23rem, 48cqi);
-  }
-
-  .dashboard-region-panel {
-    right: 1.75rem;
-    bottom: 1.75rem;
-    width: min(21rem, 38cqi);
-  }
+.console-globe-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: clamp(20rem, 48dvh, 28rem);
+  overflow: hidden;
 }
 
-@media (min-width: 640px) {
-  .dashboard-orbit {
-    min-height: 820px;
-  }
+.console-info-panels {
+  position: relative;
+  z-index: 10;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: minmax(13rem, 15.5rem) minmax(0, 1fr);
+  align-items: stretch;
+  gap: .75rem;
 }
 
-@media (min-width: 1024px) {
-  .dashboard-orbit {
-    min-height: max(820px, calc(100svh - 5rem));
-  }
+.console-insights,
+.console-connection-rail,
+.console-distribution {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 
-@container dashboard-overview (max-width: 48rem) {
-  .dashboard-orbit {
-    min-height: 0;
-    padding-bottom: 1.25rem;
-  }
-
-  .dashboard-hero-copy {
-    width: 100%;
-    padding-top: 4.5rem;
-  }
-
-  .dashboard-orbit-headline {
-    max-width: 10ch;
-    font-size: clamp(2.65rem, 10.5cqi, 4rem);
-    line-height: 0.96;
-  }
-
-  .dashboard-orbit-description {
-    max-width: min(34rem, 88cqi);
-  }
-
-  .dashboard-orbit-actions {
-    max-width: 18rem;
-  }
-
-  .dashboard-globe-stage {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    width: 120cqi;
-    margin: 1rem -10cqi 0;
-    opacity: 0.82;
-  }
-
-  .dashboard-metrics,
-  .dashboard-region-panel {
-    position: relative;
-    left: auto;
-    right: auto;
-    bottom: auto;
-    width: auto;
-    margin: 1.5rem 1.25rem 0;
-  }
-
-  .dashboard-region-panel {
-    margin-top: 0;
-  }
-
-  .dashboard-orbit-vignette {
-    background:
-      linear-gradient(
-        to bottom,
-        color-mix(in oklab, var(--background) 14%, transparent) 0%,
-        color-mix(in oklab, var(--background) 7%, transparent) 50%,
-        color-mix(in oklab, var(--background) 76%, transparent) 82%
-      ),
-      radial-gradient(
-        ellipse at center,
-        transparent 40%,
-        color-mix(in oklab, var(--background) 70%, transparent) 115%
-      );
-  }
+.console-insights {
+  gap: 1.25rem;
+  height: 32rem;
 }
 
-@container dashboard-overview (max-width: 30rem) {
-  .dashboard-hero-copy {
-    padding-top: 3.5rem;
-  }
+.console-distribution {
+  flex: 0 0 50%;
+}
 
-  .dashboard-orbit-description {
-    max-width: 100%;
-  }
+.console-regions {
+  margin-inline-start: -.375rem;
+  margin-inline-end: calc(-.375rem - var(--scroll-rail));
+  padding-block: .25rem;
+}
 
-  .dashboard-metric {
-    flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.85rem 0.65rem;
-  }
+.console-connection-rail { height: 32rem; }
+.console-switches {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: .125rem;
+}
+
+.console-switches button,
+.console-event,
+.console-host,
+.console-favorite {
+  border-radius: calc(var(--radius) - 2px);
+  transition: background-color var(--motion-duration-state) var(--motion-ease-enter),
+    color var(--motion-duration-state) var(--motion-ease-enter);
+}
+
+.console-insights .console-switches { margin-inline: -.25rem; }
+.console-insights .console-switches button { padding-inline: .25rem; }
+.console-switches button {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 2rem;
+  padding-inline: .375rem;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  font-size: .75rem;
+  white-space: nowrap;
+}
+
+.console-host,
+.console-host-button,
+.console-favorite,
+.console-event {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.console-host-button,
+.console-event {
+  flex: 1;
+  gap: .5rem;
+  padding: .375rem;
+  min-height: 2.25rem;
+  text-align: start;
+  font-size: .8125rem;
+  cursor: pointer;
+}
+
+.console-host-button > span:nth-child(2) { flex: 1; }
+.console-host-button > span:nth-child(3):not(:last-child) { max-width: 24%; }
+.console-event { display: grid; width: 100%; grid-template-columns: .875rem minmax(0, 1fr) auto; }
+.console-event svg { width: .875rem; height: .875rem; }
+.console-status-dot { flex: none; width: .375rem; height: .375rem; border-radius: 50%; background: var(--muted-foreground); }
+.console-status-dot.is-connected { background: var(--positive-ink); }
+.console-favorite {
+  flex: none;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .console-host:not(:hover, :focus-within) .console-favorite[aria-pressed="false"] { opacity: 0; }
+}
+.console-favorite[aria-pressed="true"] { color: var(--foreground); }
+.console-host:hover,
+.console-event:hover,
+.console-favorite:hover,
+.console-switches button:hover { background: var(--surface-hover); }
+
+.console-host[data-selected="true"],
+.console-switches button[aria-pressed="true"] { color: var(--foreground); background: var(--surface-selected); }
+
+.console-empty {
+  padding-block: .75rem;
+  color: var(--muted-foreground);
+  font-size: .75rem;
+}
+
+.console-region-row {
+  display: grid;
+  grid-template-columns: minmax(4rem, 44%) minmax(0, 1fr) minmax(1.5rem, auto);
+  align-items: center;
+  min-height: 2rem;
+  gap: .5rem;
+  padding: .25rem .375rem;
+  line-height: 1.25;
+}
+
+.console-region-identity {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: .375rem;
+}
+
+.console-region-flag {
+  position: relative;
+  display: inline-flex;
+  width: 1.125rem;
+  height: .75rem;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--border) 65%, transparent);
+  border-radius: 2px;
+  background: var(--muted);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+
+.console-region-flag::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, .86);
+  content: attr(data-country);
+  font-family: var(--font-mono);
+  font-size: .34rem;
+  font-weight: 700;
+  letter-spacing: -.04em;
+}
+
+.console-region-flag[data-country="HK"] { background: #de2910; }
+.console-region-flag[data-country="SG"] { background: linear-gradient(#ef3340 0 50%, #fff 50%); }
+.console-region-flag[data-country="US"] { background: repeating-linear-gradient(#b22234 0 9%, #fff 9% 18%); }
+.console-region-flag[data-country="US"]::before { position: absolute; z-index: 1; inset: 0 auto auto 0; width: 45%; height: 52%; background: #3c3b6e; content: ""; }
+.console-region-flag[data-country="AT"] { background: linear-gradient(#ed2939 0 33%, #fff 33% 66%, #ed2939 66%); }
+.console-region-flag[data-country="DE"] { background: linear-gradient(#111 0 33%, #d00 33% 66%, #ffce00 66%); }
+.console-region-flag[data-country="FR"] { background: linear-gradient(90deg, #0055a4 0 33%, #fff 33% 66%, #ef4135 66%); }
+.console-region-flag[data-country="KR"] { background: #fff; }
+.console-region-flag[data-country="CN"] { background: #de2910; }
+.console-region-flag[data-country="JP"] { background: radial-gradient(circle at center, #bc002d 0 28%, #fff 30%); }
+.console-region-flag[data-country="GB"] { background: #1f3f8f; }
+.console-region-flag[data-country="CA"] { background: linear-gradient(90deg, #d52b1e 0 25%, #fff 25% 75%, #d52b1e 75%); }
+.console-region-flag:not([data-country])::after { content: "•"; font-size: .65rem; }
+
+.dark .console-region-flag {
+  border-color: rgba(255, 255, 255, .16);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .32);
+}
+
+@media (pointer: coarse) {
+  button.console-region-row { min-height: 2.5rem; }
+}
+
+/* ==========================================================================
+   EasySSH 3D Cartographic Globe Layers (Ported from easyssh-dashboard.html)
+   ========================================================================== */
+.console-globe {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  isolation: isolate;
+}
+
+.dark .console-globe::before {
+  position: absolute;
+  z-index: 0;
+  inset: 10%;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in oklab, var(--foreground) 5%, transparent), transparent 68%);
+  content: "";
+  filter: blur(18px);
+  pointer-events: none;
+}
+
+.console-globe-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.console-globe-canvas-host {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.console-globe[data-ready="true"] .console-globe-canvas-host {
+  opacity: 1;
+}
+
+.console-globe-loading {
+  position: absolute;
+  z-index: 0;
+  left: var(--globe-center-x, 50%);
+  top: var(--globe-center-y, 50%);
+  width: min(42%, 42rem);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 520ms ease;
+}
+
+.console-globe-loading::before {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 28%, color-mix(in oklab, var(--foreground) 8%, transparent), transparent 38%),
+    radial-gradient(circle at 64% 70%, color-mix(in oklab, var(--foreground) 4%, transparent), transparent 64%);
+  box-shadow:
+    inset -28px -22px 58px color-mix(in oklab, var(--foreground) 7%, transparent),
+    0 0 42px color-mix(in oklab, var(--foreground) 3%, transparent);
+  content: "";
+  animation: console-globe-loading-breathe 2.2s ease-in-out infinite;
+}
+
+.console-globe-loading::after {
+  position: absolute;
+  width: 100%;
+  aspect-ratio: 1.7;
+  border: 1px solid color-mix(in oklab, var(--foreground) 7%, transparent);
+  border-radius: 50%;
+  content: "";
+  transform: rotate(-18deg) scaleY(0.74);
+  animation: console-globe-loading-sweep 2.8s ease-in-out infinite;
+}
+
+.console-globe[data-ready="true"] .console-globe-loading {
+  opacity: 0;
+}
+
+.console-globe[data-ready="true"] .console-globe-loading::before,
+.console-globe[data-ready="true"] .console-globe-loading::after {
+  animation-play-state: paused;
+}
+
+.console-globe:not([data-ready="true"]) .console-globe-labels-svg,
+.console-globe:not([data-ready="true"]) .console-globe-labels {
+  opacity: 0;
+}
+
+@keyframes console-globe-loading-breathe {
+  0%, 100% { opacity: 0.56; transform: scale(0.985); }
+  50% { opacity: 0.9; transform: scale(1); }
+}
+
+@keyframes console-globe-loading-sweep {
+  0%, 100% { opacity: 0.28; transform: rotate(-18deg) scaleY(0.74) translateX(-1.5%); }
+  50% { opacity: 0.58; transform: rotate(-18deg) scaleY(0.74) translateX(1.5%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dashboard-live-dot::after,
-  .dashboard-globe-aura {
+  .console-globe-loading::before,
+  .console-globe-loading::after {
     animation: none;
   }
+}
+
+.console-globe-webgl {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.console-globe-webgl:active { cursor: grabbing; }
+
+.console-globe-labels-svg {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.console-globe-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.console-globe-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 23px;
+  padding: 0 8px 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--popover) 90%, transparent);
+  color: var(--popover-foreground);
+  box-shadow: 0 6px 18px color-mix(in oklab, var(--foreground) 10%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  will-change: transform, opacity;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.dark .console-globe-tag {
+  box-shadow: 0 8px 22px rgb(0 0 0 / 36%);
+}
+
+.console-globe-tag.is-cluster {
+  justify-content: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding-inline: .25rem;
+  border-radius: 999px;
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--popover);
+  backdrop-filter: none;
+}
+
+.console-globe-tag > span:nth-child(2) {
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.console-globe-tag.is-hovered,
+.console-globe-tag:hover {
+  border-color: var(--primary);
+  z-index: 30;
+}
+
+.console-globe-tag.is-focused {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+  height: 25px;
+  padding: 0 9px 0 7px;
+  font-weight: 600;
+  z-index: 35;
+}
+
+.console-globe-sig-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.console-globe-tag-sub {
+  opacity: 0.62;
+  font-size: 9.5px;
+}
+
+.console-globe-tooltip {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--popover) 92%, transparent);
+  box-shadow: 0 6px 18px color-mix(in oklab, var(--foreground) 10%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-size: 11px;
+  color: var(--popover-foreground);
+  opacity: 0;
+  transform: translate3d(-999px, -999px, 0);
+  transition: opacity 110ms ease;
+  white-space: nowrap;
+}
+
+.dark .console-globe-tooltip {
+  box-shadow: 0 8px 22px rgb(0 0 0 / 36%);
+}
+
+.console-globe-tooltip.is-visible { opacity: 1; }
+.console-globe-tooltip-title { font-family: var(--font-mono); }
+.console-globe-tooltip-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--muted-foreground);
+}
+
+/* 桌面端：地球铺满终端容器（workspace-frame），居中于容器高度/2，放大时可自然覆盖上方总览数据并由容器边框裁剪。 */
+@media (min-width: 64rem) {
+  .console-frame {
+    overflow: hidden;
+  }
+  .console-home {
+    display: grid;
+    flex: 1;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100%;
+    min-height: 0;
+    padding-block-end: 1rem;
+  }
+  .console-map-workspace {
+    grid-row: 2;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+    height: auto;
+    min-height: 0;
+    pointer-events: none;
+  }
+  .console-globe-stage {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    height: auto;
+    border-radius: inherit;
+    pointer-events: auto;
+  }
+  .console-info-panels {
+    grid-column: 2;
+    grid-template-columns: minmax(11.5rem, 15.5rem) clamp(17.5rem, 23vw, 21.5rem);
+    min-height: 0;
+    height: 100%;
+    pointer-events: auto;
+  }
+  .console-info-panels::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -1rem -1.5rem -1rem -1.75rem;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in oklab, var(--background) 78%, transparent) 1.75rem,
+      color-mix(in oklab, var(--background) 88%, transparent) 100%
+    );
+  }
+  .console-insights, .console-connection-rail { height: 100%; }
+  .console-home:has(> [role="alert"]) { grid-template-rows: auto auto minmax(0, 1fr); }
+  .console-home:has(> [role="alert"]) .console-map-workspace { grid-row: 3; }
+}
+
+@media (min-width: 64rem) and (max-height: 35rem) {
+  .console-frame { overflow-y: auto; }
+  .console-home { min-height: 32rem; }
+  .console-insights { gap: .5rem; }
+}
+
+@media (max-width: 39.99rem) {
+  .console-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .console-info-panels { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .console-stats dd { gap: .5rem; }
+  .console-switches { justify-content: start; gap: .5rem; }
 }

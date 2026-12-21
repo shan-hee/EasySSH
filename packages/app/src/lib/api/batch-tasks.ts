@@ -1,3 +1,4 @@
+import type { components } from "@/generated/openapi"
 import { apiFetch } from "@/lib/api-client"
 import type {
   BatchTask,
@@ -81,8 +82,8 @@ export const batchTasksApi = {
   /**
    * 启动批量任务
    */
-  async start(id: string): Promise<{ message: string }> {
-    return apiFetch<{ message: string }>(`/batch-tasks/${id}/start`, {
+  async start(id: string) {
+    return apiFetch<components["schemas"]["BatchTaskAccepted"]>(`/batch-tasks/${id}/start`, {
       method: "POST",
     })
   },

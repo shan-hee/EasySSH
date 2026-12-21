@@ -49,6 +49,7 @@ export async function resolveTaskDetails(
     status,
     trigger_type: trigger,
     description: body.description,
+    execution_text: body.execution_text,
     result_json: body.result_json,
     progress_json: body.progress_json,
   }

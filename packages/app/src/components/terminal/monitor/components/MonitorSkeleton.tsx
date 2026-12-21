@@ -5,7 +5,6 @@
  */
 
 import React from 'react';
-import { useTranslation } from "react-i18next";
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import type { MonitorPanelDensity } from '../types/metrics';
@@ -13,13 +12,11 @@ import type { MonitorPanelDensity } from '../types/metrics';
 /**
  * 系统信息骨架
  */
-const SystemInfoSkeleton: React.FC<{ density: MonitorPanelDensity; headerActions?: React.ReactNode }> = ({ density, headerActions }) => {
-  const { t } = useTranslation("terminalMonitor");
+const SystemInfoSkeleton: React.FC<{ density: MonitorPanelDensity }> = ({ density }) => {
   return (
   <div className="space-y-1">
     <div className={cn("flex items-center justify-between gap-1", density === "full" ? "h-7" : "h-6")}>
-      {headerActions ? <span className="text-xs font-semibold">{t("systemInfoTitle")}</span> : <Skeleton className="h-3 w-16" />}
-      {headerActions}
+      <Skeleton className="h-3 w-16" />
     </div>
     <div className="space-y-0">
       {Array.from({ length: density === "full" ? 6 : density === "compact" ? 3 : 2 }).map((_, i) => (
@@ -161,14 +158,13 @@ const WaffleSkeleton: React.FC<{ density: MonitorPanelDensity }> = ({ density })
 /**
  * 监控面板完整骨架屏
  */
-export const MonitorSkeleton: React.FC<{ density?: MonitorPanelDensity; headerActions?: React.ReactNode }> = ({
+export const MonitorSkeleton: React.FC<{ density?: MonitorPanelDensity }> = ({
   density = "full",
-  headerActions,
 }) => {
   if (density === "mini") {
     return (
       <div className="space-y-3">
-        <SystemInfoSkeleton density={density} headerActions={headerActions} />
+        <SystemInfoSkeleton density={density} />
         <MiniMetricSkeleton />
         <MiniMetricSkeleton />
         <MiniMetricSkeleton withBar={false} />
@@ -181,7 +177,7 @@ export const MonitorSkeleton: React.FC<{ density?: MonitorPanelDensity; headerAc
     <div className={cn("w-full", density === "compact" ? "space-y-2" : "space-y-1.5")}>
       {/* 系统信息骨架 */}
       <div>
-        <SystemInfoSkeleton density={density} headerActions={headerActions} />
+        <SystemInfoSkeleton density={density} />
       </div>
 
       {/* CPU 曲线图骨架 */}

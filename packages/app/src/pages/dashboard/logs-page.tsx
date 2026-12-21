@@ -1,25 +1,23 @@
-
-import { PageHeader } from "@/components/page-header"
-import { useSearchParams } from "react-router-dom"
-import { useTranslation } from "react-i18next"
+import { LogPageHeader } from "@/components/logs/log-page-header"
+import { Navigate, useSearchParams } from "react-router-dom"
 import { LogsClient } from "@/components/logs/logs-client"
 import { logsApi } from "@/lib/api/logs"
 import { serversApi } from "@/lib/api/servers"
+import { useRuntime } from "@/shell/runtime/runtime-provider"
 
 export default function LogsPage() {
-  const { t } = useTranslation("logsAudit")
+  const [searchParams] = useSearchParams()
+  const { runtime } = useRuntime()
+  const action = searchParams.get("action") || undefined
+
+  if (runtime?.capabilities.activity_log) {
+    return <Navigate replace to={{ pathname: "/dashboard/operation-logs", search: searchParams.toString() }} />
+  }
 
   return (
     <>
-      <PageHeader title={t("logsPageTitle")} />
-      <LogsPageContent />
+      <LogPageHeader />
+      <LogsClient api={logsApi} servers={serversApi} defaultAction={action} />
     </>
   )
-}
-
-function LogsPageContent() {
-  const [searchParams] = useSearchParams()
-  const action = searchParams.get("action") || undefined
-
-  return <LogsClient api={logsApi} servers={serversApi} defaultAction={action} />
 }

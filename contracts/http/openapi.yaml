@@ -4200,6 +4200,10 @@ components:
           type: string
           format: uuid
           x-go-name: TaskRunID
+        execution_text:
+          type: string
+          description: 所有者手动发起且可披露的批量任务命令快照。无快照时省略。
+          x-go-type-skip-optional-pointer: true
         description:
           type: string
           x-go-type-skip-optional-pointer: true
@@ -4930,7 +4934,7 @@ components:
             binding: required
     SFTPWriteRequest:
       type: object
-      required: [path, content]
+      required: [path, content, create_only]
       description: content 最多 5 MiB UTF-8 字节；允许空字符串以清空文件。
       properties:
         path:
@@ -4942,6 +4946,12 @@ components:
         content:
           type: string
           x-go-type: '*string'
+          x-oapi-codegen-extra-tags:
+            binding: required
+        create_only:
+          type: boolean
+          description: 仅在目标不存在时创建文件。编辑已有文件时必须为 false。
+          x-go-type: '*bool'
           x-oapi-codegen-extra-tags:
             binding: required
     SFTPBatchDeleteRequest:
@@ -6514,7 +6524,7 @@ components:
           description: 本地今日的执行类工作数，口径与活动概览的 volume.executions 一致。
     DashboardRegionServer:
       type: object
-      required: [id, name, host, port, username, connected]
+      required: [id, name, host, port, username, connected, favorite]
       properties:
         id:
           type: string
@@ -6528,6 +6538,24 @@ components:
           type: integer
         username:
           type: string
+        favorite:
+          type: boolean
+        os:
+          type: string
+          x-go-name: OS
+          x-go-type-skip-optional-pointer: true
+        group:
+          type: string
+          x-go-type-skip-optional-pointer: true
+        last_connected:
+          type: string
+          format: date-time
+        jump_server_id:
+          type: string
+          format: uuid
+          x-go-name: JumpServerID
+          x-go-type: string
+          x-go-type-skip-optional-pointer: true
         connected:
           type: boolean
           description: 同一读取快照内是否存在已建立且仍在运行的连接。
@@ -6548,8 +6576,14 @@ components:
     DashboardOverview:
       type: object
       required: [stats, distribution]
-      description: 今日执行数与资源概况在同一数据库读取快照内取得；分布忽略未识别国家和局域网。完整的今日活动见活动概览接口。
+      description: 今日执行数与资源概况在同一数据库读取快照内取得；分布覆盖所有未删除主机，LAN 表示内网，空地区代码表示未定位。完整的今日活动见活动概览接口。
       properties:
+        deployment_server_id:
+          type: string
+          format: uuid
+          x-go-name: DeploymentServerID
+          x-go-type: string
+          x-go-type-skip-optional-pointer: true
         stats:
           $ref: '#/components/schemas/DashboardStats'
         distribution:
@@ -7530,10 +7564,11 @@ components:
             type: integer
     BatchTaskAccepted:
       type: object
-      required: [task_id, status]
-      description: 已持久入队，不代表已执行；通过任务中心查询该 task_id。
+      required: [task_run_id, status]
+      description: 批次已持久入队，通过 task_run_id 查询任务中心。
       properties:
-        task_id:
+        task_run_id:
+          x-go-name: TaskRunID
           type: string
           format: uuid
         status:
@@ -8625,6 +8660,10 @@ components:
         resource:
           type: string
           x-go-name: Resource
+        channel:
+          type: string
+          description: 实际调用渠道（ai、agent、mcp、api）。未记录时省略。
+          x-go-type-skip-optional-pointer: true
         source:
           type: string
           x-go-name: Source
@@ -9008,6 +9047,10 @@ components:
         resource:
           type: string
           x-go-name: Resource
+        channel:
+          type: string
+          description: 实际调用渠道（ai、agent、mcp、api）。未记录时省略。
+          x-go-type-skip-optional-pointer: true
         source:
           type: string
           x-go-name: Source
@@ -9177,6 +9220,10 @@ components:
         resource:
           type: string
           x-go-name: Resource
+        channel:
+          type: string
+          description: 实际调用渠道（ai、agent、mcp、api）。未记录时省略。
+          x-go-type-skip-optional-pointer: true
         source:
           type: string
           x-go-name: Source
@@ -11193,6 +11240,12 @@ paths:
         accessSession: []
       - nativeAccess: []
       parameters:
+      - name: channel
+        in: query
+        schema:
+          type: string
+          enum: [mcp, api]
+        description: 按实际自动化调用渠道过滤，分页前生效。
       - name: status
         in: query
         description: 逗号分隔的任务状态
@@ -12328,6 +12381,57 @@ paths:
               schema:
                 $ref: '#/components/schemas/BatchTaskStatistics'
         default:
+          $ref: '#/components/responses/Error'
+  /dashboard/favorites/{id}:
+    put:
+      operationId: putDashboardFavorite
+      tags: [dashboard]
+      security:
+      - ownerCookie: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [favorite]
+              properties:
+                favorite: {type: boolean}
+      responses:
+        '204':
+          description: 已保存收藏状态
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /dashboard/deployment:
+    put:
+      operationId: putDashboardDeployment
+      tags: [dashboard]
+      security:
+      - ownerCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [server_id]
+              properties:
+                server_id:
+                  type: string
+                  description: 部署主机 UUID，空字符串表示清除起点。
+      responses:
+        '204':
+          description: 已保存部署起点
+        '400':
+          $ref: '#/components/responses/Error'
+        '404':
           $ref: '#/components/responses/Error'
   /dashboard/overview:
     get:

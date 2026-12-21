@@ -30,7 +30,11 @@ export function SessionSplitPane({
     aria-hidden={!isVisible} inert={!isVisible}
     data-split-session-id={sessionId} data-extra-session-id={isSftp ? sessionId : undefined}
     className={cn("relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", isActive && "z-10")}
-    onPointerDownCapture={onFocus} onFocusCapture={onFocus}
+    onPointerDownCapture={event => {
+      if (event.button === 1 && event.target instanceof Element && event.target.closest("[data-panel-tab]")) return
+      onFocus?.()
+    }}
+    onFocusCapture={onFocus}
   >
     {isSplit && surface !== "transparent" && (
       <div aria-hidden="true" className="absolute inset-0 bg-background/70" style={backgroundColor ? { backgroundColor } : undefined} />

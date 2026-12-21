@@ -3,13 +3,16 @@ package dashboard
 import (
 	"context"
 	"github.com/easyssh/shared/protocol"
+	"net/netip"
 	"sort"
 	"strings"
 
 	"database/sql"
 	"github.com/easyssh/server/internal/access"
 	"github.com/easyssh/server/internal/domain/operationrecord"
+	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // A stored server.status is the last connection outcome, not current presence.
@@ -22,6 +25,8 @@ const connectedServerPredicate = `EXISTS (
 
 type Repository interface {
 	Overview(context.Context, string) (*Overview, error)
+	SetFavorite(context.Context, uuid.UUID, bool) error
+	SetDeployment(context.Context, *uuid.UUID) error
 }
 
 type repository struct {
@@ -47,13 +52,15 @@ func (r *repository) GetServerDistribution(ctx context.Context) ([]protocol.Dash
 		protocol.DashboardRegionServer
 		Country     string
 		CountryCode string
+		GroupName   string
 	}
 
 	query := r.db.WithContext(ctx).
 		Table("servers").
-		Select("id, name, host, port, username, country, country_code, " + connectedServerPredicate + " AS connected").
-		Where("deleted_at IS NULL").
-		Order("sort_order ASC, name ASC, id ASC")
+		Joins("LEFT JOIN server_groups sg ON sg.id = servers.group_id").
+		Select("servers.id, servers.name, host, port, username, country, country_code, favorite, os, last_connected, jump_server_id, sg.name AS group_name, " + connectedServerPredicate + " AS connected").
+		Where("servers.deleted_at IS NULL").
+		Order("servers.sort_order ASC, servers.name ASC, servers.id ASC")
 
 	if err := query.Scan(&results).Error; err != nil {
 		return nil, err
@@ -63,9 +70,10 @@ func (r *repository) GetServerDistribution(ctx context.Context) ([]protocol.Dash
 	regionIndices := make(map[string]int)
 	for _, row := range results {
 		code := strings.ToUpper(strings.TrimSpace(row.CountryCode))
-		if code == "" || code == "LAN" {
-			continue
+		if code == "" && isPrivateHost(row.Host) {
+			code = "LAN"
 		}
+		row.Group = row.GroupName
 		index, exists := regionIndices[code]
 		if !exists {
 			name := row.Country
@@ -87,6 +95,15 @@ func (r *repository) GetServerDistribution(ctx context.Context) ([]protocol.Dash
 		return distribution[i].Count > distribution[j].Count
 	})
 	return distribution, nil
+}
+
+func isPrivateHost(host string) bool {
+	host = strings.TrimSpace(strings.Trim(host, "[]"))
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	addr, err := netip.ParseAddr(host)
+	return err == nil && (addr.IsPrivate() || addr.IsLoopback() || addr.IsLinkLocalUnicast())
 }
 
 func (r *repository) CountServers(ctx context.Context) (int64, int64, error) {
@@ -133,7 +150,42 @@ func (r *repository) Overview(ctx context.Context, timezone string) (*Overview, 
 			return err
 		}
 		out.Distribution, err = snapshot.GetServerDistribution(ctx)
-		return err
+		if err != nil {
+			return err
+		}
+		// A deleted host cannot remain a visible route origin.
+		return tx.Table("owners").Joins("JOIN servers ON servers.id = owners.deployment_server_id AND servers.deleted_at IS NULL").
+			Where("owners.id = ?", access.Current(ctx).Actor().ID).Select("servers.id").Scan(&out.DeploymentServerID).Error
 	}, opts)
 	return &out, err
+}
+
+// Lock the live host before a preference write. An unchanged update can report
+// zero affected rows on MySQL, so existence is checked separately.
+func (r *repository) SetFavorite(ctx context.Context, id uuid.UUID, favorite bool) error {
+	return r.withHost(ctx, &id, func(tx *gorm.DB) error {
+		return tx.Table("servers").Where("id = ?", id).UpdateColumn("favorite", favorite).Error
+	})
+}
+
+func (r *repository) SetDeployment(ctx context.Context, id *uuid.UUID) error {
+	return r.withHost(ctx, id, func(tx *gorm.DB) error {
+		return tx.Table("owners").Where("id = ?", access.Current(ctx).Actor().ID).UpdateColumn("deployment_server_id", id).Error
+	})
+}
+
+func (r *repository) withHost(ctx context.Context, id *uuid.UUID, write func(*gorm.DB) error) error {
+	if err := access.Current(ctx).RequireOwner(ctx, protocol.OwnerManage); err != nil {
+		return err
+	}
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if id != nil {
+			var found struct{ ID uuid.UUID }
+			if err := tx.Table("servers").Select("id").Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("id = ? AND deleted_at IS NULL", *id).Take(&found).Error; err != nil {
+				return err
+			}
+		}
+		return write(tx)
+	})
 }

@@ -10,13 +10,14 @@
  * @returns 格式化后的字符串和数值对象
  */
 export function formatBytes(bytes: number, decimals: number = 2): { value: number; unit: string; formatted: string } {
+  if (!Number.isFinite(bytes) || bytes < 0) return { value: 0, unit: 'B', formatted: '—' };
   if (bytes === 0) return { value: 0, unit: 'B', formatted: '0 B' };
 
   const k = 1024;
-  const dm = decimals < 0 ? 0 : decimals;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+  const dm = Math.min(100, Math.max(0, decimals));
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'];
 
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  const i = Math.max(0, Math.min(sizes.length - 1, Math.floor(Math.log(bytes) / Math.log(k))));
   const value = parseFloat((bytes / Math.pow(k, i)).toFixed(dm));
   const unit = sizes[i];
 
@@ -44,16 +45,8 @@ export function formatBytesString(bytes: number, decimals: number = 2): string {
  * @returns 格式化后的字符串，例如 "1.5 MB/s"
  */
 export function formatSpeed(bytesPerSec: number, decimals: number = 1): string {
-  if (bytesPerSec === 0) return '0 B/s';
-
-  const k = 1024;
-  const dm = decimals < 0 ? 0 : decimals;
-  const sizes = ['B/s', 'KB/s', 'MB/s', 'GB/s'];
-
-  const i = Math.floor(Math.log(bytesPerSec) / Math.log(k));
-  const value = parseFloat((bytesPerSec / Math.pow(k, i)).toFixed(dm));
-
-  return `${value} ${sizes[i]}`;
+  const size = formatBytesString(bytesPerSec, decimals);
+  return size === '—' ? size : `${size}/s`;
 }
 
 /**
@@ -68,7 +61,7 @@ export function parseFileSize(sizeStr: string): number {
   const str = sizeStr.trim().toUpperCase();
 
   // 匹配数字和单位
-  const match = str.match(/^([\d.]+)\s*([KMGTP]?B?)$/);
+  const match = str.match(/^([\d.]+)\s*([KMGTPE]?B?)$/);
   if (!match) return 0;
 
   const value = parseFloat(match[1]);
@@ -87,6 +80,8 @@ export function parseFileSize(sizeStr: string): number {
     'T': 1024 ** 4,
     'PB': 1024 ** 5,
     'P': 1024 ** 5,
+    'EB': 1024 ** 6,
+    'E': 1024 ** 6,
   };
 
   const multiplier = multipliers[unit] || 1;

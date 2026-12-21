@@ -1,280 +1,119 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react"
-import {
-  Activity,
-  ArrowUpRight,
-  Clock3,
-  FolderOpen,
-  Radio,
-  Server,
-  TerminalSquare,
-} from "lucide-react"
-import { useQuery } from "@tanstack/react-query"
+import { toast } from "sonner"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 
-import { CountingNumber } from "@/components/animate-ui/primitives/texts/counting-number"
-import { AnimatedStateText } from "@/components/motion/animated-state-text"
-import { FadeIn } from "@/components/motion/fade-in"
-import { useClientAuth } from "@/components/client-auth-provider"
 import { PageHeader } from "@/components/page-header"
 import { useAuthReady } from "@/hooks/use-auth-ready"
 import { dashboardOverviewQueryOptions } from "@/lib/dashboard-query-options"
+import { queryKeys } from "@/lib/query-keys"
+import { dashboardApi, localTimezone, type DashboardOverview } from "@/lib/api/dashboard"
+import { fetchActivityOverview, operationRecordsApi } from "@/lib/api/operation-records"
+import { scheduledTasksApi } from "@/lib/api/scheduled-tasks"
+import { readCatalog } from "@/lib/paged-catalog"
+import { MAX_TABLE_PAGE_SIZE } from "@/lib/table-pagination"
+import { isRouteAllowed } from "@/shell/navigation/route-policy"
+import { useRuntime } from "@/shell/runtime/runtime-provider"
+import { DashboardDirectory } from "./components/dashboard-directory"
 
-import { DashboardRegionPanel } from "./components/dashboard-region-panel"
-import "./overview-page.css"
+const refresh = { staleTime: 30_000, refetchInterval: 60_000 }
 
-const DashboardGlobe = lazy(() => import("./components/dashboard-globe").then(
-  (module) => ({ default: module.DashboardGlobe }),
-))
-
-// Matches the query's stale time so the "synced" badge never lags by minutes.
-const AUTO_REFRESH_INTERVAL = 60_000
-
-type GreetingKey =
-  | "greetingMorning"
-  | "greetingAfternoon"
-  | "greetingEvening"
-  | "greetingNight"
-
-function getGreetingKey(hour: number): GreetingKey {
-  if (hour >= 5 && hour < 12) return "greetingMorning"
-  if (hour >= 12 && hour < 18) return "greetingAfternoon"
-  if (hour >= 18 && hour < 23) return "greetingEvening"
-  return "greetingNight"
-}
-
-function useCurrentTime() {
-  const [now, setNow] = useState(() => new Date())
-
-  useEffect(() => {
-    // Tick on the minute boundary so the displayed time never trails the clock.
-    let timer = 0
-    const schedule = () => {
-      timer = window.setTimeout(() => { setNow(new Date()); schedule() }, 60_000 - (Date.now() % 60_000))
-    }
-    schedule()
-    return () => window.clearTimeout(timer)
-  }, [])
-
-  return now
-}
-
-function LocalTime({ now }: { now: Date }) {
-  const { i18n } = useTranslation()
-
-  const display = useMemo(
-    () => new Intl.DateTimeFormat(i18n.resolvedLanguage ?? i18n.language, {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).format(now),
-    [i18n.language, i18n.resolvedLanguage, now],
-  )
-
-  return <time dateTime={now.toISOString()}>{display}</time>
-}
+type Preference = { id: string; favorite: boolean } | { deployment: string }
 
 export default function DashboardPage() {
-  const navigate = useNavigate()
-  const { user } = useClientAuth()
-  const { ready } = useAuthReady()
   const { t } = useTranslation("dashboard")
-  const now = useCurrentTime()
-  const greetingKey = getGreetingKey(now.getHours())
-  const username = user?.username ?? "EasySSH"
+  const { ready } = useAuthReady()
+  const client = useQueryClient()
+  const { runtime } = useRuntime()
+  const navigate = useNavigate()
+  const canOpen = (path: string) => Boolean(runtime && isRouteAllowed(runtime, path))
+  const terminalAllowed = canOpen("/dashboard/terminal")
+  const logsAllowed = canOpen("/dashboard/operation-logs")
+  const tasksAllowed = canOpen("/dashboard/tasks")
+  const timezone = localTimezone()
 
-  const overviewQuery = useQuery({
-    ...dashboardOverviewQueryOptions(),
-    enabled: ready,
-    refetchInterval: AUTO_REFRESH_INTERVAL,
+  const summary = useQuery({
+    ...dashboardOverviewQueryOptions(), ...refresh, enabled: ready, refetchOnMount: "always",
   })
-  const overview = overviewQuery.data
-  const [selectedCountryCode, setSelectedCountryCode] = useState<string | null>(null)
-  const selectedRegion = overview?.distribution.find((region) => (
-    region.country_code === selectedCountryCode
-  ))
+  const preference = useMutation({
+    mutationFn: (change: Preference) => "deployment" in change
+      ? dashboardApi.setDeployment(change.deployment)
+      : dashboardApi.setFavorite(change.id, change.favorite),
+    onSuccess: async (_, change) => {
+      await client.cancelQueries({ queryKey: queryKeys.dashboard.overview })
+      client.setQueryData<DashboardOverview>(queryKeys.dashboard.overview, current => {
+        if (!current) return current
+        if ("deployment" in change) return { ...current, deployment_server_id: change.deployment || undefined }
+        return { ...current, distribution: current.distribution.map(region => ({
+          ...region, servers: region.servers.map(server => server.id === change.id
+            ? { ...server, favorite: change.favorite } : server),
+        })) }
+      })
+    },
+    onError: () => {
+      toast.error(t("preferenceFailed"))
+      void summary.refetch()
+    },
+  })
 
-  const closeRegionPanel = () => {
-    setSelectedCountryCode(null)
-    if (selectedRegion) {
-      document.getElementById(`dashboard-region-${selectedRegion.country_code.toLowerCase()}`)?.focus({ preventScroll: true })
-    }
-  }
-  const dataUnavailable = overviewQuery.isError
-  const dataLoading = overviewQuery.isPending
+  const schedules = useQuery({
+    queryKey: queryKeys.scheduledTasks.administration,
+    queryFn: ({ signal }) => readCatalog(page => scheduledTasksApi.list({ page, limit: MAX_TABLE_PAGE_SIZE }), signal),
+    ...refresh, enabled: ready && tasksAllowed,
+    select: rows => rows.filter(row => row.enabled),
+  })
+  const recent = useQuery({
+    queryKey: ["dashboard", "recent-activity"],
+    queryFn: () => operationRecordsApi.list({ page: 1, page_size: 20, sort_by: "created_at", sort_order: "desc" }),
+    ...refresh, enabled: ready && logsAllowed,
+  })
+  const trend = useQuery({
+    queryKey: ["dashboard", "executions", timezone],
+    queryFn: () => fetchActivityOverview({ range: "today", timezone, type: "execution", page: 1, page_size: 1 }),
+    ...refresh, enabled: ready && logsAllowed,
+    select: data => data.coverage.unavailable_metrics?.includes("executions") ? [] :
+      (data.timeline ?? []).map(bucket => ({
+        label: bucket.label.slice(11, 16), started: bucket.started,
+        // Empty hours are omitted by the API. Keep the elapsed gaps, including repeated DST hours.
+        hour: (Date.parse(bucket.start) - Date.parse(data.start)) / 3_600_000,
+      })),
+  })
+  const issues = useQuery({
+    queryKey: ["dashboard", "unresolved", timezone],
+    queryFn: () => fetchActivityOverview({ range: "seven_days", history: "unresolved", timezone, page: 1, page_size: 20 }),
+    ...refresh, enabled: ready && logsAllowed,
+  })
 
+  const queries = [summary, ...(tasksAllowed ? [schedules] : []), ...(logsAllowed ? [recent, trend, issues] : [])]
   return (
     <>
       <PageHeader title={t("title")} />
-
-      <main className="dashboard-overview-shell flex min-h-0 flex-1 px-3 pb-3 sm:px-4 sm:pb-4">
-        <section
-          className="dashboard-orbit relative w-full overflow-hidden rounded-[1.35rem] lg:rounded-[1.75rem]"
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && selectedRegion) {
-              event.stopPropagation()
-              closeRegionPanel()
-            }
-          }}
-        >
-          <div className="dashboard-orbit-grid" aria-hidden="true" />
-          <div className="dashboard-orbit-vignette" aria-hidden="true" />
-
-          <FadeIn
-            offsetY={10}
-            className="relative z-20 flex items-center justify-between gap-4 px-5 pt-5 sm:px-7 sm:pt-7 lg:px-10 lg:pt-8"
-          >
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold tracking-[-0.015em] text-foreground sm:text-base">
-                {t(greetingKey)}, {username} <span aria-hidden="true">👋</span>
-              </p>
-              <p className="mt-1 truncate text-xs text-muted-foreground">
-                {t("subtitle")}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3 text-[0.68rem] font-medium tracking-[0.14em] text-muted-foreground sm:gap-5">
-              <span className="hidden items-center gap-2 sm:flex">
-                <Clock3 className="size-3.5" />
-                <LocalTime now={now} />
-              </span>
-              <span className="hidden h-4 w-px bg-border sm:block" aria-hidden="true" />
-              <span
-                className={
-                  dataUnavailable
-                    ? "flex items-center gap-2 text-status-danger"
-                    : dataLoading
-                      ? "flex items-center gap-2 text-status-warning"
-                      : "flex items-center gap-2 text-status-connected"
-                }
-              >
-                <span
-                  className={
-                    dataUnavailable
-                      ? "dashboard-live-dot is-error"
-                      : dataLoading
-                        ? "dashboard-live-dot is-loading"
-                        : "dashboard-live-dot"
-                  }
-                  aria-hidden="true"
-                />
-                <AnimatedStateText
-                  value={
-                    dataUnavailable
-                      ? "unavailable"
-                      : dataLoading
-                        ? "loading"
-                        : "live"
-                  }
-                >
-                  {dataUnavailable
-                    ? t("orbitDataUnavailable")
-                    : dataLoading
-                      ? t("orbitDataLoading")
-                      : t("orbitDataLive")}
-                </AnimatedStateText>
-              </span>
-            </div>
-          </FadeIn>
-
-          <div className="dashboard-hero-copy relative z-20 px-5 sm:px-7 lg:px-10">
-            <FadeIn delay={40} offsetY={12}>
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-border bg-card/55 px-3 py-1.5 text-[0.65rem] font-medium tracking-[0.16em] text-muted-foreground backdrop-blur-md">
-                <Radio className="size-3.5 text-primary" />
-                {t("orbitWorkspace")}
-              </div>
-
-              <h2 className="dashboard-orbit-headline font-medium text-foreground">
-                {t("orbitHeadline")}
-              </h2>
-              <p className="dashboard-orbit-description mt-6 text-sm leading-7 text-muted-foreground sm:text-base sm:leading-8">
-                {t("orbitDescription")}
-              </p>
-
-              <div className="dashboard-orbit-actions mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <button
-                  type="button"
-                  onClick={() => navigate("/dashboard/terminal")}
-                  className="dashboard-primary-action group inline-flex h-12 items-center justify-center gap-3 rounded-full px-5 text-sm font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  <TerminalSquare className="size-4" />
-                  {t("orbitNewSession")}
-                  <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate("/dashboard/terminal?sftpPicker=1")}
-                  className="inline-flex h-12 items-center justify-center gap-3 rounded-full border border-border bg-card/45 px-5 text-sm font-medium text-foreground/76 backdrop-blur-md transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  <FolderOpen className="size-4" />
-                  {t("orbitOpenFiles")}
-                </button>
-              </div>
-            </FadeIn>
-          </div>
-
-          <FadeIn delay={120} offsetY={8} className="dashboard-metrics">
-            <div className="dashboard-metric">
-              <Server className="size-4 text-muted-foreground" />
-              <div>
-                <p className="text-[0.61rem] tracking-[0.14em] text-muted-foreground">
-                  {t("orbitNodes")}
-                </p>
-                <p className="mt-1 text-lg font-medium tabular-nums tracking-[-0.03em] text-foreground/78">
-                  {overview ? (
-                    <>
-                      <CountingNumber number={overview.stats.connected_servers} />
-                      <span aria-hidden="true"> / </span>
-                      <CountingNumber number={overview.stats.total_servers} />
-                    </>
-                  ) : "—"}
-                </p>
-              </div>
-            </div>
-            <div className="dashboard-metric">
-              <TerminalSquare className="size-4 text-muted-foreground" />
-              <div>
-                <p className="text-[0.61rem] tracking-[0.14em] text-muted-foreground">
-                  {t("orbitSessions")}
-                </p>
-                <p className="mt-1 text-lg font-medium tabular-nums tracking-[-0.03em] text-foreground/78">
-                  {overview ? (
-                    <CountingNumber number={overview.stats.active_sessions} />
-                  ) : "—"}
-                </p>
-              </div>
-            </div>
-            <div className="dashboard-metric">
-              <Activity className="size-4 text-muted-foreground" />
-              <div>
-                <p className="text-[0.61rem] tracking-[0.14em] text-muted-foreground">
-                  {t("orbitTodayCommands")}
-                </p>
-                <p className="mt-1 text-lg font-medium tabular-nums tracking-[-0.03em] text-foreground/78">
-                  {overview ? (
-                    <CountingNumber number={overview.stats.today_executions} />
-                  ) : "—"}
-                </p>
-              </div>
-            </div>
-          </FadeIn>
-
-          <div className="dashboard-globe-stage">
-            <div className="dashboard-globe-aura" aria-hidden="true" />
-            <Suspense fallback={<div className="aspect-square w-full" aria-hidden="true" />}>
-            <DashboardGlobe
-              distribution={overview?.distribution ?? []}
-              selectedCountryCode={selectedRegion?.country_code ?? null}
-              onSelectCountry={setSelectedCountryCode}
-            />
-            </Suspense>
-          </div>
-
-          {selectedRegion ? (
-            <DashboardRegionPanel region={selectedRegion} onClose={closeRegionPanel} />
-          ) : null}
-        </section>
-      </main>
+      <DashboardDirectory
+        overview={summary.data}
+        saving={preference.isPending}
+        onFavorite={(id, favorite) => preference.mutate({ id, favorite })}
+        onOrigin={deployment => preference.mutate({ deployment })}
+        activities={logsAllowed ? recent.data?.records : undefined}
+        trend={logsAllowed ? trend.data : undefined}
+        issues={logsAllowed ? issues.data : undefined}
+        schedules={tasksAllowed ? schedules.data : undefined}
+        activityFailed={{
+          recentActivity: logsAllowed && recent.isError,
+          upcoming: tasksAllowed && schedules.isError,
+          issues: logsAllowed && issues.isError,
+        }}
+        loading={summary.isPending}
+        refreshing={!ready || queries.some(query => query.isFetching)}
+        failed={summary.isError}
+        onRefresh={() => queries.forEach(query => void query.refetch({ cancelRefetch: false }))}
+        onConnect={terminalAllowed ? id => navigate(`/dashboard/terminal?serverId=${encodeURIComponent(id)}`) : undefined}
+        onOpenSftp={terminalAllowed && canOpen("/dashboard/sftp")
+          ? id => navigate(`/dashboard/terminal?sftpPicker=1&serverId=${encodeURIComponent(id)}`) : undefined}
+        onOpenServers={terminalAllowed ? () => navigate("/dashboard/terminal") : undefined}
+        onOpenTasks={tasksAllowed ? () => navigate("/dashboard/tasks") : undefined}
+        onOpenSchedules={tasksAllowed ? () => navigate("/dashboard/tasks?tab=schedules") : undefined}
+        logsAllowed={logsAllowed}
+      />
     </>
   )
 }

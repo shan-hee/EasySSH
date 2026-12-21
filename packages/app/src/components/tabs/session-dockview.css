@@ -11,7 +11,7 @@
   --dv-inactivegroup-visiblepanel-tab-color: var(--muted-foreground);
   --dv-inactivegroup-hiddenpanel-tab-color: var(--muted-foreground);
   --dv-separator-border: var(--border);
-  --dv-paneview-header-border-color: var(--border);
+  --dv-paneview-header-border-color: var(--divider);
   --dv-tabs-and-actions-container-height: 40px;
   --dv-drag-over-border: 1px dashed color-mix(in srgb, var(--primary) 70%, transparent);
   --dv-drag-over-background-color: color-mix(in srgb, var(--primary) 10%, transparent);
@@ -30,7 +30,17 @@
   --dv-transition-duration: 0ms;
 }
 .easyssh-dockview .dv-tab {
-  --dv-transition-duration: 100ms;
+  --dv-transition-duration: var(--motion-duration-fast);
+}
+.easyssh-dockview .dv-tab:not([aria-selected="true"]):hover {
+  background: var(--surface-hover);
+}
+.easyssh-dockview .dv-tab[aria-selected="true"] {
+  background: var(--surface-selected);
+}
+.easyssh-dockview .dv-tab:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 .easyssh-dockview .dv-tab.dv-tab--dragging {
   transition: none;
@@ -46,11 +56,20 @@
   inset: 0;
   z-index: 40;
   pointer-events: none;
-  border: 1px dashed color-mix(in srgb, var(--border) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
   border-radius: 8px;
 }
-.easyssh-dockview .dv-groupview.dv-active-group::after {
-  border-color: color-mix(in srgb, var(--primary) 70%, transparent);
+.easyssh-dockview .dv-tabs-and-actions-container {
+  transition: background-color var(--motion-duration-fast);
+}
+.easyssh-dockview .dv-active-group > .dv-tabs-and-actions-container {
+  background: var(--surface-selected);
+}
+.easyssh-dockview .dv-active-group .dv-tab[aria-selected="true"] {
+  box-shadow: inset 0 -2px color-mix(in srgb, var(--primary) 70%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .easyssh-dockview .dv-tabs-and-actions-container { transition: none; }
 }
 .easyssh-dockview .dv-tabs-and-actions-container > .dv-right-actions-container {
   flex: 1;

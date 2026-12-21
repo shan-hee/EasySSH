@@ -16,8 +16,8 @@ export function AuthPageFooter() {
   ].filter((item): item is string => Boolean(item))
 
   return (
-    <div className="text-center text-xs text-zinc-500 dark:text-zinc-600">
-      {items.join(" | ")}
-    </div>
+    <footer className="py-5 text-center text-xs leading-5 text-muted-foreground">
+      {items.join(" · ")}
+    </footer>
   )
 }

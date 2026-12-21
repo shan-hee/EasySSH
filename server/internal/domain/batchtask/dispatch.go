@@ -10,6 +10,7 @@ import (
 
 	"github.com/easyssh/server/internal/access"
 	"github.com/easyssh/server/internal/domain/jobqueue"
+	"github.com/easyssh/server/internal/domain/operationrecord"
 	"github.com/easyssh/server/internal/domain/script"
 	"github.com/easyssh/server/internal/domain/taskcenter"
 	"github.com/google/uuid"
@@ -71,10 +72,14 @@ func (r *repository) Dispatch(ctx context.Context, expected *BatchTask) (*taskce
 		if err != nil {
 			return err
 		}
-		run := &taskcenter.TaskRun{ID: task.ID, Actor: actor, WorkID: task.ID, TaskType: task.TaskType, Title: task.TaskName,
+		run := &taskcenter.TaskRun{Channel: operationrecord.Channel(ctx), ID: task.ID, Actor: actor, WorkID: task.ID, TaskType: task.TaskType, Title: task.TaskName,
 			SourceType: "batch_task", SourceID: task.ID.String(), TriggerType: triggerTypeFromContext(ctx), Runner: "server",
 			Status: taskcenter.StatusQueued, Resource: strings.Join(task.ServerIDs, ","), PayloadJSON: string(payload), TotalCount: len(task.ServerIDs),
 			Cancelable: true, Retryable: false, MaxAttempts: 1,
+		}
+		// Never expose expanded parameters or delegated/API commands as copyable history.
+		if actor.Kind == protocol.Owner && run.TriggerType == taskcenter.TriggerManual && len(task.Parameters) == 0 {
+			run.ExecutionText = expected.executionText
 		}
 		if err := taskcenter.NewTransactionRepository(tx, r.bodies).CreateWithEvent(ctx, run, &taskcenter.TaskEvent{Level: "info", Message: "批量任务已进入队列"}); err != nil {
 			return err

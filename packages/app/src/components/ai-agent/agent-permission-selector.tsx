@@ -12,24 +12,30 @@ const modes = [
 ] as const
 
 /** 全部权限不再逐项确认，选项和触发器都提示外部内容中的指令可能被执行。 */
-export function AgentPermissionSelector({ value, onValueChange, disabled, className }: {
+export function AgentPermissionSelector({ value, onValueChange, disabled, className, ariaDescribedBy }: {
   value: PermissionMode
   onValueChange: (value: PermissionMode) => void
   disabled?: boolean
   className?: string
+  ariaDescribedBy?: string
 }) {
   const { t } = useTranslation("aiAssistant")
   const current = modes.find((mode) => mode.value === value) ?? modes[1]
   const privileged = value === "privileged"
   const Icon = privileged ? ShieldAlert : Shield
   return (
-    <Select value={value} onValueChange={(next) => onValueChange(next as PermissionMode)} disabled={disabled}>
+    <Select value={value} onValueChange={next => {
+      const mode = modes.find(item => item.value === next)
+      if (mode) onValueChange(mode.value)
+    }} disabled={disabled}>
       <SelectTrigger
         size="sm"
-        className={cn(modelSelectorTriggerVariants({ variant: "ghost", size: "sm" }), "rounded-full text-muted-foreground", className)}
+        aria-label={t("permissionSelectorLabel", { verb: t(current.label) })}
+        aria-describedby={ariaDescribedBy}
+        className={cn(modelSelectorTriggerVariants({ variant: "ghost", size: "sm" }), "rounded-md", privileged ? "text-caution" : "text-muted-foreground", className)}
         title={privileged ? `${t(current.description)}\n${t("permissionModePrivilegedRisk")}` : t(current.description)}
       >
-        <Icon className={cn("size-3.5 shrink-0", privileged && "text-amber-600 dark:text-amber-400")} />
+        <Icon className={cn("size-3.5 shrink-0", privileged && "text-caution")} />
         <SelectValue>{t(current.label)}</SelectValue>
       </SelectTrigger>
       <SelectContent
@@ -42,13 +48,13 @@ export function AgentPermissionSelector({ value, onValueChange, disabled, classN
             key={mode.value}
             value={mode.value}
             textValue={t(mode.label)}
-            className="max-w-80 items-start rounded-lg py-2 pl-3 pr-9 [&>span:first-child]:right-3 [&>span:first-child]:top-2.5"
+            className="max-w-[min(20rem,calc(100vw-2rem))] items-start rounded-md py-2 pl-3 pr-9 [&>span:first-child]:right-3 [&>span:first-child]:top-2.5"
           >
             <span className="flex flex-col gap-0.5">
               <span className="font-medium">{t(mode.label)}</span>
               <span className="text-xs whitespace-normal text-muted-foreground">{t(mode.description)}</span>
               {mode.value === "privileged" && (
-                <span className="text-xs whitespace-normal text-amber-700 dark:text-amber-400">{t("permissionModePrivilegedRisk")}</span>
+                <span className="text-xs whitespace-normal text-caution">{t("permissionModePrivilegedRisk")}</span>
               )}
             </span>
           </SelectItem>

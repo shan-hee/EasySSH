@@ -19,6 +19,8 @@ func (r registrar) activityRoutes(v1 *middleware.PolicyRoutes) {
 	dashboardRoutes.Use(middleware.AuthMiddleware(r.guards.Owner, r.guards.Tickets, r.guards.Security))
 	{
 		dashboardRoutes.GET("/overview", middleware.OwnerRoute(protocol.WorkspaceRead, ""), r.handlers.Dashboard.GetOverview) // 仪表盘聚合概览
+		dashboardRoutes.PUT("/favorites/:id", middleware.OwnerRoute(protocol.OwnerManage, ""), r.handlers.Dashboard.SetFavorite)
+		dashboardRoutes.PUT("/deployment", middleware.OwnerRoute(protocol.OwnerManage, ""), r.handlers.Dashboard.SetDeployment)
 	}
 
 	// 全部日志路由（团队治理，需要管理员审计权限）
@@ -69,4 +71,7 @@ func (r registrar) activityRoutes(v1 *middleware.PolicyRoutes) {
 		inboxNotificationRoutes.POST("/:id/read", middleware.OwnerRoute(protocol.OwnerManage, ""), r.handlers.InboxNotification.MarkRead)
 		inboxNotificationRoutes.DELETE("/:id", middleware.OwnerRoute(protocol.OwnerManage, ""), r.handlers.InboxNotification.Delete)
 	}
+
+	// Content references are scoped to the execution identity and are read
+	// through the same access policy as the activity and task projections.
 }

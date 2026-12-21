@@ -50,9 +50,9 @@ import { preloadDesktopView, type DesktopContentView, type DesktopView } from ".
 const windowActionErrorMessage = "Failed to run window action:"
 const githubLabel = "GitHub"
 const githubUrl = "https://github.com/shan-hee/EasySSH"
-const aboutRowClassName = "grid min-w-0 grid-cols-[86px_minmax(0,1fr)] items-center gap-3 border-b border-[color-mix(in_oklab,var(--border)_55%,transparent)] py-2 text-[13px] last:border-b-0"
+const aboutRowClassName = "grid min-w-0 grid-cols-[minmax(5.5rem,auto)_minmax(0,1fr)] items-start gap-3 border-b py-3 text-sm last:border-b-0"
 const toolbarIconButtonClassName = "size-[30px] [--wails-draggable:no-drag]"
-const windowButtonClassName = "inline-flex h-full w-[46px] items-center justify-center border-0 bg-transparent p-0 text-foreground outline-none transition-colors duration-150 [--wails-draggable:no-drag] hover:bg-[color-mix(in_oklab,var(--accent)_75%,transparent)] focus-visible:bg-[color-mix(in_oklab,var(--accent)_85%,transparent)] focus-visible:shadow-[inset_0_0_0_1px_var(--ring)]"
+const windowButtonClassName = "inline-flex h-full w-9 items-center justify-center bg-transparent text-foreground outline-none transition-colors duration-150 hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring sm:w-[46px] [--wails-draggable:no-drag]"
 
 function runWindowAction(action: () => Promise<void>) {
   void action().catch((error) => {
@@ -79,7 +79,7 @@ function DesktopAboutDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[min(560px,calc(100vw-32px))] max-w-[min(560px,calc(100vw-32px))] sm:max-w-[min(560px,calc(100vw-32px))] [--wails-draggable:no-drag]">
+      <DialogContent dismissOnEscape className="sm:max-w-xl [--wails-draggable:no-drag]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Info className="h-5 w-5" />
@@ -88,7 +88,7 @@ function DesktopAboutDialog({
           <DialogDescription>EasySSH</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-2">
+        <div className="min-w-0">
           <div className={aboutRowClassName}>
             <span className="text-muted-foreground">{t("desktopVersionLabel")}</span>
             <DesktopAboutVersionValue version={version} />
@@ -96,7 +96,7 @@ function DesktopAboutDialog({
           {rows.map(([label, value]) => (
             <div key={label} className={aboutRowClassName}>
               <span className="text-muted-foreground">{label}</span>
-              <span className="min-w-0 truncate font-medium" title={value}>{value}</span>
+              <span className="min-w-0 select-text break-all font-mono text-[13px]">{value}</span>
             </div>
           ))}
         </div>
@@ -221,7 +221,7 @@ function DesktopSettingsMenu({
             <Menu className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-[196px] [--wails-draggable:no-drag] [&_[data-slot=dropdown-menu-item]]:cursor-default">
+        <DropdownMenuContent align="end" className="w-56 [--wails-draggable:no-drag] [&_[data-slot=dropdown-menu-item]]:cursor-default">
           <DropdownMenuLabel>{t("settingsLabel")}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DesktopViewMenuItem view="scripts" onSelect={onOpenScripts}>
@@ -240,6 +240,7 @@ function DesktopSettingsMenu({
             <Activity className="h-4 w-4" />
             <span>{t("activityLogLabel")}</span>
           </DesktopViewMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setProxyOpen(true)}>
             <Globe className="h-4 w-4" />
             <span>{t("networkProxyLabel")}</span>
@@ -310,7 +311,7 @@ export function DesktopWindowActions({
   }, [])
 
   return (
-    <div className="flex h-full min-w-0 shrink-0 items-center gap-1 pl-2 text-foreground [--wails-draggable:no-drag] [&_[data-radix-popper-content-wrapper]]:[--wails-draggable:no-drag] [&_[data-slot=button]]:size-[30px] [&_a]:[--wails-draggable:no-drag] [&_button]:[--wails-draggable:no-drag] [&_svg]:pointer-events-none">
+    <div className="flex h-full min-w-0 shrink-0 items-center gap-1 pl-2 text-foreground [--wails-draggable:no-drag] [&_[data-radix-popper-content-wrapper]]:[--wails-draggable:no-drag] [&_a]:[--wails-draggable:no-drag] [&_button]:[--wails-draggable:no-drag] [&_svg]:pointer-events-none">
       {activeView !== "ai" && (
         <Button
           type="button"
@@ -358,7 +359,7 @@ export function DesktopWindowActions({
           type="button"
           className={cn(
             windowButtonClassName,
-            "hover:!bg-[oklch(0.577_0.245_27.325)] hover:text-white focus-visible:!bg-[oklch(0.577_0.245_27.325)] focus-visible:text-white"
+            "hover:!bg-destructive hover:text-white focus-visible:!bg-destructive focus-visible:text-white"
           )}
           aria-label={t("windowCloseLabel")}
           title={t("windowCloseLabel")}

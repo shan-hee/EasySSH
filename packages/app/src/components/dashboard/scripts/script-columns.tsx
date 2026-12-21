@@ -1,17 +1,24 @@
+import { RollingNumber } from "@/components/motion/rolling-number"
 import type { Column, ColumnDef } from "@tanstack/react-table"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { ArrowUpDown, ArrowUp, ArrowDown, Edit, Play, Trash2 } from "lucide-react"
+import { ArrowUpDown, ArrowUp, ArrowDown, Edit, LoaderCircle, Play, Trash2 } from "lucide-react"
 import { type Script } from "@/lib/api"
 import { formatTimestamp } from "@/components/ui/data-table"
 import type { DataTableColumnMeta } from "@/components/ui/column-meta"
 
 interface Handlers {
-  onExecute: (id: string) => void
-  onEdit: (id: string) => void
-  onDelete: (id: string) => void
+  locale: string
+  deletingId: string | null
+  onExecute: (script: Script) => void
+  onEdit: (script: Script) => void
+  onDelete: (script: Script) => void
   t: (key: string) => string
+}
+
+function scriptSummary(script: Script) {
+  const description = script.description?.trim()
+  if (!description || description.replace(/\s+/g, " ") === script.name.trim().replace(/\s+/g, " ")) return ""
+  return description
 }
 
 function SortableHeader<TValue>({
@@ -33,15 +40,17 @@ function SortableHeader<TValue>({
       variant="ghost"
       size="sm"
       onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      className="h-7 px-2 text-xs font-medium"
+      className="h-7 max-w-full gap-1 px-0 text-xs font-medium text-muted-foreground hover:bg-transparent hover:text-foreground has-[>svg]:px-0"
     >
-      <span>{label}</span>
-      <Icon className="ml-1.5 h-3.5 w-3.5" />
+      <span className="truncate">{label}</span>
+      <Icon aria-hidden="true" className={column.getIsSorted() ? "size-3.5 text-foreground" : "size-3.5 text-muted-foreground/75"} />
     </Button>
   )
 }
 
 export function createScriptColumns({
+  locale,
+  deletingId,
   onExecute,
   onEdit,
   onDelete,
@@ -51,69 +60,21 @@ export function createScriptColumns({
 
   const columns: ColumnDef<Script>[] = [
     {
-      id: "select",
-      size: 44,
-      minSize: 44,
-      maxSize: 44,
-      meta: meta({ align: "center" }),
-      header: ({ table }) => (
-        <Checkbox
-          checked={
-            table.getIsAllPageRowsSelected() ||
-            (table.getIsSomePageRowsSelected() && "indeterminate")
-          }
-          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-          aria-label="select all"
-        />
-      ),
-      cell: ({ row }) => (
-        <Checkbox
-          checked={row.getIsSelected()}
-          onClick={(event) => event.stopPropagation()}
-          onCheckedChange={(value) => row.toggleSelected(!!value)}
-          aria-label="select row"
-        />
-      ),
-      enableSorting: false,
-      enableHiding: false,
-    },
-    {
       id: "name",
       accessorKey: "name",
-      size: 360,
-      minSize: 320,
-      meta: meta({ align: "left" }),
+      minSize: 230,
+      enableHiding: false,
+      meta: meta({ align: "left", grow: true }),
       header: ({ column }) => <SortableHeader column={column} label={t("colName")} />,
-      cell: ({ row }) => {
+      cell: ({ row, table }) => {
         const script = row.original
-        const primaryTag = script.tags?.[0]
+        const description = scriptSummary(script)
+        const showSummary = description && !table.getColumn("description")?.getIsVisible()
         return (
-          <div className="flex w-full min-w-0 items-start gap-2 rounded-md px-1 py-0.5 text-left">
-            <div className="min-w-0 space-y-1">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="truncate font-medium">{script.name}</span>
-                {primaryTag && (
-                  <Badge variant="secondary" className="shrink-0 text-[10px]">
-                    {primaryTag}
-                  </Badge>
-                )}
-              </div>
-              {script.description && (
-                <p className="line-clamp-1 text-xs text-muted-foreground">
-                  {script.description}
-                </p>
-              )}
-            </div>
+          <div className="min-w-0">
+            <div title={script.name} className="truncate font-medium">{script.name}</div>
+            {showSummary && <div title={description} className="mt-0.5 truncate text-xs leading-4 text-muted-foreground">{description}</div>}
           </div>
-        )
-      },
-      filterFn: (row, id, value) => {
-        const keyword = ((value as string) || "").toLowerCase()
-        if (!keyword) return true
-        const s = row.original
-        return (
-          s.name.toLowerCase().includes(keyword) ||
-          (s.description || "").toLowerCase().includes(keyword)
         )
       },
     },
@@ -124,11 +85,10 @@ export function createScriptColumns({
       minSize: 220,
       meta: meta({ align: "left" }),
       header: t("colDescription"),
-      cell: ({ row }) => (
-        <span className="line-clamp-2 max-w-[240px] text-xs text-muted-foreground">
-          {row.original.description || "-"}
-        </span>
-      ),
+      cell: ({ row }) => {
+        const description = scriptSummary(row.original)
+        return <span title={description} className="line-clamp-2 text-xs leading-4 text-muted-foreground">{description || "—"}</span>
+      },
       enableSorting: false,
     },
     {
@@ -139,8 +99,8 @@ export function createScriptColumns({
       meta: meta({ align: "left" }),
       header: t("colContent"),
       cell: ({ row }) => (
-        <div className="max-w-[320px] rounded-md bg-muted px-3 py-2">
-          <pre className="line-clamp-2 whitespace-pre-wrap font-mono text-xs text-muted-foreground">
+        <div className="min-w-0">
+          <pre className="line-clamp-2 whitespace-pre-wrap break-all font-mono text-xs text-muted-foreground dark:text-detail-foreground">
             {row.original.content}
           </pre>
         </div>
@@ -150,132 +110,121 @@ export function createScriptColumns({
     {
       id: "tags",
       accessorKey: "tags",
-      size: 170,
-      minSize: 140,
+      size: 148,
+      minSize: 120,
       meta: meta({ align: "left" }),
       header: t("colTags"),
       cell: ({ row }) => {
         const tags = row.original.tags || []
+        if (tags.length === 0) return <span className="text-xs text-muted-foreground">—</span>
         return (
-          <div className="flex w-full flex-wrap gap-1">
-            {tags.length === 0 ? (
-              <span className="text-sm text-muted-foreground">-</span>
-            ) : (
-              <>
-                {tags.slice(0, 2).map((tag) => (
-                  <Badge key={tag} variant="secondary" className="text-xs">
-                    {tag}
-                  </Badge>
-                ))}
-                {tags.length > 2 && (
-                  <Badge variant="outline" className="text-xs text-muted-foreground">
-                    +{tags.length - 2}
-                  </Badge>
-                )}
-              </>
-            )}
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-1" title={tags.join(" · ")}>
+            {tags.slice(0, 2).map((tag) => (
+              <span key={tag} className="max-w-24 truncate rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:text-detail-foreground">
+                {tag}
+              </span>
+            ))}
+            {tags.length > 2 && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">+{tags.length - 2}</span>}
           </div>
         )
-      },
-      filterFn: (row, id, value) => {
-        const selected = (value as string[]) || []
-        if (selected.length === 0) return true
-        const tags = (row.getValue(id) as string[]) || []
-        return selected.some((v) => tags.includes(v))
       },
     },
     {
       id: "author",
       accessorKey: "author",
-      size: 170,
-      minSize: 140,
+      size: 128,
+      minSize: 100,
       meta: meta({ align: "left" }),
       header: ({ column }) => <SortableHeader column={column} label={t("colAuthor")} />,
       cell: ({ row }) => (
-        <span className="block truncate text-sm text-muted-foreground">{row.original.author || "-"}</span>
+        <span title={row.original.author} className="block truncate text-sm text-muted-foreground">{row.original.author || "—"}</span>
       ),
-      filterFn: (row, id, value) => {
-        const selected = (value as string[]) || []
-        if (selected.length === 0) return true
-        return selected.includes(row.getValue(id) as string)
-      },
     },
     {
       id: "updated_at",
       accessorKey: "updated_at",
-      size: 170,
-      minSize: 150,
+      size: 184,
+      minSize: 162,
       meta: meta({ align: "left" }),
       header: ({ column }) => <SortableHeader column={column} label={t("colUpdatedAt")} />,
       cell: ({ row }) => {
         const ts = row.original.updated_at
-        const { date, time } = formatTimestamp(ts)
+        const { date, time } = formatTimestamp(ts, locale)
+        const label = time ? `${date} ${time}` : date
         return (
-          <div className="whitespace-nowrap text-sm text-muted-foreground">
-            <div>{time}</div>
-            <div className="text-xs">{date}</div>
-          </div>
+          <time dateTime={time ? ts : undefined} title={label} className="block truncate whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+            {date}{time && <span className="ml-1.5">{time}</span>}
+          </time>
         )
       },
     },
     {
       id: "executions",
       accessorKey: "executions",
-      size: 130,
+      size: 110,
       minSize: 110,
-      meta: meta({ align: "center" }),
+      meta: meta({ align: "right", headerClassName: "[&>button]:flex-row-reverse" }),
       header: ({ column }) => <SortableHeader column={column} label={t("colExecutions")} />,
-      cell: ({ row }) => (
-        <span className="block tabular-nums">{row.original.executions || 0}</span>
-      ),
+      cell: ({ row }) => {
+        const count = row.original.executions?.toLocaleString(locale) ?? "—"
+        return <span title={count} className="block truncate tabular-nums"><RollingNumber value={count} /></span>
+      },
     },
     {
       id: "actions",
-      size: 132,
-      minSize: 120,
+      meta: meta({
+        sticky: "right",
+        headerClassName: "@sm/data-table:shadow-[inset_0_-1px_var(--border)]",
+        cellClassName: "@sm/data-table:shadow-none",
+      }),
+      size: 140,
+      minSize: 132,
       header: () => t("colActions"),
       cell: ({ row }) => {
         const script = row.original
+        const deleting = script.id === deletingId
+        const actionLabel = (key: string) => `${t(key)} · ${script.name}`
         return (
-          <div className="flex w-full items-center gap-1">
+          <div className="flex w-full items-center gap-0.5">
             <Button
               variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0"
+              size="icon-sm"
               title={t("actionExecuteTitle")}
-              aria-label={t("actionExecuteTitle")}
+              aria-label={actionLabel("actionExecuteTitle")}
               onClick={(event) => {
                 event.stopPropagation()
-                onExecute(script.id)
+                onExecute(script)
               }}
             >
               <Play className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0"
+              size="icon-sm"
+              className="text-muted-foreground"
               title={t("actionEdit")}
-              aria-label={t("actionEdit")}
+              aria-label={actionLabel("actionEdit")}
               onClick={(event) => {
                 event.stopPropagation()
-                onEdit(script.id)
+                onEdit(script)
               }}
             >
               <Edit className="h-4 w-4" />
             </Button>
             <Button
               variant="ghost"
-              size="sm"
-              className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+              size="icon-sm"
+              className="text-muted-foreground hover:bg-negative/10 hover:text-negative focus-visible:text-negative aria-disabled:opacity-55"
               title={t("actionDelete")}
-              aria-label={t("actionDelete")}
+              aria-label={actionLabel("actionDelete")}
+              aria-disabled={deletingId !== null}
+              aria-busy={deleting || undefined}
               onClick={(event) => {
                 event.stopPropagation()
-                onDelete(script.id)
+                if (deletingId === null) onDelete(script)
               }}
             >
-              <Trash2 className="h-4 w-4" />
+              {deleting ? <LoaderCircle className="motion-safe:animate-spin" /> : <Trash2 />}
             </Button>
           </div>
         )

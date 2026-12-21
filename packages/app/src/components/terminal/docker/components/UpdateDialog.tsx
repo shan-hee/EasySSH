@@ -57,7 +57,7 @@ export function UpdateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent dismissOnEscape className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {isPullOnly ? t('dockerUpdateTitle') : t('dockerUpdateRestartTitle')}
@@ -74,7 +74,7 @@ export function UpdateDialog({
         <div className="py-4">
           <div className="space-y-4">
             {/* 模式提示 */}
-            <div className={`flex items-center ${isPullOnly ? 'text-blue-600 dark:text-blue-400' : 'text-green-600 dark:text-green-400'}`}>
+            <div className={isPullOnly ? "flex items-center" : "flex items-center text-caution"}>
               {isPullOnly ? (
                 <Download className="h-5 w-5 mr-2 flex-shrink-0" />
               ) : (
@@ -87,23 +87,19 @@ export function UpdateDialog({
 
             {/* Compose 检测结果 */}
             {!isPullOnly && (
-              <div className={`flex items-start gap-2 p-3 rounded-md ${
-                isCompose
-                  ? 'bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800'
-                  : 'bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800'
-              }`}>
+              <div className="flex items-start gap-2 break-all border-y py-3">
                 {isCompose ? (
-                  <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5" />
+                  <CheckCircle2 className="h-5 w-5 text-muted-foreground flex-shrink-0 mt-0.5" />
                 ) : (
-                  <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+                  <AlertTriangle className="h-5 w-5 text-caution flex-shrink-0 mt-0.5" />
                 )}
                 <div className="text-sm">
                   {isCompose ? (
                     <>
-                      <p className="font-medium text-green-700 dark:text-green-300">
+                      <p className="font-medium text-muted-foreground">
                         {t('dockerComposeDetected')}
                       </p>
-                      <p className="text-green-600 dark:text-green-400 mt-1">
+                      <p className="text-muted-foreground mt-1">
                         {t('dockerComposeInfo', {
                           project: updateInfo?.composeInfo?.project ?? "",
                           service: updateInfo?.composeInfo?.service ?? "",
@@ -112,10 +108,10 @@ export function UpdateDialog({
                     </>
                   ) : (
                     <>
-                      <p className="font-medium text-amber-700 dark:text-amber-300">
+                      <p className="font-medium text-caution">
                         {t('dockerNotComposeWarning')}
                       </p>
-                      <p className="text-amber-600 dark:text-amber-400 mt-1">
+                      <p className="text-caution mt-1">
                         {t('dockerNotComposeHint')}
                       </p>
                     </>
@@ -126,14 +122,14 @@ export function UpdateDialog({
 
             {/* 镜像信息 */}
             <div className="text-sm space-y-1.5">
-              <div className="flex justify-between">
+              <div className="flex flex-wrap justify-between gap-2">
                 <span className="text-muted-foreground">{t('dockerImageName')}:</span>
-                <span className="font-mono text-xs">{updateInfo?.imageName}</span>
+                <span className="min-w-0 select-text break-all font-mono text-xs">{updateInfo?.imageName}</span>
               </div>
               {!isPullOnly && isCompose && updateInfo?.composeInfo?.workDir && (
-                <div className="flex justify-between">
+                <div className="flex flex-wrap justify-between gap-2">
                   <span className="text-muted-foreground">{t('dockerComposeWorkDir')}:</span>
-                  <span className="font-mono text-xs truncate max-w-[250px]" title={updateInfo.composeInfo.workDir}>
+                  <span className="min-w-0 select-text break-all font-mono text-xs" title={updateInfo.composeInfo.workDir}>
                     {updateInfo.composeInfo.workDir}
                   </span>
                 </div>
@@ -144,7 +140,7 @@ export function UpdateDialog({
             <div>
               <p className="text-sm text-muted-foreground mb-2">{t('dockerUpdateCommandPreview')}:</p>
               <div className="rounded-md border bg-muted/50 p-3">
-                <pre className="text-xs font-mono whitespace-pre-wrap break-all">
+                <pre tabIndex={0} className="max-h-52 select-text overflow-auto whitespace-pre-wrap break-all font-mono text-xs leading-5">
                   {updateInfo?.updateCommand}
                 </pre>
               </div>

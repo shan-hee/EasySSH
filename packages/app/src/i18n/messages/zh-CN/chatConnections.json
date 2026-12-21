@@ -1,4 +1,6 @@
 {
+  "allStatuses": "全部状态",
+  "botAddressUnavailable": "暂时没有可用的机器人地址。",
   "title": "Agent 接入",
   "create": "添加接入",
   "edit": "编辑接入",
@@ -8,8 +10,8 @@
   "empty": "把 Agent 带到聊天工具",
   "emptyHelp": "连接 Telegram 机器人或飞书应用，选择允许访问的服务器。之后有人给机器人发消息，在这里点一下批准即可开始使用。",
   "setupHelp": {
-    "telegram": "使用 Telegram Bot API 长轮询接收私聊消息，无需公网回调地址。服务端需要能访问 Telegram。",
-    "feishu": "通过飞书长连接接收私聊和群内 @ 机器人的消息，无需公网回调地址。服务端需要能访问 open.feishu.cn。"
+    "telegram": "确保服务器能够访问 Telegram。",
+    "feishu": "确保服务器能够访问 open.feishu.cn。"
   },
   "sections": {
     "bot": "机器人",
@@ -119,5 +121,18 @@
   "bindingsManage": "管理",
   "formHintBotRequired": "请填写名称和机器人凭据",
   "formHintServerRequired": "请在「访问范围」中至少选择 1 台服务器",
-  "formHintReady": "配置已就绪，保存时将自动验证凭据"
+  "formHintReady": "配置已就绪，保存时将自动验证凭据",
+  "search": "按渠道、平台或机器人查找",
+  "filterStatus": "连接状态",
+  "clearFilters": "清除条件",
+  "noMatch": "没有符合条件的渠道",
+  "approveIdentity": "确认将「{channel}」的{scope}权限（{count} 台服务器）授予 {name}（{account}）？只批准你认识的账号。",
+  "latest": "回到最新",
+  "transcriptButtons": "原消息选项：{labels}",
+  "nextStep": "下一步",
+  "saved": "接入配置已保存",
+  "nameTooLong": "渠道名称不能超过 100 字节。",
+  "missingScope": "部分已选服务器不可用。请核对范围，避免保存时误删授权。",
+  "keepAvailable": "仅保留当前可用服务器",
+  "promptInvalid": "请检查提示词长度和引用的服务器。"
 }

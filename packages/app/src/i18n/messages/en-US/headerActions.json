@@ -20,7 +20,7 @@
   "notificationsClearRead": "Clear read",
   "notificationsClearReadFailed": "Failed to clear read notifications",
   "notificationsRetry": "Retry",
-  "notificationsViewAll": "View all in Task Center",
+  "notificationsViewAll": "Open Task Management",
   "activeTasksTooltip": "Background tasks",
   "activeTasksTooltipCount": "{count} active tasks",
   "activeTasksTitle": "Running tasks",

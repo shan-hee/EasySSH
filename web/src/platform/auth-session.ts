@@ -1,12 +1,11 @@
 import type { AuthStatusResponse } from "@easyssh/app/lib/api/auth"
-import { settingsApi } from "@easyssh/app/lib/api/settings"
 import { DEFAULT_SYSTEM_CONFIG } from "@easyssh/app/contexts/system-config-context"
 import { ownerApi } from "../lib/api/owner"
 import { ownerSession } from "./owner-session"
 
 /**
- * 浏览器所有者会话的认证状态：所有者状态加上登录后才能读取的系统、工作区与登录会话设置；
- * 未登录时只有公开的品牌信息。
+ * 浏览器所有者会话的认证状态。认证状态只负责确认身份与会话，
+ * 控制台系统、工作区和登录会话设置由独立 Query 异步加载。
  */
 export const authSession = {
   async checkStatus(): Promise<AuthStatusResponse> {
@@ -23,17 +22,11 @@ export const authSession = {
     }
 
     ownerSession.begin()
-    const [system, workspace, loginSession] = await Promise.all([
-      settingsApi.getSystemConfig(),
-      settingsApi.getWorkspaceConfig(),
-      settingsApi.getLoginSessionConfig(),
-    ])
     return {
       need_init: false,
       is_authenticated: true,
       user: status.owner,
       session_id: status.session_id,
-      system_config: { ...system, tab_session: { ...workspace, ...loginSession } },
     }
   },
 }

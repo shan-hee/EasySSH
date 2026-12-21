@@ -30,7 +30,7 @@
   "proxyClearCredentialsLabel": "清除已保存的认证信息",
   "proxyScopeDescription": "用于 AI、版本更新和数据同步，不影响 SSH / SFTP。本机回环地址始终直接连接。保存后对新的请求生效，正在进行的请求保持原连接。",
   "proxyLoadingLabel": "正在读取代理设置…",
-  "proxyLoadFailedMessage": "读取代理设置失败，请关闭后重试。",
+  "proxyLoadFailedMessage": "无法读取代理设置。",
   "proxySaveFailedMessage": "保存代理设置失败，请检查代理配置、系统凭据库或数据目录写入权限后重试。",
   "proxySavedMessage": "网络代理设置已保存",
   "proxyCancelLabel": "取消",

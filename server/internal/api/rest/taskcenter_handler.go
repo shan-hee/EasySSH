@@ -56,17 +56,22 @@ func (h *TaskCenterHandler) Retry(c *gin.Context) {
 }
 
 func (h *TaskCenterHandler) List(c *gin.Context) {
-	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
-	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
-	statuses := make([]taskcenter.Status, 0)
-	for _, value := range splitTaskFilterValues(c.Query("status")) {
-		statuses = append(statuses, taskcenter.Status(value))
+	page, ok := parseBoundedQueryInt(c, "page", 1, 1, 1_000_000)
+	if !ok {
+		return
 	}
-	taskTypes := splitTaskFilterValues(c.Query("task_type"))
-	triggerTypes := make([]taskcenter.TriggerType, 0)
-	for _, value := range splitTaskFilterValues(c.Query("trigger_type")) {
-		triggerTypes = append(triggerTypes, taskcenter.TriggerType(value))
+	pageSize, ok := parseBoundedQueryInt(c, "page_size", 20, 1, 500)
+	if !ok {
+		return
 	}
+	channel := c.Query("channel")
+	if channel != "" && channel != "mcp" && channel != "api" {
+		RespondError(c, http.StatusBadRequest, "invalid_channel", "Unsupported task channel")
+		return
+	}
+	statuses := queryValues[taskcenter.Status](c, "status")
+	taskTypes := queryValues[string](c, "task_type")
+	triggerTypes := queryValues[taskcenter.TriggerType](c, "trigger_type")
 	var definitionID *uuid.UUID
 	if rawDefinitionID := strings.TrimSpace(c.Query("definition_id")); rawDefinitionID != "" {
 		parsed, err := uuid.Parse(rawDefinitionID)
@@ -78,12 +83,12 @@ func (h *TaskCenterHandler) List(c *gin.Context) {
 	}
 	excludeMicro := c.Query("exclude_micro") == "true" || c.Query("exclude_micro") == "1"
 	result, err := h.service.List(c.Request.Context(), &taskcenter.ListRequest{
-		Statuses: statuses, TaskTypes: taskTypes, TriggerTypes: triggerTypes,
+		Channel: channel, Statuses: statuses, TaskTypes: taskTypes, TriggerTypes: triggerTypes,
 		DefinitionID: definitionID, ExcludeMicro: excludeMicro,
 		Keyword: c.Query("keyword"), Page: page, PageSize: pageSize,
 	})
 	if err != nil {
-		RespondError(c, http.StatusInternalServerError, "list_task_runs_failed", err.Error())
+		accessError(c, err)
 		return
 	}
 	runs := make([]*protocol.TaskOverview, 0, len(result.Runs))
@@ -94,21 +99,6 @@ func (h *TaskCenterHandler) List(c *gin.Context) {
 		}
 	}
 	RespondSuccess(c, protocol.TaskRunList{Runs: runs, Total: result.Total, Page: result.Page, PageSize: result.PageSize, TotalPages: result.TotalPages})
-}
-
-func splitTaskFilterValues(raw string) []string {
-	values := make([]string, 0)
-	seen := make(map[string]struct{})
-	for _, value := range strings.Split(raw, ",") {
-		if value = strings.TrimSpace(value); value != "" {
-			if _, exists := seen[value]; exists {
-				continue
-			}
-			seen[value] = struct{}{}
-			values = append(values, value)
-		}
-	}
-	return values
 }
 
 func (h *TaskCenterHandler) Statistics(c *gin.Context) {

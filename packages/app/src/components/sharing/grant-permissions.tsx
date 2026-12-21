@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
@@ -39,12 +40,12 @@ export function GrantPermissionFields({ value, available, terminalLabel, disable
         <span>{label(group)}</span>
         <div role="radiogroup" aria-label={label(group)} className="inline-flex flex-wrap items-center gap-0.5 rounded-md border p-0.5">
           {[0, ...levelsOf(group).map((_, index) => index + 1)].map(item => <button key={item} type="button" role="radio" aria-checked={level === item} disabled={disabled}
-            className={cn("rounded px-2.5 py-1 text-xs transition-colors", level === item ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}
+            className={cn("min-h-8 rounded px-2.5 py-1 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-ring", level === item ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}
             onClick={() => onChange(withGroupLevel(group, value, item))}>
             {item === 0 ? t("permissionLevels.none") : t(`permissionLevels.${group.id}.${item}`)}
           </button>)}
           {/* Combinations saved before levels existed stay untouched until changed. */}
-          {level === -1 && <span className="px-2 py-1 text-xs text-amber-700 dark:text-amber-400">{t("permissionLevels.custom")}</span>}
+          {level === -1 && <span className="px-2 py-1 text-xs text-caution">{t("permissionLevels.custom")}</span>}
         </div>
       </div>
     })}
@@ -59,9 +60,9 @@ export function ApprovedScriptsField({ value, scripts, disabled, onChange }: {
 }) {
   const { t } = useTranslation("sharing")
   const id = useId()
-  return <fieldset disabled={disabled} className="min-w-0 space-y-3 rounded-lg border p-3" aria-labelledby={id}>
+  return <fieldset disabled={disabled} className="min-w-0 space-y-3 border-t pt-3" aria-labelledby={id}>
     <p id={id} className="text-sm font-medium">{t("approvedScripts")}</p>
-    <div className="max-h-44 space-y-2 overflow-y-auto">
+    <ListScroll className="max-h-44" contentClassName="space-y-2">
       {scripts.map(script => <label key={script.id} className="flex items-center gap-2 text-sm">
         <Checkbox disabled={disabled} checked={value.some(item => item.script_id === script.id)} onCheckedChange={checked => onChange(checked === true
           ? [...value, { script_id: script.id, version: script.version, parameters: {} }]
@@ -69,7 +70,7 @@ export function ApprovedScriptsField({ value, scripts, disabled, onChange }: {
         <span className="truncate" title={script.description}>{script.name}</span>
       </label>)}
       {!scripts.length && <p className="text-sm text-muted-foreground">{t("noScripts")}</p>}
-    </div>
+    </ListScroll>
     {value.map(allowed => {
       const script = scripts.find(item => item.id === allowed.script_id)
       return <div key={allowed.script_id} className="space-y-2 border-t pt-3">

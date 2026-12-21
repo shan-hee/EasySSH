@@ -2,7 +2,6 @@
 
 import type { ComponentProps } from "react"
 import { cn } from "@/lib/utils"
-import { paper } from "./surfaces"
 
 export function EmptyState({ className, ...props }: ComponentProps<"div">) {
   return (
@@ -19,7 +18,7 @@ export function EmptyStateGreeting({ className, ...props }: ComponentProps<"h2">
     <h2
       data-slot="empty-state-greeting"
       className={cn(
-        "fade-in slide-in-from-bottom-1 animate-in fill-mode-both text-center text-2xl font-medium tracking-tight duration-500 motion-reduce:animate-none",
+        "text-center text-xl font-medium leading-snug",
         className
       )}
       {...props}
@@ -46,8 +45,7 @@ export function EmptyStateSuggestion({
       type="button"
       data-slot="empty-state-suggestion"
       className={cn(
-        paper,
-        "focus-visible:ring-foreground/20 rounded-full px-4 py-2 text-[13px] transition-colors duration-150 outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-1 motion-reduce:transition-none dark:hover:bg-accent",
+        "min-h-8 rounded-md px-2.5 py-1.5 text-[13px] text-muted-foreground outline-none transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-10 motion-reduce:transition-none",
         className
       )}
       {...props}

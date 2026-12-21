@@ -1,7 +1,9 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import { memo, useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { Download, Upload, ChevronDown } from "lucide-react"
+import { Download, Upload } from "lucide-react"
 import { DialogDescription } from "@/components/ui/dialog"
+import { Disclosure } from "@/components/ui/disclosure"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -56,7 +58,7 @@ function SettingRow({
     <div className="flex items-center justify-between gap-4">
       <div className="min-w-0 space-y-1">
         <Label htmlFor={id}>{label}</Label>
-        {help && <p className="text-xs text-muted-foreground">{help}</p>}
+        {help && <p id={`${id}-hint`} className="text-xs leading-5 text-muted-foreground">{help}</p>}
       </div>
       {children}
     </div>
@@ -88,6 +90,7 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
   const importRef = useRef<HTMLInputElement>(null)
   const imageRef = useRef<HTMLInputElement>(null)
   const imageRequestRef = useRef(0)
+  const cancelImageLoad = useRef<(() => void) | null>(null)
   useEffect(() => {
     setLocal(settings)
     setBackgroundUrl(settings.backgroundImage.startsWith("data:") ? "" : settings.backgroundImage)
@@ -99,8 +102,11 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
       setPending(null)
     }
     const requests = imageRequestRef
+    const cancel = cancelImageLoad
     return () => {
       requests.current++
+      cancel.current?.()
+      cancel.current = null
     }
   }, [open])
   const save = (next: TerminalSettings) => {
@@ -135,7 +141,7 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
     help?: string,
   ) => (
     <SettingRow id={key} label={t(label)} help={help ? t(help) : undefined}>
-      <Switch id={key} checked={local[key]} onCheckedChange={(value) => update(key, value)} />
+      <Switch aria-describedby={help ? `${key}-hint` : undefined} id={key} checked={local[key]} onCheckedChange={(value) => update(key, value)} />
     </SettingRow>
   )
   const choice = <K extends keyof TerminalSettings>(
@@ -171,6 +177,8 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
   )
   const applyBackground = async (value: string) => {
     const request = ++imageRequestRef.current
+    cancelImageLoad.current?.()
+    cancelImageLoad.current = null
     if (!isTerminalBackgroundImage(value)) {
       toast.error(t("backgroundInvalid"))
       return
@@ -182,9 +190,12 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
           clearTimeout(timer)
           image.onload = null
           image.onerror = null
+          if (!ok) image.removeAttribute("src")
+          if (request === imageRequestRef.current) cancelImageLoad.current = null
           resolve(ok)
         }
         const timer = window.setTimeout(() => finish(false), 10000)
+        cancelImageLoad.current = () => finish(false)
         image.onload = () => finish(true)
         image.onerror = () => finish(false)
         image.src = value
@@ -219,11 +230,11 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
   }
   return (
     <>
-          <DialogDescription className="shrink-0 px-6">{t("dialogDescription")}</DialogDescription>
+          <DialogDescription className="shrink-0 px-4 text-[13px] sm:px-6">{t("dialogDescription")}</DialogDescription>
           <Tabs
             value={activeTab}
             onValueChange={setActiveTab}
-            className="flex min-h-0 flex-1 flex-col px-6"
+            className="flex min-h-0 flex-1 flex-col px-4 sm:px-6"
           >
             <TabsList className="grid h-auto w-full shrink-0 grid-cols-2 sm:grid-cols-4">
               {["appearance", "input", "session", "completion"].map((tab) => (
@@ -232,7 +243,7 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                 </TabsTrigger>
               ))}
             </TabsList>
-            <div className="min-h-0 flex-1 overflow-y-auto py-4 pr-1 scrollbar-custom [scrollbar-gutter:stable]">
+            <ListScroll key={activeTab} className="flex-1" contentClassName="pt-4 pb-6">
               <TabsContent value="appearance" className="m-0 space-y-5">
                 <div className="space-y-2">
                   <Label htmlFor="fontSize">
@@ -309,12 +320,12 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                     <TerminalSettingsPreview settings={local} />
                   )}
                 </div>
-                <details className="rounded-lg border p-4">
-                  <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                    <ChevronDown className="h-4 w-4" />
-                    {t("backgroundImageLabel")}
-                  </summary>
-                  <div className="mt-4 space-y-4">
+                <Disclosure
+                  summary={t("backgroundImageLabel")}
+                  className="border-t border-divider pt-4"
+                  summaryClassName="text-sm font-medium text-foreground"
+                  contentClassName="mt-4 space-y-4"
+                >
                     <div className="flex flex-wrap gap-2">
                       <Button variant="outline" onClick={() => imageRef.current?.click()}>
                         {t("backgroundChoose")}
@@ -350,6 +361,8 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                         }
                         const reader = new FileReader()
                         const request = ++imageRequestRef.current
+                        cancelImageLoad.current?.()
+                        cancelImageLoad.current = () => reader.abort()
                         reader.onload = () => {
                           if (
                             request === imageRequestRef.current &&
@@ -357,7 +370,7 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                           )
                             void applyBackground(reader.result)
                         }
-                        reader.onerror = () => toast.error(t("backgroundInvalid"))
+                        reader.onerror = () => { if (request === imageRequestRef.current) toast.error(t("backgroundInvalid")) }
                         reader.readAsDataURL(file)
                       }}
                     />
@@ -366,6 +379,9 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                     <div className="flex gap-2">
                       <Input
                         id="backgroundUrl"
+                        autoComplete="off"
+                        spellCheck={false}
+                        inputMode="url"
                         value={backgroundUrl}
                         onChange={(event) => setBackgroundUrl(event.target.value)}
                         placeholder="https://…"
@@ -400,8 +416,7 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                         </p>
                       </div>
                     )}
-                  </div>
-                </details>
+                </Disclosure>
               </TabsContent>
               <TabsContent value="input" className="m-0 space-y-5">
                 {toggle("copyOnSelect", "copyOnSelectLabel", "copyOnSelectDescription")}
@@ -504,9 +519,9 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                   </>
                 )}
               </TabsContent>
-            </div>
+            </ListScroll>
           </Tabs>
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-6 py-4">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-6">
             <Button
               variant="outline"
               onClick={() => setPending({ settings: DEFAULT_TERMINAL_SETTINGS, imported: false })}
@@ -523,7 +538,9 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                   const file = event.target.files?.[0]
                   event.target.value = ""
                   if (!file) return
-                  const request = imageRequestRef.current
+                  const request = ++imageRequestRef.current
+                  cancelImageLoad.current?.()
+                  cancelImageLoad.current = null
                   try {
                     if (file.size > MAX_TERMINAL_BACKGROUND_BYTES * 1.5)
                       throw new Error("file_too_large")
@@ -531,16 +548,16 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                     if (request === imageRequestRef.current)
                       setPending({ settings: imported, imported: true })
                   } catch {
-                    toast.error(t("importFailed"))
+                    if (request === imageRequestRef.current) toast.error(t("importFailed"))
                   }
                 }}
               />
               <Button variant="outline" onClick={() => importRef.current?.click()}>
-                <Upload className="mr-2 h-4 w-4" />
+                <Upload className="size-4" />
                 {t("btnImport")}
               </Button>
               <Button variant="outline" onClick={exportSettings}>
-                <Download className="mr-2 h-4 w-4" />
+                <Download className="size-4" />
                 {t("btnExport")}
               </Button>
               <Button onClick={() => onOpenChange(false)}>{t("btnDone")}</Button>
@@ -574,6 +591,8 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
             <AlertDialogAction
               onClick={() => {
                 imageRequestRef.current++
+                cancelImageLoad.current?.()
+                cancelImageLoad.current = null
                 if (pending && save(pending.settings))
                   toast.success(t(pending.imported ? "importSuccess" : "resetSuccess"))
               }}

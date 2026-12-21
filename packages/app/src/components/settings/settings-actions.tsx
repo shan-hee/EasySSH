@@ -8,6 +8,8 @@ export interface SettingsFormEntry {
   saving: boolean
   save: () => Promise<boolean>
   reset: () => void
+  loadError?: string
+  retry: () => void
 }
 
 type Register = (id: string, entry: SettingsFormEntry | null) => void
@@ -37,12 +39,21 @@ export function useSettingsActionsRegister() {
   return useContext(RegisterContext)
 }
 
+export function useSettingsState() {
+  const entries = Object.values(useContext(EntriesContext))
+  return {
+    dirty: entries.some(entry => entry.dirty),
+    saving: entries.some(entry => entry.saving),
+    failed: entries.filter(entry => Boolean(entry.loadError)),
+  }
+}
+
 export function SettingsHeaderActions() {
   const { t } = useTranslation("settingsCommon")
   const entries = Object.values(useContext(EntriesContext))
   const dirty = entries.filter(entry => entry.dirty)
   return <SettingsFormActions
-    visible={dirty.length > 0}
+    visible={dirty.length > 0 || entries.some(entry => entry.saving)}
     isSaving={entries.some(entry => entry.saving)}
     onReset={() => dirty.forEach(entry => entry.reset())}
     onSave={async () => {

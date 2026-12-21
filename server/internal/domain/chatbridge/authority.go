@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/easyssh/server/internal/access"
+	"github.com/easyssh/server/internal/domain/operationrecord"
 	"github.com/easyssh/shared/protocol"
 )
 
@@ -33,7 +34,7 @@ func (s *Service) bindingContext(ctx context.Context, c Connection, b Binding) (
 	if err := scope.Check(ctx, access.Requirement{Action: protocol.WorkspaceRead}); err != nil {
 		return nil, err
 	}
-	return ctx, nil
+	return operationrecord.WithChannel(ctx, "agent"), nil
 }
 
 func (p *bindingPolicy) current(ctx context.Context, actor protocol.Actor) (Connection, []string, error) {

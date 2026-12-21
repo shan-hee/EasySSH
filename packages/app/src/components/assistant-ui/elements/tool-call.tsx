@@ -45,10 +45,11 @@ export function ToolCall({
       onOpenChange={onOpenChange}
       className="w-full min-w-0"
     >
-      <CollapsibleTrigger className="group/call flex w-full min-w-0 items-center gap-2 rounded-md py-1.5 text-start text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-ring">
-        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-data-[state=open]/call:rotate-90 motion-reduce:transition-none" />
+      <CollapsibleTrigger disabled={state === "approval"} className="group/call flex w-full min-w-0 items-center gap-2 rounded-md py-1.5 text-start text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-ring">
+        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-disabled/call:invisible group-data-[state=open]/call:rotate-90 motion-reduce:transition-none" />
         <span
-          className={cn("shrink-0", state === "running" && "shimmer motion-reduce:animate-none")}
+          title={label}
+          className={cn("min-w-0 truncate", query && "max-w-[55%]", state === "running" && "shimmer motion-reduce:animate-none")}
         >
           {label}
         </span>
@@ -67,15 +68,15 @@ export function ToolCall({
             className={cn(
               "size-3.5",
               state === "running" && "animate-spin motion-reduce:animate-none",
-              state === "complete" && "text-status-connected",
+              state === "complete" && "text-positive",
               state === "error" && "text-destructive",
-              state === "approval" && "text-status-warning"
+              state === "approval" && "text-caution"
             )}
           />
         </span>
       </CollapsibleTrigger>
       <CollapsibleContent className="overflow-hidden data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up motion-reduce:animate-none">
-        <div className="mt-2 flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-muted/40 p-3 text-sm">
+        <div className="mt-1 flex min-w-0 flex-col gap-3 border-l border-divider pl-3 text-sm [overflow-wrap:anywhere]">
           {children}
         </div>
       </CollapsibleContent>

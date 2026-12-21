@@ -18,7 +18,7 @@ import {
 import { getApiUrl } from "@easyssh/app/lib/api-client"
 import { fetchAIChatStream } from "@easyssh/app/lib/ai-agent/stream-transport"
 import { remoteAccessContext } from "./remote-context"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Window } from "@wailsio/runtime"
 import { ThemeProvider } from "@easyssh/app/components/theme-provider"
@@ -72,20 +72,28 @@ export default function RemoteApp() {
   const [context, setContext] = useState<DesktopRemoteWorkspaceContext | null>(
     null,
   )
-  const [error, setError] = useState("")
+  const [error, setError] = useState<"ended" | "reopen" | null>(null)
+  const [loading, setLoading] = useState(true)
+  const request = useRef(0)
   const refresh = useCallback(async () => {
+    const current = ++request.current
+    setLoading(true)
     try {
       const value = await Remote.Context()
+      if (current !== request.current) return
       remoteAccessContext(value.access)
       setRemoteAvailable(true)
       setContext(value)
-      setError("")
+      setError(null)
     } catch (e) {
+      if (current !== request.current) return
+      setError("reopen")
       setRemoteAvailable(false)
-      setError(String(e))
       setContext(null)
       await closeRemoteStreams()
       throw e
+    } finally {
+      if (current === request.current) setLoading(false)
     }
   }, [])
   useEffect(
@@ -93,14 +101,17 @@ export default function RemoteApp() {
       remoteTransport.subscribeCredentials(() => {
         if (remoteTransport.hasCredentials()) return
         setContext(null)
-        setError(t("ended"))
+        request.current++
+        setLoading(false)
+        setError("ended")
         void closeRemoteStreams()
       }),
-    [t],
+    [],
   )
   useEffect(() => {
     void refresh().catch(() => undefined)
     return () => {
+      request.current++
       void closeRemoteStreams()
     }
   }, [refresh])
@@ -111,19 +122,22 @@ export default function RemoteApp() {
           {context ? (
             <RemoteWorkspace context={context} refresh={refresh} />
           ) : (
-            <main className="space-y-4 p-8">
-              <h1>{error ? t("unavailable") : t("opening")}</h1>
-              {error && (
-                <>
-                  <p role="alert">{error}</p>
-                  <Button onClick={() => void refresh().catch(() => undefined)}>
-                    {t("refresh")}
+            <main className="workspace-gutters grid min-h-dvh place-items-center py-8">
+              <section className="w-full max-w-md space-y-4" aria-busy={loading}>
+                <p className="text-sm font-medium text-muted-foreground">EasySSH</p>
+                <h1 className="text-xl font-semibold" role="status">{t(loading ? "opening" : "unavailable")}</h1>
+                {error && <p role="alert" className="text-sm leading-6 text-muted-foreground">{t(error)}</p>}
+                <div className="flex flex-wrap gap-2">
+                  {error && (
+                    <Button disabled={loading} onClick={() => void refresh().catch(() => undefined)}>
+                      {t("refresh")}
+                    </Button>
+                  )}
+                  <Button variant="outline" onClick={() => void Window.Close()}>
+                    {t("close")}
                   </Button>
-                </>
-              )}
-              <Button variant="outline" onClick={() => void Window.Close()}>
-                {t("close")}
-              </Button>
+                </div>
+              </section>
             </main>
           )}
         </StaticSystemConfigProvider>
@@ -192,7 +206,7 @@ function RemoteWorkspace({
       header={
         <>
           <span
-            className="max-w-60 truncate text-xs text-muted-foreground"
+            className="min-w-0 max-w-60 truncate text-xs text-muted-foreground"
             title={context.workspace.origin}
           >
             {context.workspace.origin}

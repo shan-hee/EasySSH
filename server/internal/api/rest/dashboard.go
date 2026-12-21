@@ -3,7 +3,7 @@ package rest
 import (
 	"errors"
 	"github.com/easyssh/server/internal/domain/operationrecord"
-	"github.com/easyssh/shared/protocol"
+	"github.com/google/uuid"
 	"net/http"
 
 	"github.com/easyssh/server/internal/domain/dashboard"
@@ -29,7 +29,47 @@ func (h *DashboardHandler) GetOverview(c *gin.Context) {
 		accessError(c, err)
 		return
 	}
-	RespondSuccess(c, protocol.DashboardOverview{
-		Stats: overview.Stats, Distribution: overview.Distribution,
-	})
+	noStoreAccess(c)
+	RespondSuccess(c, overview)
+}
+
+func (h *DashboardHandler) SetFavorite(c *gin.Context) {
+	id, ok := accessID(c, "id")
+	if !ok {
+		return
+	}
+	var input struct {
+		Favorite *bool `json:"favorite" binding:"required"`
+	}
+	if !accessBody(c, &input) {
+		return
+	}
+	if err := h.dashboardService.SetFavorite(c.Request.Context(), id, *input.Favorite); err != nil {
+		accessError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *DashboardHandler) SetDeployment(c *gin.Context) {
+	var input struct {
+		ServerID *string `json:"server_id" binding:"required"`
+	}
+	if !accessBody(c, &input) {
+		return
+	}
+	var id *uuid.UUID
+	if *input.ServerID != "" {
+		parsed, err := uuid.Parse(*input.ServerID)
+		if err != nil || parsed == uuid.Nil || parsed.String() != *input.ServerID {
+			RespondError(c, http.StatusBadRequest, "invalid_server_id", "Invalid server_id")
+			return
+		}
+		id = &parsed
+	}
+	if err := h.dashboardService.SetDeployment(c.Request.Context(), id); err != nil {
+		accessError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }

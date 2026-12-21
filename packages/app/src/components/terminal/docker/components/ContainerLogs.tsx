@@ -2,7 +2,7 @@
  * 容器日志查看对话框
  */
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -42,6 +42,8 @@ export function ContainerLogs({
   dockerClient,
 }: ContainerLogsProps) {
   const { t } = useTranslation('terminal')
+  const request = useRef(0)
+  const [failed, setFailed] = useState(false)
   const [logs, setLogs] = useState<string>('')
   const [loading, setLoading] = useState(false)
   const [tailLines, setTailLines] = useState(200)
@@ -49,17 +51,19 @@ export function ContainerLogs({
 
   // 加载日志
   const fetchLogs = useCallback(async () => {
-    if (!containerId) return
+    if (!containerId || !open) return
+    const current = ++request.current
     setLoading(true)
+    setFailed(false)
     try {
       const res = await dockerClient.getContainerLogs(serverId, containerId, tailLines, encoding)
-      setLogs(res.data)
-    } catch (error) {
-      setLogs(`Error loading logs: ${error}`)
+      if (current === request.current) setLogs(res.data)
+    } catch {
+      if (current === request.current) setFailed(true)
     } finally {
-      setLoading(false)
+      if (current === request.current) setLoading(false)
     }
-  }, [containerId, dockerClient, encoding, serverId, tailLines])
+  }, [open, containerId, dockerClient, encoding, serverId, tailLines])
 
   // 下载日志
   const downloadLogs = () => {
@@ -74,25 +78,26 @@ export function ContainerLogs({
 
   // 打开时加载
   useEffect(() => {
-    if (open && containerId) {
-      fetchLogs()
-    }
-  }, [open, containerId, fetchLogs])
+    const requestRef = request
+    void fetchLogs()
+    return () => { requestRef.current++ }
+  }, [fetchLogs])
 
-  const displayContent = logs || (loading ? '' : t('dockerNoLogs'))
+  const displayContent = logs || (loading || failed ? '' : t('dockerNoLogs'))
   const fileName = `${containerName}-logs.log`
 
   return (
     <Dialog modal={false} open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-[80vh] max-h-[720px] max-w-[calc(100%-2rem)] flex-col overflow-hidden p-0 sm:max-w-[1100px]"
+        className="flex h-[80dvh] max-h-[720px] max-w-[calc(100%-2rem)] flex-col overflow-hidden p-0 sm:max-w-[1100px]"
       >
         <DialogHeader className="sr-only">
           <DialogTitle>{t('dockerLogsTitle', { name: containerName })}</DialogTitle>
           <DialogDescription>{t('dockerLogsEditorDescription')}</DialogDescription>
         </DialogHeader>
 
+        {failed && <p role="alert" className="border-b px-3 py-2 text-sm text-negative">{t(logs ? "dockerLogsStale" : "dockerLoadFailedHelp")}</p>}
         <FileEditor
           fileName={fileName}
           filePath={`/docker/containers/${containerId}/${fileName}`}
@@ -100,7 +105,7 @@ export function ContainerLogs({
           isOpen={open}
           onClose={() => onOpenChange(false)}
           onSave={() => undefined}
-          onDownload={logs ? downloadLogs : undefined}
+          onDownload={logs && !loading && !failed ? downloadLogs : undefined}
           readOnly
           closeButtonLabel={t('dockerLogsClose')}
           scrollToBottomOnContentChange
@@ -116,10 +121,9 @@ export function ContainerLogs({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent align="end">
-                  <SelectItem value="100">100 lines</SelectItem>
-                  <SelectItem value="200">200 lines</SelectItem>
-                  <SelectItem value="500">500 lines</SelectItem>
-                  <SelectItem value="1000">1000 lines</SelectItem>
+                  {[100, 200, 500, 1000].map(lines => (
+                    <SelectItem key={lines} value={String(lines)}>{t("dockerTailCount", { lines })}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
               <Button

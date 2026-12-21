@@ -1,3 +1,4 @@
+import { ListScroll } from "@/components/ui/scroll-area"
 import * as React from "react"
 import { AlertTriangle, Bell, CheckCheck, CircleCheck, Eraser, Info, Settings, Trash2, XCircle } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -5,7 +6,6 @@ import { useTranslation } from "react-i18next"
 import { PageLoading } from "@/components/page-loading"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { toast } from "@/components/ui/sonner"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
@@ -16,6 +16,7 @@ export interface NotificationCenterItem {
   severity: "info" | "success" | "warning" | "error"
   title: string
   message: string
+  server_name?: string
   source_type?: string
   source_id?: string
   read_at?: string
@@ -94,6 +95,7 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
   const [unreadCount, setUnreadCount] = React.useState(0)
   const [loadFailed, setLoadFailed] = React.useState(false)
   const requestRef = React.useRef(0)
+  const activeFilterRef = React.useRef<HTMLButtonElement>(null)
 
   const load = React.useCallback(async () => {
     const request = ++requestRef.current
@@ -215,7 +217,7 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
             <Button type="button" variant="ghost" size="icon-sm" className="relative" aria-label={tooltipText}>
               <Bell />
               {criticalUnreadCount > 0 ? (
-                <span className="absolute right-0.5 top-0.5 flex min-h-3.5 min-w-3.5 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-semibold leading-none text-destructive-foreground tabular-nums">
+                <span className="absolute right-0.5 top-0.5 flex min-h-3.5 min-w-3.5 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-semibold leading-none text-white tabular-nums">
                   {criticalUnreadCount > 99 ? "99+" : criticalUnreadCount}
                 </span>
               ) : unreadCount > 0 ? (
@@ -227,7 +229,7 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
         <TooltipContent side="bottom">{tooltipText}</TooltipContent>
       </Tooltip>
       <PopoverContent align="end" sideOffset={8} className="w-[min(400px,calc(100vw-24px))] p-0 [--wails-draggable:no-drag]">
-        <div className="flex h-11 items-center gap-0.5 border-b pl-3 pr-1.5">
+        <div className="flex h-11 items-center gap-0.5 pl-3 pr-1.5">
           <span className="flex-1 text-sm font-semibold">{t("notificationsTitle")}</span>
           {onOpenSettings ? (
             <Button
@@ -244,15 +246,15 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
               <Settings className="size-3.5" />
             </Button>
           ) : null}
-          <Button variant="ghost" size="icon-sm" className="size-7" disabled={unreadCount === 0} onClick={markAllRead} title={t("notificationsMarkAllRead")} aria-label={t("notificationsMarkAllRead")}>
+          <Button variant="ghost" size="icon-sm" className="size-7" disabled={unreadCount === 0} onClick={event => { if (event.detail === 0) activeFilterRef.current?.focus({ preventScroll: true }); markAllRead() }} title={t("notificationsMarkAllRead")} aria-label={t("notificationsMarkAllRead")}>
             <CheckCheck className="size-4" />
           </Button>
-          <Button variant="ghost" size="icon-sm" className="size-7" disabled={!hasRead} onClick={clearRead} title={t("notificationsClearRead")} aria-label={t("notificationsClearRead")}>
+          <Button variant="ghost" size="icon-sm" className="size-7" disabled={!hasRead} onClick={event => { if (event.detail === 0) activeFilterRef.current?.focus({ preventScroll: true }); clearRead() }} title={t("notificationsClearRead")} aria-label={t("notificationsClearRead")}>
             <Eraser className="size-4" />
           </Button>
         </div>
 
-        <div className="flex items-center gap-1 border-b px-2.5 py-1.5">
+        <div className="flex flex-wrap items-center gap-1 border-b border-divider px-2.5 pb-1.5">
           {([
             { id: "all", label: t("notificationsFilterAll", { defaultValue: "全部" }), count: items?.length ?? 0 },
             { id: "critical", label: t("notificationsFilterCritical", { defaultValue: "关键" }), count: criticalCount },
@@ -260,10 +262,12 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
           ] as const).map((tab) => (
             <Button
               key={tab.id}
+              ref={filter === tab.id ? activeFilterRef : undefined}
               type="button"
               variant={filter === tab.id ? "secondary" : "ghost"}
               size="sm"
-              className="h-6 gap-1 px-2 text-xs"
+              className="h-8 gap-1 px-2 text-xs"
+              aria-pressed={filter === tab.id}
               onClick={() => setFilter(tab.id)}
             >
               <span>{tab.label}</span>
@@ -281,15 +285,19 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
           ))}
         </div>
 
-        <ScrollArea className="h-[min(440px,56vh)]">
+        <ListScroll role="region" aria-label={t("notificationsTitle")} className="min-h-28 max-h-[min(27.5rem,54dvh)]" contentClassName="pb-2">
           {visibleGroups.length > 0 ? (
-            <div className="divide-y">
+            <div className="divide-y divide-divider">
+              {loadFailed && <div role="alert" className="px-3 py-2 text-xs text-muted-foreground">{t("notificationsLoadFailed")} <Button variant="link" size="sm" onClick={() => void load()}>{t("notificationsRetry")}</Button></div>}
               {visibleGroups.map((group) => {
                 const item = group.latest
                 const Icon = severityIcons[item.severity] ?? Info
                 const unread = group.unreadIds.length > 0
+                const title = t(`notificationEvents.${item.event_type}`, { defaultValue: item.title })
+                const message = item.message?.trim()
+                const date = new Date(item.created_at)
                 return (
-                  <div key={item.id} className="group relative flex gap-3 py-2.5 pl-4 pr-1.5 transition-colors hover:bg-muted/50">
+                  <div key={item.id} className="group relative flex gap-3 py-2.5 pl-4 pr-1.5 transition-colors hover:bg-surface-hover focus-within:bg-surface-hover">
                     {unread ? (
                       <span
                         className={cn(
@@ -298,24 +306,24 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
                         )}
                       />
                     ) : null}
-                    <Icon className={cn("mt-0.5 size-4 shrink-0", severityClassName(item.severity))} />
-                    <button type="button" className="min-w-0 flex-1 text-left outline-none" onClick={() => openGroup(group)}>
+                    <Icon aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0", severityClassName(item.severity))} />
+                    <button type="button" className="min-w-0 flex-1 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-ring" onClick={() => openGroup(group)} title={title}>
                       <span className="flex items-baseline gap-2">
                         <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-medium" : "text-muted-foreground")}>
-                          {t(`notificationEvents.${item.event_type}`, { defaultValue: item.title })}
+                          {unread && <span className="sr-only">{t("notificationsFilterUnread")} · </span>}{title}
                         </span>
                         {group.items.length > 1 ? (
                           <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground">
                             ×{group.items.length}
                           </span>
                         ) : null}
-                        <time dateTime={item.created_at} className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                        <time dateTime={item.created_at} title={Number.isFinite(date.getTime()) ? date.toLocaleString(i18n.language) : undefined} className="shrink-0 text-xs tabular-nums text-muted-foreground">
                           {formatNotificationTime(item.created_at, i18n.language)}
                         </time>
                       </span>
-                      {item.message ? <span className="mt-0.5 line-clamp-2 text-xs leading-5 text-muted-foreground">{item.message}</span> : null}
+                      {message && message !== title.trim() ? <span className="mt-0.5 line-clamp-2 text-xs leading-5 text-muted-foreground">{message}</span> : null}
                     </button>
-                    <Button variant="ghost" size="icon-sm" className="size-7 shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" onClick={() => removeGroup(group)} title={t("notificationsDelete")} aria-label={t("notificationsDelete")}>
+                    <Button variant="ghost" size="icon-sm" className="size-7 shrink-0 text-muted-foreground hover:text-negative focus-visible:text-negative pointer-fine:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" onClick={event => { if (event.detail === 0) activeFilterRef.current?.focus({ preventScroll: true }); removeGroup(group) }} title={t("notificationsDelete")} aria-label={t("notificationsDelete") + " · " + title}>
                       <Trash2 className="size-3.5" />
                     </Button>
                   </div>
@@ -338,8 +346,8 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
                   : t("notificationsEmpty")}
             </div>
           )}
-        </ScrollArea>
-        <div className="border-t p-1">
+        </ListScroll>
+        <div className="border-t border-divider p-1">
           <Button variant="ghost" size="sm" className="w-full text-xs text-muted-foreground" onClick={() => {
             setOpen(false)
             onOpenTask()
@@ -353,16 +361,17 @@ export function NotificationCenter({ source, onOpenTask, onOpenSettings }: Notif
 }
 
 function severityClassName(severity: NotificationCenterItem["severity"]) {
-  if (severity === "success") return "text-emerald-600 dark:text-emerald-400"
-  if (severity === "warning") return "text-amber-600 dark:text-amber-400"
-  if (severity === "error") return "text-destructive"
-  return "text-sky-600 dark:text-sky-400"
+  if (severity === "success") return "text-positive"
+  if (severity === "warning") return "text-caution"
+  if (severity === "error") return "text-negative"
+  return "text-muted-foreground"
 }
 
 function formatNotificationTime(value: string, locale: string) {
   const date = new Date(value)
+  if (!Number.isFinite(date.getTime())) return "—"
   const elapsedSeconds = Math.round((Date.now() - date.getTime()) / 1000)
-  if (elapsedSeconds < 3600 * 24) {
+  if (elapsedSeconds >= 0 && elapsedSeconds < 3600 * 24) {
     const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto", style: "short" })
     if (elapsedSeconds < 60) return relative.format(0, "second")
     if (elapsedSeconds < 3600) return relative.format(-Math.floor(elapsedSeconds / 60), "minute")

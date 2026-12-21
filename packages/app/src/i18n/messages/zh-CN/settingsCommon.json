@@ -4,5 +4,6 @@
   "toastLoadFailed": "加载配置失败：{message}",
   "toastFormInvalid": "请检查表单输入",
   "toastSaveSuccess": "保存成功",
-  "toastSaveFailed": "保存失败：{message}"
+  "toastSaveFailed": "保存失败：{message}",
+  "savedRefreshFailed": "配置已提交，但重新读取失败。请刷新确认，不要重复提交。"
 }

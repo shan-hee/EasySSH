@@ -6,6 +6,7 @@ package retention
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"sync"
 	"time"
@@ -50,31 +51,48 @@ func (s *Service) Run(ctx context.Context) (Result, error) {
 	s.running.Lock()
 	defer s.running.Unlock()
 	var result Result
-	current, err := s.Policy(ctx)
-	if err != nil {
+	if err := ctx.Err(); err != nil {
 		return result, err
 	}
-	// Persisted timestamps use UTC, even when the host runs in a local zone.
+	current, err := s.Policy(ctx)
+	if err != nil {
+		return result, fmt.Errorf("read retention policy: %w", err)
+	}
+	// All categories share the same UTC cutoff. Retain partial counts when a
+	// later step fails; callers must not report a failed body cleanup as success.
 	now := time.Now().UTC()
-	if before, ok := policy.Cutoff(now, current.TaskDays); ok {
-		if result.Tasks, err = s.Tasks(ctx, before); err != nil {
+	for _, step := range []struct {
+		name   string
+		days   int
+		remove func(context.Context, time.Time) (int64, error)
+		count  *int64
+	}{
+		{"tasks", current.TaskDays, s.Tasks, &result.Tasks},
+		{"logs", current.LogDays, s.Logs, &result.Logs},
+		{"recycle bin", current.DeletedDays, s.Deleted, &result.Deleted},
+	} {
+		if err := ctx.Err(); err != nil {
 			return result, err
 		}
-	}
-	if before, ok := policy.Cutoff(now, current.LogDays); ok {
-		if result.Logs, err = s.Logs(ctx, before); err != nil {
-			return result, err
+		before, ok := policy.Cutoff(now, step.days)
+		if !ok {
+			continue
+		}
+		if step.remove == nil {
+			return result, fmt.Errorf("missing %s cleanup", step.name)
+		}
+		*step.count, err = step.remove(ctx, before)
+		if err != nil {
+			return result, fmt.Errorf("clean %s: %w", step.name, err)
 		}
 	}
-	if before, ok := policy.Cutoff(now, current.DeletedDays); ok && s.Deleted != nil {
-		if result.Deleted, err = s.Deleted(ctx, before); err != nil {
-			return result, err
-		}
+	if err := ctx.Err(); err != nil {
+		return result, err
 	}
-	// A body is shared by a task and its log entry and goes with the last of them.
+	// Bodies can be shared by tasks and log entries. Clean them last.
 	if s.Content != nil {
-		if err = s.Content(ctx); err != nil && !errors.Is(err, context.Canceled) {
-			log.Printf("[Retention] content cleanup: %v", err)
+		if err := s.Content(ctx); err != nil {
+			return result, fmt.Errorf("clean content: %w", err)
 		}
 	}
 	return result, nil

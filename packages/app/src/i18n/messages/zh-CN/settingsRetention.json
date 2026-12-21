@@ -32,5 +32,6 @@
   "restoreSuccess": "已找回「{name}」",
   "discardSuccess": "已永久删除「{name}」",
   "restoreFailed": "找回失败",
-  "discardFailed": "删除失败"
+  "discardFailed": "删除失败",
+  "permanentWarning": "永久删除「{name}」？删除后无法找回。"
 }
