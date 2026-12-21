@@ -36,6 +36,7 @@ export interface OperationRecord {
   source: string
   ip: string
   user_agent?: string
+  established_at?: string
   started_at?: string
   finished_at?: string
   duration_ms: number
@@ -102,6 +103,10 @@ function buildQueryParams(params?: object) {
     }
   })
   return queryParams
+}
+
+export function fetchActivityOverview(input: components["schemas"]["ActivityOverviewInput"]) {
+  return apiFetch<components["schemas"]["ActivityOverview"]>(`/operation-records/overview?${buildQueryParams(input)}`)
 }
 
 export const operationRecordsApi = {

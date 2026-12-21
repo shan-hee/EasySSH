@@ -33,12 +33,6 @@ const GLOBAL_CAMERA_POSITION = new THREE.Vector3(
   Math.sin(THREE.MathUtils.degToRad(GLOBAL_CAMERA_LATITUDE)) * GLOBAL_CAMERA_DISTANCE,
   Math.cos(THREE.MathUtils.degToRad(GLOBAL_CAMERA_LATITUDE)) * GLOBAL_CAMERA_DISTANCE,
 )
-const CLIENT_ORIGIN = {
-  longitude: 121.4737,
-  latitude: 31.2304,
-  fallbackLon: 116.4074,
-  fallbackLat: 39.9042,
-}
 
 const COUNTRY_FOCUS_OVERRIDES: Record<string, { center: [number, number]; focusDist: number }> = {
   US: { center: [-98.5, 39.8], focusDist: 14.5 },
@@ -186,6 +180,10 @@ interface GlobeServerPoint {
   host: string
   longitude: number
   latitude: number
+  center: THREE.Vector3
+  clusterSize: number
+  first: boolean
+  anyConnected: boolean
   connected: boolean
 }
 
@@ -193,6 +191,8 @@ interface PinEntry {
   server: GlobeServerPoint
   index: number
   normal: THREE.Vector3
+  destination: THREE.Vector3
+  expansion: number
   scale: number
   tag: HTMLButtonElement | null
   phase: number
@@ -226,9 +226,10 @@ interface PolarRebound {
 
 export interface DashboardGlobeProps {
   distribution: OverviewRegionCount[]
+  routeIds: (string | null)[]
   selectedCountryCode: string | null
   selectedServerId?: string | null
-  hoveredServerId?: string | null
+  hoveredExternalRef: React.RefObject<string | null>
   centerX?: number | null
   centerY?: number | null
   onSelectCountry: (country: string | null) => void
@@ -681,6 +682,8 @@ function buildServerPoints(
     if (!coord) continue
 
     const count = region.servers.length
+    const center = lonLatToVec3(coord[0], coord[1], 1)
+    const anyConnected = region.servers.some(server => server.connected)
     const isMicroRegion = code === "HK" || code === "SG" || code === "MO" || (entry && entry.angularSpan < 0.04)
     const baseSpread = isMicroRegion
       ? 0.22
@@ -690,8 +693,8 @@ function buildServerPoints(
       let lon = coord[0]
       let lat = coord[1]
       if (count > 1) {
-        const angle = (index / count) * Math.PI * 2 + 0.45
-        const ring = Math.floor(index / 8) + 1
+        const angle = index * 2.39996 + 0.45
+        const ring = Math.min(6, Math.sqrt(index + 1))
         const radius = baseSpread * (count <= 3 ? 0.65 : 0.85) * (0.65 + ring * 0.35)
         const cosLat = Math.max(0.35, Math.cos(THREE.MathUtils.degToRad(coord[1])))
         lon = coord[0] + (Math.cos(angle) * radius) / cosLat
@@ -705,6 +708,7 @@ function buildServerPoints(
         host: server.host,
         longitude: lon,
         latitude: lat,
+        center, clusterSize: count, first: index === 0, anyConnected,
         connected: server.connected,
       })
     })
@@ -714,9 +718,10 @@ function buildServerPoints(
 
 export function DashboardGlobe({
   distribution,
+  routeIds,
   selectedCountryCode,
   selectedServerId = null,
-  hoveredServerId = null,
+  hoveredExternalRef,
   centerX = null,
   centerY = null,
   onSelectCountry,
@@ -739,31 +744,27 @@ export function DashboardGlobe({
     return resolveGlobeThemePalette(themeMode)
   }, [themeMode, themeVersion])
 
+  const regionCounts = useMemo(() => new Map(distribution.map(item => [item.country_code.trim().toUpperCase(), item.count])), [distribution])
   const callbacksRef = useRef({
     onSelectCountry,
     onSelectServer,
     t,
     language: i18n.language,
-    availableCountries: new Set<string>(),
-    regionCounts: new Map<string, number>(),
+    regionCounts,
   })
   callbacksRef.current.onSelectCountry = onSelectCountry
   callbacksRef.current.onSelectServer = onSelectServer
   callbacksRef.current.t = t
   callbacksRef.current.language = i18n.language
-  callbacksRef.current.availableCountries = new Set(distribution.map(item => item.country_code.trim().toUpperCase()))
-  callbacksRef.current.regionCounts = new Map(distribution.map(item => [item.country_code.trim().toUpperCase(), item.count]))
+  callbacksRef.current.regionCounts = regionCounts
 
   const centerXRef = useRef<number | null>(centerX)
   centerXRef.current = centerX
   const centerYRef = useRef<number | null>(centerY)
   centerYRef.current = centerY
 
-  const hoveredExternalRef = useRef<string | null>(hoveredServerId)
-  hoveredExternalRef.current = hoveredServerId
-
-  const latestRef = useRef({ servers, themePalette })
-  latestRef.current = { servers, themePalette }
+  const latestRef = useRef({ servers, themePalette, routeIds, hoveredExternalRef })
+  latestRef.current = { servers, themePalette, routeIds, hoveredExternalRef }
 
   const apiRef = useRef<{
     syncServers: (nextServers: GlobeServerPoint[]) => void
@@ -920,14 +921,16 @@ export function DashboardGlobe({
 
     let serverLodGroup: THREE.Group | null = null
     let activeArcGroup: THREE.Group | null = null
-    let activeArcPulse: THREE.Mesh | null = null
-    let activeArcCurve: THREE.CatmullRomCurve3 | null = null
+    const arcSegments: { pulse: THREE.Mesh; curve: THREE.CatmullRomCurve3 }[] = []
+    const routeCountries = new Set<string>()
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
 
     let mode: GlobeMode = "GLOBAL"
     let activeGroupId: string | null = null
     let hoveredGroupId: string | null = null
     let activeCountryCode: string | null = null
     let activeServerId: string | null = null
+    let exploringUnlistedCountry = false
     let pointerHoveredServerId: string | null = null
 
     let width = 0
@@ -1045,27 +1048,20 @@ export function DashboardGlobe({
     }
 
     const clearActiveSshArc = () => {
+      routeCountries.clear()
+      arcSegments.length = 0
       if (activeArcGroup) {
         earthGroup.remove(activeArcGroup)
         disposeObject3D(activeArcGroup)
         activeArcGroup = null
-        activeArcPulse = null
-        activeArcCurve = null
       }
     }
 
-    const rebuildActiveSshArc = (srv: GlobeServerPoint | null) => {
-      clearActiveSshArc()
-      if (!srv) return
-
-      const useFallback = Math.hypot(srv.longitude - CLIENT_ORIGIN.longitude, srv.latitude - CLIENT_ORIGIN.latitude) < 2
-      const vStart = lonLatToVec3(
-        useFallback ? CLIENT_ORIGIN.fallbackLon : CLIENT_ORIGIN.longitude,
-        useFallback ? CLIENT_ORIGIN.fallbackLat : CLIENT_ORIGIN.latitude,
-        1,
-      ).normalize()
-      const vEnd = lonLatToVec3(srv.longitude, srv.latitude, 1).normalize()
+    const addSegment = (group: THREE.Group, from: PinEntry, to: PinEntry, srv: GlobeServerPoint) => {
+      const vStart = from.destination
+      const vEnd = to.destination
       const angle = vStart.angleTo(vEnd)
+      if (angle < 0.00001) return
       const apex = EARTH_RADIUS * (1.02 + Math.min(0.26, angle * 0.14))
 
       const q = new THREE.Quaternion().setFromUnitVectors(vStart, vEnd)
@@ -1092,12 +1088,29 @@ export function DashboardGlobe({
         new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: srv.connected ? 0.95 : 0.72 }),
       )
 
-      const group = new THREE.Group()
       group.add(glow, line, pulseDot)
+      arcSegments.push({ pulse: pulseDot, curve })
+    }
+
+    const rebuildActiveSshArc = (srv: GlobeServerPoint | null) => {
+      clearActiveSshArc()
+      if (!srv) return
+      const route = latestRef.current.routeIds
+      if (route[route.length - 1] !== srv.id) return
+      const group = new THREE.Group()
+      let previous: PinEntry | undefined
+      for (const id of route) {
+        const pin = id ? serverPins.get(id) : undefined
+        if (pin) {
+          routeCountries.add(pin.server.countryCode)
+          if (previous) addSegment(group, previous, pin, srv)
+        }
+        // Never bridge an unknown or unlocated jump host.
+        previous = pin
+      }
       earthGroup.add(group)
       activeArcGroup = group
-      activeArcPulse = pulseDot
-      activeArcCurve = curve
+      labelsDirty = true
     }
 
     const resumeControls = () => {
@@ -1139,6 +1152,7 @@ export function DashboardGlobe({
     const enterGlobal = (notify: boolean) => {
       mode = "GLOBAL"
       labelsDirty = true
+      exploringUnlistedCountry = false
       activeCountryCode = null
       activeGroupId = null
       activeServerId = null
@@ -1187,10 +1201,12 @@ export function DashboardGlobe({
       flyToLocalVector(focusVec, 1250, dynamicDist)
 
       if (notify) {
+        const listed = Boolean(activeCountryCode && callbacksRef.current.regionCounts.has(activeCountryCode))
+        exploringUnlistedCountry = !listed
         callbacksRef.current.onSelectServer?.(null, activeCountryCode)
-        if (activeCountryCode && callbacksRef.current.availableCountries.has(activeCountryCode)) {
-          callbacksRef.current.onSelectCountry(activeCountryCode)
-        }
+        callbacksRef.current.onSelectCountry(listed ? activeCountryCode : null)
+      } else {
+        exploringUnlistedCountry = false
       }
       return true
     }
@@ -1204,6 +1220,7 @@ export function DashboardGlobe({
       const groupId = geo.alpha2ToGroupId.get(srv.countryCode) || null
       mode = "SERVER"
       labelsDirty = true
+      exploringUnlistedCountry = false
       activeServerId = srv.id
       activeCountryCode = srv.countryCode
       activeGroupId = groupId
@@ -1215,7 +1232,7 @@ export function DashboardGlobe({
       flyToLocalVector(lonLatToVec3(srv.longitude, srv.latitude, 1), 1150, 5.2)
 
       if (notify) {
-        if (callbacksRef.current.availableCountries.has(srv.countryCode)) {
+        if (callbacksRef.current.regionCounts.has(srv.countryCode)) {
           callbacksRef.current.onSelectCountry(srv.countryCode)
         }
         callbacksRef.current.onSelectServer?.(srv.id, srv.countryCode)
@@ -1223,14 +1240,28 @@ export function DashboardGlobe({
       return true
     }
 
+    const clustered = (pin: PinEntry) => pin.server.clusterSize > 1 && pin.expansion < 0.5
+    const activatePin = (pin: PinEntry) => {
+      if (clustered(pin)) focusCountryByCode(pin.server.countryCode, null, true)
+      else focusServer(pin.server.id, true)
+    }
     const renderTagInnerHtml = (srv: GlobeServerPoint) => {
       const col = statusColor(srv.connected)
-      const statusText = srv.connected ? callbacksRef.current.t("statusConnected") : callbacksRef.current.t("statusDisconnected")
+      const { routeIds } = latestRef.current
+      const statusText = routeIds[0] === srv.id ? "EasySSH" :
+        routeIds.includes(srv.id) && srv.id !== activeServerId ? callbacksRef.current.t("jumpHost") :
+          srv.connected ? callbacksRef.current.t("statusConnected") : callbacksRef.current.t("statusDisconnected")
       return `<span class="console-globe-sig-dot" style="background:${col}"></span><span>${escapeHtml(srv.name)}</span><span class="console-globe-tag-sub">${escapeHtml(statusText)}</span>`
     }
 
     // Keep identity, animation phase and focused label through inventory refreshes.
+    let previousRoute: (string | null)[] = []
+    let hasClusters = false
     const syncPins = (nextServers: GlobeServerPoint[], force = false) => {
+      hasClusters = nextServers.some(server => server.clusterSize > 1)
+      const route = latestRef.current.routeIds
+      const routeChanged = previousRoute.length !== route.length || route.some((id, index) => id !== previousRoute[index])
+      previousRoute = route
       const resizeBatch = serverPins.size !== nextServers.length
       if (resizeBatch) {
         pinBatch?.dispose()
@@ -1249,19 +1280,23 @@ export function DashboardGlobe({
       nextServers.forEach((srv, index) => {
         const pin = serverPins.get(srv.id)
         const moved = !pin || pin.server.longitude !== srv.longitude || pin.server.latitude !== srv.latitude
-        const normal = moved ? lonLatToVec3(srv.longitude, srv.latitude, 1) : pin.normal
-        if (force || moved || resizeBatch || pin.index !== index || pin.server.connected !== srv.connected) {
-          pinBatch!.setPin(index, normal, pinRadius, statusHex(srv.connected))
-        }
+        const destination = moved ? lonLatToVec3(srv.longitude, srv.latitude, 1) : pin.destination
+        const expansion = srv.clusterSize === 1 ? 1 : pin?.expansion ?? 0
+        const normal = (pin?.normal ?? new THREE.Vector3()).copy(srv.center).lerp(destination, expansion).normalize()
+        pinBatch!.setPin(index, normal, pinRadius, statusHex(expansion < 0.5 ? srv.anyConnected : srv.connected))
         if (pin) {
-          if (pin.tag && (force || languageChanged || pin.server.name !== srv.name || pin.server.connected !== srv.connected)) {
-            pin.tag.innerHTML = renderTagInnerHtml(srv)
+          if (pin.tag && (force || languageChanged || (routeChanged && !clustered(pin)) || pin.server.name !== srv.name ||
+            pin.server.connected !== srv.connected || pin.server.clusterSize !== srv.clusterSize)) {
+            pin.tag.remove()
+            pin.tag = null
           }
           pin.index = index
           pin.normal = normal
+          pin.expansion = expansion
+          pin.destination = destination
           pin.server = srv
         } else {
-          serverPins.set(srv.id, { index, normal, server: srv, phase: Math.random(), scale: 1, tag: null })
+          serverPins.set(srv.id, { index, normal, destination, expansion, server: srv, phase: Math.random(), scale: 1, tag: null })
         }
       })
       labelsDirty = true
@@ -1269,10 +1304,8 @@ export function DashboardGlobe({
         const focused = serverPins.get(activeServerId)?.server ?? null
         if (force || !previous || !focused || previous.longitude !== focused.longitude || previous.latitude !== focused.latitude) {
           buildServerMicroLayer(focused)
-          rebuildActiveSshArc(focused)
-        } else if (previous.connected !== focused.connected) {
-          rebuildActiveSshArc(focused)
         }
+        rebuildActiveSshArc(focused)
       }
     }
 
@@ -1314,6 +1347,7 @@ export function DashboardGlobe({
       let closest = point ? point.distanceTo(ray.origin) + 0.45 : Infinity
       let server: GlobeServerPoint | undefined
       for (const pin of serverPins.values()) {
+        if (clustered(pin) && !pin.server.first) continue
         pinBounds.center.copy(pin.normal).applyQuaternion(earthGroup.quaternion).multiplyScalar(pinRadius + 0.08 * pin.scale)
         pinBounds.radius = 0.22 * pin.scale
         if (!ray.intersectSphere(pinBounds, pinHit)) continue
@@ -1359,8 +1393,6 @@ export function DashboardGlobe({
     controls.addEventListener("start", onControlsStart)
     controls.addEventListener("end", onControlsEnd)
 
-    const frameEl = container.closest(".console-frame") ?? container
-    const stats = frameEl.querySelector(".console-stats")
     let pendingMove: PointerEvent | null = null
     let tooltipKey = ""
 
@@ -1388,7 +1420,7 @@ export function DashboardGlobe({
         if (dx * dx + dy * dy > 36) pointerDown.moved = true
         return
       }
-      if (e.target === renderer.domElement || renderer.domElement.style.pointerEvents === "none") pendingMove = e
+      pendingMove = e
     }
 
     const updateHover = (e: PointerEvent) => {
@@ -1397,19 +1429,6 @@ export function DashboardGlobe({
       const mx = e.clientX - rect.left
       const my = e.clientY - rect.top
       const hit = pickAtClientPoint(e.clientX, e.clientY, rect)
-      // Allow uncovered clickable statistics buttons to receive clicks without a full DOM hit-stack scan.
-      let overStatsButton = false
-      if (!hit && stats && e.clientY <= stats.getBoundingClientRect().bottom) {
-        const buttons = stats.querySelectorAll("button, a")
-        for (const btn of buttons) {
-          const r = btn.getBoundingClientRect()
-          if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
-            overStatsButton = true
-            break
-          }
-        }
-      }
-      canvas.style.pointerEvents = overStatsButton ? "none" : ""
       if (!hit || hit.type === "ocean") {
         canvas.style.cursor = "grab"
         onPointerLeave()
@@ -1431,7 +1450,9 @@ export function DashboardGlobe({
           const s = hit.server
           const region = formatRegionName(s.countryCode, s.region, language)
           const status = s.connected ? t("statusConnected") : t("statusDisconnected")
-          tooltipEl.innerHTML = `<strong class="console-globe-tooltip-title">${escapeHtml(s.name)}</strong><span class="console-globe-tooltip-sub">${escapeHtml(region)} · ${escapeHtml(s.host)} · ${escapeHtml(status)}</span>`
+          tooltipEl.innerHTML = clustered(serverPins.get(s.id)!)
+            ? `<strong>${escapeHtml(region)}</strong><span class="console-globe-tooltip-sub">${escapeHtml(t("mapServerCount", { count: s.clusterSize }))}</span>`
+            : `<strong class="console-globe-tooltip-title">${escapeHtml(s.name)}</strong><span class="console-globe-tooltip-sub">${escapeHtml(region)} · ${escapeHtml(s.host)} · ${escapeHtml(status)}</span>`
         } else {
           const count = regionCounts.get(hit.iso2) ?? 0
           const label = formatRegionName(hit.iso2, hit.name, language)
@@ -1456,7 +1477,7 @@ export function DashboardGlobe({
         return
       }
       if (hit.type === "server") {
-        focusServer(hit.server.id, true)
+        activatePin(serverPins.get(hit.server.id)!)
         return
       }
       if (hit.type === "country") {
@@ -1474,9 +1495,9 @@ export function DashboardGlobe({
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing) return
       const target = e.target as HTMLElement | null
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return
+      if (target?.isContentEditable || target?.closest("input, textarea, [role=dialog], [role=listbox], [role=menu], [aria-expanded=true]")) return
       if (mode === "SERVER" && activeCountryCode) {
         focusCountryByCode(activeCountryCode, activeGroupId, true)
       } else if (mode === "COUNTRY") {
@@ -1488,7 +1509,7 @@ export function DashboardGlobe({
     renderer.domElement.addEventListener("pointerleave", onPointerLeave)
     renderer.domElement.addEventListener("pointerup", onPointerUp)
     renderer.domElement.addEventListener("pointercancel", onPointerCancel)
-    frameEl.addEventListener("pointermove", onFramePointerMove as EventListener)
+    renderer.domElement.addEventListener("pointermove", onFramePointerMove)
     window.addEventListener("keydown", onKeyDown)
 
     const resize = () => {
@@ -1518,6 +1539,7 @@ export function DashboardGlobe({
     const surfaceNormal = new THREE.Vector3()
     const toCam = new THREE.Vector3()
     const visibleItems: VisibleLabelItem[] = []
+    const badgePositions: number[] = []
     const markLabelsDirty = () => { labelsDirty = true }
     controls.addEventListener("change", markLabelsDirty)
 
@@ -1525,9 +1547,18 @@ export function DashboardGlobe({
       if (!labelsDirty || !width || !height) return
       labelsDirty = false
       visibleItems.length = 0
+      badgePositions.length = 0
+      const maxLabels = Math.max(3, Math.min(12, Math.floor(height / 44)))
       for (const pin of serverPins.values()) {
         const focused = mode === "SERVER" && pin.server.id === activeServerId
-        const wanted = focused || (mode === "COUNTRY" && pin.server.countryCode === activeCountryCode)
+        const cluster = clustered(pin)
+        const wanted = cluster ? pin.server.first : focused ||
+          (mode === "COUNTRY" && pin.server.countryCode === activeCountryCode) ||
+          (mode === "SERVER" && latestRef.current.routeIds.includes(pin.server.id))
+        if (pin.tag && pin.tag.classList.contains("is-cluster") !== cluster) {
+          pin.tag.remove()
+          pin.tag = null
+        }
         if (!wanted) {
           pin.tag?.remove()
           pin.tag = null
@@ -1544,12 +1575,37 @@ export function DashboardGlobe({
           if (pin.tag) pin.tag.style.display = "none"
           continue
         }
+        if (cluster) {
+          let overlap = false
+          for (let i = 0; i < badgePositions.length; i += 2) {
+            if (Math.abs(px - badgePositions[i]) < 26 && Math.abs(py - badgePositions[i + 1]) < 24) {
+              overlap = true
+              break
+            }
+          }
+          if (overlap) {
+            if (pin.tag) pin.tag.style.display = "none"
+            continue
+          }
+          badgePositions.push(px, py)
+        } else if (!focused && visibleItems.length >= maxLabels && pin.server.id !== latestRef.current.hoveredExternalRef.current) {
+          if (pin.tag) pin.tag.style.display = "none"
+          continue
+        }
         if (!pin.tag) {
           const tag = document.createElement("button")
           tag.type = "button"
-          tag.className = "console-globe-tag"
-          tag.innerHTML = renderTagInnerHtml(pin.server)
-          tag.addEventListener("click", () => focusServer(pin.server.id, true))
+          tag.className = cluster ? "console-globe-tag is-cluster" : "console-globe-tag"
+          if (cluster) {
+            tag.textContent = String(pin.server.clusterSize)
+            tag.setAttribute("aria-label", callbacksRef.current.t("orbitInteractiveLocationLabel", {
+              region: formatRegionName(pin.server.countryCode, pin.server.region, callbacksRef.current.language),
+              count: pin.server.clusterSize,
+            }))
+          } else {
+            tag.innerHTML = renderTagInnerHtml(pin.server)
+          }
+          tag.addEventListener("click", () => activatePin(pin))
           labelsLayer.appendChild(tag)
           pin.tag = tag
         }
@@ -1558,6 +1614,11 @@ export function DashboardGlobe({
         el.classList.toggle("is-focused", focused)
         el.style.opacity = vis.toFixed(3)
         el.style.pointerEvents = vis > 0.25 ? "auto" : "none"
+        if (cluster) {
+          el.classList.toggle("is-hovered", !!lastHoveredId && serverPins.get(lastHoveredId)?.server.countryCode === pin.server.countryCode)
+          el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -100%)`
+          continue
+        }
         visibleItems.push({ el, anchorX: px, anchorY: py, labelX: px, labelY: py, focused })
       }
       leaderNormal.setAttribute("stroke", palette.leaderLine)
@@ -1565,19 +1626,41 @@ export function DashboardGlobe({
       relaxMapLabels(visibleItems, leaderNormal, leaderFocused)
     }
 
+    let lastHoveredId: string | null = null
     const updatePins = (nowSec: number, delta: number) => {
       if (!pinBatch) return
-      const hoveredId = hoveredExternalRef.current || pointerHoveredServerId
+      const hoveredId = latestRef.current.hoveredExternalRef.current || pointerHoveredServerId
+      if (lastHoveredId !== hoveredId) {
+        labelsDirty = true
+        lastHoveredId = hoveredId
+      }
+      const hoverCountry = hoveredId ? serverPins.get(hoveredId)?.server.countryCode : null
       const ease = 1 - Math.pow(0.86, delta * 60)
+      const zoomed = camera.position.length() < EARTH_RADIUS + 7
+      const step = reduceMotion.matches ? 1 : delta / 0.18
       for (const pin of serverPins.values()) {
+        const srv = pin.server
+        const expand = srv.clusterSize === 1 || zoomed || srv.countryCode === activeCountryCode || routeCountries.has(srv.countryCode)
+        const expansion = expand ? Math.min(1, pin.expansion + step) : Math.max(0, pin.expansion - step)
+        if (pin.expansion !== expansion) {
+          pin.expansion = expansion
+          pin.normal.copy(srv.center).lerp(pin.destination, easeInOutCubic(expansion)).normalize()
+          pinBatch.setPin(pin.index, pin.normal, pinRadius, statusHex(clustered(pin) ? srv.anyConnected : srv.connected))
+          labelsDirty = true
+        }
+        if (!srv.first && !expansion) {
+          pinBatch.updatePin(pin.index, 0, 0, 0)
+          continue
+        }
         const focused = mode === "SERVER" && pin.server.id === activeServerId
         const match = mode === "COUNTRY" && pin.server.countryCode === activeCountryCode
-        const hovered = pin.server.id === hoveredId
-        const target = focused ? 1.38 : hovered ? 1.32 : match ? 1.12 : 0.96
+        const cluster = clustered(pin)
+        const hovered = cluster ? srv.countryCode === hoverCountry : srv.id === hoveredId
+        const target = focused ? 1.38 : hovered ? 1.32 : cluster || match ? 1.12 : 0.96
         pin.scale = THREE.MathUtils.lerp(pin.scale, target, ease)
         const pulse = (nowSec * (focused ? 0.95 : 0.65) + pin.phase) % 1
-        const opacity = pin.server.connected || focused || hovered ? 0.72 : 0.25
-        pinBatch.updatePin(pin.index, pin.scale, 1 + pulse * (focused ? 2.6 : 1.8), (1 - pulse) * opacity)
+        const opacity = (cluster ? srv.anyConnected : srv.connected) || focused || hovered ? 0.72 : 0.25
+        pinBatch.updatePin(pin.index, pin.scale * (srv.first ? 1 : expansion), 1 + pulse * (focused ? 2.6 : 1.8), (1 - pulse) * opacity)
       }
       pinBatch.flush()
     }
@@ -1596,8 +1679,9 @@ export function DashboardGlobe({
         lastSolarUpdate = now
       }
 
-      if (mode === "GLOBAL" && !pointerDown && !cameraTween && !polarRebound) {
+      if (mode === "GLOBAL" && !pointerDown && !cameraTween && !polarRebound && !reduceMotion.matches) {
         earthGroup.rotation.y += delta * 0.075
+        if (hasClusters) labelsDirty = true
       }
 
       // Semantic Zoom LOD: fade in 10° fine cartographic grid as camera zooms closer
@@ -1606,8 +1690,13 @@ export function DashboardGlobe({
       mesoGroup.visible = mesoFactor > 0
       mesoGridMat.opacity = mesoFactor * (palette.mode === "dark" ? 0.14 : 0.12)
 
-      if (activeArcPulse && activeArcCurve) {
-        activeArcCurve.getPointAt((nowSec * 0.35) % 1, activeArcPulse.position)
+      if (arcSegments.length) {
+        const phase = (nowSec * 0.55) % arcSegments.length
+        for (let i = 0; i < arcSegments.length; i++) {
+          const { pulse, curve } = arcSegments[i]
+          pulse.visible = !reduceMotion.matches && Math.floor(phase) === i
+          if (pulse.visible) curve.getPointAt(phase - i, pulse.position)
+        }
       }
 
       // Orbital SLERP camera flight
@@ -1665,15 +1754,17 @@ export function DashboardGlobe({
       syncServers: nextServers => syncPins(nextServers),
       syncSelection: (country, serverId) => {
         if (serverId) {
+          exploringUnlistedCountry = false
           if (mode === "SERVER" && activeServerId === serverId) return
           if (focusServer(serverId, false)) return
         }
         if (country) {
+          exploringUnlistedCountry = false
           const normalized = country.trim().toUpperCase()
           if (mode === "COUNTRY" && activeCountryCode === normalized) return
-          focusCountryByCode(normalized, null, false)
-          return
+          if (focusCountryByCode(normalized, null, false)) return
         }
+        if (exploringUnlistedCountry) return
         if (mode !== "GLOBAL") enterGlobal(false)
       },
       syncTheme: nextPalette => setTheme(nextPalette),
@@ -1709,7 +1800,7 @@ export function DashboardGlobe({
       renderer.domElement.removeEventListener("pointerleave", onPointerLeave)
       renderer.domElement.removeEventListener("pointerup", onPointerUp)
       renderer.domElement.removeEventListener("pointercancel", onPointerCancel)
-      frameEl.removeEventListener("pointermove", onFramePointerMove as EventListener)
+      renderer.domElement.removeEventListener("pointermove", onFramePointerMove)
       window.removeEventListener("keydown", onKeyDown)
       clearServerMicroLayer()
       clearActiveSshArc()
@@ -1728,7 +1819,7 @@ export function DashboardGlobe({
 
   useEffect(() => {
     apiRef.current?.syncServers(servers)
-  }, [servers, i18n.language])
+  }, [servers, routeIds, i18n.language])
 
   useEffect(() => {
     apiRef.current?.syncSelection(selectedCountryCode, selectedServerId)

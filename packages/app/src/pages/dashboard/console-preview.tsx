@@ -9,10 +9,15 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import type { DashboardOverview, OverviewRegionCount } from "@/lib/api/dashboard"
-import {
-  DashboardDirectory, DIRECTORY_PAGE_SIZE, matchesDirectorySearch, useDirectoryFilter,
-  type ConsoleSession, type DirectoryServer,
-} from "./components/dashboard-directory"
+import { DashboardDirectory } from "./components/dashboard-directory"
+import type { Activity, DirectoryServer } from "./components/dashboard-data"
+
+interface ConsoleSession {
+  id: string
+  name: string
+  serverId: string
+  failed: boolean
+}
 
 // Only the development entry imports this file. No owner, transport, query cache,
 // shell, native integration, credentials or terminal store is mounted here.
@@ -25,18 +30,21 @@ const places = [
 ]
 const scenario = () => new URLSearchParams(window.location.search).get("scenario") ?? "normal"
 
-type SampleHost = DirectoryServer & { autoConnect?: boolean; keepAlive?: boolean }
+type SampleHost = DirectoryServer & { reachability?: "reachable" | "unreachable"; autoConnect?: boolean; keepAlive?: boolean }
 
 function sampleInventory(kind: string): SampleHost[] {
   const count = kind === "empty" ? 0 : kind === "dense" ? 144 : 12
   return Array.from({ length: count }, (_, index) => ({
     id: `sample-${index}`,
+    os: index % 2 ? "Debian 12" : "Ubuntu 24.04",
+    jumpServerId: index === 2 ? "sample-1" : index === 4 ? "sample-2" : undefined,
+    countryCode: index === 8 ? "LAN" : undefined,
     keepAlive: index % 2 === 0,
     name: index === 1 ? "observability-edge-read-replica-jp-east-1.az02.internal.example"
       : `${["edge", "cache", "api", "batch"][index % 4]}-${places[index % (kind === "dense" ? places.length : 7)][0].toLowerCase()}-${index + 1}`,
     host: index % 4 === 1 ? `2001:db8:f00d:101::${index + 1}` : `192.0.2.${index + 1}`,
     username: "operator", port: index % 3 ? 22 : 2222,
-    region: index % 9 === 8 ? undefined : places[index % (kind === "dense" ? places.length : 7)][1], group: index % 2 ? "Staging" : "Production",
+    region: index === 9 || index % 9 === 8 ? undefined : places[index % (kind === "dense" ? places.length : 7)][1], group: index % 2 ? "Staging" : "Production",
     reachability: index % 7 === 5 ? "unreachable" : index % 4 === 3 ? undefined : "reachable",
     lastConnected: index % 3 ? new Date(Date.now() - (index + 1) * 1_800_000).toISOString() : undefined,
   }))
@@ -51,13 +59,13 @@ export default function ConsolePreview() {
   const nextId = useRef(inventory.length)
   const { confirm, confirmDialog } = useConfirmDialog()
   const [sessions, setSessions] = useState<ConsoleSession[]>(() => inventory.slice(0, 2).map(host => ({
-    id: host.id, serverId: host.id, name: host.name || host.host, phase: "connected", failed: false,
+    id: host.id, serverId: host.id, name: host.name || host.host, failed: false,
   })))
   const [message, setMessage] = useState("")
   const [failed, setFailed] = useState(kind === "failure")
   const [loading, setLoading] = useState(kind === "loading")
   const [dark, setDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches)
-  const filter = useDirectoryFilter()
+  const [start] = useState(Date.now)
   const readOnly = kind === "restricted"
 
   useLayoutEffect(() => {
@@ -93,7 +101,7 @@ export default function ConsolePreview() {
     const { id } = server
     const name = server.name || server.host
     const failed = server.reachability === "unreachable"
-    const tab: ConsoleSession = { id, name, serverId: id, failed, phase: failed ? "disconnected" : "connected" }
+    const tab: ConsoleSession = { id, name, serverId: id, failed }
     setSessions(previous => [tab, ...previous.filter(session => session.id !== id)])
     if (!failed) {
       const lastConnected = new Date().toISOString()
@@ -101,19 +109,11 @@ export default function ConsolePreview() {
     }
     setMessage(t(failed ? "reviewFailed" : "reviewOpened", { name }))
   }
-  function resume(id: string) {
-    const tab = sessions.find(item => item.id === id)
-    if (!tab) return
-    setSessions(previous => [tab, ...previous.filter(item => item.id !== id)])
-    setMessage(t(tab.failed ? "reviewFailed" : "reviewResumed", { name: tab.name }))
-  }
-
   function save(host: SampleHost) {
     const name = host.name || host.host
     if (!host.id) host = { ...host, id: `sample-${nextId.current++}` }
     setInventory(items => [host, ...items.filter(item => item.id !== host.id)])
     setSessions(tabs => tabs.filter(tab => tab.serverId !== host.id))
-    filter.selectRegion(null)
     setEditor(null)
     if (host.autoConnect) connect(host)
     else setMessage(t("reviewSaved", { name }))
@@ -123,7 +123,6 @@ export default function ConsolePreview() {
     if (!await confirm({ description: t("reviewDelete", { name }), variant: "destructive", confirmText: t("reviewRemove") })) return
     setSessions(tabs => tabs.filter(tab => tab.serverId !== host.id))
     setInventory(items => items.filter(item => item.id !== host.id))
-    filter.selectRegion(null)
     setMessage(t("reviewDeleted", { name }))
   }
   function interrupt() {
@@ -132,8 +131,19 @@ export default function ConsolePreview() {
     setMessage(t("reviewSlept"))
   }
 
-  const matches = inventory.filter(item => matchesDirectorySearch(item, filter.query))
-  const start = (filter.page - 1) * DIRECTORY_PAGE_SIZE
+  const activities: Activity[] = inventory.slice(0, 6).map((host, i) => ({
+    id: host.id, server_id: host.id, server_name: host.name || host.host,
+    type: i === 0 ? "connection" : i === 4 ? "transfer" : "execution",
+    action: "run", source: ["ssh", "agent", "mcp", "ai", "sftp", "automation"][i],
+    status: i === 5 ? "failure" : "success", created_at: new Date(start - (i + 1) * 240000).toISOString(),
+    title: ["SSH", "uptime", "list_files", "df -h", "SFTP", "backup.sh"][i],
+  }))
+  const issues = activities.filter(row => row.status === "failure")
+  const schedules = inventory.slice(0, 3).map((host, i) => ({
+    id: host.id, server_ids: [host.id], task_name: ["backup.sh", "health-check", "logrotate"][i],
+    next_run_at: new Date(start + (i + 1) * 1800000).toISOString(),
+  }))
+  const visible = !failed && !loading
   return (
     <main className="fixed inset-0 flex flex-col overflow-hidden bg-background text-foreground">
       <header className="workspace-gutters flex h-(--header-height) shrink-0 items-center justify-between gap-2 md:h-16">
@@ -148,17 +158,18 @@ export default function ConsolePreview() {
           </Button>
         </div>
       </header>
-      <DashboardDirectory showReachability
-        filter={filter}
-        sessions={failed || loading || readOnly ? [] : sessions}
-        inventory={failed || loading ? [] : matches.slice(start, start + DIRECTORY_PAGE_SIZE)}
-        total={failed ? 0 : matches.length}
+      <DashboardDirectory
+        inventory={visible ? inventory.map(host => ({ ...host, connected: sessions.some(s => s.id === host.id && !s.failed) })) : []}
+        initialOrigin="sample-0"
+        activities={visible ? activities : undefined}
+        issues={visible ? { records: issues, total: issues.length } : undefined}
+        schedules={visible ? schedules : undefined}
+        trend={visible && inventory.length ? [2, 6, 4, 9, 5, 3, 7, 4, 3, 5].map((started, i) => ({ label: i + ":00", started })) : undefined}
         overview={failed || loading ? undefined : snapshot}
         loading={loading}
         refreshing={loading}
         failed={failed}
         onRefresh={() => { setMessage(""); setLoading(true) }}
-        onResume={resume}
         onConnect={readOnly ? undefined : id => connect(inventory.find(host => host.id === id))}
         hostActions={readOnly ? undefined : server => {
           const host = inventory.find(item => item.id === server.id)
@@ -169,14 +180,14 @@ export default function ConsolePreview() {
             </div>
           )
         }}
-        actions={<>
+      />
+      <div className="workspace-gutters flex items-center gap-2 py-2">
           {!readOnly && !failed && !loading && <>
             <Button onClick={() => setEditor("new")}><Plus />{t("reviewNew")}</Button>
             {sessions.length > 0 && <Button variant="outline" onClick={interrupt}>{t("reviewSleep")}</Button>}
           </>}
           <span role="status" className="break-all text-sm text-muted-foreground">{message || t(readOnly ? "reviewReadOnly" : "reviewNote")}</span>
-        </>}
-      />
+      </div>
       {editor && <SampleEditor host={editor === "new" ? undefined : editor} onSave={save} onCancel={() => setEditor(null)} />}
       {confirmDialog}
     </main>

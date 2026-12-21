@@ -1,7 +1,6 @@
 export const queryKeys = {
   dashboard: {
     overview: ["dashboard", "overview"] as const,
-    inventory: (search: string, page: number) => ["dashboard", "inventory", search, page] as const,
   },
   settings: {
     form: (cacheKey: string) => ["settings", "form", cacheKey] as const,

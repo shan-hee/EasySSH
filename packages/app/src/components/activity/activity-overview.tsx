@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 import { formatLogBytes } from "@/components/logs/log-table-parts"
 import { RefreshButton } from "@/components/ui/refresh-button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { apiFetch } from "@/lib/api-client"
+import { fetchActivityOverview } from "@/lib/api/operation-records"
 import { cn } from "@/lib/utils"
 import type { components } from "@/generated/openapi"
 
@@ -23,16 +23,6 @@ export type OverviewData = Pick<
     | "unresolved_failures"
   >
 }
-export const fetchActivityOverview = (
-  input: OverviewInput,
-): Promise<OverviewData> =>
-  apiFetch(
-    `/operation-records/overview?${new URLSearchParams(
-      Object.entries(input)
-        .filter(([, v]) => v !== undefined && v !== "")
-        .map(([k, v]) => [k, String(v)]),
-    )}`,
-  )
 
 type StatKey = "works" | "completed" | "unresolved_failures" | "active" | "completed_bytes" | "servers"
 

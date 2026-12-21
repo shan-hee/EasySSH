@@ -1,103 +1,120 @@
-import { FolderOpen, Terminal } from "lucide-react"
-import { useMemo, useState } from "react"
+import { useLayoutEffect, useMemo, useRef } from "react"
+import { Search, Star, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
+import { RollingNumber } from "@/components/motion/rolling-number"
 import { Button } from "@/components/ui/button"
-import { formatRegionName } from "@/lib/region-display"
-import type { DashboardOverview } from "@/lib/api/dashboard"
-
-interface ConnectionServer {
-  id: string
-  name?: string
-  host: string
-  username: string
-  port: number
-  connected?: boolean
-  countryCode?: string
-  region?: string
-}
+import { Input } from "@/components/ui/input"
+import { ListScroll } from "@/components/ui/scroll-area"
+import { getServerIdentity } from "@/lib/server-utils"
+import { regionCode, regionName, shortTime, type DirectoryServer, type ServerView } from "./dashboard-data"
 
 interface ConnectionRailProps {
-  overview?: DashboardOverview
-  inventory: ConnectionServer[]
-  country?: string | null
-  selectedServerId?: string | null
-  onSelectServer?: (id: string | null, countryCode?: string | null) => void
-  onHoverServer?: (id: string | null) => void
-  onConnect?: (id: string) => void
-  onOpenSftp?: (id: string) => void
-}
-
-function mergeServers(overview: DashboardOverview | undefined, inventory: ConnectionServer[]) {
-  const merged = new Map<string, ConnectionServer>()
-  inventory.forEach(server => merged.set(server.id, server))
-  overview?.distribution
-    .flatMap(region => region.servers.map(server => ({ ...server, countryCode: region.country_code, region: region.region })))
-    .forEach(server => {
-      const existing = merged.get(server.id)
-      merged.set(server.id, existing
-        ? { ...server, ...existing, countryCode: existing.countryCode || server.countryCode, region: existing.region || server.region }
-        : server)
-    })
-  return [...merged.values()]
+  hosts: Map<string, DirectoryServer>
+  country: string | null
+  selectedId?: string
+  favorites: Set<string>
+  view: ServerView
+  query: string
+  now: number
+  loading: boolean
+  failed: boolean
+  onView: (view: ServerView) => void
+  onQuery: (query: string) => void
+  onClearRegion: () => void
+  onSelect: (id: string | null) => void
+  onHover: (id: string | null) => void
+  onFavorite: (id: string) => void
 }
 
 export function DashboardConnectionRail({
-  overview,
-  inventory,
-  country,
-  selectedServerId,
-  onSelectServer,
-  onHoverServer,
-  onConnect,
-  onOpenSftp,
+  hosts, country, selectedId, favorites, view, query, now, loading, failed,
+  onView, onQuery, onClearRegion, onSelect, onHover, onFavorite,
 }: ConnectionRailProps) {
   const { t, i18n } = useTranslation("dashboard")
-  const [uncontrolledId, setUncontrolledId] = useState<string | null>(null)
-  const activeId = selectedServerId !== undefined ? selectedServerId : uncontrolledId
-  const selectServer = (id: string | null, countryCode?: string | null) => {
-    if (selectedServerId === undefined) setUncontrolledId(id)
-    onSelectServer?.(id, countryCode)
-  }
-  const allServers = useMemo(() => mergeServers(overview, inventory), [overview, inventory])
-  const servers = useMemo(() => country ? allServers.filter(server => server.countryCode === country) : allServers, [allServers, country])
-  const selected = servers.find(server => server.id === activeId)
-  const title = country ? formatRegionName(country, overview?.distribution.find(region => region.country_code === country)?.region, i18n.language) : t("servers")
+  const language = i18n.language
+  const viewport = useRef<HTMLDivElement>(null)
+  const selectedRow = useRef<HTMLButtonElement>(null)
+  const servers = useMemo(() => {
+    const term = query.trim().toLowerCase()
+    const result = [...hosts.values()].filter(server => {
+      if (country && regionCode(server) !== country) return false
+      if (view === "activeHosts" && !server.connected) return false
+      if (view === "favorites" && !favorites.has(server.id)) return false
+      if (view === "recentHosts" && !Number.isFinite(Date.parse(server.lastConnected ?? ""))) return false
+      return !term || [server.name, server.group, server.region, server.countryCode, getServerIdentity(server).address]
+        .some(value => value?.toLowerCase().includes(term))
+    })
+    if (view === "recentHosts") result.sort((a, b) => Date.parse(b.lastConnected!) - Date.parse(a.lastConnected!))
+    return result
+  }, [country, favorites, hosts, query, view])
 
+  useLayoutEffect(() => { viewport.current?.scrollTo({ top: 0 }) }, [country, query, view])
+  useLayoutEffect(() => {
+    const row = selectedRow.current
+    const container = viewport.current
+    if (!row || !container) return
+    const item = row.getBoundingClientRect()
+    const box = container.getBoundingClientRect()
+    if (item.top < box.top) container.scrollTop += item.top - box.top
+    else if (item.bottom > box.bottom) container.scrollTop += item.bottom - box.bottom
+  }, [selectedId, country, query, view])
+
+  const location = (code: string, fallback?: string) => regionName(code, fallback, language, t("unlocatedRegion"))
+  const empty = loading ? t("loadingHosts") : failed && !hosts.size ? t("unavailable") :
+    query || country ? t("quickAccessSearchEmpty") : t(view === "allHosts" ? "noServers" :
+      view === "activeHosts" ? "noActiveHosts" : view === "favorites" ? "noFavorites" : "noRecentHosts")
   return (
     <aside id="dashboard-region-servers" tabIndex={-1} className="console-connection-rail" aria-label={t("connectionRailLabel")}>
-      <div className="console-rail-header">
-        <h2 className="console-rail-title">{title}</h2>
-        <span className="console-rail-count">{servers.length}</span>
+      <div className="flex h-8 shrink-0 items-center gap-2">
+        <h2 className="truncate text-sm font-semibold">{country ? location(country) : t("servers")}</h2>
+        <span className="text-xs text-muted-foreground tabular-nums"><RollingNumber value={String(servers.length)} /></span>
+        {country && <Button variant="ghost" size="icon-sm" className="size-6" onClick={onClearRegion}
+          title={t("clearRegion")} aria-label={t("clearRegion")}><X /></Button>}
       </div>
-      {selected && (
-        <div className="console-rail-selection">
-          <div className="console-rail-selection-name"><span className={`console-status-dot ${selected.connected ? "is-connected" : "is-disconnected"}`} aria-hidden="true" />{selected.name || selected.host}</div>
-          <div className="console-selected-actions">
-            {onConnect && <Button size="sm" onClick={() => onConnect(selected.id)}><Terminal />{t("connect")}</Button>}
-            {onOpenSftp && <Button size="sm" variant="outline" onClick={() => onOpenSftp(selected.id)}><FolderOpen />SFTP</Button>}
-          </div>
-        </div>
-      )}
-      <div className="console-rail-scroll">
-        {servers.length === 0 ? <p className="console-rail-empty">{t("noServers")}</p> : servers.map(server => (
-          <button
-            type="button"
-            key={server.id}
-            className={`console-rail-server-row ${activeId === server.id ? "is-selected" : ""}`}
-            onMouseEnter={() => onHoverServer?.(server.id)}
-            onMouseLeave={() => onHoverServer?.(null)}
-            onClick={() => selectServer(activeId === server.id ? null : server.id, server.countryCode ?? null)}
-          >
-            <span className={`console-status-dot ${server.connected ? "is-connected" : "is-disconnected"}`} aria-hidden="true" />
-            <span className="console-rail-server-name">{server.name || server.host}</span>
-            <span className="console-rail-server-location">{formatRegionName(server.countryCode, server.region, i18n.language)}</span>
-            <span className="console-rail-server-status">
-              {server.connected ? t("statusConnected") : t("statusDisconnected")}
-            </span>
-          </button>
-        ))}
+      <div className="relative my-2">
+        <Search className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground" />
+        <Input type="search" className="h-8 pl-8 text-xs md:text-xs" value={query} placeholder={t("findHost")}
+          aria-label={t("findHost")} onChange={event => onQuery(event.target.value)} />
       </div>
+      <div className="console-switches mb-1" role="group" aria-label={t("connectionRailLabel")}>
+        {(["allHosts", "recentHosts", "favorites", "activeHosts"] as const).map(key =>
+          <button type="button" key={key} aria-pressed={view === key} onClick={() => onView(key)}>{t(key)}</button>)}
+      </div>
+      <ListScroll outside ref={viewport} className="min-h-0 flex-1" onMouseLeave={() => onHover(null)}>
+        {!servers.length && <p className="console-empty" role="status">{empty}</p>}
+        {servers.map(server => {
+          const active = selectedId === server.id
+          const starred = favorites.has(server.id)
+          const label = server.name || server.host
+          const starLabel = t(starred ? "unfavoriteHost" : "favoriteHost", { name: label })
+          const last = server.lastConnected && Number.isFinite(Date.parse(server.lastConnected)) ? server.lastConnected : undefined
+          const place = location(regionCode(server), server.region)
+          return (
+            <div key={server.id} className="console-host group" data-selected={active}
+              onMouseEnter={() => onHover(server.id)} onMouseLeave={() => onHover(null)}>
+              <button type="button" className="console-host-button" aria-pressed={active}
+                ref={active ? selectedRow : undefined} onClick={() => onSelect(active ? null : server.id)}
+                onFocus={() => onHover(server.id)} onBlur={() => onHover(null)}
+                title={`${label} · ${getServerIdentity(server).address} · ${place}`}>
+                <span className={`console-status-dot ${server.connected ? "is-connected" : ""}`} aria-hidden />
+                <span className="truncate">{label}</span>
+                {!country && <span className="truncate text-xs text-muted-foreground">{place}</span>}
+                <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+                  {server.connected ? t("statusConnected") : last ?
+                    <time dateTime={last} title={new Date(last).toLocaleString(language)}>
+                      <span className="sr-only">{t("lastConnected")} </span>{shortTime(last, language, now)}
+                    </time> : "—"}
+                </span>
+              </button>
+              <button type="button" className="console-favorite" title={starLabel} aria-label={starLabel}
+                aria-pressed={starred} onClick={() => onFavorite(server.id)}>
+                <Star className="size-3.5" fill={starred ? "currentColor" : "none"} />
+              </button>
+            </div>
+          )
+        })}
+      </ListScroll>
     </aside>
   )
 }
