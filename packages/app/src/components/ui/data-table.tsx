@@ -248,7 +248,7 @@ function DataTableView<TData, TValue>({
                   key={headerGroup.id}
                   className="border-0 bg-table-header hover:bg-table-header"
                 >
-                  {multi.enabled && <TableHead scope="col" className={cn(densityClasses.header, "sticky top-0 z-[2] bg-table-header px-0 text-center shadow-[inset_0_-1px_var(--border)]")}>{multi.head}</TableHead>}
+                  {multi.enabled && <TableHead data-selection-column scope="col" className={cn(densityClasses.header, "sticky top-0 z-[2] bg-table-header px-0 text-center shadow-[inset_0_-1px_var(--border)]")}>{multi.head}</TableHead>}
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
@@ -304,7 +304,7 @@ function DataTableView<TData, TValue>({
                       getRowClassName?.(row.original)
                     )}
                   >
-                    {multi.enabled && <TableCell data-selection-cell className={cn(densityClasses.cell, "cursor-default px-0 text-center")}>{multi.checkbox(row.original)}</TableCell>}
+                    {multi.enabled && <TableCell data-selection-column data-selection-cell className={cn(densityClasses.cell, "cursor-default px-0 text-center")}>{multi.checkbox(row.original)}</TableCell>}
                     <StableRowCells row={row} columns={visibleColumns} cellClass={densityClasses.cell} />
                   </TableRow>
                 ))

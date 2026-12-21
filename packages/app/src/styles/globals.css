@@ -312,6 +312,16 @@
   @keyframes terminal-panel-top { from { opacity: 0; translate: 0 -6px; } }
   @keyframes terminal-panel-bottom { from { opacity: 0; translate: 0 6px; } }
 
+  /* Selection controls enter with the table mode instead of appearing as a hard cut. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-selection-column] {
+      animation: table-selection-column-in var(--motion-duration-state) var(--motion-ease-enter) both;
+    }
+  }
+  @keyframes table-selection-column-in {
+    from { opacity: 0; translate: -3px 0; }
+  }
+
   /* 独立滑轨宽度固定，工作区可借用列间留白。 */
   .list-scroll {
     --scroll-rail: .75rem;
