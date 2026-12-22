@@ -149,7 +149,7 @@ export function RetentionPanel({ adapter }: { adapter: RetentionAdapter }) {
       <SettingsSection title={t("title")} description={t("description")}>
         <div className="grid gap-5 @2xl/retention:grid-cols-3">
           {fields.map(({ field, label, description }) => (
-            <div key={field} className="grid max-w-sm gap-2">
+            <div key={field} className="grid max-w-sm content-start gap-2">
               <Label htmlFor={`retention-${field}`}>{label}</Label>
               <Select value={String(config[field])} disabled={saving || running || pendingEntry !== null} onValueChange={(value) => void change(field, value)}>
                 <SelectTrigger id={`retention-${field}`} className="w-full">
