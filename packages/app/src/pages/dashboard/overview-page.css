@@ -254,8 +254,10 @@
 .console-region-flag {
   position: relative;
   display: inline-flex;
+  flex-shrink: 0;
   width: 1.125rem;
   height: .75rem;
+  align-items: center;
   justify-content: center;
   overflow: hidden;
   border: 1px solid color-mix(in oklab, var(--border) 65%, transparent);
@@ -264,12 +266,12 @@
   box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 8%, transparent);
 }
 
-.console-region-flag::after {
+.console-region-flag:not(:has(svg))::after {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  color: rgba(255, 255, 255, .86);
+  color: var(--muted-foreground);
   content: attr(data-country);
   font-family: var(--font-mono);
   font-size: .34rem;
@@ -277,26 +279,7 @@
   letter-spacing: -.04em;
 }
 
-.console-region-flag[data-country="HK"] { background: #de2910; }
-.console-region-flag[data-country="SG"] { background: linear-gradient(#ef3340 0 50%, #fff 50%); }
-.console-region-flag[data-country="US"] { background: repeating-linear-gradient(#b22234 0 9%, #fff 9% 18%); }
-.console-region-flag[data-country="US"]::before { position: absolute; z-index: 1; inset: 0 auto auto 0; width: 45%; height: 52%; background: #3c3b6e; content: ""; }
-.console-region-flag[data-country="AT"] { background: linear-gradient(#ed2939 0 33%, #fff 33% 66%, #ed2939 66%); }
-.console-region-flag[data-country="DE"] { background: linear-gradient(#111 0 33%, #d00 33% 66%, #ffce00 66%); }
-.console-region-flag[data-country="FR"] { background: linear-gradient(90deg, #0055a4 0 33%, #fff 33% 66%, #ef4135 66%); }
-.console-region-flag[data-country="KR"] {
-  background:
-    radial-gradient(circle at 50% 37%, #cd2e3a 0 18%, transparent 19%),
-    radial-gradient(circle at 50% 63%, #0047a0 0 18%, transparent 19%),
-    conic-gradient(from 45deg at 50% 50%, #cd2e3a 0 50%, #0047a0 0 100%),
-    #fff;
-}
-.console-region-flag[data-country="KR"]::after { content: ""; }
-.console-region-flag[data-country="CN"] { background: #de2910; }
-.console-region-flag[data-country="JP"] { background: radial-gradient(circle at center, #bc002d 0 28%, #fff 30%); }
-.console-region-flag[data-country="GB"] { background: #1f3f8f; }
-.console-region-flag[data-country="CA"] { background: linear-gradient(90deg, #d52b1e 0 25%, #fff 25% 75%, #d52b1e 75%); }
-.console-region-flag:not([data-country])::after { content: "•"; font-size: .65rem; }
+.console-region-flag:not([data-country]):not(:has(svg))::after { content: "•"; font-size: .65rem; }
 
 .dark .console-region-flag {
   border-color: rgba(255, 255, 255, .16);

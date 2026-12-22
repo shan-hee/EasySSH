@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next"
 import { FolderOpen, MapPin, MapPinOff, Network, Terminal, X } from "lucide-react"
 
 import { RollingNumber } from "@/components/motion/rolling-number"
+import { RegionFlag } from "@/components/region-flag"
 import { Button } from "@/components/ui/button"
 import { ListScroll } from "@/components/ui/scroll-area"
 import type { DashboardDeploymentLocation } from "@/lib/api/dashboard"
@@ -77,7 +78,7 @@ export function DashboardRegionPanel({ regions, country, onSelect, deploymentLoc
                   {code === "LAN" ? <Network className="size-3.5" /> : <MapPinOff className="size-3.5" />}
                   <span className="truncate text-xs">{label}</span>
                 </> : <>
-                  <span className="console-region-flag" data-country={code} />
+                  <RegionFlag code={code} />
                   <span className="font-mono text-xs text-muted-foreground">{code}</span>
                 </>}
               </span>

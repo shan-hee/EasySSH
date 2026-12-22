@@ -1,3 +1,5 @@
+import { hasFlag } from "country-flag-icons"
+
 const regionDisplayCache = new Map<string, Intl.DisplayNames | null>()
 
 function getRegionDisplayNames(locale: string): Intl.DisplayNames | null {
@@ -44,5 +46,5 @@ export function formatRegionName(
 /** 判断 ISO 3166-1 两位代码是否可以显示为国旗图标。 */
 export function hasRegionFlag(countryCode: string | undefined | null): boolean {
   const code = countryCode?.trim().toUpperCase() ?? ""
-  return /^[A-Z]{2}$/.test(code) && code !== "LAN"
+  return Boolean(code && hasFlag(code))
 }

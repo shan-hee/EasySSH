@@ -5,7 +5,6 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 
 import { useEffectiveThemeMode } from "@/hooks/use-effective-theme-mode"
 import { ensureContrast, hexToRgb, mixHexColors, rgbToHex, type RGB } from "@/lib/color-utils"
-import { getCountryCoord } from "@/lib/country-coords"
 import { formatRegionName } from "@/lib/region-display"
 import type { DashboardDeploymentLocation, OverviewRegionCount } from "@/lib/api/dashboard"
 import {
@@ -44,13 +43,19 @@ const GLOBAL_CAMERA_POSITION = new THREE.Vector3(
   Math.cos(THREE.MathUtils.degToRad(GLOBAL_CAMERA_LATITUDE)) * GLOBAL_CAMERA_DISTANCE,
 )
 
+// Only micro-regions without large map polygons and countries whose overseas
+// territories skew the raw polygon centroid need manual coordinates; all other
+// 170+ countries derive their center directly from dashboard-world-data.
 const COUNTRY_FOCUS_OVERRIDES: Record<string, { center: [number, number]; focusDist: number }> = {
   US: { center: [-98.5, 39.8], focusDist: 14.5 },
   CN: { center: [108.5, 34.0], focusDist: 14.3 },
+  TW: { center: [120.96, 23.69], focusDist: 9.8 },
   DE: { center: [10.45, 51.16], focusDist: 10.8 },
   FR: { center: [2.21, 46.22], focusDist: 11.2 },
   JP: { center: [138.25, 36.2], focusDist: 10.8 },
   GB: { center: [-1.8, 53.2], focusDist: 10.6 },
+  NL: { center: [5.29, 52.13], focusDist: 10.4 },
+  DK: { center: [9.5, 56.26], focusDist: 10.4 },
   SG: { center: [103.82, 1.35], focusDist: 9.2 },
   HK: { center: [114.11, 22.4], focusDist: 9.2 },
   MO: { center: [113.54, 22.2], focusDist: 9.2 },
@@ -714,7 +719,7 @@ function buildServerPoints(
     const code = region.country_code.trim().toUpperCase()
     const groupId = geo.alpha2ToGroupId.get(code)
     const entry = groupId ? geo.countryEntries.get(groupId) : undefined
-    const coord = getCountryCoord(code) ?? (entry ? vec3ToLonLat(entry.center) : null)
+    const coord = COUNTRY_FOCUS_OVERRIDES[code]?.center ?? (entry ? vec3ToLonLat(entry.center) : null)
     if (!coord) continue
 
     const count = region.servers.length
@@ -1301,8 +1306,7 @@ export function DashboardGlobe({
       const groupId = explicitGroupId || geo.alpha2ToGroupId.get(normalized) || null
       const entry = groupId ? geo.countryEntries.get(groupId) : undefined
       const known = COUNTRY_FOCUS_OVERRIDES[normalized]
-      const fallbackCoord = getCountryCoord(normalized)
-      if (!entry && !known && !fallbackCoord) return false
+      if (!entry && !known) return false
 
       if (!globalView) globalView = { position: camera.position.clone() }
 
@@ -1321,9 +1325,7 @@ export function DashboardGlobe({
         known?.focusDist ?? THREE.MathUtils.clamp(9.4 + (entry?.angularSpan ?? 0.14) * 10.2, 10.2, 15.2)
       const focusVec = known?.center
         ? lonLatToVec3(known.center[0], known.center[1], 1)
-        : entry
-          ? entry.center
-          : lonLatToVec3(fallbackCoord![0], fallbackCoord![1], 1)
+        : entry!.center
 
       flyToLocalVector(focusVec, 1250, dynamicDist)
 
