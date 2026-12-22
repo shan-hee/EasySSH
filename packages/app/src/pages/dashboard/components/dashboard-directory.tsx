@@ -1,15 +1,14 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react"
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { useTranslation } from "react-i18next"
 import { RollingNumber } from "@/components/motion/rolling-number"
 import { Button } from "@/components/ui/button"
 import type { DashboardOverview, DashboardDeploymentLocation } from "@/lib/api/dashboard"
+import { DashboardGlobe } from "./dashboard-globe"
 import { DashboardRegionPanel, ServerContext } from "./dashboard-region-panel"
 import { DashboardConnectionRail } from "./dashboard-connection-rail"
 import { DashboardActivity, type ActivityProps } from "./dashboard-activity"
 import { connectionRoute, directoryIndex, regionCode, shortTime, type ServerView, type Trend } from "./dashboard-data"
 import "../overview-page.css"
-
-const Globe = lazy(() => import("./dashboard-globe").then(module => ({ default: module.DashboardGlobe })))
 
 interface DirectoryProps extends ActivityProps {
   overview?: DashboardOverview
@@ -216,15 +215,13 @@ export function DashboardDirectory({
                   {t("cancelDeploymentLocation")}
                 </Button>
               </div>}
-              <Suspense fallback={<div className="console-globe" aria-hidden><div className="console-globe-loading" /></div>}>
-                <Globe distribution={regions} routeIds={routeIds} selectedCountryCode={country}
-                  selectedServerId={selected?.id} hoveredExternalRef={hoveredServerId}
-                  centerX={globeCenter.x} centerY={globeCenter.y}
-                  deploymentLocation={overview?.deployment_location as DashboardDeploymentLocation | undefined}
-                  deploymentLocationPicking={deploymentLocationPicking}
-                  onSelectDeploymentLocation={selectDeploymentLocation}
-                  onSelectCountry={selectCountry} onSelectServer={revealHost} />
-              </Suspense>
+              <DashboardGlobe distribution={regions} routeIds={routeIds} selectedCountryCode={country}
+                selectedServerId={selected?.id} hoveredExternalRef={hoveredServerId}
+                centerX={globeCenter.x} centerY={globeCenter.y}
+                deploymentLocation={overview?.deployment_location as DashboardDeploymentLocation | undefined}
+                deploymentLocationPicking={deploymentLocationPicking}
+                onSelectDeploymentLocation={selectDeploymentLocation}
+                onSelectCountry={selectCountry} onSelectServer={revealHost} />
             </div>
             <div ref={rightPanelsRef} className="console-info-panels">
               <div className="console-insights">

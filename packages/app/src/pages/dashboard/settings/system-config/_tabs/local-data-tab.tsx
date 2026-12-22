@@ -1,6 +1,6 @@
 import { LocalDataPanel, type LocalDataAdapter } from "@/components/settings/local-data-panel"
 import { settingsApi } from "@/lib/api/settings"
-import { invalidateSyncedWorldData } from "@/pages/dashboard/components/dashboard-globe"
+import { invalidateSyncedWorldData } from "@/pages/dashboard/components/globe-world-data"
 
 const adapter: LocalDataAdapter = {
   load: settingsApi.getLocalData,

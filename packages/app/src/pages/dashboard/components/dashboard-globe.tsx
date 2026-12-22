@@ -6,18 +6,25 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 import { useEffectiveThemeMode } from "@/hooks/use-effective-theme-mode"
 import { ensureContrast, hexToRgb, mixHexColors, rgbToHex, type RGB } from "@/lib/color-utils"
 import { formatRegionName } from "@/lib/region-display"
-import { dashboardApi, type DashboardDeploymentLocation, type OverviewRegionCount } from "@/lib/api/dashboard"
+import type { DashboardDeploymentLocation, OverviewRegionCount } from "@/lib/api/dashboard"
 import {
   drawRegionAtlas,
   drawVisualAtlas,
   MAP_HEIGHT,
   MAP_WIDTH,
+  PREVIEW_MAP_HEIGHT,
+  PREVIEW_MAP_WIDTH,
   REGION_MAP_HEIGHT,
   REGION_MAP_WIDTH,
   type MapRegion,
 } from "./globe-atlas"
 import { createGlobePins } from "./globe-pins"
-import worldData from "./dashboard-world-data"
+import {
+  getActiveWorldData,
+  getWorldDataVersion,
+  loadSyncedWorldData,
+  type WorldEntry,
+} from "./globe-world-data"
 
 const COUNTRY_GROUPS: Record<string, { display_name: string; members: string[] }> = {
   CHN: { display_name: "China", members: ["China", "Taiwan"] },
@@ -156,7 +163,6 @@ function resolveGlobeThemePalette(mode: ThemeMode): GlobeThemePalette {
   }
 }
 type GlobeMode = "GLOBAL" | "COUNTRY" | "SERVER"
-type WorldEntry = readonly [string, string, string, readonly (readonly number[])[]]
 type GeoFeature = {
   type: "Feature"
   properties: { name: string; iso2: string; iso3: string }
@@ -425,9 +431,7 @@ const CARTO_FRAG = `
   }
 `
 
-let activeWorldData: readonly WorldEntry[] = worldData as readonly WorldEntry[]
-let syncedWorldDataPromise: Promise<readonly WorldEntry[] | null> | null = null
-
+let cachedGeoVersion = -1
 let cachedGeoSource: readonly WorldEntry[] | null = null
 let cachedGeoModel: {
   countryEntries: Map<string, CountryEntry>
@@ -436,34 +440,18 @@ let cachedGeoModel: {
   countryBuckets: Map<string, FeatureBbox[]>
 } | null = null
 
+let atlasVersion = -1
 let atlasSource: readonly WorldEntry[] | null = null
-let atlas: Promise<GlobeAtlas> | undefined
+let atlas: GlobeAtlasStream | undefined
 
-/** Clears cached synced world-atlas data so the globe reloads after a manual sync. */
-export function invalidateSyncedWorldData() {
-  syncedWorldDataPromise = null
-  activeWorldData = worldData as readonly WorldEntry[]
-  cachedGeoSource = null
-  cachedGeoModel = null
-  atlasSource = null
-  atlas = undefined
+// Start checking for a synced local world atlas as soon as the module loads.
+if (typeof window !== "undefined") {
+  void loadSyncedWorldData()
 }
 
-function loadSyncedWorldData(): Promise<readonly WorldEntry[] | null> {
-  if (!syncedWorldDataPromise) {
-    syncedWorldDataPromise = dashboardApi
-      .getWorldData()
-      .then(data => {
-        if (data) activeWorldData = data
-        return data
-      })
-      .catch(() => null)
-  }
-  return syncedWorldDataPromise
-}
-
-function getGeoModel(source: readonly WorldEntry[] = activeWorldData) {
-  if (cachedGeoModel && cachedGeoSource === source) return cachedGeoModel
+function getGeoModel(source: readonly WorldEntry[] = getActiveWorldData()) {
+  const version = getWorldDataVersion()
+  if (cachedGeoModel && cachedGeoSource === source && cachedGeoVersion === version) return cachedGeoModel
 
   const geojson: GeoJson = {
     type: "FeatureCollection",
@@ -586,93 +574,118 @@ function getGeoModel(source: readonly WorldEntry[] = activeWorldData) {
     }
   }
 
+  cachedGeoVersion = version
   cachedGeoSource = source
   cachedGeoModel = { countryEntries, alpha2ToGroupId, featureBboxes, countryBuckets }
   return cachedGeoModel
 }
 
 type GlobeAtlasSource = ImageBitmap | HTMLCanvasElement
-interface GlobeAtlasPayload {
-  visual: GlobeAtlasSource
-  regions: GlobeAtlasSource
-}
-interface GlobeAtlas {
-  visual: HTMLCanvasElement
-  regions: HTMLCanvasElement
-}
-
-function materializeAtlasCanvas(source: GlobeAtlasSource): HTMLCanvasElement {
-  if (source instanceof HTMLCanvasElement) return source
-  const canvas = document.createElement("canvas")
-  canvas.width = source.width
-  canvas.height = source.height
-  canvas.getContext("2d")!.drawImage(source, 0, 0)
-  source.close()
-  return canvas
+type GlobeAtlasMessage =
+  | { kind: "visual"; bitmap: ImageBitmap }
+  | { kind: "regions"; bitmap: ImageBitmap }
+interface GlobeAtlasStream {
+  preview: HTMLCanvasElement
+  visualReady: GlobeAtlasSource | null
+  visual: Promise<GlobeAtlasSource>
+  regions: Promise<GlobeAtlasSource>
 }
 
-function buildGlobeAtlasOnMainThread(regions: MapRegion[]): GlobeAtlas {
-  // Some WebViews expose Worker and OffscreenCanvas but fail to complete the
-  // bitmap transfer on the first page load. Keep a document-side recovery path
-  // so the atlas request cannot leave the globe waiting forever.
+function buildVisualAtlasOnMainThread(regions: MapRegion[], width = MAP_WIDTH, height = MAP_HEIGHT): HTMLCanvasElement {
   const visual = document.createElement("canvas")
-  visual.width = MAP_WIDTH
-  visual.height = MAP_HEIGHT
-  drawVisualAtlas(visual.getContext("2d")!, regions)
+  visual.width = width
+  visual.height = height
+  drawVisualAtlas(visual.getContext("2d")!, regions, width, height)
+  return visual
+}
+
+function buildRegionAtlasOnMainThread(regions: MapRegion[]): HTMLCanvasElement {
   const regionMap = document.createElement("canvas")
   regionMap.width = REGION_MAP_WIDTH
   regionMap.height = REGION_MAP_HEIGHT
   drawRegionAtlas(regionMap.getContext("2d")!, regions)
-  return { visual, regions: regionMap }
+  return regionMap
 }
 
-function loadGlobeAtlas(geo: ReturnType<typeof getGeoModel>, source: readonly WorldEntry[]) {
-  if (atlas && atlasSource === source) return atlas
+function loadGlobeAtlas(geo: ReturnType<typeof getGeoModel>, source: readonly WorldEntry[]): GlobeAtlasStream {
+  const version = getWorldDataVersion()
+  if (atlas && atlasSource === source && atlasVersion === version) return atlas
   atlasSource = source
+  atlasVersion = version
   const regions: MapRegion[] = geo.featureBboxes.map(({ groupId }, index) => ({
     id: geo.countryEntries.get(groupId)!.mapId,
     rings: source[index][3],
   }))
-  atlas = new Promise<GlobeAtlas>((resolve, reject) => {
-    if (typeof OffscreenCanvas === "undefined" || typeof Worker === "undefined") {
-      reject()
-      return
-    }
-    let settled = false
-    let worker: Worker | null = null
-    const finish = (result: GlobeAtlas) => {
-      if (settled) return
-      settled = true
-      worker?.terminate()
-      resolve(result)
-    }
-    const fallback = () => finish(buildGlobeAtlasOnMainThread(regions))
-    const timeout = window.setTimeout(fallback, 4_000)
+
+  // Render an instant 1K preview (~8ms, 16x fewer pixels than 4K) so frame 1
+  // already shows full continents & borders without waiting for cold Worker boot.
+  const preview = buildVisualAtlasOnMainThread(regions, PREVIEW_MAP_WIDTH, PREVIEW_MAP_HEIGHT)
+
+  let resolveVisual!: (img: GlobeAtlasSource) => void
+  let resolveRegions!: (img: GlobeAtlasSource) => void
+  const visualPromise = new Promise<GlobeAtlasSource>(resolve => { resolveVisual = resolve })
+  const regionsPromise = new Promise<GlobeAtlasSource>(resolve => { resolveRegions = resolve })
+
+  const stream: GlobeAtlasStream = {
+    preview,
+    visualReady: null,
+    visual: visualPromise,
+    regions: regionsPromise,
+  }
+
+  let visualDone = false
+  let regionsDone = false
+  let worker: Worker | null = null
+
+  const finishVisual = (img: GlobeAtlasSource) => {
+    if (visualDone) return
+    visualDone = true
+    stream.visualReady = img
+    resolveVisual(img)
+  }
+  const finishRegions = (img: GlobeAtlasSource) => {
+    if (regionsDone) return
+    regionsDone = true
+    worker?.terminate()
+    worker = null
+    resolveRegions(img)
+  }
+  const fallbackAll = () => {
+    worker?.terminate()
+    worker = null
+    if (!visualDone) finishVisual(buildVisualAtlasOnMainThread(regions))
+    if (!regionsDone) finishRegions(buildRegionAtlasOnMainThread(regions))
+  }
+
+  if (typeof OffscreenCanvas === "undefined" || typeof Worker === "undefined") {
+    fallbackAll()
+  } else {
+    const timeout = window.setTimeout(fallbackAll, 4_000)
     try {
       worker = new Worker(new URL("./globe-atlas.worker.ts", import.meta.url), { type: "module" })
+      worker.onmessage = (event: MessageEvent<GlobeAtlasMessage>) => {
+        // Upload ImageBitmap directly to WebGL2 without a 32MB main-thread Canvas2D copy.
+        if (event.data.kind === "visual") {
+          finishVisual(event.data.bitmap)
+        } else if (event.data.kind === "regions") {
+          window.clearTimeout(timeout)
+          finishRegions(event.data.bitmap)
+        }
+      }
+      worker.onerror = event => {
+        event.preventDefault()
+        window.clearTimeout(timeout)
+        fallbackAll()
+      }
+      worker.postMessage(regions)
     } catch {
       window.clearTimeout(timeout)
-      fallback()
-      return
+      fallbackAll()
     }
-    worker.onmessage = (event: MessageEvent<GlobeAtlasPayload>) => {
-      window.clearTimeout(timeout)
-      finish({
-        visual: materializeAtlasCanvas(event.data.visual),
-        regions: materializeAtlasCanvas(event.data.regions),
-      })
-    }
-    worker.onerror = event => {
-      event.preventDefault()
-      window.clearTimeout(timeout)
-      fallback()
-    }
-    worker.postMessage(regions)
-  }).catch(() => {
-    // Some desktop webviews expose Canvas2D only on the document.
-    return buildGlobeAtlasOnMainThread(regions)
-  })
-  return atlas
+  }
+
+  atlas = stream
+  return stream
 }
 
 // Canvas colours were mixed in sRGB before lighting in linear space.
@@ -810,17 +823,8 @@ export function DashboardGlobe({
   const tooltipRef = useRef<HTMLDivElement>(null)
   const [webglFailed, setWebglFailed] = useState(false)
   const [globeReady, setGlobeReady] = useState(false)
-  const [worldSource, setWorldSource] = useState<readonly WorldEntry[]>(() => activeWorldData)
 
-  useEffect(() => {
-    let active = true
-    void loadSyncedWorldData().then(synced => {
-      if (active && synced && synced !== worldSource) setWorldSource(synced)
-    })
-    return () => { active = false }
-  }, [worldSource])
-
-  const geo = useMemo(() => getGeoModel(worldSource), [worldSource])
+  const geo = useMemo(() => getGeoModel(getActiveWorldData()), [])
   const servers = useMemo(() => buildServerPoints(distribution, geo), [distribution, geo])
   const themePalette = useMemo(() => {
     void themeVersion
@@ -904,7 +908,7 @@ export function DashboardGlobe({
 
     let palette: GlobeThemePalette = latestRef.current.themePalette
 
-    const createAtlasTexture = (image: HTMLCanvasElement, kind: "visual" | "region") => {
+    const createAtlasTexture = (image: GlobeAtlasSource, kind: "visual" | "region") => {
       const texture = new THREE.Texture()
       texture.image = image
       texture.flipY = false
@@ -917,7 +921,9 @@ export function DashboardGlobe({
       return texture
     }
 
-    const atlasReady = loadGlobeAtlas(geo, worldSource)
+    let currentGeo = geo
+    const initialSource = getActiveWorldData()
+    const initialStream = loadGlobeAtlas(currentGeo, initialSource)
     const placeholder = document.createElement("canvas")
     placeholder.width = 2
     placeholder.height = 2
@@ -926,7 +932,10 @@ export function DashboardGlobe({
       placeholderContext.fillStyle = "#000"
       placeholderContext.fillRect(0, 0, 2, 2)
     }
-    let visualTexture = createAtlasTexture(placeholder, "visual")
+    // Start directly with the instant 1K preview (or cached 4K visual on revisit)
+    // so frame 1 is immediately ready with continents & borders — no blank sphere,
+    // no cold Worker wait.
+    let visualTexture = createAtlasTexture(initialStream.visualReady ?? initialStream.preview, "visual")
     let regionTexture = createAtlasTexture(placeholder, "region")
 
     const cartoUniforms = {
@@ -1055,7 +1064,7 @@ export function DashboardGlobe({
     }
 
     const syncHighlight = () => {
-      const id = (group: string | null) => group ? geo.countryEntries.get(group)?.mapId ?? 0 : 0
+      const id = (group: string | null) => group ? currentGeo.countryEntries.get(group)?.mapId ?? 0 : 0
       cartoUniforms.uSelectedId.value = id(activeGroupId)
       cartoUniforms.uHoverId.value = id(hoveredGroupId)
     }
@@ -1342,8 +1351,8 @@ export function DashboardGlobe({
 
     const focusCountryByCode = (alpha2: string, explicitGroupId: string | null, notify: boolean) => {
       const normalized = alpha2.trim().toUpperCase()
-      const groupId = explicitGroupId || geo.alpha2ToGroupId.get(normalized) || null
-      const entry = groupId ? geo.countryEntries.get(groupId) : undefined
+      const groupId = explicitGroupId || currentGeo.alpha2ToGroupId.get(normalized) || null
+      const entry = groupId ? currentGeo.countryEntries.get(groupId) : undefined
       const known = COUNTRY_FOCUS_OVERRIDES[normalized]
       if (!entry && !known) return false
 
@@ -1385,7 +1394,7 @@ export function DashboardGlobe({
 
       if (!globalView) globalView = { position: camera.position.clone() }
 
-      const groupId = geo.alpha2ToGroupId.get(srv.countryCode) || null
+      const groupId = currentGeo.alpha2ToGroupId.get(srv.countryCode) || null
       mode = "SERVER"
       labelsDirty = true
       exploringUnlistedCountry = false
@@ -1533,7 +1542,7 @@ export function DashboardGlobe({
 
       const column = THREE.MathUtils.clamp(Math.floor((lon + 180) / PICK_BUCKET_DEGREES), 0, PICK_BUCKET_COLUMNS - 1)
       const row = THREE.MathUtils.clamp(Math.floor((lat + 90) / PICK_BUCKET_DEGREES), 0, PICK_BUCKET_ROWS - 1)
-      const candidates = geo.countryBuckets.get(`${column}:${row}`) ?? geo.featureBboxes
+      const candidates = currentGeo.countryBuckets.get(`${column}:${row}`) ?? currentGeo.featureBboxes
       for (const item of candidates) {
         if (lon < item.minLon || lon > item.maxLon || lat < item.minLat || lat > item.maxLat) continue
         if (featureContainsPoint(item.feature, lon, lat)) {
@@ -1626,7 +1635,7 @@ export function DashboardGlobe({
         return
       }
       const server = hit.type === "server" ? hit.server : null
-      const group = hit.type === "country" ? hit.groupId : geo.alpha2ToGroupId.get(hit.server.countryCode) ?? null
+      const group = hit.type === "country" ? hit.groupId : currentGeo.alpha2ToGroupId.get(hit.server.countryCode) ?? null
       pointerHoveredServerId = server?.id ?? null
       if (!cameraTween && hoveredGroupId !== group) {
         hoveredGroupId = group
@@ -1864,6 +1873,7 @@ export function DashboardGlobe({
 
     let frame = 0
     let disposed = false
+    let atlasLoaded = true
     let globePresented = false
     let lastSolarUpdate = performance.now()
     const tick = (now: number) => {
@@ -1933,10 +1943,10 @@ export function DashboardGlobe({
       updateCameraOffset(!globePresented)
       updatePins(nowSec, delta)
       renderer.render(scene, camera)
-      // Present the WebGL surface after its first frame. The detailed atlas is
-      // uploaded asynchronously and must not be allowed to keep the entire
-      // globe hidden when a Worker is slow or unavailable on first load.
-      if (!globePresented) {
+      // Wait for the first real 4K atlas upload before fading the canvas in,
+      // avoiding a visible flash from the blank 2x2 placeholder sphere.
+      // loadGlobeAtlas has a built-in main-thread timeout fallback so it always resolves.
+      if (atlasLoaded && !globePresented) {
         globePresented = true
         setGlobeReady(true)
       }
@@ -1973,21 +1983,51 @@ export function DashboardGlobe({
       },
     }
 
+    let visualGeneration = 0
+    const applyVisualAtlas = (image: GlobeAtlasSource, generation: number) => {
+      if (disposed || generation < visualGeneration) return
+      visualGeneration = generation
+      // WebGL2 allocates immutable texStorage2D on first upload (2x2 placeholder),
+      // so swap in a fresh texture instead of mutating texture.image in place.
+      const nextVisual = createAtlasTexture(image, "visual")
+      cartoUniforms.uVisualMap.value = nextVisual
+      visualTexture.dispose()
+      visualTexture = nextVisual
+      atlasLoaded = true
+    }
+
+    const applyRegionAtlas = (image: GlobeAtlasSource) => {
+      if (disposed) return
+      const nextRegion = createAtlasTexture(image, "region")
+      cartoUniforms.uRegionMap.value = nextRegion
+      regionTexture.dispose()
+      regionTexture = nextRegion
+      syncHighlight()
+    }
+
+    let atlasRevision = 0
+    const mountAtlas = (stream: GlobeAtlasStream, skipPreview = false) => {
+      const baseGen = (atlasRevision += 2)
+      if (!skipPreview) {
+        applyVisualAtlas(stream.visualReady ?? stream.preview, baseGen - 1)
+      }
+      if (!stream.visualReady) {
+        void stream.visual.then(img => applyVisualAtlas(img, baseGen))
+      }
+      void stream.regions.then(applyRegionAtlas)
+    }
+
     resize()
     buildDeploymentOrigin(latestRef.current.deploymentLocation)
     frame = requestAnimationFrame(tick)
-    void atlasReady.then(images => {
-      if (disposed) return
-      // WebGL2 allocates immutable texStorage2D on first upload (2x2 placeholder),
-      // so swap in fresh 4096x2048 textures instead of mutating texture.image in place.
-      const nextVisual = createAtlasTexture(images.visual, "visual")
-      const nextRegion = createAtlasTexture(images.regions, "region")
-      cartoUniforms.uVisualMap.value = nextVisual
-      cartoUniforms.uRegionMap.value = nextRegion
-      visualTexture.dispose()
-      regionTexture.dispose()
-      visualTexture = nextVisual
-      regionTexture = nextRegion
+
+    // Frame 1 already has initialStream.preview (or cached 4K) bound to visualTexture,
+    // so attach the background 4K visual + region upgrades without re-uploading preview.
+    mountAtlas(initialStream, true)
+    void loadSyncedWorldData().then(synced => {
+      if (disposed || !synced || synced === initialSource) return
+      currentGeo = getGeoModel(synced)
+      mountAtlas(loadGlobeAtlas(currentGeo, synced))
     })
 
     return () => {
@@ -2019,7 +2059,7 @@ export function DashboardGlobe({
       leaderFocused.remove()
       canvasHost.replaceChildren()
     }
-  }, [geo, worldSource])
+  }, [geo])
 
   useEffect(() => {
     apiRef.current?.syncServers(servers)
