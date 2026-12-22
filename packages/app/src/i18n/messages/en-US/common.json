@@ -15,6 +15,8 @@
   "tableClearFilters": "Clear filters",
   "tableRefresh": "Refresh",
   "tableMultiSelect": "Multi-select",
+  "tableCollapseOverview": "Collapse overview panel",
+  "tableExpandOverview": "Expand overview panel",
   "tableSelectPage": "Select page",
   "tableSelectRow": "Select {name}",
   "tableInvertPage": "Invert page selection",

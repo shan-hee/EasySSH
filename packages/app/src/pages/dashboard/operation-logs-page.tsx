@@ -13,6 +13,8 @@ import {
   Download,
   FileText,
   History,
+  PanelTopClose,
+  PanelTopOpen,
   Rocket,
   Upload,
 } from "lucide-react"
@@ -32,6 +34,7 @@ import { getErrorMessage } from "@/lib/error-utils"
 import { DataTable, DEFAULT_TABLE_PAGE_SIZE } from "@/components/ui/data-table"
 import { TablePagination } from "@/components/ui/table-pagination"
 import { DataTableToolbar } from "@/components/ui/data-table-toolbar"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import type { DataTableColumnMeta } from "@/components/ui/column-meta"
 import {
   operationRecordsApi,
@@ -263,6 +266,7 @@ export function OperationLogsContent({ api, servers }: {
   const [pageSize, setPageSize] = React.useState(DEFAULT_TABLE_PAGE_SIZE)
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
   const [isDetailDialogOpen, setIsDetailDialogOpen] = React.useState(false)
+  const [insightsOpen, setInsightsOpen] = React.useState(true)
 
   const typeLabels = React.useMemo<Record<OperationRecordType, string>>(() => ({
     connection: t("typeConnection"),
@@ -583,8 +587,11 @@ export function OperationLogsContent({ api, servers }: {
   return (
     // 内容画布填满可视高度，剩余高度交给表格行区域；固定部分本身放不下时才由外层页面滚动。
     <DashboardPageContent className="min-h-auto gap-3 sm:gap-4">
+      <Collapsible open={insightsOpen} onOpenChange={setInsightsOpen} className="contents">
       {!loading || records.length > 0 ? (
-        <LogInsights records={records} total={totalRows} statusLabels={statusLabels} typeLabels={typeLabels} t={t} />
+        <CollapsibleContent id="operation-log-insights" className="shrink-0">
+          <LogInsights records={records} total={totalRows} statusLabels={statusLabels} typeLabels={typeLabels} t={t} />
+        </CollapsibleContent>
       ) : null}
       {serverError && (
         <LogLoadError message={t("serverOptionsFailed")} retry={() => void retryServers()} pending={false} />
@@ -607,6 +614,14 @@ export function OperationLogsContent({ api, servers }: {
           />}
           onRefresh={handleRefresh}
         >
+          <CollapsibleTrigger asChild>
+            <Button type="button" variant="ghost" size="icon-sm" className="size-8"
+              aria-controls="operation-log-insights"
+              aria-label={common(insightsOpen ? "tableCollapseOverview" : "tableExpandOverview")}
+              title={common(insightsOpen ? "tableCollapseOverview" : "tableExpandOverview")}>
+              {insightsOpen ? <PanelTopClose /> : <PanelTopOpen />}
+            </Button>
+          </CollapsibleTrigger>
           <Button variant="outline" size="sm" disabled={!records.length || recordsQuery.isPending}
             onClick={() => downloadJson(records, "operation-records")} className="h-8">
             <Download />{t("exportCurrentPage")}
@@ -683,6 +698,14 @@ export function OperationLogsContent({ api, servers }: {
             <span className="text-xs tabular-nums text-muted-foreground">
               {t("lastUpdated", { time: recordsQuery.dataUpdatedAt ? formatLogTime(new Date(recordsQuery.dataUpdatedAt).toISOString(), locale, timeZone) : "—" })}
             </span>
+            <CollapsibleTrigger asChild>
+              <Button type="button" variant="ghost" size="icon-sm" className="size-8"
+                aria-controls="operation-log-insights"
+                aria-label={common(insightsOpen ? "tableCollapseOverview" : "tableExpandOverview")}
+                title={common(insightsOpen ? "tableCollapseOverview" : "tableExpandOverview")}>
+                {insightsOpen ? <PanelTopClose /> : <PanelTopOpen />}
+              </Button>
+            </CollapsibleTrigger>
             {multiSelect}
             <LogColumns table={table} t={t} />
             <Button variant="outline" size="sm" disabled={!records.length || recordsQuery.isPending} onClick={() => downloadJson(records, "operation-records")} className="h-8">
@@ -693,6 +716,8 @@ export function OperationLogsContent({ api, servers }: {
         )}
         />
       </div>
+
+      </Collapsible>
 
       <Dialog open={isDetailDialogOpen} onOpenChange={(open) => {
         setIsDetailDialogOpen(open)

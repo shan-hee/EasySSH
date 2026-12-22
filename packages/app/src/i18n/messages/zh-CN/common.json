@@ -15,6 +15,8 @@
   "tableClearFilters": "清除筛选",
   "tableRefresh": "刷新",
   "tableMultiSelect": "多选",
+  "tableCollapseOverview": "折叠概览面板",
+  "tableExpandOverview": "展开概览面板",
   "tableSelectPage": "全选本页",
   "tableSelectRow": "选择 {name}",
   "tableInvertPage": "反选本页",
