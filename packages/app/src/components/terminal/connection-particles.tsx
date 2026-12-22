@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { motion, useReducedMotion } from "motion/react"
 import {
   ArrowLeftRight,
@@ -47,6 +47,7 @@ interface ConnectionParticlesProps {
   serverName?: string
   /** 终端底色，用来选择深浅两套粒子和文字配色；不铺遮罩，直接画在终端上。 */
   background: string
+  onDissolve?: () => void
   onFinished?: () => void
 }
 
@@ -578,6 +579,85 @@ const formatConnectionTarget = (session: TerminalSession) => {
 }
 
 // 与终端内容同级的连接覆盖层，避免连接状态变化时替换整个终端内容树。
+export function TerminalConnectionStage({
+  session,
+  loading,
+  background,
+  transparent = true,
+  showOverlay = true,
+  children,
+}: {
+  session: TerminalSession
+  loading: boolean
+  background: string
+  transparent?: boolean
+  showOverlay?: boolean
+  children: ReactNode
+}) {
+  const stage = CONNECTION_PARTICLES_STAGES[session.connectionPhase]
+  const preserveContent = session.connectionPhase === "reconnecting"
+  const [run, setRun] = useState(0)
+  const [phase, setPhase] = useState<ConnectionParticlesPhase | null>(
+    showOverlay && loading ? "connecting" : null,
+  )
+  const [dissolving, setDissolving] = useState(false)
+
+  if (!showOverlay && phase !== null) {
+    setPhase(null)
+    setDissolving(false)
+  } else if (showOverlay && loading && phase !== "connecting") {
+    setRun(run + 1)
+    setPhase("connecting")
+    setDissolving(false)
+  } else if (showOverlay && !loading && phase === "connecting") {
+    setPhase(stage === "connected" ? "success" : stage === "failed" ? "failed" : null)
+  }
+
+  // 透明覆盖层直接复用工作区底色（与页签栏无缝一体），首次连接期间隐藏底层未就绪内容并在退场时淡入。
+  const hideContent = showOverlay && transparent && !preserveContent && phase !== null && !dissolving
+
+  return (
+    <div className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <div
+        className={cn(
+          "flex min-h-0 min-w-0 flex-1 flex-col transition-opacity duration-200",
+          hideContent && "pointer-events-none opacity-0",
+        )}
+      >
+        {children}
+      </div>
+      {showOverlay && phase && (
+        <div className="pointer-events-none absolute inset-0 z-[90]">
+          {!preserveContent && !transparent && (
+            <div
+              aria-hidden="true"
+              className={cn(
+                "absolute inset-0 transition-opacity duration-200",
+                dissolving && "opacity-0",
+              )}
+              style={{ backgroundColor: background }}
+            />
+          )}
+          <div className="relative z-[1] h-full w-full">
+            <ConnectionParticles
+              key={run}
+              phase={phase}
+              stage={stage}
+              background={background}
+              serverName={formatConnectionTarget(session)}
+              onDissolve={() => setDissolving(true)}
+              onFinished={() => {
+                setPhase(null)
+                setDissolving(false)
+              }}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function TerminalConnectionOverlay({ session, loading, background }: {
   session: TerminalSession
   loading: boolean
@@ -624,6 +704,7 @@ export function ConnectionParticles({
   stage,
   serverName,
   background,
+  onDissolve,
   onFinished,
 }: ConnectionParticlesProps) {
   const { t } = useTranslation("terminal")
@@ -632,6 +713,7 @@ export function ConnectionParticles({
   const anchorRef = useRef<HTMLDivElement>(null)
   const iconSourceRef = useRef<HTMLDivElement>(null)
   const particlesRef = useRef<ParticleIcon | null>(null)
+  const onDissolveRef = useRef(onDissolve)
   const onFinishedRef = useRef(onFinished)
   const [isUnsupported, setIsUnsupported] = useState(false)
   const [isDissolving, setIsDissolving] = useState(false)
@@ -645,6 +727,10 @@ export function ConnectionParticles({
   )
 
   useEffect(() => {
+    onDissolveRef.current = onDissolve
+  }, [onDissolve])
+
+  useEffect(() => {
     onFinishedRef.current = onFinished
   }, [onFinished])
 
@@ -656,7 +742,10 @@ export function ConnectionParticles({
     const particles = createParticleIcon(host, {
       anchor,
       onIconsShown: setShownStage,
-      onDissolve: () => setIsDissolving(true),
+      onDissolve: () => {
+        setIsDissolving(true)
+        onDissolveRef.current?.()
+      },
       onFinished: () => onFinishedRef.current?.(),
       onContextLost: () => setIsUnsupported(true),
     })

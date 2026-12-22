@@ -4,7 +4,7 @@ import { resolveTerminalInactiveMinutes } from "./terminal-settings"
 import { SessionWorkspaceToolbarContext } from "@/components/tabs/session-workspace-toolbar"
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { TerminalConnectionOverlay } from "./connection-particles"
+import { TerminalConnectionStage } from "./connection-particles"
 import {
   SessionTabBar,
   type CrossSessionFileDragData,
@@ -1150,9 +1150,21 @@ export function TerminalComponent({
       return <VNCSession serverId={session.serverId} isActive={isVisible && activeSession === session.id} onPhase={phase => onConnectionPhaseChange?.(session.id, phase)} />
     }
     const sessionIsLoading = isVisible && shouldShowConnectionLoader(session)
+    const overlayToneBackground =
+      surface === "transparent"
+        ? terminalTheme.background
+        : effectiveAppTheme === "dark"
+          ? "#000000"
+          : "#ffffff"
 
     return (
-      <div className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <TerminalConnectionStage
+        session={session}
+        loading={sessionIsLoading}
+        background={overlayToneBackground}
+        transparent
+        showOverlay={chrome !== "toolbar" && session.type === "terminal"}
+      >
         <TabTerminalContent
           session={session}
           isActive={isVisible}
@@ -1172,17 +1184,11 @@ export function TerminalComponent({
           sftpRefreshRequestVersion={sftpRefreshRequests[session.id] ?? 0}
           externalTransfers={crossSessionTransfers}
         />
-        {chrome !== "toolbar" && session.type === "terminal" && (
-          <TerminalConnectionOverlay
-            session={session}
-            loading={sessionIsLoading}
-            background={terminalTheme.background}
-          />
-        )}
-      </div>
+      </TerminalConnectionStage>
     )
   }, [
     activeSession,
+    effectiveAppTheme,
     terminalTheme.background,
     crossSessionTransfers,
     handleInternalBackAvailabilityChange,
