@@ -183,12 +183,16 @@ func (r *repository) Overview(ctx context.Context, timezone string) (*Overview, 
 		}
 		// A deleted host cannot remain a visible route origin.
 		if owner.DeploymentServerID != nil {
-			var serverID uuid.UUID
+			// SQLite and MySQL return UUID columns as strings. Scanning directly
+			// into uuid.UUID ([16]byte) makes database/sql treat each character as
+			// a byte and fails with "converting ... string to a uint8". A string
+			// scan is portable across SQLite, PostgreSQL and MySQL.
+			var serverID string
 			if err := tx.Table("servers").Where("id = ? AND deleted_at IS NULL", *owner.DeploymentServerID).Select("id").Scan(&serverID).Error; err != nil {
 				return err
 			}
-			if serverID != uuid.Nil {
-				out.DeploymentServerID = serverID.String()
+			if serverID != "" {
+				out.DeploymentServerID = serverID
 			}
 		}
 		location := &protocol.DashboardDeploymentLocation{
