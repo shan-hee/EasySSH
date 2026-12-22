@@ -32,6 +32,10 @@ type DesktopAIService struct {
 	db             *sql.DB
 	activeRequests map[string]*desktopAIActiveRequest
 	confirmedRuns  map[string]*desktopAIConfirmedToolRun
+	desktopRemoteTools
+}
+
+type desktopRemoteTools struct {
 	serverService  *DesktopServerService
 	sftpService    *DesktopSFTPService
 	monitorService *DesktopMonitorService
@@ -39,11 +43,9 @@ type DesktopAIService struct {
 
 func NewDesktopAIService(serverService *DesktopServerService, sftpService *DesktopSFTPService, monitorService *DesktopMonitorService) *DesktopAIService {
 	return &DesktopAIService{
-		activeRequests: map[string]*desktopAIActiveRequest{},
-		confirmedRuns:  map[string]*desktopAIConfirmedToolRun{},
-		serverService:  serverService,
-		sftpService:    sftpService,
-		monitorService: monitorService,
+		activeRequests:     map[string]*desktopAIActiveRequest{},
+		confirmedRuns:      map[string]*desktopAIConfirmedToolRun{},
+		desktopRemoteTools: desktopRemoteTools{serverService: serverService, sftpService: sftpService, monitorService: monitorService},
 	}
 }
 

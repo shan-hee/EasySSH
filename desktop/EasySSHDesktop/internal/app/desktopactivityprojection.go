@@ -14,13 +14,13 @@ import (
 
 const desktopActivitySelectSQL = `SELECT id,action,resource,status,COALESCE(server_id,''),COALESCE(duration_ms,0),COALESCE(detail,''),created_at,
  actor_kind,actor_id,actor_session_id,actor_grant_id,work_id,parent_work_id,work_started_at,attempt,source_table,source_id,server_name,started_at,finished_at,
- total_count,success_count,failure_count,bytes_total,bytes_processed,bytes_completed,kind,source,established_at,connection_uncertain_until,task_content_id,task_content_size,task_content_sha256,error_message,detail_content_id,detail_content_size,detail_content_sha256 FROM activity_logs`
+ total_count,success_count,failure_count,bytes_total,bytes_processed,bytes_completed,kind,source,established_at,connection_uncertain_until,task_content_id,task_content_size,task_content_sha256,error_message,detail_content_id,detail_content_size,detail_content_sha256,mcp_client_id FROM activity_logs`
 
 // Lists and aggregate inputs exclude bodies; detail reads use the full select.
 const desktopActivitySummarySQL = `SELECT id,action,resource,status,COALESCE(server_id,''),COALESCE(duration_ms,0),'' AS detail,created_at,
  actor_kind,actor_id,actor_session_id,actor_grant_id,work_id,parent_work_id,work_started_at,attempt,source_table,source_id,server_name,started_at,finished_at,
  total_count,success_count,failure_count,bytes_total,bytes_processed,bytes_completed,kind,source,established_at,connection_uncertain_until,
- NULL AS task_content_id,0 AS task_content_size,'' AS task_content_sha256,error_message,NULL AS detail_content_id,0 AS detail_content_size,'' AS detail_content_sha256 FROM activity_logs`
+ NULL AS task_content_id,0 AS task_content_size,'' AS task_content_sha256,error_message,NULL AS detail_content_id,0 AS detail_content_size,'' AS detail_content_sha256,mcp_client_id FROM activity_logs`
 
 func scanDesktopActivity(row interface{ Scan(...any) error }) (DesktopActivityLogItem, error) {
 	var item DesktopActivityLogItem
@@ -29,7 +29,7 @@ func scanDesktopActivity(row interface{ Scan(...any) error }) (DesktopActivityLo
 	var ref protocol.ContentReference
 	err := row.Scan(&item.ID, &item.Action, &item.Resource, &item.Status, &item.ServerID, &item.DurationMs, &item.Detail, &item.CreatedAt,
 		&item.Actor.Kind, &item.Actor.ID, &item.Actor.SessionID, &item.Actor.GrantID, &item.WorkID, &item.ParentWorkID, &item.WorkStartedAt, &item.Attempt, &item.SourceTable, &item.SourceID, &item.ServerName, &item.StartedAt, &item.FinishedAt,
-		&item.TotalCount, &item.SuccessCount, &item.FailureCount, &item.BytesTotal, &item.BytesProcessed, &item.BytesCompleted, &item.Kind, &item.Source, &item.EstablishedAt, &item.ConnectionUncertainUntil, &contentID, &ref.Size, &ref.Sha256, &item.ErrorMessage, &detailID, &detailRef.Size, &detailRef.Sha256)
+		&item.TotalCount, &item.SuccessCount, &item.FailureCount, &item.BytesTotal, &item.BytesProcessed, &item.BytesCompleted, &item.Kind, &item.Source, &item.EstablishedAt, &item.ConnectionUncertainUntil, &contentID, &ref.Size, &ref.Sha256, &item.ErrorMessage, &detailID, &detailRef.Size, &detailRef.Sha256, &item.ClientID)
 	if err != nil {
 		return item, err
 	}
@@ -92,7 +92,7 @@ func upsertDesktopActivity(tx *sql.Tx, item DesktopActivityLogItem) error {
 	}
 	_, err := tx.Exec(`INSERT INTO activity_logs(id,action,resource,status,server_id,duration_ms,detail,created_at,updated_at,
  actor_kind,actor_id,actor_session_id,actor_grant_id,work_id,parent_work_id,work_started_at,attempt,source_table,source_id,server_name,started_at,finished_at,
- total_count,success_count,failure_count,bytes_total,bytes_processed,bytes_completed,kind,source,established_at,connection_uncertain_until,task_content_id,task_content_size,task_content_sha256,error_message,detail_content_id,detail_content_size,detail_content_sha256) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+ total_count,success_count,failure_count,bytes_total,bytes_processed,bytes_completed,kind,source,established_at,connection_uncertain_until,task_content_id,task_content_size,task_content_sha256,error_message,detail_content_id,detail_content_size,detail_content_sha256,mcp_client_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
  ON CONFLICT(source_table,source_id) DO UPDATE SET action=excluded.action,resource=excluded.resource,status=excluded.status,server_id=excluded.server_id,
  duration_ms=excluded.duration_ms,detail=CASE WHEN excluded.task_content_id IS NOT NULL OR excluded.detail_content_id IS NOT NULL THEN '' WHEN excluded.source_table='desktop_task_runs' THEN excluded.detail ELSE COALESCE(NULLIF(excluded.detail,''),activity_logs.detail) END,updated_at=excluded.updated_at,
  work_id=excluded.work_id,parent_work_id=excluded.parent_work_id,work_started_at=excluded.work_started_at,attempt=excluded.attempt,server_name=CASE WHEN activity_logs.server_name='' THEN excluded.server_name ELSE activity_logs.server_name END,
@@ -101,7 +101,7 @@ func upsertDesktopActivity(tx *sql.Tx, item DesktopActivityLogItem) error {
  bytes_total=excluded.bytes_total,bytes_processed=excluded.bytes_processed,bytes_completed=excluded.bytes_completed,task_content_id=excluded.task_content_id,task_content_size=excluded.task_content_size,task_content_sha256=excluded.task_content_sha256,error_message=excluded.error_message,detail_content_id=excluded.detail_content_id,detail_content_size=excluded.detail_content_size,detail_content_sha256=excluded.detail_content_sha256`,
 		item.ID, item.Action, item.Resource, item.Status, item.ServerID, item.DurationMs, item.Detail, item.CreatedAt, desktopTaskNow(),
 		item.Actor.Kind, item.Actor.ID, item.Actor.SessionID, item.Actor.GrantID, item.WorkID, item.ParentWorkID, item.WorkStartedAt, item.Attempt, item.SourceTable, item.SourceID, item.ServerName, item.StartedAt, item.FinishedAt,
-		item.TotalCount, item.SuccessCount, item.FailureCount, item.BytesTotal, item.BytesProcessed, item.BytesCompleted, item.Kind, item.Source, item.EstablishedAt, item.ConnectionUncertainUntil, contentID, contentSize, contentHash, item.ErrorMessage, detailID, detailSize, detailHash)
+		item.TotalCount, item.SuccessCount, item.FailureCount, item.BytesTotal, item.BytesProcessed, item.BytesCompleted, item.Kind, item.Source, item.EstablishedAt, item.ConnectionUncertainUntil, contentID, contentSize, contentHash, item.ErrorMessage, detailID, detailSize, detailHash, item.ClientID)
 	if err != nil {
 		return err
 	}
@@ -141,6 +141,10 @@ func projectDesktopTask(tx *sql.Tx, id string) error {
 		SourceTable: "desktop_task_runs", SourceID: run.ID, Action: run.TaskType, Resource: run.Resource, Status: status, ServerID: run.ServerID, ServerName: run.ServerName, ErrorMessage: run.ErrorMessage,
 		StartedAt: run.StartedAt, FinishedAt: run.FinishedAt, CreatedAt: run.CreatedAt, TotalCount: run.TotalCount, SuccessCount: run.SuccessCount, FailureCount: run.FailureCount,
 		BytesTotal: run.BytesTotal, BytesProcessed: run.BytesProcessed, BytesCompleted: run.BytesCompleted}
+	if run.ClientID != "" {
+		item.ClientID = run.ClientID
+		item.Source = "mcp:" + run.ClientName
+	}
 	ref, err := desktopTaskContentReference(context.Background(), tx, run.ID)
 	if err != nil {
 		return err

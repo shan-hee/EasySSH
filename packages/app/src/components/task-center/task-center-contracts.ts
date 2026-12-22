@@ -7,6 +7,8 @@ export interface TaskRun {
   retry_of_id?: string
   source_type?: string
   source_id?: string
+  client_id?: string
+  client_name?: string
   task_type: string
   title: string
   description?: string
@@ -61,6 +63,7 @@ export type TaskStatistics = components["schemas"]["TaskStatistics"]
 
 export interface TaskRunListParams {
   channel?: "mcp" | "api"
+  client_id?: string
   status?: TaskRunStatus[]
   task_type?: string[]
   trigger_type?: TaskRun["trigger_type"][]

@@ -233,7 +233,7 @@ Windows 使用实际的 `.exe` 路径；macOS 使用应用包内的可执行文�
 | --- | --- | --- |
 | 目录 | `server/internal/storage/schema/{sqlite,postgres,mysql}/` | `desktop/EasySSHDesktop/internal/storage/schema/sqlite/` |
 | 初始化文件 | 每种数据库一个 `00001_initial.sql` | `00001_initial.sql` |
-| 当前版本 | `schema.Version = 9` | `schema.Version = 3` |
+| 当前版本 | `schema.Version = 9` | `schema.Version = 4` |
 | 后续编号 | 从 `00010` 连续递增 | 独立从 `00004` 连续递增 |
 
 文件名固定为 `五位编号_lower_snake_case.sql`，例如 `00002_add_server_notes.sql`。名称以小写字母开头，后续单词使用小写字母或数字，单个下划线分隔。服务端同一变更必须提供三种数据库的同编号、同文件名脚本；不能只修改 SQLite。桌面端按自己的结构变更独立创建，不要求和服务端编号相同。
@@ -274,7 +274,9 @@ EasySSHDesktop maintenance schema-rollback --file /backup/before-rollback.age --
 
 桌面端 schema 2 的 `00002_reset_sync_documents.sql` 清空 `desktop_sync_spaces.document` 以及 `desktop_sync_vault` 的 `document` 和 `conflicts`，把 `desktop_sync_vault.current_ref` 重置为本机实际应用的版本，并删除已废弃的 `desktop_sync_spaces.remote_heads` 和 `desktop_sync_vault.heads` 列（同步游标改存在文档内）。设备绑定、数据加入关系和本地业务数据保留，升级后的第一次同步自动重新对齐。这是桌面端的第一个增量迁移，schema 1 的数据库在新版本首次启动时自动升级。
 
-当前服务端迁移链为 schema 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14，桌面端为 schema 1 → 2 → 3（`00003_add_recycle_bin.sql` 新增 `desktop_recycle_bin` 表）。`schema-rollback` 每次仅退一版，不能回退到初始化基线之前。历史迁移的回退限制仍按各版本说明处理，尤其是同步文档、AI 历史及本轮 schema 14 新增的人工部署位置字段，无法从 Down 恢复已丢失的数据。
+桌面端 schema 4 在新版首次启动时自动升级，升级前在备份目录的 `migrations/` 生成 SQLite 快照。也可在退出桌面端后手动运行 `EasySSH.exe maintenance schema-upgrade --file "D:\backup\before-mcp.essh" --password-file "D:\backup\password.txt"`，归档路径须位于数据目录外。`desktop_mcp_clients` 仅在本机有效，不参加设备同步，便携归档不携带授权，恢复后需重新授权。回退到 schema 3 会移除本地 MCP 客户端及任务、日志关联字段，原有任务和操作记录仍保留。客户端配置文件中保存的旧令牌需自行移除或替换。
+
+当前服务端迁移链为 schema 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14，桌面端为 schema 1 → 2 → 3 → 4（`00003_add_recycle_bin.sql` 新增 `desktop_recycle_bin` 表，`00004_add_local_mcp.sql` 新增本地 MCP 客户端表和任务、操作记录的客户端归属字段）。`schema-rollback` 每次仅退一版，不能回退到初始化基线之前。历史迁移的回退限制仍按各版本说明处理，尤其是同步文档、AI 历史及本轮 schema 14 新增的人工部署位置字段，无法从 Down 恢复已丢失的数据。
 ## 数据保留
 
 服务端在“系统设置 → 数据保留”中分别设置任务、日志和已删除数据的保留期，可选 7、14、30、60、90、180、365 天或永久。新实例默认分别保留 **14、30、7 天**。升级保留现有实例的选择。`system_config` 中对应的字段为 `task_retention_days`、`log_retention_days` 和 `deleted_retention_days`，0 表示永久保留。

@@ -25,7 +25,7 @@ const readBody: ContentChunkReader = (ref, offset) => DesktopContentService.Read
 export function createDesktopTaskCenterApi(): TaskCenterApi {
   return {
     async list(params: TaskRunListParams = {}) {
-      const result = await DesktopTaskService.List(new DesktopTaskListInput({
+      const input = new DesktopTaskListInput({
         status: params.status ?? [],
         task_type: params.task_type ?? [],
         trigger_type: params.trigger_type ?? [],
@@ -33,7 +33,10 @@ export function createDesktopTaskCenterApi(): TaskCenterApi {
         keyword: params.keyword ?? "",
         page: params.page ?? 1,
         page_size: params.page_size ?? DEFAULT_TABLE_PAGE_SIZE,
-      }))
+      }) as DesktopTaskListInput & { channel?: string; client_id?: string }
+      if (params.channel) input.channel = params.channel
+      if (params.client_id) input.client_id = params.client_id
+      const result = await DesktopTaskService.List(input)
       return result as unknown as Awaited<ReturnType<TaskCenterApi["list"]>>
     },
 

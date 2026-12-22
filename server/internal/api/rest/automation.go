@@ -25,7 +25,9 @@ type AutomationHandler struct {
 }
 
 func NewAutomationHandler(service *automation.Service, securityService security.Service, devPort int) *AutomationHandler {
-	server := mcp.NewServer(&mcp.Implementation{Name: "EasySSH", Version: "1.0.0"}, nil)
+	server := mcp.NewServer(&mcp.Implementation{Name: "EasySSH", Version: "1.0.0"}, &mcp.ServerOptions{
+		Instructions: "EasySSH Web uses the servers and credentials of the Web instance. SSH connections originate from that instance. Use server IDs returned by this connection. If the user has both Web and Desktop and the intended target is ambiguous, clarify before making changes. Never automatically retry a state-changing operation through another connection after a failure or uncertain result.",
+	})
 	for _, spec := range service.Tools() {
 		name := spec.Name
 		server.AddTool(&mcp.Tool{Name: name, Description: spec.Description, InputSchema: spec.Parameters, Annotations: toolAnnotations(spec)}, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {

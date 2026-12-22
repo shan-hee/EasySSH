@@ -123,7 +123,7 @@ func newDesktopSyncTestService(t *testing.T) *DesktopSyncService {
 	if err := configureDesktopDatabase(servers.db); err != nil {
 		t.Fatal(err)
 	}
-	return &DesktopSyncService{servers: servers, scripts: &DesktopScriptService{db: servers.db}, ai: &DesktopAIService{db: servers.db, serverService: servers}}
+	return &DesktopSyncService{servers: servers, scripts: &DesktopScriptService{db: servers.db}, ai: &DesktopAIService{db: servers.db, desktopRemoteTools: desktopRemoteTools{serverService: servers}}}
 }
 func activateSyncTestSpace(t *testing.T, s *DesktopSyncService, space string) {
 	t.Helper()

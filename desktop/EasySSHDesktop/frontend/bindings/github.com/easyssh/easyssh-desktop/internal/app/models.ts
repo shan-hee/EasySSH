@@ -496,6 +496,7 @@ export class DesktopAIUpdateMessageInput {
 }
 
 export class DesktopActivityLogItem {
+    "client_id"?: string;
     "detail_content"?: protocol$0.ContentReference | null;
     "error_message"?: string;
     "task_content"?: protocol$0.ContentReference | null;
@@ -602,28 +603,30 @@ export class DesktopActivityLogItem {
      * Creates a new DesktopActivityLogItem instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopActivityLogItem {
-        const $$createField0_0 = $$createType10;
-        const $$createField2_0 = $$createType10;
-        const $$createField7_0 = $$createType12;
-        const $$createField8_0 = $$createType13;
+        const $$createField1_0 = $$createType10;
+        const $$createField3_0 = $$createType10;
+        const $$createField8_0 = $$createType12;
+        const $$createField9_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("detail_content" in $$parsedSource) {
-            $$parsedSource["detail_content"] = $$createField0_0($$parsedSource["detail_content"]);
+            $$parsedSource["detail_content"] = $$createField1_0($$parsedSource["detail_content"]);
         }
         if ("task_content" in $$parsedSource) {
-            $$parsedSource["task_content"] = $$createField2_0($$parsedSource["task_content"]);
+            $$parsedSource["task_content"] = $$createField3_0($$parsedSource["task_content"]);
         }
         if ("resources" in $$parsedSource) {
-            $$parsedSource["resources"] = $$createField7_0($$parsedSource["resources"]);
+            $$parsedSource["resources"] = $$createField8_0($$parsedSource["resources"]);
         }
         if ("actor" in $$parsedSource) {
-            $$parsedSource["actor"] = $$createField8_0($$parsedSource["actor"]);
+            $$parsedSource["actor"] = $$createField9_0($$parsedSource["actor"]);
         }
         return new DesktopActivityLogItem($$parsedSource as Partial<DesktopActivityLogItem>);
     }
 }
 
 export class DesktopActivityLogListParams {
+    "channel"?: string;
+    "client_id"?: string;
     "page"?: number;
     "limit"?: number;
     "action"?: string;
@@ -828,6 +831,7 @@ export const DesktopActivityOverviewRequest = activitystats$0.Request;
 export type DesktopActivityOverviewRequest = activitystats$0.Request;
 
 export class DesktopActivityWork {
+    "client_id"?: string;
     "detail_content"?: protocol$0.ContentReference | null;
     "error_message"?: string;
     "task_content"?: protocol$0.ContentReference | null;
@@ -946,22 +950,22 @@ export class DesktopActivityWork {
      * Creates a new DesktopActivityWork instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopActivityWork {
-        const $$createField0_0 = $$createType10;
-        const $$createField2_0 = $$createType10;
-        const $$createField7_0 = $$createType12;
-        const $$createField8_0 = $$createType13;
+        const $$createField1_0 = $$createType10;
+        const $$createField3_0 = $$createType10;
+        const $$createField8_0 = $$createType12;
+        const $$createField9_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("detail_content" in $$parsedSource) {
-            $$parsedSource["detail_content"] = $$createField0_0($$parsedSource["detail_content"]);
+            $$parsedSource["detail_content"] = $$createField1_0($$parsedSource["detail_content"]);
         }
         if ("task_content" in $$parsedSource) {
-            $$parsedSource["task_content"] = $$createField2_0($$parsedSource["task_content"]);
+            $$parsedSource["task_content"] = $$createField3_0($$parsedSource["task_content"]);
         }
         if ("resources" in $$parsedSource) {
-            $$parsedSource["resources"] = $$createField7_0($$parsedSource["resources"]);
+            $$parsedSource["resources"] = $$createField8_0($$parsedSource["resources"]);
         }
         if ("actor" in $$parsedSource) {
-            $$parsedSource["actor"] = $$createField8_0($$parsedSource["actor"]);
+            $$parsedSource["actor"] = $$createField9_0($$parsedSource["actor"]);
         }
         return new DesktopActivityWork($$parsedSource as Partial<DesktopActivityWork>);
     }
@@ -1446,6 +1450,534 @@ export class DesktopInstanceBackupList {
     }
 }
 
+export class DesktopMCPApproval {
+    "id": string;
+    "client_id": string;
+    "client_name": string;
+    "client_app": string;
+    "session_id": string;
+    "server_id": string;
+    "server_name": string;
+    "server_target": string;
+    "tool_name": string;
+    "operation_type": string;
+    "risk_level": string;
+    "summary": string;
+    "payload": { [_ in string]?: any };
+    "status": string;
+    "requested_at": string;
+    "expires_at": string;
+    "resolved_at"?: string;
+
+    /** Creates a new DesktopMCPApproval instance. */
+    constructor($$source: Partial<DesktopMCPApproval> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("client_id" in $$source)) {
+            this["client_id"] = "";
+        }
+        if (!("client_name" in $$source)) {
+            this["client_name"] = "";
+        }
+        if (!("client_app" in $$source)) {
+            this["client_app"] = "";
+        }
+        if (!("session_id" in $$source)) {
+            this["session_id"] = "";
+        }
+        if (!("server_id" in $$source)) {
+            this["server_id"] = "";
+        }
+        if (!("server_name" in $$source)) {
+            this["server_name"] = "";
+        }
+        if (!("server_target" in $$source)) {
+            this["server_target"] = "";
+        }
+        if (!("tool_name" in $$source)) {
+            this["tool_name"] = "";
+        }
+        if (!("operation_type" in $$source)) {
+            this["operation_type"] = "";
+        }
+        if (!("risk_level" in $$source)) {
+            this["risk_level"] = "";
+        }
+        if (!("summary" in $$source)) {
+            this["summary"] = "";
+        }
+        if (!("payload" in $$source)) {
+            this["payload"] = {};
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
+        }
+        if (!("requested_at" in $$source)) {
+            this["requested_at"] = "";
+        }
+        if (!("expires_at" in $$source)) {
+            this["expires_at"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DesktopMCPApproval instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DesktopMCPApproval {
+        const $$createField12_0 = $$createType33;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("payload" in $$parsedSource) {
+            $$parsedSource["payload"] = $$createField12_0($$parsedSource["payload"]);
+        }
+        return new DesktopMCPApproval($$parsedSource as Partial<DesktopMCPApproval>);
+    }
+}
+
+export class DesktopMCPClient {
+    "name": string;
+    "client_app"?: string;
+    "permission_mode": string;
+    "scope": DesktopMCPScope;
+    "expires_at"?: string;
+    "id": string;
+    "enabled": boolean;
+    "revoked": boolean;
+    "revoked_at"?: string;
+    "resolved_server_count": number;
+    "connection_status": string;
+    "active_sessions": number;
+    "last_used_at"?: string;
+    "created_at": string;
+    "updated_at": string;
+    "credential_prefix"?: string;
+
+    /** Creates a new DesktopMCPClient instance. */
+    constructor($$source: Partial<DesktopMCPClient> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("permission_mode" in $$source)) {
+            this["permission_mode"] = "";
+        }
+        if (!("scope" in $$source)) {
+            this["scope"] = (new DesktopMCPScope());
+        }
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("enabled" in $$source)) {
+            this["enabled"] = false;
+        }
+        if (!("revoked" in $$source)) {
+            this["revoked"] = false;
+        }
+        if (!("resolved_server_count" in $$source)) {
+            this["resolved_server_count"] = 0;
+        }
+        if (!("connection_status" in $$source)) {
+            this["connection_status"] = "";
+        }
+        if (!("active_sessions" in $$source)) {
+            this["active_sessions"] = 0;
+        }
+        if (!("created_at" in $$source)) {
+            this["created_at"] = "";
+        }
+        if (!("updated_at" in $$source)) {
+            this["updated_at"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DesktopMCPClient instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DesktopMCPClient {
+        const $$createField3_0 = $$createType34;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("scope" in $$parsedSource) {
+            $$parsedSource["scope"] = $$createField3_0($$parsedSource["scope"]);
+        }
+        return new DesktopMCPClient($$parsedSource as Partial<DesktopMCPClient>);
+    }
+}
+
+export class DesktopMCPClientCreated {
+    "client": DesktopMCPClient;
+    "credential": string;
+
+    /** Creates a new DesktopMCPClientCreated instance. */
+    constructor($$source: Partial<DesktopMCPClientCreated> = {}) {
+        if (!("client" in $$source)) {
+            this["client"] = (new DesktopMCPClient());
+        }
+        if (!("credential" in $$source)) {
+            this["credential"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DesktopMCPClientCreated instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DesktopMCPClientCreated {
+        const $$createField0_0 = $$createType35;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("client" in $$parsedSource) {
+            $$parsedSource["client"] = $$createField0_0($$parsedSource["client"]);
+        }
+        return new DesktopMCPClientCreated($$parsedSource as Partial<DesktopMCPClientCreated>);
+    }
+}
+
+export class DesktopMCPClientInput {
+    "name": string;
+    "client_app"?: string;
+    "permission_mode": string;
+    "scope": DesktopMCPScope;
+    "expires_at"?: string;
+
+    /** Creates a new DesktopMCPClientInput instance. */
+    constructor($$source: Partial<DesktopMCPClientInput> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("permission_mode" in $$source)) {
+            this["permission_mode"] = "";
+        }
+        if (!("scope" in $$source)) {
+            this["scope"] = (new DesktopMCPScope());
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DesktopMCPClientInput instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DesktopMCPClientInput {
+        const $$createField3_0 = $$createType34;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("scope" in $$parsedSource) {
+            $$parsedSource["scope"] = $$createField3_0($$parsedSource["scope"]);
+        }
+        return new DesktopMCPClientInput($$parsedSource as Partial<DesktopMCPClientInput>);
+    }
+}
+
+export class DesktopMCPCredential {
+    "client_id": string;
+    "credential": string;
+    "rotated_at"?: string;
+
+    /** Creates a new DesktopMCPCredential instance. */
+    constructor($$source: Partial<DesktopMCPCredential> = {}) {
+        if (!("client_id" in $$source)) {
+            this["client_id"] = "";
+        }
+        if (!("credential" in $$source)) {
+            this["credential"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DesktopMCPCredential instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DesktopMCPCredential {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DesktopMCPCredential($$parsedSource as Partial<DesktopMCPCredential>);
+    }
+}
+
+export class DesktopMCPDecision {
+    "request_id": string;
+    "decision": string;
+
+    /** Creates a new DesktopMCPDecision instance. */
+    constructor($$source: Partial<DesktopMCPDecision> = {}) {
+        if (!("request_id" in $$source)) {
+            this["request_id"] = "";
+        }
+        if (!("decision" in $$source)) {
+            this["decision"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DesktopMCPDecision instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DesktopMCPDecision {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DesktopMCPDecision($$parsedSource as Partial<DesktopMCPDecision>);
+    }
+}
+
+export class DesktopMCPIntegration {
+    "app": string;
+    "installed": boolean;
+    "status": string;
+    "config_path"?: string;
+    "supports_one_click": boolean;
+    "bound_client_id"?: string;
+    "bound_client_name"?: string;
+    "configured_at"?: string;
+    "status_detail"?: string;
+
+    /** Creates a new DesktopMCPIntegration instance. */
+    constructor($$source: Partial<DesktopMCPIntegration> = {}) {
+        if (!("app" in $$source)) {
+            this["app"] = "";
+        }
+        if (!("installed" in $$source)) {
+            this["installed"] = false;
+        }
+        if (!("status" in $$source)) {
+            this["status"] = "";
+        }
+        if (!("supports_one_click" in $$source)) {
+            this["supports_one_click"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DesktopMCPIntegration instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DesktopMCPIntegration {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DesktopMCPIntegration($$parsedSource as Partial<DesktopMCPIntegration>);
+    }
+}
+
+export class DesktopMCPPreview {
+    "app": string;
+    "client_id": string;
+    "transport": string;
+    "format": string;
+    "config_path"?: string;
+    "executable_path": string;
+    "args": string[];
+    "env": { [_ in string]?: string };
+    "snippet": string;
+    "masked_snippet": string;
+
+    /** Creates a new DesktopMCPPreview instance. */
+    constructor($$source: Partial<DesktopMCPPreview> = {}) {
+        if (!("app" in $$source)) {
+            this["app"] = "";
+        }
+        if (!("client_id" in $$source)) {
+            this["client_id"] = "";
+        }
+        if (!("transport" in $$source)) {
+            this["transport"] = "";
+        }
+        if (!("format" in $$source)) {
+            this["format"] = "";
+        }
+        if (!("executable_path" in $$source)) {
+            this["executable_path"] = "";
+        }
+        if (!("args" in $$source)) {
+            this["args"] = [];
+        }
+        if (!("env" in $$source)) {
+            this["env"] = {};
+        }
+        if (!("snippet" in $$source)) {
+            this["snippet"] = "";
+        }
+        if (!("masked_snippet" in $$source)) {
+            this["masked_snippet"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DesktopMCPPreview instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DesktopMCPPreview {
+        const $$createField6_0 = $$createType26;
+        const $$createField7_0 = $$createType25;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("args" in $$parsedSource) {
+            $$parsedSource["args"] = $$createField6_0($$parsedSource["args"]);
+        }
+        if ("env" in $$parsedSource) {
+            $$parsedSource["env"] = $$createField7_0($$parsedSource["env"]);
+        }
+        return new DesktopMCPPreview($$parsedSource as Partial<DesktopMCPPreview>);
+    }
+}
+
+export class DesktopMCPScope {
+    "type": string;
+    "server_ids"?: string[];
+    "group_ids"?: string[];
+    "tags"?: string[];
+
+    /** Creates a new DesktopMCPScope instance. */
+    constructor($$source: Partial<DesktopMCPScope> = {}) {
+        if (!("type" in $$source)) {
+            this["type"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DesktopMCPScope instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DesktopMCPScope {
+        const $$createField1_0 = $$createType26;
+        const $$createField2_0 = $$createType26;
+        const $$createField3_0 = $$createType26;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("server_ids" in $$parsedSource) {
+            $$parsedSource["server_ids"] = $$createField1_0($$parsedSource["server_ids"]);
+        }
+        if ("group_ids" in $$parsedSource) {
+            $$parsedSource["group_ids"] = $$createField2_0($$parsedSource["group_ids"]);
+        }
+        if ("tags" in $$parsedSource) {
+            $$parsedSource["tags"] = $$createField3_0($$parsedSource["tags"]);
+        }
+        return new DesktopMCPScope($$parsedSource as Partial<DesktopMCPScope>);
+    }
+}
+
+export class DesktopMCPSettings {
+    "enabled": boolean;
+    "auto_start_on_agent_call": boolean;
+    "auto_start_minimized_to_tray": boolean;
+
+    /** Creates a new DesktopMCPSettings instance. */
+    constructor($$source: Partial<DesktopMCPSettings> = {}) {
+        if (!("enabled" in $$source)) {
+            this["enabled"] = false;
+        }
+        if (!("auto_start_on_agent_call" in $$source)) {
+            this["auto_start_on_agent_call"] = false;
+        }
+        if (!("auto_start_minimized_to_tray" in $$source)) {
+            this["auto_start_minimized_to_tray"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DesktopMCPSettings instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DesktopMCPSettings {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DesktopMCPSettings($$parsedSource as Partial<DesktopMCPSettings>);
+    }
+}
+
+export class DesktopMCPStatus {
+    "settings": DesktopMCPSettings;
+    "state": string;
+    "transport": string;
+    "executable_path": string;
+    "active_connections": number;
+    "active_clients": number;
+    "pending_approvals": number;
+    "started_at"?: string;
+    "error_message"?: string;
+
+    /** Creates a new DesktopMCPStatus instance. */
+    constructor($$source: Partial<DesktopMCPStatus> = {}) {
+        if (!("settings" in $$source)) {
+            this["settings"] = (new DesktopMCPSettings());
+        }
+        if (!("state" in $$source)) {
+            this["state"] = "";
+        }
+        if (!("transport" in $$source)) {
+            this["transport"] = "";
+        }
+        if (!("executable_path" in $$source)) {
+            this["executable_path"] = "";
+        }
+        if (!("active_connections" in $$source)) {
+            this["active_connections"] = 0;
+        }
+        if (!("active_clients" in $$source)) {
+            this["active_clients"] = 0;
+        }
+        if (!("pending_approvals" in $$source)) {
+            this["pending_approvals"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DesktopMCPStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DesktopMCPStatus {
+        const $$createField0_0 = $$createType36;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("settings" in $$parsedSource) {
+            $$parsedSource["settings"] = $$createField0_0($$parsedSource["settings"]);
+        }
+        return new DesktopMCPStatus($$parsedSource as Partial<DesktopMCPStatus>);
+    }
+}
+
+export class DesktopMCPTool {
+    "name": string;
+    "category": string;
+    "access_level": string;
+    "requires_approval_in_ask_mode": boolean;
+    "allowed_in_read_only": boolean;
+    "description": string;
+
+    /** Creates a new DesktopMCPTool instance. */
+    constructor($$source: Partial<DesktopMCPTool> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("category" in $$source)) {
+            this["category"] = "";
+        }
+        if (!("access_level" in $$source)) {
+            this["access_level"] = "";
+        }
+        if (!("requires_approval_in_ask_mode" in $$source)) {
+            this["requires_approval_in_ask_mode"] = false;
+        }
+        if (!("allowed_in_read_only" in $$source)) {
+            this["allowed_in_read_only"] = false;
+        }
+        if (!("description" in $$source)) {
+            this["description"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DesktopMCPTool instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DesktopMCPTool {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DesktopMCPTool($$parsedSource as Partial<DesktopMCPTool>);
+    }
+}
+
 export class DesktopMonitorCPUInfo {
     "idleTicks": number;
     "totalTicks": number;
@@ -1665,12 +2197,12 @@ export class DesktopMonitorSnapshot {
      * Creates a new DesktopMonitorSnapshot instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopMonitorSnapshot {
-        const $$createField0_0 = $$createType33;
-        const $$createField1_0 = $$createType34;
-        const $$createField2_0 = $$createType35;
-        const $$createField3_0 = $$createType36;
-        const $$createField4_0 = $$createType38;
-        const $$createField5_0 = $$createType39;
+        const $$createField0_0 = $$createType37;
+        const $$createField1_0 = $$createType38;
+        const $$createField2_0 = $$createType39;
+        const $$createField3_0 = $$createType40;
+        const $$createField4_0 = $$createType42;
+        const $$createField5_0 = $$createType43;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("systemInfo" in $$parsedSource) {
             $$parsedSource["systemInfo"] = $$createField0_0($$parsedSource["systemInfo"]);
@@ -1804,7 +2336,7 @@ export class DesktopNotificationList {
      * Creates a new DesktopNotificationList instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopNotificationList {
-        const $$createField0_0 = $$createType41;
+        const $$createField0_0 = $$createType45;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("notifications" in $$parsedSource) {
             $$parsedSource["notifications"] = $$createField0_0($$parsedSource["notifications"]);
@@ -1952,7 +2484,7 @@ export class DesktopRemoteStreamBatch {
      * Creates a new DesktopRemoteStreamBatch instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopRemoteStreamBatch {
-        const $$createField0_0 = $$createType43;
+        const $$createField0_0 = $$createType47;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("frames" in $$parsedSource) {
             $$parsedSource["frames"] = $$createField0_0($$parsedSource["frames"]);
@@ -2086,7 +2618,7 @@ export class DesktopRemoteTransferList {
      * Creates a new DesktopRemoteTransferList instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopRemoteTransferList {
-        const $$createField0_0 = $$createType45;
+        const $$createField0_0 = $$createType49;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("items" in $$parsedSource) {
             $$parsedSource["items"] = $$createField0_0($$parsedSource["items"]);
@@ -2185,8 +2717,8 @@ export class DesktopRemoteWorkspaceContext {
      * Creates a new DesktopRemoteWorkspaceContext instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopRemoteWorkspaceContext {
-        const $$createField0_0 = $$createType46;
-        const $$createField1_0 = $$createType47;
+        const $$createField0_0 = $$createType50;
+        const $$createField1_0 = $$createType51;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("workspace" in $$parsedSource) {
             $$parsedSource["workspace"] = $$createField0_0($$parsedSource["workspace"]);
@@ -2324,10 +2856,10 @@ export class DesktopSFTPBatchDeleteResult {
      * Creates a new DesktopSFTPBatchDeleteResult instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopSFTPBatchDeleteResult {
-        const $$createField0_0 = $$createType49;
-        const $$createField1_0 = $$createType50;
+        const $$createField0_0 = $$createType53;
+        const $$createField1_0 = $$createType54;
         const $$createField2_0 = $$createType26;
-        const $$createField3_0 = $$createType52;
+        const $$createField3_0 = $$createType56;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("operation" in $$parsedSource) {
             $$parsedSource["operation"] = $$createField0_0($$parsedSource["operation"]);
@@ -2505,8 +3037,8 @@ export class DesktopSFTPDirectTransferInput {
      * Creates a new DesktopSFTPDirectTransferInput instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopSFTPDirectTransferInput {
-        const $$createField5_0 = $$createType54;
-        const $$createField6_0 = $$createType54;
+        const $$createField5_0 = $$createType58;
+        const $$createField6_0 = $$createType58;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("sourceCredential" in $$parsedSource) {
             $$parsedSource["sourceCredential"] = $$createField5_0($$parsedSource["sourceCredential"]);
@@ -2572,7 +3104,7 @@ export class DesktopSFTPDirectoryListResult {
      * Creates a new DesktopSFTPDirectoryListResult instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopSFTPDirectoryListResult {
-        const $$createField1_0 = $$createType56;
+        const $$createField1_0 = $$createType60;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("files" in $$parsedSource) {
             $$parsedSource["files"] = $$createField1_0($$parsedSource["files"]);
@@ -2693,7 +3225,7 @@ export class DesktopSFTPFileInfo {
      * Creates a new DesktopSFTPFileInfo instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopSFTPFileInfo {
-        const $$createField0_0 = $$createType49;
+        const $$createField0_0 = $$createType53;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("operation" in $$parsedSource) {
             $$parsedSource["operation"] = $$createField0_0($$parsedSource["operation"]);
@@ -3003,7 +3535,7 @@ export class DesktopScriptListResult {
      * Creates a new DesktopScriptListResult instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopScriptListResult {
-        const $$createField0_0 = $$createType58;
+        const $$createField0_0 = $$createType62;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("data" in $$parsedSource) {
             $$parsedSource["data"] = $$createField0_0($$parsedSource["data"]);
@@ -3258,10 +3790,10 @@ export class DesktopSyncState {
      * Creates a new DesktopSyncState instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopSyncState {
-        const $$createField3_0 = $$createType59;
-        const $$createField4_0 = $$createType59;
-        const $$createField8_0 = $$createType60;
-        const $$createField10_0 = $$createType64;
+        const $$createField3_0 = $$createType63;
+        const $$createField4_0 = $$createType63;
+        const $$createField8_0 = $$createType64;
+        const $$createField10_0 = $$createType68;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("scopes" in $$parsedSource) {
             $$parsedSource["scopes"] = $$createField3_0($$parsedSource["scopes"]);
@@ -3299,8 +3831,8 @@ export class DesktopTaskDetails {
      * Creates a new DesktopTaskDetails instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopTaskDetails {
-        const $$createField0_0 = $$createType65;
-        const $$createField1_0 = $$createType66;
+        const $$createField0_0 = $$createType69;
+        const $$createField1_0 = $$createType70;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("run" in $$parsedSource) {
             $$parsedSource["run"] = $$createField0_0($$parsedSource["run"]);
@@ -3313,6 +3845,8 @@ export class DesktopTaskDetails {
 }
 
 export class DesktopTaskListInput {
+    "channel"?: string;
+    "client_id"?: string;
     "status"?: string[];
     "task_type"?: string[];
     "trigger_type"?: string[];
@@ -3337,24 +3871,27 @@ export class DesktopTaskListInput {
      * Creates a new DesktopTaskListInput instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopTaskListInput {
-        const $$createField0_0 = $$createType26;
-        const $$createField1_0 = $$createType26;
         const $$createField2_0 = $$createType26;
+        const $$createField3_0 = $$createType26;
+        const $$createField4_0 = $$createType26;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("status" in $$parsedSource) {
-            $$parsedSource["status"] = $$createField0_0($$parsedSource["status"]);
+            $$parsedSource["status"] = $$createField2_0($$parsedSource["status"]);
         }
         if ("task_type" in $$parsedSource) {
-            $$parsedSource["task_type"] = $$createField1_0($$parsedSource["task_type"]);
+            $$parsedSource["task_type"] = $$createField3_0($$parsedSource["task_type"]);
         }
         if ("trigger_type" in $$parsedSource) {
-            $$parsedSource["trigger_type"] = $$createField2_0($$parsedSource["trigger_type"]);
+            $$parsedSource["trigger_type"] = $$createField4_0($$parsedSource["trigger_type"]);
         }
         return new DesktopTaskListInput($$parsedSource as Partial<DesktopTaskListInput>);
     }
 }
 
 export class DesktopTaskOverview {
+    "client_id"?: string;
+    "client_name"?: string;
+    "channel"?: string;
     "work_id": string;
     "parent_work_id"?: string;
     "work_started_at": string;
@@ -3469,20 +4006,22 @@ export class DesktopTaskOverview {
      * Creates a new DesktopTaskOverview instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopTaskOverview {
-        const $$createField4_0 = $$createType13;
-        const $$createField36_0 = $$createType26;
+        const $$createField7_0 = $$createType13;
+        const $$createField39_0 = $$createType26;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("actor" in $$parsedSource) {
-            $$parsedSource["actor"] = $$createField4_0($$parsedSource["actor"]);
+            $$parsedSource["actor"] = $$createField7_0($$parsedSource["actor"]);
         }
         if ("truncated_fields" in $$parsedSource) {
-            $$parsedSource["truncated_fields"] = $$createField36_0($$parsedSource["truncated_fields"]);
+            $$parsedSource["truncated_fields"] = $$createField39_0($$parsedSource["truncated_fields"]);
         }
         return new DesktopTaskOverview($$parsedSource as Partial<DesktopTaskOverview>);
     }
 }
 
 export class DesktopTaskRun {
+    "client_id"?: string;
+    "client_name"?: string;
     "work_id": string;
     "parent_work_id"?: string;
     "work_started_at": string;
@@ -3600,10 +4139,10 @@ export class DesktopTaskRun {
      * Creates a new DesktopTaskRun instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopTaskRun {
-        const $$createField4_0 = $$createType13;
+        const $$createField6_0 = $$createType13;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("actor" in $$parsedSource) {
-            $$parsedSource["actor"] = $$createField4_0($$parsedSource["actor"]);
+            $$parsedSource["actor"] = $$createField6_0($$parsedSource["actor"]);
         }
         return new DesktopTaskRun($$parsedSource as Partial<DesktopTaskRun>);
     }
@@ -3641,7 +4180,7 @@ export class DesktopTaskRunList {
      * Creates a new DesktopTaskRunList instance from a string or object.
      */
     static createFrom($$source: any = {}): DesktopTaskRunList {
-        const $$createField0_0 = $$createType67;
+        const $$createField0_0 = $$createType71;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("runs" in $$parsedSource) {
             $$parsedSource["runs"] = $$createField0_0($$parsedSource["runs"]);
@@ -3981,48 +4520,52 @@ const $$createType29 = instanceactivation$0.Info.createFrom;
 const $$createType30 = $Create.Nullable($$createType29);
 const $$createType31 = instancebackup$0.Record.createFrom;
 const $$createType32 = $Create.Array($$createType31);
-const $$createType33 = DesktopMonitorSystemInfo.createFrom;
-const $$createType34 = DesktopMonitorCPUInfo.createFrom;
-const $$createType35 = DesktopMonitorMemoryInfo.createFrom;
-const $$createType36 = DesktopMonitorNetworkInfo.createFrom;
-const $$createType37 = DesktopMonitorDiskInfo.createFrom;
-const $$createType38 = $Create.Array($$createType37);
-const $$createType39 = DesktopMonitorDockerInfo.createFrom;
-const $$createType40 = DesktopNotification.createFrom;
-const $$createType41 = $Create.Array($$createType40);
-const $$createType42 = DesktopRemoteFrame.createFrom;
-const $$createType43 = $Create.Array($$createType42);
-const $$createType44 = DesktopRemoteTransfer.createFrom;
+const $$createType33 = $Create.Map($Create.Any, $Create.Any);
+const $$createType34 = DesktopMCPScope.createFrom;
+const $$createType35 = DesktopMCPClient.createFrom;
+const $$createType36 = DesktopMCPSettings.createFrom;
+const $$createType37 = DesktopMonitorSystemInfo.createFrom;
+const $$createType38 = DesktopMonitorCPUInfo.createFrom;
+const $$createType39 = DesktopMonitorMemoryInfo.createFrom;
+const $$createType40 = DesktopMonitorNetworkInfo.createFrom;
+const $$createType41 = DesktopMonitorDiskInfo.createFrom;
+const $$createType42 = $Create.Array($$createType41);
+const $$createType43 = DesktopMonitorDockerInfo.createFrom;
+const $$createType44 = DesktopNotification.createFrom;
 const $$createType45 = $Create.Array($$createType44);
-const $$createType46 = DesktopRemoteWorkspace.createFrom;
-const $$createType47 = protocol$0.AccessContext.createFrom;
-const $$createType48 = DesktopSFTPChangeResult.createFrom;
-const $$createType49 = $Create.Nullable($$createType48);
-const $$createType50 = sftputil$0.DeleteReport.createFrom;
-const $$createType51 = DesktopSFTPBatchOperationError.createFrom;
-const $$createType52 = $Create.Array($$createType51);
-const $$createType53 = DesktopSSHCredential.createFrom;
-const $$createType54 = $Create.Nullable($$createType53);
-const $$createType55 = DesktopSFTPFileInfo.createFrom;
+const $$createType46 = DesktopRemoteFrame.createFrom;
+const $$createType47 = $Create.Array($$createType46);
+const $$createType48 = DesktopRemoteTransfer.createFrom;
+const $$createType49 = $Create.Array($$createType48);
+const $$createType50 = DesktopRemoteWorkspace.createFrom;
+const $$createType51 = protocol$0.AccessContext.createFrom;
+const $$createType52 = DesktopSFTPChangeResult.createFrom;
+const $$createType53 = $Create.Nullable($$createType52);
+const $$createType54 = sftputil$0.DeleteReport.createFrom;
+const $$createType55 = DesktopSFTPBatchOperationError.createFrom;
 const $$createType56 = $Create.Array($$createType55);
-const $$createType57 = DesktopScript.createFrom;
-const $$createType58 = $Create.Array($$createType57);
-const $$createType59 = syncdata$0.SyncScopes.createFrom;
-var $$createType60 = (function $$initCreateType60(...args: any[]): any {
-    if ($$createType60 === $$initCreateType60) {
-        $$createType60 = $$createType62;
+const $$createType57 = DesktopSSHCredential.createFrom;
+const $$createType58 = $Create.Nullable($$createType57);
+const $$createType59 = DesktopSFTPFileInfo.createFrom;
+const $$createType60 = $Create.Array($$createType59);
+const $$createType61 = DesktopScript.createFrom;
+const $$createType62 = $Create.Array($$createType61);
+const $$createType63 = syncdata$0.SyncScopes.createFrom;
+var $$createType64 = (function $$initCreateType64(...args: any[]): any {
+    if ($$createType64 === $$initCreateType64) {
+        $$createType64 = $$createType66;
     }
-    return $$createType60(...args);
+    return $$createType64(...args);
 });
-var $$createType61 = (function $$initCreateType61(...args: any[]): any {
-    if ($$createType61 === $$initCreateType61) {
-        $$createType61 = $$createType25;
+var $$createType65 = (function $$initCreateType65(...args: any[]): any {
+    if ($$createType65 === $$initCreateType65) {
+        $$createType65 = $$createType25;
     }
-    return $$createType61(...args);
+    return $$createType65(...args);
 });
-const $$createType62 = $Create.Map($Create.Any, $$createType61);
-const $$createType63 = syncengine$0.Conflict.createFrom;
-const $$createType64 = $Create.Array($$createType63);
-const $$createType65 = DesktopTaskOverview.createFrom;
-const $$createType66 = protocol$0.TaskContent.createFrom;
-const $$createType67 = $Create.Array($$createType65);
+const $$createType66 = $Create.Map($Create.Any, $$createType65);
+const $$createType67 = syncengine$0.Conflict.createFrom;
+const $$createType68 = $Create.Array($$createType67);
+const $$createType69 = DesktopTaskOverview.createFrom;
+const $$createType70 = protocol$0.TaskContent.createFrom;
+const $$createType71 = $Create.Array($$createType69);

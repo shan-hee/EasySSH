@@ -42,6 +42,7 @@ import { DesktopPageHeader } from "./shell/desktop-page-header"
 import { DesktopViewBoundary } from "./shell/desktop-view-boundary"
 import { desktopViews, preloadDesktopView, type DesktopView } from "./shell/desktop-view-registry"
 import { DesktopUpdateFailureDialog } from "./shell/desktop-update-failure-dialog"
+import { DesktopMCPApprovalProvider } from "./mcp/mcp-approval-context"
 import { createDesktopTerminalSocket } from "./terminal/desktop-terminal-socket"
 import { useFileTransfer, type FileTransferSftpApi } from "@easyssh/app/hooks/useFileTransfer"
 import type { TransferJob, TransferStartOptions } from "@easyssh/app/desktop"
@@ -55,13 +56,16 @@ const DesktopSyncView = desktopViews.sync.Component
 const DesktopScriptsView = desktopViews.scripts.Component
 const DesktopSSHKeysView = desktopViews["ssh-keys"].Component
 const DesktopTaskCenterView = desktopViews.tasks.Component
+const DesktopMCPView = desktopViews.mcp.Component
 
 function App() {
   const [activeView, setActiveView] = useState<DesktopView>(WORKBENCH_VIEW)
 
   return (
     <DesktopProviders aiAssistantActive={activeView === "ai"}>
-      <DesktopContent activeView={activeView} setActiveView={setActiveView} />
+      <DesktopMCPApprovalProvider>
+        <DesktopContent activeView={activeView} setActiveView={setActiveView} />
+      </DesktopMCPApprovalProvider>
     </DesktopProviders>
   )
 }
@@ -320,6 +324,11 @@ function DesktopContent({ activeView, setActiveView }: {
     setActiveView("activity-logs")
   }, [setActiveView])
 
+  const handleOpenMCP = useCallback(() => {
+    preloadDesktopView("mcp")
+    setActiveView("mcp")
+  }, [setActiveView])
+
   const handleOpenBackupRestore = useCallback(() => {
     preloadDesktopView("backup-restore")
     setActiveView("backup-restore")
@@ -350,6 +359,7 @@ function DesktopContent({ activeView, setActiveView }: {
       onOpenSSHKeys={handleOpenSSHKeys}
       onOpenTasks={handleOpenTasks}
       onOpenActivityLogs={handleOpenActivityLogs}
+      onOpenMCP={handleOpenMCP}
       onOpenBackupRestore={handleOpenBackupRestore}
       onOpenSync={handleOpenSync}
     />
@@ -436,6 +446,18 @@ function DesktopContent({ activeView, setActiveView }: {
             content: (
               <DesktopViewBoundary view="activity-logs">
                 <DesktopActivityLogsView locale={locale} />
+              </DesktopViewBoundary>
+            ),
+          },
+          {
+            id: "mcp",
+            content: (
+              <DesktopViewBoundary view="mcp">
+                <DesktopMCPView
+                  locale={locale}
+                  onOpenTask={handleOpenTasks}
+                  onOpenActivityLogs={handleOpenActivityLogs}
+                />
               </DesktopViewBoundary>
             ),
           },

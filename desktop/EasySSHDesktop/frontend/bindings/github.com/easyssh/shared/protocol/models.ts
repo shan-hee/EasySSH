@@ -1179,6 +1179,11 @@ export class ActivityRecord {
     "bytes_processed": number;
     "bytes_total": number;
     "category": ActivityCategory;
+
+    /**
+     * Channel 实际调用渠道（ai、agent、mcp、api）。未记录时省略。
+     */
+    "channel"?: string;
     "connection_uncertain_until"?: string | null;
     "created_at": string;
     "detail_content"?: ContentReference | null;
@@ -1311,21 +1316,21 @@ export class ActivityRecord {
      */
     static createFrom($$source: any = {}): ActivityRecord {
         const $$createField1_0 = $$createType12;
-        const $$createField9_0 = $$createType2;
-        const $$createField21_0 = $$createType28;
-        const $$createField31_0 = $$createType2;
+        const $$createField10_0 = $$createType2;
+        const $$createField22_0 = $$createType28;
+        const $$createField32_0 = $$createType2;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("actor" in $$parsedSource) {
             $$parsedSource["actor"] = $$createField1_0($$parsedSource["actor"]);
         }
         if ("detail_content" in $$parsedSource) {
-            $$parsedSource["detail_content"] = $$createField9_0($$parsedSource["detail_content"]);
+            $$parsedSource["detail_content"] = $$createField10_0($$parsedSource["detail_content"]);
         }
         if ("resources" in $$parsedSource) {
-            $$parsedSource["resources"] = $$createField21_0($$parsedSource["resources"]);
+            $$parsedSource["resources"] = $$createField22_0($$parsedSource["resources"]);
         }
         if ("task_content" in $$parsedSource) {
-            $$parsedSource["task_content"] = $$createField31_0($$parsedSource["task_content"]);
+            $$parsedSource["task_content"] = $$createField32_0($$parsedSource["task_content"]);
         }
         return new ActivityRecord($$parsedSource as Partial<ActivityRecord>);
     }
@@ -1644,6 +1649,11 @@ export class ActivityWorkSummary {
     "bytes_processed": number;
     "bytes_total": number;
     "category": ActivityCategory;
+
+    /**
+     * Channel 实际调用渠道（ai、agent、mcp、api）。未记录时省略。
+     */
+    "channel"?: string;
     "connection_uncertain_until"?: string | null;
     "created_at": string;
     "duration_ms": number;
@@ -1784,13 +1794,13 @@ export class ActivityWorkSummary {
      */
     static createFrom($$source: any = {}): ActivityWorkSummary {
         const $$createField1_0 = $$createType12;
-        const $$createField22_0 = $$createType28;
+        const $$createField23_0 = $$createType28;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("actor" in $$parsedSource) {
             $$parsedSource["actor"] = $$createField1_0($$parsedSource["actor"]);
         }
         if ("resources" in $$parsedSource) {
-            $$parsedSource["resources"] = $$createField22_0($$parsedSource["resources"]);
+            $$parsedSource["resources"] = $$createField23_0($$parsedSource["resources"]);
         }
         return new ActivityWorkSummary($$parsedSource as Partial<ActivityWorkSummary>);
     }

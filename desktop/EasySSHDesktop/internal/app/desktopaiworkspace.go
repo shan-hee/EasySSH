@@ -73,7 +73,7 @@ func (s *DesktopAIService) SaveTaskFile(sessionID, taskID string) error {
 	return os.WriteFile(destination, data, 0600)
 }
 
-func (s *DesktopAIService) prepareDesktopWrite(ctx context.Context, args map[string]any) (*aiworkspace.FileArtifact, error) {
+func (s *desktopRemoteTools) prepareDesktopWrite(ctx context.Context, args map[string]any) (*aiworkspace.FileArtifact, error) {
 	if s.sftpService == nil {
 		return nil, errors.New("SFTP 服务不可用")
 	}

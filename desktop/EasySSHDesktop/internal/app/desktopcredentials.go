@@ -78,7 +78,7 @@ func decryptDesktopCredential(value, table, id, column string) (string, error) {
 // the database still contains protected material.
 func initializeDesktopCredentials(db *sql.DB) error {
 	var hasSecrets bool
-	if err := db.QueryRow(`SELECT EXISTS(SELECT 1 FROM desktop_server_auth WHERE password <> '') OR EXISTS(SELECT 1 FROM desktop_ssh_keys WHERE private_key <> '') OR EXISTS(SELECT 1 FROM desktop_sync_state WHERE token <> '') OR EXISTS(SELECT 1 FROM desktop_ai_config WHERE api_key <> '') OR EXISTS(SELECT 1 FROM desktop_sync_objects)`).Scan(&hasSecrets); err != nil {
+	if err := db.QueryRow(`SELECT EXISTS(SELECT 1 FROM desktop_server_auth WHERE password <> '') OR EXISTS(SELECT 1 FROM desktop_ssh_keys WHERE private_key <> '') OR EXISTS(SELECT 1 FROM desktop_sync_state WHERE token <> '') OR EXISTS(SELECT 1 FROM desktop_ai_config WHERE api_key <> '') OR EXISTS(SELECT 1 FROM desktop_sync_objects) OR EXISTS(SELECT 1 FROM desktop_mcp_clients WHERE credential <> '')`).Scan(&hasSecrets); err != nil {
 		return err
 	}
 	_, err := desktopCredentialEncryptor(!hasSecrets)

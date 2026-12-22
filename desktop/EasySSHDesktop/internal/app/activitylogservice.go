@@ -25,6 +25,7 @@ const (
 )
 
 type DesktopActivityLogItem struct {
+	ClientID                 string                     `json:"client_id,omitempty"`
 	DetailContent            *protocol.ContentReference `json:"detail_content,omitempty"`
 	ErrorMessage             string                     `json:"error_message,omitempty"`
 	TaskContent              *protocol.ContentReference `json:"task_content,omitempty"`
@@ -60,6 +61,8 @@ type DesktopActivityLogItem struct {
 }
 
 type DesktopActivityLogListParams struct {
+	Channel   string                   `json:"channel,omitempty"`
+	ClientID  string                   `json:"client_id,omitempty"`
 	Page      int                      `json:"page,omitempty"`
 	Limit     int                      `json:"limit,omitempty"`
 	Action    string                   `json:"action,omitempty"`
@@ -302,6 +305,13 @@ func buildActivityLogWhere(params DesktopActivityLogListParams) (string, []any) 
 	clauses := []string{"1 = 1"}
 	args := make([]any, 0)
 
+	if params.Channel == "mcp" {
+		clauses = append(clauses, "mcp_client_id <> ''")
+	}
+	if params.ClientID != "" {
+		clauses = append(clauses, "mcp_client_id=?")
+		args = append(args, params.ClientID)
+	}
 	if params.Action != "" {
 		clauses = append(clauses, "action = ?")
 		args = append(args, params.Action)

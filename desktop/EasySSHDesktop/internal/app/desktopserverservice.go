@@ -739,6 +739,9 @@ func (s *DesktopServerService) executeCommand(ctx context.Context, input Desktop
 	if err != nil {
 		return DesktopServerCommandResult{}, err
 	}
+	if err = checkMCPServer(ctx, server); err != nil {
+		return DesktopServerCommandResult{}, err
+	}
 
 	authMethods, err := buildDesktopServerSSHAuthMethods(server)
 	if err != nil {

@@ -24,7 +24,14 @@ async function startDesktop() {
   if (!remoteWindow) await DesktopActivationService.WaitForStartup()
   ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
     <React.StrictMode>
-      <ResourceBoundary listenForResourceErrors>
+      <ResourceBoundary
+        listenForResourceErrors
+        renderError={(recovery) => (
+          <main className="flex h-full w-full items-center justify-center bg-background text-foreground">
+            {recovery}
+          </main>
+        )}
+      >
         <React.Suspense fallback={<AppLoadingScreen />}>
           <I18nextProvider i18n={i18n}>
             <App />

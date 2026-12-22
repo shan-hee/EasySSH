@@ -8,6 +8,7 @@ import * as DesktopBackupService from "./desktopbackupservice.js";
 import * as DesktopContentService from "./desktopcontentservice.js";
 import * as DesktopDockerService from "./desktopdockerservice.js";
 import * as DesktopGateway from "./desktopgateway.js";
+import * as DesktopMCPService from "./desktopmcpservice.js";
 import * as DesktopMonitorService from "./desktopmonitorservice.js";
 import * as DesktopNotificationService from "./desktopnotificationservice.js";
 import * as DesktopRemoteWorkspaceService from "./desktopremoteworkspaceservice.js";
@@ -28,6 +29,7 @@ export {
     DesktopContentService,
     DesktopDockerService,
     DesktopGateway,
+    DesktopMCPService,
     DesktopMonitorService,
     DesktopNotificationService,
     DesktopRemoteWorkspaceService,
@@ -86,6 +88,18 @@ export {
     DesktopHandoffPending,
     DesktopIncomingLaunch,
     DesktopInstanceBackupList,
+    DesktopMCPApproval,
+    DesktopMCPClient,
+    DesktopMCPClientCreated,
+    DesktopMCPClientInput,
+    DesktopMCPCredential,
+    DesktopMCPDecision,
+    DesktopMCPIntegration,
+    DesktopMCPPreview,
+    DesktopMCPScope,
+    DesktopMCPSettings,
+    DesktopMCPStatus,
+    DesktopMCPTool,
     DesktopMonitorCPUInfo,
     DesktopMonitorCollectInput,
     DesktopMonitorDiskInfo,

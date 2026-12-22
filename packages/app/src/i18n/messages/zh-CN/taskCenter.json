@@ -54,6 +54,7 @@
   "statusTimeout": "超时",
   "detailStatus": "状态",
   "detailType": "类型",
+  "detailClient": "来源客户端",
   "detailTrigger": "触发方式",
   "detailProgress": "进度",
   "detailSucceeded": "成功",

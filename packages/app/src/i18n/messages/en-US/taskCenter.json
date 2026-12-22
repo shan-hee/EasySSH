@@ -54,6 +54,7 @@
   "statusTimeout": "Timed out",
   "detailStatus": "Status",
   "detailType": "Type",
+  "detailClient": "Client",
   "detailTrigger": "Trigger",
   "detailProgress": "Progress",
   "detailSucceeded": "Succeeded",

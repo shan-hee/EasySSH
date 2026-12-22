@@ -53,6 +53,7 @@ function desktopActivityProgress(item: DesktopActivityLogItem) {
 
 export function mapDesktopActivityLogItemToAuditLog(item: DesktopActivityLogItem): AuditLog {
   const action = item.action || ""
+  const source = item.source?.trim() || desktopLogSource
   return {
     id: item.id,
     username: desktopLogUsername,
@@ -62,7 +63,7 @@ export function mapDesktopActivityLogItemToAuditLog(item: DesktopActivityLogItem
     action,
     category: "activity",
     resource: item.resource || "",
-    source: desktopLogSource,
+    source,
     status: mapDesktopActivityLogStatus(item.status),
     ip: "",
     user_agent: "EasySSH",

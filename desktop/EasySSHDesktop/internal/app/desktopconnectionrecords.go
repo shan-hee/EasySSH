@@ -53,6 +53,10 @@ func (s *ActivityLogService) beginConnectionFor(ctx context.Context, server Desk
 		Action: action, Status: "pending", ServerID: server.ID, ServerName: serverDisplayName(server), Resource: serverDisplayName(server),
 		CreatedAt: now, StartedAt: now, TotalCount: 1,
 	}}
+	if origin := mcpOriginFrom(ctx); origin != nil {
+		record.Item.Source = "mcp:" + origin.client.Name
+		record.Item.ClientID = origin.client.ID
+	}
 	if err := s.persistConnection(ctx, record); err != nil {
 		s.observationMu.Lock()
 		delete(s.liveConnections, id)

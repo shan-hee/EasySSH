@@ -53,13 +53,16 @@ func (s *DesktopServerService) runCommandTask(ctx context.Context, input Desktop
 		s.commandMu.Unlock()
 	}()
 	payload, _ := json.Marshal(input)
-	if _, err := s.tasks.create(desktopTaskCreateInput{
+	task := desktopTaskCreateInput{
 		ID: id, Actor: desktopLocalActor(), SourceType: "desktop_command", SourceID: id,
 		TaskType: "command_execute", Title: "执行命令", ServerID: input.ServerID,
 		PayloadJSON: string(payload), TotalCount: 1, Cancelable: true,
-	}); err != nil {
+	}
+	attachMCPTask(ctx, &task)
+	if _, err := s.tasks.create(task); err != nil {
 		return DesktopServerCommandResult{}, err
 	}
+	mcpTaskCreated(ctx, id)
 	started := time.Now().UTC()
 	result := DesktopServerCommandResult{TaskID: id, ServerID: input.ServerID, Command: input.Command,
 		StartedAt: started.Format(time.RFC3339Nano)}

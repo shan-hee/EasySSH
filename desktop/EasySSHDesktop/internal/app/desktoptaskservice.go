@@ -23,6 +23,8 @@ const desktopTaskChangedEvent = "desktop:task-center-changed"
 var desktopTaskTerminalStatuses = []string{"succeeded", "failed", "partial_success", "canceled", "timeout", "unknown"}
 
 type DesktopTaskRun struct {
+	ClientID          string         `json:"client_id,omitempty"`
+	ClientName        string         `json:"client_name,omitempty"`
 	WorkID            string         `json:"work_id"`
 	ParentWorkID      string         `json:"parent_work_id,omitempty"`
 	WorkStartedAt     string         `json:"work_started_at"`
@@ -66,6 +68,8 @@ type DesktopTaskRun struct {
 }
 
 type DesktopTaskListInput struct {
+	Channel      string   `json:"channel,omitempty"`
+	ClientID     string   `json:"client_id,omitempty"`
 	Statuses     []string `json:"status,omitempty"`
 	TaskTypes    []string `json:"task_type,omitempty"`
 	TriggerTypes []string `json:"trigger_type,omitempty"`
@@ -108,28 +112,29 @@ type DesktopTaskCleanupResult struct {
 }
 
 type desktopTaskCreateInput struct {
-	Transfer     *desktopTransferIntent
-	ParentWorkID string
-	Resources    []activitystats.Resource
-	Actor        protocol.Actor
-	ID           string
-	RetryOfID    string
-	SourceType   string
-	SourceID     string
-	TaskType     string
-	Title        string
-	Description  string
-	TriggerType  string
-	ServerID     string
-	ServerName   string
-	Resource     string
-	PayloadJSON  string
-	TotalCount   int
-	BytesTotal   int64
-	Cancelable   bool
-	Retryable    bool
-	Attempt      int
-	MaxAttempts  int
+	ClientID, ClientName string
+	Transfer             *desktopTransferIntent
+	ParentWorkID         string
+	Resources            []activitystats.Resource
+	Actor                protocol.Actor
+	ID                   string
+	RetryOfID            string
+	SourceType           string
+	SourceID             string
+	TaskType             string
+	Title                string
+	Description          string
+	TriggerType          string
+	ServerID             string
+	ServerName           string
+	Resource             string
+	PayloadJSON          string
+	TotalCount           int
+	BytesTotal           int64
+	Cancelable           bool
+	Retryable            bool
+	Attempt              int
+	MaxAttempts          int
 }
 
 type desktopTaskHandler interface {
@@ -432,11 +437,11 @@ func (s *DesktopTaskService) create(input desktopTaskCreateInput) (string, error
 		trigger_type, runner, status, stage, server_id, server_name, resource, payload_json, result_json,
 		progress, total_count, success_count, failure_count, bytes_total, bytes_processed, progress_json,
 		cancelable, retryable, attempt, max_attempts, error_code, error_message, cancel_requested_at,
-		started_at, finished_at, created_at, updated_at
-	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, 'desktop', 'queued', '', ?, ?, ?, ?, '', 0, ?, 0, 0, ?, 0, '', ?, ?, ?, ?, '', '', '', '', '', ?, ?)`,
+		started_at, finished_at, created_at, updated_at, mcp_client_id, mcp_client_name
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, 'desktop', 'queued', '', ?, ?, ?, ?, '', 0, ?, 0, 0, ?, 0, '', ?, ?, ?, ?, '', '', '', '', '', ?, ?, ?, ?)`,
 		input.ID, workID, parentWorkID, workStartedAt, input.Actor.Kind, input.Actor.ID, input.Actor.SessionID, input.Actor.GrantID, input.RetryOfID, input.SourceType, input.SourceID, input.TaskType, input.Title, input.Description,
 		input.TriggerType, input.ServerID, input.ServerName, input.Resource, input.PayloadJSON, input.TotalCount,
-		input.BytesTotal, desktopTaskBool(input.Cancelable), desktopTaskBool(input.Retryable), input.Attempt, input.MaxAttempts, now, now)
+		input.BytesTotal, desktopTaskBool(input.Cancelable), desktopTaskBool(input.Retryable), input.Attempt, input.MaxAttempts, now, now, input.ClientID, input.ClientName)
 	if err != nil {
 		return "", err
 	}
@@ -796,7 +801,7 @@ const desktopTaskSelectSQL = `SELECT id, work_id, parent_work_id, work_started_a
 	description, trigger_type, runner, status, stage, server_id, server_name, resource, payload_json, result_json,
 	progress, total_count, success_count, failure_count, bytes_total, bytes_processed, bytes_completed, progress_json, cancelable,
 	retryable, attempt, max_attempts, error_code, error_message, cancel_requested_at, started_at, finished_at,
-	created_at, updated_at FROM desktop_task_runs`
+	created_at, updated_at,mcp_client_id,mcp_client_name FROM desktop_task_runs`
 
 func scanDesktopTaskRun(scanner desktopTaskScanner) (DesktopTaskRun, error) {
 	var run DesktopTaskRun
@@ -806,7 +811,7 @@ func scanDesktopTaskRun(scanner desktopTaskScanner) (DesktopTaskRun, error) {
 		&run.Description, &run.TriggerType, &run.Runner, &run.Status, &run.Stage, &run.ServerID, &run.ServerName, &run.Resource,
 		&run.PayloadJSON, &run.ResultJSON, &run.Progress, &run.TotalCount, &run.SuccessCount, &run.FailureCount, &run.BytesTotal,
 		&run.BytesProcessed, &run.BytesCompleted, &run.ProgressJSON, &cancelable, &retryable, &run.Attempt, &run.MaxAttempts, &run.ErrorCode,
-		&run.ErrorMessage, &run.CancelRequestedAt, &run.StartedAt, &run.FinishedAt, &run.CreatedAt, &run.UpdatedAt,
+		&run.ErrorMessage, &run.CancelRequestedAt, &run.StartedAt, &run.FinishedAt, &run.CreatedAt, &run.UpdatedAt, &run.ClientID, &run.ClientName,
 	)
 	run.Cancelable = cancelable != 0
 	run.Retryable = retryable != 0
@@ -843,6 +848,15 @@ func buildDesktopTaskWhere(input DesktopTaskListInput) (string, []any) {
 	appendIn("status", input.Statuses)
 	appendIn("task_type", input.TaskTypes)
 	appendIn("trigger_type", input.TriggerTypes)
+	if input.Channel == "mcp" {
+		clauses = append(clauses, "mcp_client_id <> ''")
+	} else if input.Channel != "" {
+		clauses = append(clauses, "0=1")
+	}
+	if input.ClientID != "" {
+		clauses = append(clauses, "mcp_client_id=?")
+		args = append(args, input.ClientID)
+	}
 	if input.ExcludeMicro {
 		microTypes := taskprotocol.ForegroundMicroTaskTypes()
 		clauses = append(clauses, "NOT (status = 'succeeded' AND (source_type = 'sftp_operation' OR task_type IN ("+desktopSQLPlaceholders(len(microTypes))+")))")

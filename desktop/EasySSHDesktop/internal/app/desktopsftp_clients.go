@@ -19,6 +19,9 @@ func (s *DesktopSFTPService) openSSHClientContext(ctx context.Context, serverID 
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
+	if mcpOriginFrom(ctx) != nil {
+		return s.openSSHClientWithCredentialContext(ctx, serverID, nil)
+	}
 	server, err := s.serverService.getByIDStored(serverID)
 	if err != nil {
 		s.clearAuthenticatedSSHClient(serverID)
@@ -112,7 +115,10 @@ func (s *DesktopSFTPService) openSSHClientWithCredentialContext(ctx context.Cont
 		return nil, nil, err
 	}
 
-	if credential == nil {
+	if err = checkMCPServer(ctx, server); err != nil {
+		return nil, nil, err
+	}
+	if credential == nil && mcpOriginFrom(ctx) == nil {
 		credential, _ = s.serverService.getTemporaryCredential(serverID, server.connectionRevision, server.credentialDigest())
 	}
 	authMethods, err := buildDesktopServerSSHAuthMethodsWithCredential(server, credential)

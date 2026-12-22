@@ -127,6 +127,9 @@ func (s *DesktopMonitorService) collect(ctx context.Context, input DesktopMonito
 	if err != nil {
 		return desktopMonitorSample{}, err
 	}
+	if err = checkMCPServer(ctx, server); err != nil {
+		return desktopMonitorSample{}, err
+	}
 	client, release, err := s.acquireConnection(ctx, server)
 	if err != nil {
 		return desktopMonitorSample{}, err

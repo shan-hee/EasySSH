@@ -19,6 +19,17 @@ import (
 
 // Run starts the desktop application with assets embedded by the executable.
 func Run(assets fs.FS, appIcon []byte) {
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		if len(os.Args) != 3 || os.Args[2] != "serve" {
+			log.Print("usage: EasySSH mcp serve")
+			os.Exit(2)
+		}
+		if err := runMCPBridge(); err != nil {
+			log.Print(err)
+			os.Exit(1)
+		}
+		return
+	}
 	updater.HandleHelperMode()
 	if len(os.Args) > 1 && os.Args[1] == "maintenance" {
 		if err := runDesktopMaintenance(os.Args[2:]); err != nil {
@@ -111,6 +122,7 @@ func Run(assets fs.FS, appIcon []byte) {
 	desktopGateway := NewDesktopGateway(serverService, scriptService, monitorService, sftpService, activityLogService)
 	dockerService := NewDesktopDockerService(serverService, taskService)
 	aiService := NewDesktopAIService(serverService, sftpService, monitorService)
+	mcpService := newDesktopMCPService(database, serverService, scriptService, &aiService.desktopRemoteTools, showMainWindow)
 	backupService := NewDesktopBackupService()
 	updateService := NewDesktopUpdateService()
 	remoteWorkspaces.servers = serverService
@@ -133,6 +145,7 @@ func Run(assets fs.FS, appIcon []byte) {
 		application.NewService(updateService),
 		application.NewService(aiService),
 		application.NewService(notificationService),
+		application.NewService(mcpService),
 		application.NewService(&DesktopActivationService{backup: backupService}),
 	} {
 		app.RegisterService(service)
@@ -149,6 +162,8 @@ func Run(assets fs.FS, appIcon []byte) {
 	}
 
 	launcher := instanceactivation.FromEnvironment()
+	startHidden := os.Getenv(mcpTrayEnv) == "1"
+	_ = os.Unsetenv(mcpTrayEnv)
 	mainWindow = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		RestrictNavigation: true,
 		Title:              "EasySSH",
@@ -166,11 +181,12 @@ func Run(assets fs.FS, appIcon []byte) {
 		BackgroundType:   application.BackgroundTypeTransparent,
 		BackgroundColour: application.NewRGBA(13, 17, 23, 0),
 		URL:              "/",
-		Hidden:           launcher != nil,
+		Hidden:           launcher != nil || startHidden,
 	})
 	nativeBoundary.register(mainWindow, "")
 	visibleWindow.Store(mainWindow)
 	taskService.attachWindow(mainWindow)
+	mcpService.window = mainWindow
 
 	var quitting atomic.Bool
 	mainWindow.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
@@ -183,6 +199,7 @@ func Run(assets fs.FS, appIcon []byte) {
 
 	trayMenu := application.NewMenu()
 	trayMenu.Add("显示 EasySSH").OnClick(func(*application.Context) { showMainWindow() })
+	trayMenu.Add("MCP \u5ba1\u6279").OnClick(func(*application.Context) { mcpService.focusApprovals() })
 	trayMenu.AddSeparator()
 	trayMenu.Add("退出").OnClick(func(*application.Context) {
 		quitting.Store(true)
@@ -211,7 +228,9 @@ func Run(assets fs.FS, appIcon []byte) {
 				return
 			}
 			close(desktopInstanceStarted)
-			showMainWindow()
+			if !startHidden {
+				showMainWindow()
+			}
 			go func() {
 				select {
 				case <-ctx.Done():

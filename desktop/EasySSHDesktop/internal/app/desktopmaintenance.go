@@ -153,6 +153,17 @@ func createDesktopInstanceArchive(ctx context.Context, database *sql.DB, output,
 	if err = verifyDesktopSnapshotCredentials(ctx, database, key); err != nil {
 		return err
 	}
+	// Client grants are device-local. Strip them from the staged snapshot only.
+	if version >= 4 {
+		snapshot, err := sql.Open("sqlite", filepath.Join(stage, "database.dump"))
+		if err != nil {
+			return err
+		}
+		_, err = snapshot.ExecContext(ctx, "PRAGMA secure_delete=ON; DELETE FROM desktop_mcp_clients; PRAGMA wal_checkpoint(TRUNCATE)")
+		if err = errors.Join(err, snapshot.Close()); err != nil {
+			return err
+		}
+	}
 	if err = os.WriteFile(filepath.Join(stage, "root.key"), []byte(key), 0600); err != nil {
 		return err
 	}
@@ -223,6 +234,9 @@ func restoreDesktopInstance(ctx context.Context, stage, into string, manifest in
 	if err = verifyDesktopSnapshotCredentials(ctx, database, key); err != nil {
 		return err
 	}
+	if _, err = database.ExecContext(ctx, "DELETE FROM desktop_mcp_clients"); err != nil {
+		return err
+	}
 	if _, err = database.ExecContext(ctx, "UPDATE desktop_sync_state SET token='',enabled=0,revision=revision+1"); err != nil {
 		return err
 	}
@@ -277,15 +291,23 @@ func verifyDesktopSnapshotCredentials(ctx context.Context, db *sql.DB, key strin
 	if err != nil {
 		return err
 	}
+	version, err := dbmigration.Version(ctx, db, "sqlite")
+	if err != nil {
+		return err
+	}
 	for _, spec := range []struct{ table, id, column, aadColumn string }{
 		{"desktop_server_auth", "server_id", "password", "password"},
 		{"desktop_ssh_keys", "id", "private_key", "private_key"},
 		{"desktop_ssh_keys", "id", "saved_passphrase", "saved_passphrase"},
 		{"desktop_ai_config", "id", "api_key", "api_key"},
 		{"desktop_network_proxy", "id", "password", "password"},
+		{"desktop_mcp_clients", "id", "credential", "credential"},
 		{"desktop_sync_state", "id", "token", "token"},
 		{"desktop_sync_objects", "space_id || ':' || id", "ciphertext", "value"},
 	} {
+		if spec.table == "desktop_mcp_clients" && version < 4 {
+			continue
+		}
 		rows, err := db.QueryContext(ctx, "SELECT "+spec.id+","+spec.column+" FROM "+spec.table)
 		if err != nil {
 			return err

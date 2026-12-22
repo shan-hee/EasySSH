@@ -768,7 +768,7 @@ const TaskRunRow = memo(function TaskRunRow({
   const type = formatTaskTypeLabel(run.task_type, t)
   const facts = [
     resource !== "—" && resource !== title && resource,
-    run.trigger_type !== "manual" && triggerTypeLabel(run.trigger_type, t),
+    run.client_name ? `MCP · ${run.client_name}` : run.trigger_type !== "manual" && triggerTypeLabel(run.trigger_type, t),
     type.toLowerCase() !== title.toLowerCase() && !resource.startsWith(type + " · ") && type,
     hasBytes ? formatBytesString(run.bytes_total > 0 ? run.bytes_total : run.bytes_processed)
       : run.total_count > 1 ? t("targetsProgress", { success: run.success_count, total: run.total_count }) : "",

@@ -154,8 +154,13 @@ func (s *DesktopSFTPService) syncTaskCenterTask(ctx context.Context, kind deskto
 	if parent.ID != "" {
 		actor = parent.Actor
 	}
-	_, err := s.taskCenter.create(desktopTaskCreateInput{Transfer: intent, ParentWorkID: parent.ID, Resources: resources, Actor: actor, RetryOfID: retryOfID, Attempt: attempt, ID: taskID, TaskType: desktopSFTPTaskCenterType(kind), Title: desktopSFTPTaskCenterTitle(kind),
-		SourceType: sourceType, SourceID: taskID, ServerID: serverID, Resource: remotePath, TotalCount: desktopSFTPTaskTotalCount(kind, fileSize), BytesTotal: bytesTotal, Cancelable: true, Retryable: kind == desktopSFTPTaskDelete})
+	input := desktopTaskCreateInput{Transfer: intent, ParentWorkID: parent.ID, Resources: resources, Actor: actor, RetryOfID: retryOfID, Attempt: attempt, ID: taskID, TaskType: desktopSFTPTaskCenterType(kind), Title: desktopSFTPTaskCenterTitle(kind),
+		SourceType: sourceType, SourceID: taskID, ServerID: serverID, Resource: remotePath, TotalCount: desktopSFTPTaskTotalCount(kind, fileSize), BytesTotal: bytesTotal, Cancelable: true, Retryable: kind == desktopSFTPTaskDelete}
+	attachMCPTask(ctx, &input)
+	_, err := s.taskCenter.create(input)
+	if err == nil {
+		mcpTaskCreated(ctx, taskID)
+	}
 	return err
 }
 

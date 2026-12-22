@@ -18,9 +18,17 @@ Desktop is a single-user local app. It should use `local_owner` / `owner` runtim
 
 - Owner login/session management, 2FA, and account lockout.
 - Audit, login-log, security-policy, rate-limit, and IP-allowlist administration.
-- Sharing grants, access tokens and MCP, chat connections, and scheduled automation pages. Desktop can open a share issued by a Web instance but does not issue shares itself. Desktop task management is limited to locally executed operations and intentionally excludes Web schedules.
+- Web sharing grants, Web access tokens and hosted MCP, chat connections, and scheduled automation pages. Desktop can open a share issued by a Web instance but does not issue shares itself. Desktop task management is limited to locally executed operations and intentionally excludes Web schedules.
 
 When Desktop reuses Web components, prefer adapter props such as `desktopMode` and runtime capabilities to keep the visible UI local and personal.
+
+## Local MCP
+
+Local MCP is opt-in. The owner creates a device-local client in **MCP access** and chooses servers and a permission mode. The desktop accepts local clients over a Windows pipe restricted to the current user or a Unix socket in a private directory. The same executable runs as a stdio bridge with `mcp serve` and `EASYSSH_MCP_TOKEN`. It never opens a second database. The bridge can launch the desktop using the current user's EasySSH/mcp.json settings. No Web service or AI provider configuration is required.
+
+The local client entry is `easyssh-local`. One-click setup targets Codex, Claude Code, Cursor and VS Code user configuration. It writes a bearer secret to the client's environment configuration. Keep the file private. Refresh it after rotation or moving the executable. Revoking a grant invalidates sessions and requests cancellation of running work, but does not edit third-party configuration or undo remote effects. Access belongs to the credential, not a verified process name.
+
+Only local server records are eligible. Group and tag matches use union semantics and are evaluated at execution time. Read-only clients can read files with the SSH account's permissions. Arbitrary commands and scripts have that account's full privileges. In ask mode a session approval applies to the same tool and server connection revision on that live connection, and to the same script version for scripts. Requests expire after two minutes. Commands and scripts run in the task center with a 120-second execution timeout. An interrupted wait does not replay a submission. Recheck the task or remote state if its outcome is unknown.
 
 ## File uploads
 
@@ -79,4 +87,4 @@ Each encoded sync document is limited to 32 MiB, with up to 10,000 active record
 
 ## Backups, data migration, and schema upgrades
 
-Use device sync for day-to-day data sharing across devices and encrypted native database backups for full-instance recovery. Generic JSON import and export have been removed. Goose manages the database schema through numbered migrations, numbered independently of the server. The baseline is schema 1 and the current desktop schema is 3: `00002` clears sync documents from before sync protocol 6 and `00003` adds the recycle bin. On startup an older database is snapshotted into the backup directory's `migrations/` folder and then upgraded; installations older than the baseline require a fresh installation. See [Backups, device sync, and schema upgrades](../../docs/backup-and-migrations.md) (in Chinese) for commands, data directories, and root-key recovery instructions.
+Use device sync for day-to-day data sharing across devices and encrypted native database backups for full-instance recovery. Generic JSON import and export have been removed. Goose manages the database schema through numbered migrations, numbered independently of the server. The baseline is schema 1 and the current desktop schema is 4: `00002` clears sync documents from before sync protocol 6, `00003` adds the recycle bin and `00004` adds local MCP grants and task/activity attribution. Portable archives omit the grants. On startup an older database is snapshotted into the backup directory's `migrations/` folder and then upgraded; installations older than the baseline require a fresh installation. See [Backups, device sync, and schema upgrades](../../docs/backup-and-migrations.md) (in Chinese) for commands, data directories, and root-key recovery instructions.

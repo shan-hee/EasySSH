@@ -199,7 +199,11 @@ export function ActiveTasksPopover({
                 const canCancel = run.cancelable && (run.status === "queued" || run.status === "running")
                 const title = formatTaskListTitle(run, tTask)
                 const type = formatTaskTypeLabel(run.task_type, tTask)
-                const facts = [run.server_name !== title && run.server_name, type !== title && type].filter(Boolean).join(" · ")
+                const facts = [
+                  run.client_name && `MCP · ${run.client_name}`,
+                  run.server_name !== title && run.server_name,
+                  type !== title && type,
+                ].filter(Boolean).join(" · ")
                 return (
                   <div key={run.id} className="flex items-start gap-2.5 px-3 py-2.5 transition-colors hover:bg-surface-hover focus-within:bg-surface-hover">
                     <TaskTypeAvatar taskType={run.task_type} active size="sm" />

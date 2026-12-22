@@ -17,6 +17,7 @@ import (
 	"github.com/easyssh/server/internal/domain/script"
 	"github.com/easyssh/server/internal/domain/taskcenter"
 	"github.com/easyssh/server/internal/domain/taskexecutor"
+	"github.com/easyssh/shared/aitools"
 	"github.com/easyssh/shared/protocol"
 	"github.com/google/uuid"
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -82,9 +83,6 @@ type callInput struct {
 	WaitSeconds *int              `json:"wait_seconds"`
 }
 
-// maxWaitSeconds keeps a waiting call below common 60-second proxy timeouts.
-const maxWaitSeconds = 50
-
 func NewService(tools *aichat.ToolExecutorService, batch batchtask.Service, tasks taskcenter.Service, scripts script.Service, records operationrecord.Service) (*Service, error) {
 	s := &Service{tools: tools, batch: batch, tasks: tasks, scripts: scripts, records: records, actions: map[string][]protocol.Action{}, schemas: map[string]*jsonschema.Schema{}}
 	for _, spec := range tools.BuildToolRegistry().All() {
@@ -101,31 +99,22 @@ func NewService(tools *aichat.ToolExecutorService, batch batchtask.Service, task
 		}
 		s.add(spec, aichat.ToolActions(spec.Name)...)
 	}
-	str := func() any { return map[string]any{"type": "string", "minLength": 1} }
-	wait := func(defaultSeconds int) any {
-		return map[string]any{"type": "integer", "minimum": 0, "maximum": maxWaitSeconds, "default": defaultSeconds, "description": "Seconds to wait for the task to finish before returning its current state."}
+	for _, d := range aitools.AutomationDefinitions() {
+		spec := registry.ToolSpec{Name: d.Name, Description: d.Description, Parameters: d.Parameters}
+		switch d.Name {
+		case "execute_command":
+			spec.Dangerous = true
+			s.add(spec, aichat.ToolActions(d.Name)...)
+		case "execute_script":
+			spec.Dangerous = true
+			s.add(spec, protocol.ScriptsExecute)
+		case "list_scripts", "get_task":
+			spec.SupportedModes = []string{"readonly"}
+			s.add(spec)
+		case "cancel_task":
+			s.add(spec)
+		}
 	}
-	object := func(properties map[string]any, required ...string) map[string]any {
-		return map[string]any{"type": "object", "properties": properties, "required": required, "additionalProperties": false}
-	}
-	readOnly := []string{"readonly"}
-	s.add(registry.ToolSpec{Name: "execute_command", Dangerous: true,
-		Description: "Run a shell command as a durable task and wait up to wait_seconds (default 10) for its exit code and output; otherwise poll get_task. Output is combined stdout/stderr, last 48 KiB. Wrap commands that may hang in `timeout N`; pass multi-line scripts as a quoted heredoc (python3 - <<'EOF' ... EOF). Never automatically retry an uncertain execution.",
-		Parameters:  object(map[string]any{"server_id": str(), "command": str(), "wait_seconds": wait(10)}, "server_id", "command")},
-		aichat.ToolActions("execute_command")...)
-	s.add(registry.ToolSpec{Name: "list_scripts", SupportedModes: readOnly,
-		Description: "List permitted scripts and their exact versions and parameter constraints. Continue with next_after_id while has_more is true.",
-		Parameters:  object(map[string]any{"server_id": str(), "after_id": str(), "limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 100}}, "server_id")})
-	s.add(registry.ToolSpec{Name: "execute_script", Dangerous: true,
-		Description: "Run a permitted script version as a durable task and wait up to wait_seconds (default 10) for its result; otherwise poll get_task.",
-		Parameters:  object(map[string]any{"server_id": str(), "script_id": str(), "version": str(), "parameters": map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "string"}}, "wait_seconds": wait(10)}, "server_id", "script_id", "version")},
-		protocol.ScriptsExecute)
-	s.add(registry.ToolSpec{Name: "get_task", SupportedModes: readOnly,
-		Description: "Read this credential's task status, exit codes and output. Set wait_seconds to wait for completion instead of polling repeatedly.",
-		Parameters:  object(map[string]any{"task_id": str(), "wait_seconds": wait(0)}, "task_id")})
-	s.add(registry.ToolSpec{Name: "cancel_task",
-		Description: "Request cancellation of this credential's task by sending SIGTERM, then SIGKILL to the remote session. This requires SSH server signal support; query get_task to confirm the outcome. Effects already produced are not rolled back, and detached processes may keep running.",
-		Parameters:  object(map[string]any{"task_id": str()}, "task_id")})
 	for _, spec := range s.specs {
 		compiler := jsonschema.NewCompiler()
 		// Round-trip converts Go maps/slices to the JSON representation expected by the compiler.

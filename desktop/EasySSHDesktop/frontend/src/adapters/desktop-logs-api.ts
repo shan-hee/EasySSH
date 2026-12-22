@@ -98,8 +98,12 @@ function sortLogs(logs: AuditLog[], params?: AuditLogListParams) {
   })
 }
 
-async function fetchDesktopLogs(params?: AuditLogListParams) {
-  const request: DesktopActivityLogListParams = {
+type DesktopLogFilters = AuditLogListParams & { channel?: "mcp"; client_id?: string }
+
+async function fetchDesktopLogs(params?: DesktopLogFilters) {
+  const request: DesktopActivityLogListParams & Pick<DesktopLogFilters, "channel" | "client_id"> = {
+    channel: params?.channel,
+    client_id: params?.client_id,
     page: 1,
     limit: MAX_TABLE_PAGE_SIZE,
     action: params?.action,
@@ -125,7 +129,7 @@ async function fetchDesktopLogs(params?: AuditLogListParams) {
 
 export function createDesktopLogsApi() {
   return {
-    async list(params?: AuditLogListParams): Promise<AuditLogListResponse> {
+    async list(params?: DesktopLogFilters): Promise<AuditLogListResponse> {
       const page = Math.max(1, params?.page || 1)
       const pageSize = Math.max(1, Math.min(params?.page_size || DEFAULT_TABLE_PAGE_SIZE, MAX_TABLE_PAGE_SIZE))
       const logs = sortLogs(filterLogs(await fetchDesktopLogs(params), params), params)

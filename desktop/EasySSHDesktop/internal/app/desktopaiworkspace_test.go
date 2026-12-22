@@ -123,7 +123,7 @@ func desktopAIFileFixture(t *testing.T) (*DesktopAIService, string) {
 	if err := files.setAuthenticatedSSHClient(serverID, client, func() { _ = client.Close() }, stored.connectionRevision, 0); err != nil {
 		t.Fatal(err)
 	}
-	return &DesktopAIService{sftpService: files}, serverID
+	return &DesktopAIService{desktopRemoteTools: desktopRemoteTools{sftpService: files}}, serverID
 }
 
 func TestDesktopAIWriteRejectsExpectedSHA256Mismatch(t *testing.T) {

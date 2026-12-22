@@ -65,7 +65,11 @@ func (s *DesktopSFTPService) DeleteContext(ctx context.Context, input DesktopSFT
 }
 
 func (s *DesktopSFTPService) BatchDelete(input DesktopSFTPBatchDeleteInput) (result DesktopSFTPBatchDeleteResult, err error) {
-	ctx, done, err := s.beginOperation(context.Background())
+	return s.deleteBatchContext(context.Background(), input, false)
+}
+
+func (s *DesktopSFTPService) deleteBatchContext(parent context.Context, input DesktopSFTPBatchDeleteInput, recursive bool) (result DesktopSFTPBatchDeleteResult, err error) {
+	ctx, done, err := s.beginOperation(parent)
 	if err != nil {
 		return result, err
 	}
@@ -75,7 +79,11 @@ func (s *DesktopSFTPService) BatchDelete(input DesktopSFTPBatchDeleteInput) (res
 		return result, err
 	}
 	input.Paths = paths
-	ctx, taskID, cancel, err := s.beginFileMutation(ctx, desktopSFTPTaskDeleteEntry, input.ServerID, strings.Join(paths, ","), int64(len(paths)))
+	kind := desktopSFTPTaskDeleteEntry
+	if recursive {
+		kind = desktopSFTPTaskDelete
+	}
+	ctx, taskID, cancel, err := s.beginFileMutation(ctx, kind, input.ServerID, strings.Join(paths, ","), int64(len(paths)))
 	if err != nil {
 		return result, err
 	}
@@ -85,7 +93,7 @@ func (s *DesktopSFTPService) BatchDelete(input DesktopSFTPBatchDeleteInput) (res
 		err = errors.Join(err, saveErr)
 		result.Operation = &receipt
 	}()
-	return s.batchDelete(ctx, input, false, taskID)
+	return s.batchDelete(ctx, input, recursive, taskID)
 }
 
 func (s *DesktopSFTPService) batchDelete(ctx context.Context, input DesktopSFTPBatchDeleteInput, allowRecursive bool, taskID string) (result DesktopSFTPBatchDeleteResult, err error) {

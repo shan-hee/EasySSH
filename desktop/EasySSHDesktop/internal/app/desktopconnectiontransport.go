@@ -29,6 +29,9 @@ func dialDesktopObservedSSH(parent context.Context, operations *desktopOperation
 	}
 	opening, cancelOpening := context.WithTimeout(lifetime, timeout)
 	stopParent := context.AfterFunc(parent, cancelOpening)
+	if origin := mcpOriginFrom(parent); origin != nil {
+		opening = context.WithValue(opening, mcpOriginKey{}, origin)
+	}
 	observation, err := activity.beginConnectionFor(opening, server, action, source)
 	if err != nil {
 		stopParent()

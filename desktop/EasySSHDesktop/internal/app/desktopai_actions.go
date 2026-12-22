@@ -13,7 +13,7 @@ import (
 	"github.com/easyssh/shared/protocol"
 )
 
-func (s *DesktopAIService) executeDesktopAITool(ctx context.Context, toolName string, args map[string]any) (desktopAIToolResult, error) {
+func (s *desktopRemoteTools) executeDesktopAITool(ctx context.Context, toolName string, args map[string]any) (desktopAIToolResult, error) {
 	switch toolName {
 	case aiworkspace.CreateTool:
 		return createDesktopArtifact(args)
@@ -40,7 +40,7 @@ func (s *DesktopAIService) executeDesktopAITool(ctx context.Context, toolName st
 	}
 }
 
-func (s *DesktopAIService) executeDesktopAIListServers(ctx context.Context, _ map[string]any) (desktopAIToolResult, error) {
+func (s *desktopRemoteTools) executeDesktopAIListServers(ctx context.Context, _ map[string]any) (desktopAIToolResult, error) {
 	if s.serverService == nil {
 		return desktopAIToolError("服务器服务不可用"), nil
 	}
@@ -71,7 +71,7 @@ func (s *DesktopAIService) executeDesktopAIListServers(ctx context.Context, _ ma
 	return desktopAIToolJSON(fmt.Sprintf("找到 %d 台服务器", len(payload)), payload), nil
 }
 
-func (s *DesktopAIService) executeDesktopAIGetServerInfo(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
+func (s *desktopRemoteTools) executeDesktopAIGetServerInfo(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
 	if s.serverService == nil {
 		return desktopAIToolError("服务器服务不可用"), nil
 	}
@@ -87,7 +87,11 @@ func (s *DesktopAIService) executeDesktopAIGetServerInfo(ctx context.Context, ar
 	if err != nil {
 		return desktopAIToolError("获取服务器信息失败: " + err.Error()), nil
 	}
-	payload := map[string]any{
+	return desktopAIToolJSON("服务器信息", desktopToolServerInfo(server)), nil
+}
+
+func desktopToolServerInfo(server protocol.Server) map[string]any {
+	return map[string]any{
 		"id":              server.ID,
 		"name":            server.Name,
 		"host":            server.Host,
@@ -103,10 +107,10 @@ func (s *DesktopAIService) executeDesktopAIGetServerInfo(ctx context.Context, ar
 		"has_password":    server.HasPassword,
 		"has_private_key": server.HasPrivateKey,
 	}
-	return desktopAIToolJSON("服务器信息", payload), nil
+
 }
 
-func (s *DesktopAIService) executeDesktopAICommand(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
+func (s *desktopRemoteTools) executeDesktopAICommand(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
 	if s.serverService == nil {
 		return desktopAIToolError("服务器服务不可用"), nil
 	}
@@ -164,7 +168,7 @@ func (s *DesktopAIService) executeDesktopAICommand(ctx context.Context, args map
 	return toolResult, nil
 }
 
-func (s *DesktopAIService) executeDesktopAIListDirectory(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
+func (s *desktopRemoteTools) executeDesktopAIListDirectory(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
 	if s.sftpService == nil {
 		return desktopAIToolError("SFTP 服务不可用"), nil
 	}
@@ -194,7 +198,7 @@ func (s *DesktopAIService) executeDesktopAIListDirectory(ctx context.Context, ar
 		desktopAIIntArg(args, "offset", 0), desktopAIIntArg(args, "limit", 100))}, nil
 }
 
-func (s *DesktopAIService) executeDesktopAIReadFile(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
+func (s *desktopRemoteTools) executeDesktopAIReadFile(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
 	if s.sftpService == nil {
 		return desktopAIToolError("SFTP 服务不可用"), nil
 	}
@@ -220,7 +224,7 @@ func (s *DesktopAIService) executeDesktopAIReadFile(ctx context.Context, args ma
 	return result, nil
 }
 
-func (s *DesktopAIService) executeDesktopAIWriteFile(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
+func (s *desktopRemoteTools) executeDesktopAIWriteFile(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
 	if s.sftpService == nil {
 		return desktopAIToolError("SFTP 服务不可用"), nil
 	}
@@ -267,7 +271,7 @@ func (s *DesktopAIService) executeDesktopAIWriteFile(ctx context.Context, args m
 	return result, nil
 }
 
-func (s *DesktopAIService) executeDesktopAICreateDirectory(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
+func (s *desktopRemoteTools) executeDesktopAICreateDirectory(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
 	if s.sftpService == nil {
 		return desktopAIToolError("SFTP 服务不可用"), nil
 	}
@@ -283,7 +287,7 @@ func (s *DesktopAIService) executeDesktopAICreateDirectory(ctx context.Context, 
 	return desktopAIToolJSON("目录已创建", info), nil
 }
 
-func (s *DesktopAIService) executeDesktopAIDeleteFile(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
+func (s *desktopRemoteTools) executeDesktopAIDeleteFile(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
 	if s.sftpService == nil {
 		return desktopAIToolError("SFTP 服务不可用"), nil
 	}
@@ -299,7 +303,7 @@ func (s *DesktopAIService) executeDesktopAIDeleteFile(ctx context.Context, args 
 	return desktopAIToolJSON("文件或目录已删除", info), nil
 }
 
-func (s *DesktopAIService) executeDesktopAIGetSystemInfo(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
+func (s *desktopRemoteTools) executeDesktopAIGetSystemInfo(ctx context.Context, args map[string]any) (desktopAIToolResult, error) {
 	if s.monitorService == nil {
 		return desktopAIToolError("监控服务不可用"), nil
 	}

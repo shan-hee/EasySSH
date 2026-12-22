@@ -103,7 +103,7 @@ export function TaskInspector({
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <TaskStatusPill status={run.status} t={t} compact />
               {resource !== "—" && resource !== title && <span className="max-w-full truncate" title={resource}>{resource}</span>}
-              <span>{triggerTypeLabel(run.trigger_type, t)}</span>
+              <span>{run.client_name ? `MCP · ${run.client_name}` : triggerTypeLabel(run.trigger_type, t)}</span>
               <button
                 type="button"
                 onClick={handleCopyId}
@@ -192,6 +192,9 @@ export function TaskInspector({
         {/* 核心运行事实：不把最后一次活动阶段当作最终状态。 */}
         <div className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3">
           <MetaTile label={t("detailType")}>{formatTaskTypeLabel(run.task_type, t)}</MetaTile>
+          {run.client_name && (
+            <MetaTile label={t("detailClient")}>MCP · {run.client_name}</MetaTile>
+          )}
           <MetaTile label={t("detailDuration")}>
             <span className="tabular-nums">{duration || "—"}</span>
           </MetaTile>

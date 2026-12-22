@@ -6,6 +6,9 @@ import (
 )
 
 type DesktopTaskOverview struct {
+	ClientID          string         `json:"client_id,omitempty"`
+	ClientName        string         `json:"client_name,omitempty"`
+	Channel           string         `json:"channel,omitempty"`
 	WorkID            string         `json:"work_id"`
 	ParentWorkID      string         `json:"parent_work_id,omitempty"`
 	WorkStartedAt     string         `json:"work_started_at"`
@@ -47,6 +50,11 @@ type DesktopTaskOverview struct {
 
 func desktopTaskFullOverview(run DesktopTaskRun) DesktopTaskOverview {
 	view := DesktopTaskOverview{WorkID: run.WorkID, ParentWorkID: run.ParentWorkID, WorkStartedAt: run.WorkStartedAt, ID: run.ID, Actor: run.Actor, DefinitionID: run.DefinitionID, RetryOfID: run.RetryOfID, SourceType: run.SourceType, SourceID: run.SourceID, TaskType: run.TaskType, Title: run.Title, TriggerType: run.TriggerType, Runner: run.Runner, Status: run.Status, Stage: run.Stage, ServerID: run.ServerID, ServerName: run.ServerName, Resource: run.Resource, Progress: run.Progress, TotalCount: run.TotalCount, SuccessCount: run.SuccessCount, FailureCount: run.FailureCount, BytesTotal: run.BytesTotal, BytesCompleted: run.BytesCompleted, BytesProcessed: run.BytesProcessed, Cancelable: run.Cancelable, Retryable: run.Retryable, Attempt: run.Attempt, MaxAttempts: run.MaxAttempts, ErrorCode: run.ErrorCode, ErrorMessage: run.ErrorMessage, CancelRequestedAt: run.CancelRequestedAt, StartedAt: run.StartedAt, FinishedAt: run.FinishedAt, CreatedAt: run.CreatedAt, UpdatedAt: run.UpdatedAt}
+	if run.ClientID != "" {
+		view.Channel = "mcp"
+		view.ClientID = run.ClientID
+		view.ClientName = run.ClientName
+	}
 	return view
 }
 
@@ -80,4 +88,4 @@ const desktopTaskSummarySQL = `SELECT id, work_id, parent_work_id, work_started_
 	'' AS description, trigger_type, runner, status, substr(stage,1,513) AS stage, server_id, substr(server_name,1,513) AS server_name, substr(resource,1,513) AS resource, '' AS payload_json, '' AS result_json,
 	progress, total_count, success_count, failure_count, bytes_total, bytes_processed, bytes_completed, '' AS progress_json, cancelable,
 	retryable, attempt, max_attempts, error_code, substr(error_message,1,513) AS error_message, cancel_requested_at, started_at, finished_at,
-	created_at, updated_at FROM desktop_task_runs`
+	created_at, updated_at,mcp_client_id,mcp_client_name FROM desktop_task_runs`

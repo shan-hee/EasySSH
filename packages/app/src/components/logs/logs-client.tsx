@@ -83,9 +83,20 @@ interface LogsClientProps {
 
 const defaultFilters = createLogFilters()
 
-// 单机桌面端没有多用户、来源与 IP；服务器、进度与文件统计目前只有桌面端活动记录提供。
-const webOnlyColumns = ["category", "username", "source", "ip"]
+// 单机桌面端没有多用户与 IP；来源用于区分桌面端本地操作与各本地 MCP 客户端。
+const webOnlyColumns = ["category", "username", "ip"]
 const desktopOnlyColumns = ["server_name", "progress", "files"]
+
+function formatLogSource(t: (key: string) => string, source?: string) {
+  const value = source?.trim()
+  if (!value) return "—"
+  if (value === "desktop") return t("sourceDesktop")
+  if (value.toLowerCase().startsWith("mcp:")) {
+    const client = value.slice(4).trim()
+    return client ? `MCP · ${client}` : "MCP"
+  }
+  return value
+}
 
 function statusLabel(t: (key: string) => string, status: AuditLogStatus) {
   if (status === "success") return t("filterStatusSuccessLabel")
@@ -356,13 +367,14 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     {
       id: "source",
       accessorKey: "source",
-      size: 128,
-      minSize: 80,
+      size: 140,
+      minSize: 96,
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnSource")} field="source" sort={sort} onSort={handleSort} />,
-      cell: ({ row }: { row: Row<AuditLogSummary> }) => (
-        <span className="block truncate text-xs text-muted-foreground" title={row.original.source || undefined}>{row.original.source || "—"}</span>
-      ),
+      cell: ({ row }: { row: Row<AuditLogSummary> }) => {
+        const label = formatLogSource(t, row.original.source)
+        return <span className="block truncate text-xs text-muted-foreground" title={label}>{label}</span>
+      },
     },
     {
       id: "ip",
@@ -481,7 +493,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
             copySelection(common("tableCopyIds"), selected.map(row => row.id)),
           ],
         }}
-        initialColumnVisibility={{ category: false, source: false, ip: desktopMode, type: desktopMode, duration: desktopMode, details: false }}
+        initialColumnVisibility={{ category: false, source: desktopMode, ip: false, type: desktopMode, duration: desktopMode, details: false }}
         onRowClick={(log) => {
           setSelectedLogId(log.id)
           setIsDetailDialogOpen(true)
@@ -499,7 +511,8 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
                 onReset={() => handleApplyFilters(createLogFilters())}
                 {...filterOptions}
                 serverOptions={serverOptions}
-                showOriginFilters={!desktopMode}
+                showSourceFilter
+                showIpFilter={!desktopMode}
                 t={t}
               />
             }
@@ -547,7 +560,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
                 <LogDetailItem label={t("columnTime")} value={<LogTimestamp value={selectedLog.created_at} inline />} />
                 <LogDetailItem label={t("columnType")} value={typeLabel(t, selectedLog.type)} />
                 {selectedLog.resource && <LogDetailItem label={t("columnResource")} value={selectedLog.resource} />}
-                {selectedLog.source && <LogDetailItem label={t("columnSource")} value={selectedLog.source} />}
+                {selectedLog.source && <LogDetailItem label={t("columnSource")} value={formatLogSource(t, selectedLog.source)} />}
                 <LogDetailItem label={t("columnDuration")} value={formatLogDuration(selectedLog.duration)} />
                 <LogDetailItem label={t("columnServer")} value={selectedLog.server_name || selectedLog.server_id || "-"} />
                 {selectedLog.error_msg && <LogDetailItem label={t("detailError")} value={selectedLog.error_msg} />}

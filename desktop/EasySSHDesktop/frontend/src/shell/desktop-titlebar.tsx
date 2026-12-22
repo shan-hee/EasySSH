@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { Browser, Window } from "@wailsio/runtime"
+import { Plug } from "lucide-react"
 import { Button } from "@easyssh/app/components/ui/button"
 import {
   Dialog,
@@ -46,6 +47,7 @@ import { useTranslation } from "react-i18next"
 import { cn } from "@easyssh/app/lib/utils"
 import { useIntentPreload } from "@easyssh/app/hooks/use-intent-preload"
 import { preloadDesktopView, type DesktopContentView, type DesktopView } from "./desktop-view-registry"
+import { DesktopMCPApprovalIndicator } from "../mcp/mcp-approval-indicator"
 
 const windowActionErrorMessage = "Failed to run window action:"
 const githubLabel = "GitHub"
@@ -187,6 +189,7 @@ function DesktopSettingsMenu({
   onOpenSSHKeys,
   onOpenTasks,
   onOpenActivityLogs,
+  onOpenMCP,
   onOpenBackupRestore,
 }: {
   runtime: DesktopRuntimeBindingInfo | null
@@ -194,6 +197,7 @@ function DesktopSettingsMenu({
   onOpenSSHKeys: () => void
   onOpenTasks: (taskID?: string) => void
   onOpenActivityLogs: () => void
+  onOpenMCP: () => void
   onOpenBackupRestore: () => void
 }) {
   const { t } = useTranslation("desktop")
@@ -240,6 +244,10 @@ function DesktopSettingsMenu({
             <Activity className="h-4 w-4" />
             <span>{t("activityLogLabel")}</span>
           </DesktopViewMenuItem>
+          <DesktopViewMenuItem view="mcp" onSelect={onOpenMCP}>
+            <Plug className="h-4 w-4" />
+            <span>{t("mcpAccessLabel")}</span>
+          </DesktopViewMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setProxyOpen(true)}>
             <Globe className="h-4 w-4" />
@@ -281,6 +289,7 @@ export function DesktopWindowActions({
   onOpenSSHKeys,
   onOpenTasks,
   onOpenActivityLogs,
+  onOpenMCP,
   onOpenBackupRestore,
   onOpenSync,
 }: {
@@ -293,6 +302,7 @@ export function DesktopWindowActions({
   onOpenSSHKeys: () => void
   onOpenTasks: (taskID?: string) => void
   onOpenActivityLogs: () => void
+  onOpenMCP: () => void
   onOpenBackupRestore: () => void
   onOpenSync: () => void
 }) {
@@ -312,6 +322,7 @@ export function DesktopWindowActions({
 
   return (
     <div className="flex h-full min-w-0 shrink-0 items-center gap-1 pl-2 text-foreground [--wails-draggable:no-drag] [&_[data-radix-popper-content-wrapper]]:[--wails-draggable:no-drag] [&_a]:[--wails-draggable:no-drag] [&_button]:[--wails-draggable:no-drag] [&_svg]:pointer-events-none">
+      <DesktopMCPApprovalIndicator />
       {activeView !== "ai" && (
         <Button
           type="button"
@@ -333,6 +344,7 @@ export function DesktopWindowActions({
         onOpenSSHKeys={onOpenSSHKeys}
         onOpenTasks={onOpenTasks}
         onOpenActivityLogs={onOpenActivityLogs}
+        onOpenMCP={onOpenMCP}
         onOpenBackupRestore={onOpenBackupRestore}
       />
       <DesktopHeaderActions locale={locale} onLocaleChange={onLocaleChange} onOpenTask={onOpenTasks} />

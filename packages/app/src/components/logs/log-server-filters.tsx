@@ -183,7 +183,7 @@ export function LogDateRangeFilterButton({
 /** Filters are a draft until Apply. Chips always describe the actual request. */
 export function LogFilterBar({
   applied, onApply, onReset, typeOptions, categoryOptions, statusOptions, serverOptions,
-  showOriginFilters = true, t,
+  showOriginFilters = true, showSourceFilter, showIpFilter, t,
 }: {
   applied: LogFilterValues
   onApply: (values: LogFilterValues) => void
@@ -193,8 +193,12 @@ export function LogFilterBar({
   statusOptions: ServerFilterOption[]
   serverOptions?: ServerFilterOption[]
   showOriginFilters?: boolean
+  showSourceFilter?: boolean
+  showIpFilter?: boolean
   t: (key: string, options?: Record<string, unknown>) => string
 }) {
+  const displaySourceFilter = showSourceFilter ?? showOriginFilters
+  const displayIpFilter = showIpFilter ?? showOriginFilters
   const { t: common } = useTranslation("common")
   const [advanced, setAdvanced] = React.useState(false)
   const [draft, setDraft] = React.useState(applied)
@@ -257,15 +261,15 @@ export function LogFilterBar({
           <LogDateRangeFilterButton title={t("filterDateRange")} startValue={draft.start_date} endValue={draft.end_date}
             onRangeChange={range => setDraft({ ...draft, start_date: range.start, end_date: range.end })}
             clearLabel={t("clearServerFilters")} todayLabel={t("filterToday")} />
-          {showOriginFilters && (
-            <>
-              <Input aria-label={t("filterSourcePlaceholder")} value={draft.source} placeholder={t("filterSourcePlaceholder")}
-                onChange={event => setDraft({ ...draft, source: event.target.value })}
-                onKeyDown={handleKeyDown} className="h-8 w-36 max-w-full" />
-              <Input aria-label={t("filterIpPlaceholder")} value={draft.ip} placeholder={t("filterIpPlaceholder")}
-                onChange={event => setDraft({ ...draft, ip: event.target.value })}
-                onKeyDown={handleKeyDown} className="h-8 w-52 max-w-full font-mono" />
-            </>
+          {displaySourceFilter && (
+            <Input aria-label={t("filterSourcePlaceholder")} value={draft.source} placeholder={t("filterSourcePlaceholder")}
+              onChange={event => setDraft({ ...draft, source: event.target.value })}
+              onKeyDown={handleKeyDown} className="h-8 w-36 max-w-full" />
+          )}
+          {displayIpFilter && (
+            <Input aria-label={t("filterIpPlaceholder")} value={draft.ip} placeholder={t("filterIpPlaceholder")}
+              onChange={event => setDraft({ ...draft, ip: event.target.value })}
+              onKeyDown={handleKeyDown} className="h-8 w-52 max-w-full font-mono" />
           )}
         </div>
       )}
