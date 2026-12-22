@@ -284,7 +284,14 @@
 .console-region-flag[data-country="AT"] { background: linear-gradient(#ed2939 0 33%, #fff 33% 66%, #ed2939 66%); }
 .console-region-flag[data-country="DE"] { background: linear-gradient(#111 0 33%, #d00 33% 66%, #ffce00 66%); }
 .console-region-flag[data-country="FR"] { background: linear-gradient(90deg, #0055a4 0 33%, #fff 33% 66%, #ef4135 66%); }
-.console-region-flag[data-country="KR"] { background: #fff; }
+.console-region-flag[data-country="KR"] {
+  background:
+    radial-gradient(circle at 50% 37%, #cd2e3a 0 18%, transparent 19%),
+    radial-gradient(circle at 50% 63%, #0047a0 0 18%, transparent 19%),
+    conic-gradient(from 45deg at 50% 50%, #cd2e3a 0 50%, #0047a0 0 100%),
+    #fff;
+}
+.console-region-flag[data-country="KR"]::after { content: ""; }
 .console-region-flag[data-country="CN"] { background: #de2910; }
 .console-region-flag[data-country="JP"] { background: radial-gradient(circle at center, #bc002d 0 28%, #fff 30%); }
 .console-region-flag[data-country="GB"] { background: #1f3f8f; }
