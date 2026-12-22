@@ -1,6 +1,6 @@
 module github.com/easyssh/server
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/caarlos0/env/v11 v11.4.1
@@ -139,7 +139,7 @@ require (
 	go.yaml.in/yaml/v4 v4.0.0-rc.2 // indirect
 	golang.org/x/arch v0.23.0 // indirect
 	golang.org/x/mod v0.41.0 // indirect
-	golang.org/x/net v0.62.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/oauth2 v0.35.0 // indirect
 	golang.org/x/sync v0.24.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
