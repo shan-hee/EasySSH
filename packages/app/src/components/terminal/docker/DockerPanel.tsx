@@ -260,13 +260,13 @@ export function DockerPanel({ serverId, sessionId, isConnected, dock, target, on
         value="containers"
         className="text-xs px-2 py-1 h-7 data-[state=active]:bg-background"
       >
-        {t('dockerTabContainers')} ({containersData?.containers.length ?? 0})
+        {t('dockerTabContainers')}{containersData ? ` (${containersData.containers.length})` : ''}
       </TabsTrigger>
       <TabsTrigger
         value="images"
         className="text-xs px-2 py-1 h-7 data-[state=active]:bg-background"
       >
-        {t('dockerTabImages')} ({imagesData?.images.length ?? 0})
+        {t('dockerTabImages')}{imagesData ? ` (${imagesData.images.length})` : ''}
       </TabsTrigger>
       <TabsTrigger
         value="resources"

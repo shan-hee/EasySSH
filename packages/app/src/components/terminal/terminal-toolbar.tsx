@@ -142,7 +142,7 @@ export interface ToolDock {
   close: () => void
 }
 
-export function ToolHeader({ title, target, tabs, search, onSearch, placeholder, refreshing, refresh, dock }: {
+export function ToolHeader({ title, target, tabs, search, onSearch, placeholder, refreshing, refresh, extraActions, dock }: {
   title: string
   target: string
   tabs?: ReactNode
@@ -151,6 +151,7 @@ export function ToolHeader({ title, target, tabs, search, onSearch, placeholder,
   placeholder?: string
   refreshing?: boolean
   refresh?: () => void
+  extraActions?: ReactNode
   dock: ToolDock
 }) {
   const { t } = useTranslation("common")
@@ -162,6 +163,7 @@ export function ToolHeader({ title, target, tabs, search, onSearch, placeholder,
         <Input className="h-6 border-transparent bg-muted/60 pl-7 pr-1 text-xs shadow-none md:text-xs" value={search}
           onChange={event => onSearch(event.target.value)} placeholder={placeholder} aria-label={placeholder} />
       </div>}
+      {extraActions}
       {refresh && <Button variant="ghost" size="icon-sm" disabled={refreshing} title={t("refresh")} aria-label={t("refresh")} onClick={refresh}>
         <RefreshCw className={cn("size-3.5", refreshing && "motion-safe:animate-spin")} />
       </Button>}

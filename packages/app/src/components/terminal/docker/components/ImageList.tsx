@@ -2,11 +2,15 @@
  * 镜像列表组件
  */
 
-import { useMemo } from 'react'
-import { Package } from 'lucide-react'
+import { useMemo, useState } from "react"
+import { Copy, Package, Search, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import type { DockerContainer, DockerImage } from '../types'
-import { getComposeInfo } from '../types'
+import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { toast } from "sonner"
+import type { DockerContainer, DockerImage } from "../types"
+import { getComposeInfo } from "../types"
 
 interface ImageListProps {
   images: DockerImage[]
@@ -113,7 +117,9 @@ export function ImageList({
   images,
   containers = [],
 }: ImageListProps) {
-  const { t } = useTranslation('terminal')
+  const { t } = useTranslation("terminal")
+  const [query, setQuery] = useState("")
+  const normalizedQuery = query.trim().toLowerCase()
 
   // 格式化大小
   const formatSize = (bytes: number) => {
@@ -179,11 +185,28 @@ export function ImageList({
     return result
   }, [images, containers])
 
+  const filteredImages = useMemo(() => {
+    if (!normalizedQuery) return images
+    return images.filter((image) => {
+      const ref = `${image.repository || ""}:${image.tag || ""}`.toLowerCase()
+      if (ref.includes(normalizedQuery) || (image.id || "").toLowerCase().includes(normalizedQuery)) {
+        return true
+      }
+      const meta = composeMappingByImage.get(getImageRowKey(image))
+      return Boolean(meta?.projects.some(p =>
+        p.project.toLowerCase().includes(normalizedQuery)
+        || p.services.some(s => s.toLowerCase().includes(normalizedQuery)),
+      ))
+    })
+  }, [images, normalizedQuery, composeMappingByImage])
+
+  const totalSize = useMemo(() => filteredImages.reduce((sum, img) => sum + (img.size || 0), 0), [filteredImages])
+
   // Compose 项目分组
   const composeProjectGroups = useMemo(() => {
     const groupMap = new Map<string, DockerImage[]>()
 
-    images.forEach((image) => {
+    filteredImages.forEach((image) => {
       const imageMeta = composeMappingByImage.get(getImageRowKey(image))
       const projects = imageMeta?.projects ?? []
 
@@ -201,15 +224,15 @@ export function ImageList({
     groups.sort((a, b) => a.project.localeCompare(b.project))
 
     return groups
-  }, [images, composeMappingByImage])
+  }, [filteredImages, composeMappingByImage])
 
   // 未归属任何 Compose 项目的镜像
   const ungroupedImages = useMemo(() => {
-    return sortImages(images.filter((image) => {
+    return sortImages(filteredImages.filter((image) => {
       const imageMeta = composeMappingByImage.get(getImageRowKey(image))
       return !imageMeta || imageMeta.projects.length === 0
     }))
-  }, [images, composeMappingByImage])
+  }, [filteredImages, composeMappingByImage])
 
   const renderImageCard = (image: DockerImage, project?: string) => {
     const imageRowKey = getImageRowKey(image)
@@ -242,28 +265,52 @@ export function ImageList({
     const firstComposeFile = composeFiles[0]
     const hiddenComposeFiles = composeFiles.length - (firstComposeFile ? 1 : 0)
 
+    const fullRef = image.tag && image.tag !== "<none>"
+      ? `${image.repository || "<none>"}:${image.tag}`
+      : (image.repository || image.id.slice(0, 12))
+
     return (
       <div
-        key={`${project || 'plain'}:${imageRowKey}`}
-        className="min-w-0 border-b px-1 py-2 last:border-b-0 hover:bg-surface-hover focus-within:bg-surface-hover motion-safe:transition-colors"
+        key={`${project || "plain"}:${imageRowKey}`}
+        className="min-w-0 border-b border-border/60 px-1.5 py-1.5 last:border-b-0 hover:bg-surface-hover focus-within:bg-surface-hover motion-safe:transition-colors"
       >
-        {/* 仓库:标签 */}
-        <div className="flex items-center gap-2 mb-1">
-          <Package className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-          <span className="min-w-0 break-all font-mono text-[13px]" title={image.repository}>
-            {image.repository || '<none>'}
+        {/* 仓库:标签 + 复制 */}
+        <div className="flex items-center gap-1.5">
+          <Package className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate font-mono text-xs" title={fullRef}>
+            {image.repository || "<none>"}
           </span>
-          {image.tag && image.tag !== '<none>' && (
-            <span className="max-w-[45%] truncate rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground" title={image.tag}>
+          {image.tag && image.tag !== "<none>" && (
+            <span className="max-w-[35%] shrink-0 truncate rounded bg-muted px-1 py-px font-mono text-[10px] text-muted-foreground" title={image.tag}>
               {image.tag}
             </span>
           )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="size-6 shrink-0 text-muted-foreground hover:text-foreground"
+                aria-label={t("dockerCopyImage")}
+                onClick={() => {
+                  void navigator.clipboard?.writeText(fullRef).then(
+                    () => toast.success(t("dockerCopied", { label: t("dockerImageName") })),
+                    () => toast.error(t("dockerCopyFailed")),
+                  )
+                }}
+              >
+                <Copy className="size-3" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">{t("dockerCopyImage")}</TooltipContent>
+          </Tooltip>
         </div>
 
         {/* 详情 */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-5 text-xs tabular-nums text-muted-foreground">
-          <span className="tabular-nums" title={image.id}>{image.id.slice(0, 12)}</span>
-          <span className="tabular-nums">{formatSize(image.size)}</span>
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pl-5 text-[11px] tabular-nums text-muted-foreground">
+          <span title={image.id}>{image.id.slice(0, 12)}</span>
+          <span>{formatSize(image.size)}</span>
           <span>{formatDate(image.created)}</span>
         </div>
 
@@ -318,47 +365,69 @@ export function ImageList({
 
   return (
     <div className="flex flex-col">
-      {/* 统计 */}
-      <div className="flex items-center pb-2 mb-2 border-b border-border">
-        <span className="text-xs text-muted-foreground">
-          {t('dockerImagesCount', { count: images.length })}
-        </span>
+      {/* 搜索与统计 */}
+      <div className="sticky top-0 z-10 mb-2 space-y-1.5 border-b bg-background/95 pb-2 pt-0.5 backdrop-blur-sm">
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="text"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder={t("dockerSearchImagesPlaceholder")}
+            aria-label={t("dockerSearchImagesPlaceholder")}
+            className="h-7 pl-7 pr-7 text-xs md:text-xs"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label={t("dockerClearSearch")}
+              className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <X className="size-3" />
+            </button>
+          )}
+        </div>
+        <div className="flex items-center justify-between text-[11px] tabular-nums text-muted-foreground">
+          <span>{t("dockerImagesCount", { count: filteredImages.length })}</span>
+          <span>{formatSize(totalSize)}</span>
+        </div>
       </div>
 
-      {/* 镜像列表 */}
-      <div className="flex flex-col gap-3">
-        {composeProjectGroups.map((group) => (
-          <section key={group.project} className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 break-all px-0.5">
-              <span className="text-xs font-medium">
-                {t('dockerImageGroupComposeProject', { project: group.project })}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {t('dockerImageGroupImagesCount', { count: group.images.length })}
-              </span>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              {group.images.map((image) => renderImageCard(image, group.project))}
-            </div>
-          </section>
-        ))}
+      {filteredImages.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-6 text-muted-foreground">
+          <Package className="mb-2 size-7 opacity-40" />
+          <span className="text-xs">{t("dockerNoMatchingImages")}</span>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {composeProjectGroups.map((group) => (
+            <section key={group.project} className="overflow-hidden rounded-md border border-border/60">
+              <div className="flex items-center justify-between gap-2 bg-muted/35 px-2 py-1 text-xs">
+                <span className="truncate font-medium" title={group.project}>{group.project}</span>
+                <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                  {group.images.length}
+                </span>
+              </div>
+              <div className="flex flex-col">
+                {group.images.map((image) => renderImageCard(image, group.project))}
+              </div>
+            </section>
+          ))}
 
-        {ungroupedImages.length > 0 && (
-          <section className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 break-all px-0.5">
-              <span className="text-xs font-medium text-muted-foreground">
-                {t('dockerImageGroupUnassigned')}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {t('dockerImageGroupImagesCount', { count: ungroupedImages.length })}
-              </span>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              {ungroupedImages.map((image) => renderImageCard(image))}
-            </div>
-          </section>
-        )}
-      </div>
+          {ungroupedImages.length > 0 && (
+            <section className="overflow-hidden rounded-md border border-border/60">
+              <div className="flex items-center justify-between gap-2 bg-muted/35 px-2 py-1 text-xs text-muted-foreground">
+                <span className="truncate font-medium">{t("dockerImageGroupUnassigned")}</span>
+                <span className="shrink-0 text-[11px] tabular-nums">{ungroupedImages.length}</span>
+              </div>
+              <div className="flex flex-col">
+                {ungroupedImages.map((image) => renderImageCard(image))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
     </div>
   )
 }
