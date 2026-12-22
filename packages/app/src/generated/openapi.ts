@@ -1358,6 +1358,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/world-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 获取同步到本地的世界地图矢量边界数据
+         * @description 本地已同步时返回压缩后的世界地图边界数组；尚未同步时返回 204，由前端回退至内置底图。
+         */
+        get: operations["getDashboardWorldData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/overview": {
         parameters: {
             query?: never;
@@ -2204,6 +2224,74 @@ export interface paths {
          * @description 系统每天自动执行同样的清理。排队中、运行中和取消中的任务不受影响；永久保留的类别不清理。
          */
         post: operations["postSettingsSystemRetentionRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system/local-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取本地数据同步状态与自动更新配置 */
+        get: operations["getSettingsSystemLocalData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system/local-data/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 手动触发全部本地数据同步 */
+        post: operations["postSettingsSystemLocalDataSyncAll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/system/local-data/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 更新指定本地数据源的自动更新策略或自定义源地址 */
+        patch: operations["patchSettingsSystemLocalData"];
+        trace?: never;
+    };
+    "/settings/system/local-data/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 手动触发指定本地数据源的立即同步 */
+        post: operations["postSettingsSystemLocalDataSyncOne"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5168,6 +5256,39 @@ export interface components {
             deleted_tasks: number;
             /** Format: int64 */
             deleted_logs: number;
+        };
+        /** @enum {string} */
+        LocalDataSchedule: "daily" | "weekly" | "monthly";
+        /** @enum {string} */
+        LocalDataStatus: "ready" | "missing" | "syncing" | "error";
+        LocalDataItem: {
+            id: string;
+            status: components["schemas"]["LocalDataStatus"];
+            auto_update: boolean;
+            schedule: components["schemas"]["LocalDataSchedule"];
+            source_url?: string;
+            default_source_url?: string;
+            supports_custom_url: boolean;
+            version?: string;
+            /** Format: int64 */
+            size_bytes: number;
+            sha256?: string;
+            items_updated: number;
+            /** Format: date-time */
+            last_synced_at?: string;
+            /** Format: date-time */
+            last_attempt_at?: string;
+            /** Format: date-time */
+            next_sync_at?: string;
+            last_error?: string;
+        };
+        LocalDataOverview: {
+            items: components["schemas"]["LocalDataItem"][];
+        };
+        LocalDataConfigUpdate: {
+            auto_update?: boolean;
+            schedule?: components["schemas"]["LocalDataSchedule"];
+            source_url?: string;
         };
         /** @description 当前实例队列状态；降低并发时已有任务继续完成，scaling_down 表示仍在等待活动数量降到限制内。 */
         JobQueueRuntimeStatus: {
@@ -10432,6 +10553,41 @@ export interface operations {
             400: components["responses"]["Error"];
         };
     };
+    getDashboardWorldData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 本地同步的压缩世界地图数据 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown[][];
+                };
+            };
+            /** @description 尚未同步本地地图数据，前端回退至内置数据 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 客户端缓存未过期 */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getDashboardOverview: {
         parameters: {
             query?: {
@@ -12137,6 +12293,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RetentionRunResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSettingsSystemLocalData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 所有已注册本地数据源的配置和同步状态 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalDataOverview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    postSettingsSystemLocalDataSyncAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 同步后的全部数据源状态 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalDataOverview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    patchSettingsSystemLocalData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalDataConfigUpdate"];
+            };
+        };
+        responses: {
+            /** @description 更新后的数据源配置与状态 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalDataItem"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    postSettingsSystemLocalDataSyncOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 同步后的数据源状态 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalDataItem"];
                 };
             };
             default: components["responses"]["Error"];

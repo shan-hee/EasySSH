@@ -33,6 +33,7 @@ type Handlers struct {
 	Grant              *rest.GrantHandler
 	InboxNotification  *rest.InboxNotificationHandler
 	InstanceBackup     *rest.InstanceBackupHandler
+	LocalData          *rest.LocalDataHandler
 	Monitor            *ws.MonitorHandler
 	Monitoring         *rest.MonitoringHandler
 	NotificationConfig *rest.NotificationConfigHandler

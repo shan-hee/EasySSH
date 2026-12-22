@@ -10,6 +10,7 @@ import (
 	"github.com/easyssh/server/internal/domain/docker"
 	"github.com/easyssh/server/internal/domain/inboxnotification"
 	"github.com/easyssh/server/internal/domain/jobqueue"
+	"github.com/easyssh/server/internal/domain/localdata"
 	"github.com/easyssh/server/internal/domain/realtime"
 	"github.com/easyssh/server/internal/domain/recyclebin"
 	"github.com/easyssh/server/internal/domain/retention"
@@ -19,6 +20,7 @@ import (
 	"github.com/easyssh/server/internal/domain/taskcenter"
 	"github.com/easyssh/server/internal/domain/taskexecutor"
 	"github.com/easyssh/server/internal/domain/taskscheduler"
+	"github.com/easyssh/server/internal/pkg/geoip"
 )
 
 type taskServices struct {
@@ -31,13 +33,14 @@ type taskServices struct {
 	center     taskcenter.Service
 	recycleBin *recyclebin.Service
 	retention  *retention.Service
+	localData  *localdata.Service
 	inbox      inboxnotification.Service
 	executor   *taskexecutor.Executor
 	scheduler  *taskscheduler.Scheduler
 	docker     *docker.Service
 }
 
-func (tasks *taskServices) configure(ctx context.Context, app host, identity *identityServices, workspace *workspaceServices, settings *configuration) error {
+func (tasks *taskServices) configure(ctx context.Context, app host, geo *geoip.Client, identity *identityServices, workspace *workspaceServices, settings *configuration) error {
 	// 批量任务服务
 	batchTaskRepo := batchtask.NewRepository(app.db, workspace.content)
 	tasks.batches = batchtask.NewService(batchTaskRepo, workspace.scripts)
@@ -100,6 +103,11 @@ func (tasks *taskServices) configure(ctx context.Context, app host, identity *id
 			return workspace.activities.DeleteOld(ctx, before, "")
 		},
 		Content: workspace.content.Cleanup,
+	}
+	var err error
+	tasks.localData, err = localdata.NewService(app.info.DataDir, localdata.DefaultDatasets(geo, app.db)...)
+	if err != nil {
+		return fmt.Errorf("initialize local data sync service: %w", err)
 	}
 	inboxNotificationRepo := inboxnotification.NewRepository(app.db)
 	tasks.inbox = inboxnotification.NewService(inboxNotificationRepo, identity.owners, settings.notifications, nil, tasks.events)

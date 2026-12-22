@@ -20,6 +20,7 @@ export const settingsSections = {
   "ai-config": section(() => import("@/pages/dashboard/settings/integrations/_tabs/ai-config-wrapper").then(m => ({ default: m.AIConfigWrapper })), ["settingsIntegrationsAI"]),
   "notification-config": section(() => import("@/pages/dashboard/settings/integrations/_tabs/notification-config-wrapper").then(m => ({ default: m.NotificationConfigWrapper })), ["settingsNotifications"]),
   retention: section(() => import("@/pages/dashboard/settings/system-config/_tabs/retention-tab").then(m => ({ default: m.RetentionTab })), ["settingsRetention"]),
+  "local-data": section(() => import("@/pages/dashboard/settings/system-config/_tabs/local-data-tab").then(m => ({ default: m.LocalDataTab })), ["settingsLocalData"]),
   backup: section(() => import("@/components/settings/backup-restore-tab").then(m => ({ default: m.SettingsBackupTab })), ["settingsManagementBackup"]),
 }
 

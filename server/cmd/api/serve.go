@@ -54,6 +54,7 @@ func (app *application) serve(ctx context.Context, router http.Handler) error {
 		app.tasks.inbox.Start(workers)
 		app.assistant.bridge.Start(workers)
 		app.tasks.retention.Start(workers)
+		app.tasks.localData.Start(workers)
 		app.files.transfers.StartMaintenance(workers)
 		log.Printf("🚀 EasySSH (%s) listening on %s", app.config.Server.Env, listener.Addr())
 	})

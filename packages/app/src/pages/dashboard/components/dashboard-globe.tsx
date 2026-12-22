@@ -6,7 +6,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 import { useEffectiveThemeMode } from "@/hooks/use-effective-theme-mode"
 import { ensureContrast, hexToRgb, mixHexColors, rgbToHex, type RGB } from "@/lib/color-utils"
 import { formatRegionName } from "@/lib/region-display"
-import type { DashboardDeploymentLocation, OverviewRegionCount } from "@/lib/api/dashboard"
+import { dashboardApi, type DashboardDeploymentLocation, type OverviewRegionCount } from "@/lib/api/dashboard"
 import {
   drawRegionAtlas,
   drawVisualAtlas,
@@ -425,6 +425,10 @@ const CARTO_FRAG = `
   }
 `
 
+let activeWorldData: readonly WorldEntry[] = worldData as readonly WorldEntry[]
+let syncedWorldDataPromise: Promise<readonly WorldEntry[] | null> | null = null
+
+let cachedGeoSource: readonly WorldEntry[] | null = null
 let cachedGeoModel: {
   countryEntries: Map<string, CountryEntry>
   alpha2ToGroupId: Map<string, string>
@@ -432,12 +436,38 @@ let cachedGeoModel: {
   countryBuckets: Map<string, FeatureBbox[]>
 } | null = null
 
-function getGeoModel() {
-  if (cachedGeoModel) return cachedGeoModel
+let atlasSource: readonly WorldEntry[] | null = null
+let atlas: Promise<GlobeAtlas> | undefined
+
+/** Clears cached synced world-atlas data so the globe reloads after a manual sync. */
+export function invalidateSyncedWorldData() {
+  syncedWorldDataPromise = null
+  activeWorldData = worldData as readonly WorldEntry[]
+  cachedGeoSource = null
+  cachedGeoModel = null
+  atlasSource = null
+  atlas = undefined
+}
+
+function loadSyncedWorldData(): Promise<readonly WorldEntry[] | null> {
+  if (!syncedWorldDataPromise) {
+    syncedWorldDataPromise = dashboardApi
+      .getWorldData()
+      .then(data => {
+        if (data) activeWorldData = data
+        return data
+      })
+      .catch(() => null)
+  }
+  return syncedWorldDataPromise
+}
+
+function getGeoModel(source: readonly WorldEntry[] = activeWorldData) {
+  if (cachedGeoModel && cachedGeoSource === source) return cachedGeoModel
 
   const geojson: GeoJson = {
     type: "FeatureCollection",
-    features: (worldData as readonly WorldEntry[]).map(([name, iso2, iso3, rings]) => ({
+    features: source.map(([name, iso2, iso3, rings]) => ({
       type: "Feature",
       properties: {
         name,
@@ -556,6 +586,7 @@ function getGeoModel() {
     }
   }
 
+  cachedGeoSource = source
   cachedGeoModel = { countryEntries, alpha2ToGroupId, featureBboxes, countryBuckets }
   return cachedGeoModel
 }
@@ -580,8 +611,6 @@ function materializeAtlasCanvas(source: GlobeAtlasSource): HTMLCanvasElement {
   return canvas
 }
 
-let atlas: Promise<GlobeAtlas> | undefined
-
 function buildGlobeAtlasOnMainThread(regions: MapRegion[]): GlobeAtlas {
   // Some WebViews expose Worker and OffscreenCanvas but fail to complete the
   // bitmap transfer on the first page load. Keep a document-side recovery path
@@ -597,11 +626,12 @@ function buildGlobeAtlasOnMainThread(regions: MapRegion[]): GlobeAtlas {
   return { visual, regions: regionMap }
 }
 
-function loadGlobeAtlas(geo: ReturnType<typeof getGeoModel>) {
-  if (atlas) return atlas
+function loadGlobeAtlas(geo: ReturnType<typeof getGeoModel>, source: readonly WorldEntry[]) {
+  if (atlas && atlasSource === source) return atlas
+  atlasSource = source
   const regions: MapRegion[] = geo.featureBboxes.map(({ groupId }, index) => ({
     id: geo.countryEntries.get(groupId)!.mapId,
-    rings: worldData[index][3],
+    rings: source[index][3],
   }))
   atlas = new Promise<GlobeAtlas>((resolve, reject) => {
     if (typeof OffscreenCanvas === "undefined" || typeof Worker === "undefined") {
@@ -780,8 +810,17 @@ export function DashboardGlobe({
   const tooltipRef = useRef<HTMLDivElement>(null)
   const [webglFailed, setWebglFailed] = useState(false)
   const [globeReady, setGlobeReady] = useState(false)
+  const [worldSource, setWorldSource] = useState<readonly WorldEntry[]>(() => activeWorldData)
 
-  const geo = useMemo(() => getGeoModel(), [])
+  useEffect(() => {
+    let active = true
+    void loadSyncedWorldData().then(synced => {
+      if (active && synced && synced !== worldSource) setWorldSource(synced)
+    })
+    return () => { active = false }
+  }, [worldSource])
+
+  const geo = useMemo(() => getGeoModel(worldSource), [worldSource])
   const servers = useMemo(() => buildServerPoints(distribution, geo), [distribution, geo])
   const themePalette = useMemo(() => {
     void themeVersion
@@ -878,7 +917,7 @@ export function DashboardGlobe({
       return texture
     }
 
-    const atlasReady = loadGlobeAtlas(geo)
+    const atlasReady = loadGlobeAtlas(geo, worldSource)
     const placeholder = document.createElement("canvas")
     placeholder.width = 2
     placeholder.height = 2
@@ -1980,7 +2019,7 @@ export function DashboardGlobe({
       leaderFocused.remove()
       canvasHost.replaceChildren()
     }
-  }, [geo])
+  }, [geo, worldSource])
 
   useEffect(() => {
     apiRef.current?.syncServers(servers)

@@ -2,7 +2,7 @@ import { ListScroll } from "@/components/ui/scroll-area"
 import { Suspense, useEffect } from "react"
 import { Navigate, useBlocker, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { Archive, Bot, Cable, Clock3, Eraser, Fingerprint, Globe, Mail, Settings, Shield, Workflow } from "lucide-react"
+import { Archive, Bot, Cable, Clock3, Database, Eraser, Fingerprint, Globe, Mail, Settings, Shield, Workflow } from "lucide-react"
 import { PageHeader } from "@/components/page-header"
 import { DashboardPageContent } from "@/components/dashboard-page-content"
 import { cn } from "@/lib/utils"
@@ -47,6 +47,7 @@ const groups: SettingsGroup[] = [
   ] },
   { id: "data", nameKey: "groupData", items: [
     { id: "retention", nameKey: "itemRetention", icon: Eraser },
+    { id: "local-data", nameKey: "itemLocalData", icon: Database },
     { id: "backup", nameKey: "itemBackup", icon: Archive },
   ] },
 ]

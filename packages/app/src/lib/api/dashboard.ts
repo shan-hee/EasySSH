@@ -18,11 +18,17 @@ async function getOverview(timezone = localTimezone()): Promise<DashboardOvervie
   return apiFetch<DashboardOverview>(`/dashboard/overview?timezone=${encodeURIComponent(timezone)}`)
 }
 
+export type DashboardWorldEntry = readonly [string, string, string, readonly (readonly number[])[]]
+
 /**
  * Dashboard API 客户端
  */
 export const dashboardApi = {
   getOverview,
+  async getWorldData(): Promise<DashboardWorldEntry[] | null> {
+    const data = await apiFetch<DashboardWorldEntry[] | undefined>("/dashboard/world-data", { method: "GET" })
+    return Array.isArray(data) && data.length >= 50 ? data : null
+  },
   setFavorite(id: string, favorite: boolean) {
     return apiFetch<void>(`/dashboard/favorites/${encodeURIComponent(id)}`, {
       method: "PUT", body: JSON.stringify({ favorite }),

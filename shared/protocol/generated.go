@@ -901,28 +901,28 @@ func (e InstanceBackupRecordSource) Valid() bool {
 
 // Defines values for InstanceBackupRecordStatus.
 const (
-	Checking  InstanceBackupRecordStatus = "checking"
-	Creating  InstanceBackupRecordStatus = "creating"
-	Failed    InstanceBackupRecordStatus = "failed"
-	Ready     InstanceBackupRecordStatus = "ready"
-	Restoring InstanceBackupRecordStatus = "restoring"
-	Uploading InstanceBackupRecordStatus = "uploading"
+	InstanceBackupRecordStatusChecking  InstanceBackupRecordStatus = "checking"
+	InstanceBackupRecordStatusCreating  InstanceBackupRecordStatus = "creating"
+	InstanceBackupRecordStatusFailed    InstanceBackupRecordStatus = "failed"
+	InstanceBackupRecordStatusReady     InstanceBackupRecordStatus = "ready"
+	InstanceBackupRecordStatusRestoring InstanceBackupRecordStatus = "restoring"
+	InstanceBackupRecordStatusUploading InstanceBackupRecordStatus = "uploading"
 )
 
 // Valid indicates whether the value is a known member of the InstanceBackupRecordStatus enum.
 func (e InstanceBackupRecordStatus) Valid() bool {
 	switch e {
-	case Checking:
+	case InstanceBackupRecordStatusChecking:
 		return true
-	case Creating:
+	case InstanceBackupRecordStatusCreating:
 		return true
-	case Failed:
+	case InstanceBackupRecordStatusFailed:
 		return true
-	case Ready:
+	case InstanceBackupRecordStatusReady:
 		return true
-	case Restoring:
+	case InstanceBackupRecordStatusRestoring:
 		return true
-	case Uploading:
+	case InstanceBackupRecordStatusUploading:
 		return true
 	default:
 		return false
@@ -944,6 +944,51 @@ func (e Kind) Valid() bool {
 	case Owner:
 		return true
 	case Visitor:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocalDataSchedule.
+const (
+	Daily   LocalDataSchedule = "daily"
+	Monthly LocalDataSchedule = "monthly"
+	Weekly  LocalDataSchedule = "weekly"
+)
+
+// Valid indicates whether the value is a known member of the LocalDataSchedule enum.
+func (e LocalDataSchedule) Valid() bool {
+	switch e {
+	case Daily:
+		return true
+	case Monthly:
+		return true
+	case Weekly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LocalDataStatus.
+const (
+	LocalDataStatusError   LocalDataStatus = "error"
+	LocalDataStatusMissing LocalDataStatus = "missing"
+	LocalDataStatusReady   LocalDataStatus = "ready"
+	LocalDataStatusSyncing LocalDataStatus = "syncing"
+)
+
+// Valid indicates whether the value is a known member of the LocalDataStatus enum.
+func (e LocalDataStatus) Valid() bool {
+	switch e {
+	case LocalDataStatusError:
+		return true
+	case LocalDataStatusMissing:
+		return true
+	case LocalDataStatusReady:
+		return true
+	case LocalDataStatusSyncing:
 		return true
 	default:
 		return false
@@ -4164,6 +4209,43 @@ type ListScheduledTasksResponse struct {
 	TotalPages int             `json:"total_pages"`
 }
 
+// LocalDataConfigUpdate defines model for LocalDataConfigUpdate.
+type LocalDataConfigUpdate struct {
+	AutoUpdate *bool              `json:"auto_update,omitempty"`
+	Schedule   *LocalDataSchedule `json:"schedule,omitempty"`
+	SourceURL  *string            `json:"source_url,omitempty"`
+}
+
+// LocalDataItem defines model for LocalDataItem.
+type LocalDataItem struct {
+	AutoUpdate        bool              `json:"auto_update"`
+	DefaultSourceURL  *string           `json:"default_source_url,omitempty"`
+	ID                string            `json:"id"`
+	ItemsUpdated      int               `json:"items_updated"`
+	LastAttemptAt     *time.Time        `json:"last_attempt_at,omitempty"`
+	LastError         *string           `json:"last_error,omitempty"`
+	LastSyncedAt      *time.Time        `json:"last_synced_at,omitempty"`
+	NextSyncAt        *time.Time        `json:"next_sync_at,omitempty"`
+	Schedule          LocalDataSchedule `json:"schedule"`
+	Sha256            *string           `json:"sha256,omitempty"`
+	SizeBytes         int64             `json:"size_bytes"`
+	SourceURL         *string           `json:"source_url,omitempty"`
+	Status            LocalDataStatus   `json:"status"`
+	SupportsCustomURL bool              `json:"supports_custom_url"`
+	Version           *string           `json:"version,omitempty"`
+}
+
+// LocalDataOverview defines model for LocalDataOverview.
+type LocalDataOverview struct {
+	Items []LocalDataItem `json:"items"`
+}
+
+// LocalDataSchedule defines model for LocalDataSchedule.
+type LocalDataSchedule string
+
+// LocalDataStatus defines model for LocalDataStatus.
+type LocalDataStatus string
+
 // LoginSecurityConfig defines model for LoginSecurityConfig.
 type LoginSecurityConfig struct {
 	APILimit   int `json:"api_limit"`
@@ -7166,6 +7248,9 @@ type PatchSettingsSystemBasicJSONRequestBody = SystemBasicUpdate
 
 // PatchSettingsSystemFileTransferJSONRequestBody defines body for PatchSettingsSystemFileTransfer for application/json ContentType.
 type PatchSettingsSystemFileTransferJSONRequestBody = FileTransferConfigUpdate
+
+// PatchSettingsSystemLocalDataJSONRequestBody defines body for PatchSettingsSystemLocalData for application/json ContentType.
+type PatchSettingsSystemLocalDataJSONRequestBody = LocalDataConfigUpdate
 
 // PatchSettingsSystemRetentionJSONRequestBody defines body for PatchSettingsSystemRetention for application/json ContentType.
 type PatchSettingsSystemRetentionJSONRequestBody = RetentionConfig

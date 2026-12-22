@@ -7,6 +7,10 @@ import type { components } from "@/generated/openapi"
  */
 export type WebhookMethod = "POST" | "GET"
 export type RetentionConfig = components["schemas"]["RetentionConfig"]
+export type LocalDataItem = components["schemas"]["LocalDataItem"]
+export type LocalDataOverview = components["schemas"]["LocalDataOverview"]
+export type LocalDataConfigUpdate = components["schemas"]["LocalDataConfigUpdate"]
+export type LocalDataSchedule = components["schemas"]["LocalDataSchedule"]
 export type AIContextConfig = components["schemas"]["AIContextConfig"]
 export type NotificationConfigView = components["schemas"]["NotificationConfigView"]
 export type NotificationConfigUpdate = components["schemas"]["NotificationConfigUpdate"]
@@ -324,6 +328,33 @@ export const settingsApi = {
 	return apiFetch<void>("/settings/cors", {
       method: "POST",
       body: config,
+    })
+  },
+
+  // === 本地数据同步 API ===
+
+  async getLocalData(): Promise<LocalDataOverview> {
+    return apiFetch<LocalDataOverview>("/settings/system/local-data", {
+      method: "GET",
+    })
+  },
+
+  async updateLocalDataConfig(id: string, patch: LocalDataConfigUpdate): Promise<LocalDataItem> {
+    return apiFetch<LocalDataItem>(`/settings/system/local-data/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: patch,
+    })
+  },
+
+  async syncLocalData(id: string): Promise<LocalDataItem> {
+    return apiFetch<LocalDataItem>(`/settings/system/local-data/${encodeURIComponent(id)}/sync`, {
+      method: "POST",
+    })
+  },
+
+  async syncAllLocalData(): Promise<LocalDataOverview> {
+    return apiFetch<LocalDataOverview>("/settings/system/local-data/sync", {
+      method: "POST",
     })
   },
 }

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/easyssh/server/internal/api/routes"
+	"github.com/easyssh/server/internal/domain/localdata"
 	"github.com/easyssh/server/internal/infra/config"
 	"github.com/easyssh/server/internal/pkg/geoip"
 	"github.com/easyssh/server/internal/platform"
@@ -29,6 +30,7 @@ type host struct {
 
 type application struct {
 	host
+	geo       *geoip.Client
 	settings  configuration
 	identity  identityServices
 	workspace workspaceServices
@@ -41,6 +43,10 @@ type application struct {
 
 func (app *application) compose(ctx context.Context) error {
 	geo := geoip.NewClient()
+	app.geo = geo
+	if info, err := geo.LoadMMDB(localdata.GeoIPFilePath(app.info.DataDir)); err == nil {
+		log.Printf("[GeoIP] loaded local MMDB database: %s", info.DatabaseType)
+	}
 	if err := app.settings.load(ctx, app.db, app.cipher); err != nil {
 		return err
 	}
@@ -50,7 +56,7 @@ func (app *application) compose(ctx context.Context) error {
 	if err := app.workspace.open(ctx, app.db, app.cipher, app.info.DataDir, geo, &app.identity); err != nil {
 		return err
 	}
-	if err := app.tasks.configure(ctx, app.host, &app.identity, &app.workspace, &app.settings); err != nil {
+	if err := app.tasks.configure(ctx, app.host, geo, &app.identity, &app.workspace, &app.settings); err != nil {
 		return err
 	}
 	if err := app.files.configure(app.host, &app.identity, &app.workspace, &app.tasks, &app.settings); err != nil {
@@ -80,6 +86,9 @@ func (app *application) close() {
 	}
 	if app.assistant.runtime != nil {
 		stopWorker("AI runtime", app.assistant.runtime.Stop)
+	}
+	if app.tasks.localData != nil {
+		app.tasks.localData.Stop()
 	}
 	if app.tasks.retention != nil {
 		app.tasks.retention.Stop()
@@ -117,6 +126,11 @@ func (app *application) close() {
 	if app.workspace.content != nil {
 		if err := app.workspace.content.Close(); err != nil {
 			log.Printf("close content: %v", err)
+		}
+	}
+	if app.geo != nil {
+		if err := app.geo.Close(); err != nil {
+			log.Printf("close geoip: %v", err)
 		}
 	}
 }

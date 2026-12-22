@@ -28,6 +28,8 @@
   "itemBackupDescription": "Full instance backup, verification and restore. Use device sync for personal data across devices.",
   "itemRetention": "Data retention",
   "itemRetentionDescription": "Retention periods and cleanup for task records and logs.",
+  "itemLocalData": "Local data sync",
+  "itemLocalDataDescription": "Automatic and manual sync for offline GeoIP, world boundaries and server locations.",
   "discardTitle": "Discard your changes?",
   "discardHint": "Leaving this section will discard your unsaved changes.",
   "discard": "Discard and leave",

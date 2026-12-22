@@ -57,6 +57,7 @@ func (app *application) mountHandlers() error {
 	h.Security = rest.NewSecurityHandler(settings.security)
 	h.SystemConfig = rest.NewSystemConfigHandler(settings.system, tasks.queue, files.limiter, files.transfers)
 	h.Retention = rest.NewRetentionHandler(settings.system, tasks.retention, tasks.recycleBin)
+	h.LocalData = rest.NewLocalDataHandler(tasks.localData)
 	h.AIContext = rest.NewAIContextHandler(settings.system)
 	h.NotificationConfig = rest.NewNotificationConfigHandler(settings.notifications)
 	h.AIConfig = rest.NewAIConfigHandler(settings.ai)

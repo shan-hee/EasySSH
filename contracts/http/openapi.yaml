@@ -3628,6 +3628,67 @@ components:
         deleted_logs:
           type: integer
           format: int64
+    LocalDataSchedule:
+      type: string
+      enum: [daily, weekly, monthly]
+    LocalDataStatus:
+      type: string
+      enum: [ready, missing, syncing, error]
+    LocalDataItem:
+      type: object
+      required: [id, status, auto_update, schedule, supports_custom_url, size_bytes, items_updated]
+      properties:
+        id:
+          type: string
+        status:
+          $ref: '#/components/schemas/LocalDataStatus'
+        auto_update:
+          type: boolean
+        schedule:
+          $ref: '#/components/schemas/LocalDataSchedule'
+        source_url:
+          type: string
+        default_source_url:
+          type: string
+        supports_custom_url:
+          type: boolean
+        version:
+          type: string
+        size_bytes:
+          type: integer
+          format: int64
+        sha256:
+          type: string
+        items_updated:
+          type: integer
+        last_synced_at:
+          type: string
+          format: date-time
+        last_attempt_at:
+          type: string
+          format: date-time
+        next_sync_at:
+          type: string
+          format: date-time
+        last_error:
+          type: string
+    LocalDataOverview:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocalDataItem'
+    LocalDataConfigUpdate:
+      type: object
+      properties:
+        auto_update:
+          type: boolean
+        schedule:
+          $ref: '#/components/schemas/LocalDataSchedule'
+        source_url:
+          type: string
     JobQueueRuntimeStatus:
       type: object
       required: [max_concurrency, active, queued, scaling_down]
@@ -12490,6 +12551,30 @@ paths:
           description: 已保存部署位置
         '400':
           $ref: '#/components/responses/Error'
+  /dashboard/world-data:
+    get:
+      operationId: getDashboardWorldData
+      tags:
+      - dashboard
+      summary: 获取同步到本地的世界地图矢量边界数据
+      description: 本地已同步时返回压缩后的世界地图边界数组；尚未同步时返回 204，由前端回退至内置底图。
+      security:
+      - ownerCookie: []
+      responses:
+        '200':
+          description: 本地同步的压缩世界地图数据
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: array
+        '204':
+          description: 尚未同步本地地图数据，前端回退至内置数据
+        '304':
+          description: 客户端缓存未过期
+        default:
+          $ref: '#/components/responses/Error'
   /dashboard/overview:
     get:
       operationId: getDashboardOverview
@@ -14259,6 +14344,92 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RetentionRunResult'
+        default:
+          $ref: '#/components/responses/Error'
+  /settings/system/local-data:
+    get:
+      operationId: getSettingsSystemLocalData
+      tags:
+      - settings
+      summary: 获取本地数据同步状态与自动更新配置
+      security:
+      - ownerCookie: []
+      responses:
+        '200':
+          description: 所有已注册本地数据源的配置和同步状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalDataOverview'
+        default:
+          $ref: '#/components/responses/Error'
+  /settings/system/local-data/sync:
+    post:
+      operationId: postSettingsSystemLocalDataSyncAll
+      tags:
+      - settings
+      summary: 手动触发全部本地数据同步
+      security:
+      - ownerCookie: []
+      responses:
+        '200':
+          description: 同步后的全部数据源状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalDataOverview'
+        default:
+          $ref: '#/components/responses/Error'
+  /settings/system/local-data/{id}:
+    patch:
+      operationId: patchSettingsSystemLocalData
+      tags:
+      - settings
+      summary: 更新指定本地数据源的自动更新策略或自定义源地址
+      security:
+      - ownerCookie: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocalDataConfigUpdate'
+      responses:
+        '200':
+          description: 更新后的数据源配置与状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalDataItem'
+        default:
+          $ref: '#/components/responses/Error'
+  /settings/system/local-data/{id}/sync:
+    post:
+      operationId: postSettingsSystemLocalDataSyncOne
+      tags:
+      - settings
+      summary: 手动触发指定本地数据源的立即同步
+      security:
+      - ownerCookie: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 同步后的数据源状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocalDataItem'
         default:
           $ref: '#/components/responses/Error'
   /settings/recycle-bin:

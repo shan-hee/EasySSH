@@ -7,13 +7,37 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/jellydator/ttlcache/v3"
+	"github.com/oschwald/maxminddb-golang"
 )
+
+type MMDBInfo struct {
+	DatabaseType string
+	BuildTime    time.Time
+}
+
+type mmdbCityRecord struct {
+	Country struct {
+		ISOCode string            `maxminddb:"iso_code"`
+		Names   map[string]string `maxminddb:"names"`
+	} `maxminddb:"country"`
+	Subdivisions []struct {
+		Names map[string]string `maxminddb:"names"`
+	} `maxminddb:"subdivisions"`
+	City struct {
+		Names map[string]string `maxminddb:"names"`
+	} `maxminddb:"city"`
+	Location struct {
+		Latitude  float64 `maxminddb:"latitude"`
+		Longitude float64 `maxminddb:"longitude"`
+	} `maxminddb:"location"`
+}
 
 type Location struct {
 	Country     string  `json:"country"`
@@ -43,10 +67,117 @@ func (l *Location) String() string {
 type Client struct {
 	httpClient *http.Client
 	cache      *ttlcache.Cache[string, Location]
+	dbMu       sync.RWMutex
+	localDB    *maxminddb.Reader
 	mu         sync.Mutex
 	retryAfter time.Time
 	public     *Location
 	publicAt   time.Time
+}
+
+// ValidateMMDB verifies that path contains a readable MaxMind/DB-IP MMDB file
+// without keeping any OS file handle open.
+func ValidateMMDB(path string) (MMDBInfo, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return MMDBInfo{}, fmt.Errorf("read mmdb file: %w", err)
+	}
+	reader, err := maxminddb.FromBytes(data)
+	if err != nil {
+		return MMDBInfo{}, fmt.Errorf("invalid mmdb database: %w", err)
+	}
+	defer reader.Close()
+	return MMDBInfo{
+		DatabaseType: reader.Metadata.DatabaseType,
+		BuildTime:    time.Unix(int64(reader.Metadata.BuildEpoch), 0).UTC(),
+	}, nil
+}
+
+// LoadMMDB loads (or hot-reloads) a local MMDB database into memory. Using
+// FromBytes avoids keeping mmap file locks on Windows during atomic updates.
+func (c *Client) LoadMMDB(path string) (MMDBInfo, error) {
+	if c == nil {
+		return MMDBInfo{}, fmt.Errorf("geoip client is nil")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return MMDBInfo{}, fmt.Errorf("read mmdb file: %w", err)
+	}
+	reader, err := maxminddb.FromBytes(data)
+	if err != nil {
+		return MMDBInfo{}, fmt.Errorf("invalid mmdb database: %w", err)
+	}
+	info := MMDBInfo{
+		DatabaseType: reader.Metadata.DatabaseType,
+		BuildTime:    time.Unix(int64(reader.Metadata.BuildEpoch), 0).UTC(),
+	}
+	c.dbMu.Lock()
+	old := c.localDB
+	c.localDB = reader
+	c.dbMu.Unlock()
+	if old != nil {
+		_ = old.Close()
+	}
+	c.cache.DeleteAll()
+	c.mu.Lock()
+	c.public = nil
+	c.publicAt = time.Time{}
+	c.mu.Unlock()
+	return info, nil
+}
+
+func (c *Client) HasLocalDB() bool {
+	if c == nil {
+		return false
+	}
+	c.dbMu.RLock()
+	defer c.dbMu.RUnlock()
+	return c.localDB != nil
+}
+
+func (c *Client) Close() error {
+	if c == nil {
+		return nil
+	}
+	c.dbMu.Lock()
+	old := c.localDB
+	c.localDB = nil
+	c.dbMu.Unlock()
+	if old != nil {
+		return old.Close()
+	}
+	return nil
+}
+
+func (c *Client) lookupLocal(ip net.IP) (*Location, bool) {
+	c.dbMu.RLock()
+	reader := c.localDB
+	c.dbMu.RUnlock()
+	if reader == nil {
+		return nil, false
+	}
+	var rec mmdbCityRecord
+	if err := reader.Lookup(ip, &rec); err != nil {
+		return nil, false
+	}
+	code := strings.ToUpper(strings.TrimSpace(rec.Country.ISOCode))
+	country := strings.TrimSpace(rec.Country.Names["en"])
+	if len(code) != 2 || country == "" {
+		return nil, false
+	}
+	region := ""
+	if len(rec.Subdivisions) > 0 {
+		region = strings.TrimSpace(rec.Subdivisions[0].Names["en"])
+	}
+	city := strings.TrimSpace(rec.City.Names["en"])
+	return &Location{
+		Country:     country,
+		CountryCode: code,
+		Region:      region,
+		City:        city,
+		Latitude:    rec.Location.Latitude,
+		Longitude:   rec.Location.Longitude,
+	}, true
 }
 
 func NewClient() *Client {
@@ -131,6 +262,10 @@ func (c *Client) Lookup(ctx context.Context, ipOrHost string) (*Location, error)
 	if item := c.cache.Get(key); item != nil {
 		location := item.Value()
 		return &location, nil
+	}
+	if local, ok := c.lookupLocal(ip); ok {
+		c.cache.Set(key, *local, ttlcache.DefaultTTL)
+		return local, nil
 	}
 	c.mu.Lock()
 	retryAfter := c.retryAfter

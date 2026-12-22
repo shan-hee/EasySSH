@@ -28,6 +28,8 @@
   "itemBackupDescription": "实例完整备份、校验与恢复；跨端个人数据请使用设备同步。",
   "itemRetention": "数据保留",
   "itemRetentionDescription": "任务记录和日志的保留期与清理。",
+  "itemLocalData": "本地数据同步",
+  "itemLocalDataDescription": "离线 GeoIP 库、地图边界与服务器归属地的自动与手动同步。",
   "discardTitle": "放弃当前修改？",
   "discardHint": "离开后，当前设置中尚未保存的修改将丢失。",
   "discard": "放弃并离开",

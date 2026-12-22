@@ -19,6 +19,7 @@ func (r registrar) activityRoutes(v1 *middleware.PolicyRoutes) {
 	dashboardRoutes.Use(middleware.AuthMiddleware(r.guards.Owner, r.guards.Tickets, r.guards.Security))
 	{
 		dashboardRoutes.GET("/overview", middleware.OwnerRoute(protocol.WorkspaceRead, ""), r.handlers.Dashboard.GetOverview) // 仪表盘聚合概览
+		dashboardRoutes.GET("/world-data", middleware.OwnerRoute(protocol.WorkspaceRead, ""), r.handlers.LocalData.GetWorldData)
 		dashboardRoutes.PUT("/favorites/:id", middleware.OwnerRoute(protocol.OwnerManage, ""), r.handlers.Dashboard.SetFavorite)
 		dashboardRoutes.PUT("/deployment", middleware.OwnerRoute(protocol.OwnerManage, ""), r.handlers.Dashboard.SetDeployment)
 		dashboardRoutes.PUT("/deployment-location", middleware.OwnerRoute(protocol.OwnerManage, ""), r.handlers.Dashboard.SetDeploymentLocation)
