@@ -7,7 +7,7 @@ import { useEffectiveThemeMode } from "@/hooks/use-effective-theme-mode"
 import { ensureContrast, hexToRgb, mixHexColors, rgbToHex, type RGB } from "@/lib/color-utils"
 import { getCountryCoord } from "@/lib/country-coords"
 import { formatRegionName } from "@/lib/region-display"
-import type { OverviewRegionCount } from "@/lib/api/dashboard"
+import type { DashboardDeploymentLocation, OverviewRegionCount } from "@/lib/api/dashboard"
 import {
   drawRegionAtlas,
   drawVisualAtlas,
@@ -232,8 +232,11 @@ export interface DashboardGlobeProps {
   hoveredExternalRef: React.RefObject<string | null>
   centerX?: number | null
   centerY?: number | null
+  deploymentLocation?: DashboardDeploymentLocation
+  deploymentLocationPicking?: boolean
   onSelectCountry: (country: string | null) => void
   onSelectServer?: (serverId: string | null, countryCode?: string | null) => void
+  onSelectDeploymentLocation?: (location: { latitude: number; longitude: number; country_code?: string }) => void
 }
 
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
@@ -564,6 +567,21 @@ function materializeAtlasCanvas(source: GlobeAtlasSource): HTMLCanvasElement {
 
 let atlas: Promise<GlobeAtlas> | undefined
 
+function buildGlobeAtlasOnMainThread(regions: MapRegion[]): GlobeAtlas {
+  // Some WebViews expose Worker and OffscreenCanvas but fail to complete the
+  // bitmap transfer on the first page load. Keep a document-side recovery path
+  // so the atlas request cannot leave the globe waiting forever.
+  const visual = document.createElement("canvas")
+  visual.width = MAP_WIDTH
+  visual.height = MAP_HEIGHT
+  drawVisualAtlas(visual.getContext("2d")!, regions)
+  const regionMap = document.createElement("canvas")
+  regionMap.width = REGION_MAP_WIDTH
+  regionMap.height = REGION_MAP_HEIGHT
+  drawRegionAtlas(regionMap.getContext("2d")!, regions)
+  return { visual, regions: regionMap }
+}
+
 function loadGlobeAtlas(geo: ReturnType<typeof getGeoModel>) {
   if (atlas) return atlas
   const regions: MapRegion[] = geo.featureBboxes.map(({ groupId }, index) => ({
@@ -575,31 +593,39 @@ function loadGlobeAtlas(geo: ReturnType<typeof getGeoModel>) {
       reject()
       return
     }
-    const worker = new Worker(new URL("./globe-atlas.worker.ts", import.meta.url), { type: "module" })
+    let settled = false
+    let worker: Worker | null = null
+    const finish = (result: GlobeAtlas) => {
+      if (settled) return
+      settled = true
+      worker?.terminate()
+      resolve(result)
+    }
+    const fallback = () => finish(buildGlobeAtlasOnMainThread(regions))
+    const timeout = window.setTimeout(fallback, 4_000)
+    try {
+      worker = new Worker(new URL("./globe-atlas.worker.ts", import.meta.url), { type: "module" })
+    } catch {
+      window.clearTimeout(timeout)
+      fallback()
+      return
+    }
     worker.onmessage = (event: MessageEvent<GlobeAtlasPayload>) => {
-      worker.terminate()
-      resolve({
+      window.clearTimeout(timeout)
+      finish({
         visual: materializeAtlasCanvas(event.data.visual),
         regions: materializeAtlasCanvas(event.data.regions),
       })
     }
     worker.onerror = event => {
       event.preventDefault()
-      worker.terminate()
-      reject(event.error)
+      window.clearTimeout(timeout)
+      fallback()
     }
     worker.postMessage(regions)
   }).catch(() => {
     // Some desktop webviews expose Canvas2D only on the document.
-    const visual = document.createElement("canvas")
-    visual.width = MAP_WIDTH
-    visual.height = MAP_HEIGHT
-    drawVisualAtlas(visual.getContext("2d")!, regions)
-    const regionMap = document.createElement("canvas")
-    regionMap.width = REGION_MAP_WIDTH
-    regionMap.height = REGION_MAP_HEIGHT
-    drawRegionAtlas(regionMap.getContext("2d")!, regions)
-    return { visual, regions: regionMap }
+    return buildGlobeAtlasOnMainThread(regions)
   })
   return atlas
 }
@@ -724,8 +750,11 @@ export function DashboardGlobe({
   hoveredExternalRef,
   centerX = null,
   centerY = null,
+  deploymentLocation,
+  deploymentLocationPicking = false,
   onSelectCountry,
   onSelectServer,
+  onSelectDeploymentLocation,
 }: DashboardGlobeProps) {
   const { t, i18n } = useTranslation("dashboard")
   const { mode: themeMode, version: themeVersion } = useEffectiveThemeMode()
@@ -748,12 +777,14 @@ export function DashboardGlobe({
   const callbacksRef = useRef({
     onSelectCountry,
     onSelectServer,
+    onSelectDeploymentLocation,
     t,
     language: i18n.language,
     regionCounts,
   })
   callbacksRef.current.onSelectCountry = onSelectCountry
   callbacksRef.current.onSelectServer = onSelectServer
+  callbacksRef.current.onSelectDeploymentLocation = onSelectDeploymentLocation
   callbacksRef.current.t = t
   callbacksRef.current.language = i18n.language
   callbacksRef.current.regionCounts = regionCounts
@@ -762,14 +793,17 @@ export function DashboardGlobe({
   centerXRef.current = centerX
   const centerYRef = useRef<number | null>(centerY)
   centerYRef.current = centerY
+  const deploymentLocationPickingRef = useRef(deploymentLocationPicking)
+  deploymentLocationPickingRef.current = deploymentLocationPicking
 
-  const latestRef = useRef({ servers, themePalette, routeIds, hoveredExternalRef })
-  latestRef.current = { servers, themePalette, routeIds, hoveredExternalRef }
+  const latestRef = useRef({ servers, themePalette, routeIds, hoveredExternalRef, deploymentLocation })
+  latestRef.current = { servers, themePalette, routeIds, hoveredExternalRef, deploymentLocation }
 
   const apiRef = useRef<{
     syncServers: (nextServers: GlobeServerPoint[]) => void
     syncSelection: (country: string | null, serverId: string | null) => void
     syncTheme: (nextPalette: GlobeThemePalette) => void
+    syncDeploymentLocation: (location?: DashboardDeploymentLocation) => void
   } | null>(null)
 
   useEffect(() => {
@@ -920,6 +954,7 @@ export function DashboardGlobe({
     let pinsLanguage = ""
 
     let serverLodGroup: THREE.Group | null = null
+    let deploymentOriginGroup: THREE.Group | null = null
     let activeArcGroup: THREE.Group | null = null
     const arcSegments: { pulse: THREE.Mesh; curve: THREE.CatmullRomCurve3 }[] = []
     const routeCountries = new Set<string>()
@@ -1047,6 +1082,72 @@ export function DashboardGlobe({
       serverLodGroup = group
     }
 
+    const clearDeploymentOrigin = () => {
+      if (!deploymentOriginGroup) return
+      earthGroup.remove(deploymentOriginGroup)
+      disposeObject3D(deploymentOriginGroup)
+      deploymentOriginGroup = null
+    }
+
+    const buildDeploymentOrigin = (location?: DashboardDeploymentLocation) => {
+      clearDeploymentOrigin()
+      if (!location || !Number.isFinite(location.latitude) || !Number.isFinite(location.longitude)) return
+      const normal = lonLatToVec3(location.longitude, location.latitude, 1).normalize()
+      const radius = EARTH_RADIUS * 1.008
+      const group = new THREE.Group()
+      const color = palette.microAccentHex
+      const core = new THREE.Mesh(
+        new THREE.SphereGeometry(0.095, 12, 8),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, depthWrite: false }),
+      )
+      core.position.copy(normal).multiplyScalar(radius)
+      core.renderOrder = 34
+      group.add(core)
+      const ringPoints: THREE.Vector3[] = []
+      for (let i = 0; i <= 48; i += 1) {
+        const angle = (i / 48) * Math.PI * 2
+        ringPoints.push(new THREE.Vector3(Math.cos(angle) * 0.2, Math.sin(angle) * 0.2, 0))
+      }
+      const ring = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(ringPoints),
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false }),
+      )
+      ring.position.copy(normal).multiplyScalar(radius)
+      ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal)
+      ring.renderOrder = 33
+      group.add(ring)
+      earthGroup.add(group)
+      deploymentOriginGroup = group
+    }
+
+    const deploymentOriginPin = (location?: DashboardDeploymentLocation): PinEntry | undefined => {
+      if (!location || !Number.isFinite(location.latitude) || !Number.isFinite(location.longitude)) return undefined
+      const destination = lonLatToVec3(location.longitude, location.latitude, 1)
+      return {
+        server: {
+          id: "__easyssh_deployment_origin__",
+          countryCode: location.country_code || "",
+          region: location.region || location.city || "EasySSH",
+          name: "EasySSH",
+          host: "EasySSH",
+          longitude: location.longitude,
+          latitude: location.latitude,
+          center: destination.clone(),
+          clusterSize: 1,
+          first: true,
+          anyConnected: true,
+          connected: true,
+        },
+        index: -1,
+        normal: destination.clone(),
+        destination,
+        expansion: 1,
+        phase: 0,
+        scale: 1,
+        tag: null,
+      }
+    }
+
     const clearActiveSshArc = () => {
       routeCountries.clear()
       arcSegments.length = 0
@@ -1098,7 +1199,7 @@ export function DashboardGlobe({
       const route = latestRef.current.routeIds
       if (route[route.length - 1] !== srv.id) return
       const group = new THREE.Group()
-      let previous: PinEntry | undefined
+      let previous: PinEntry | undefined = deploymentOriginPin(latestRef.current.deploymentLocation)
       for (const id of route) {
         const pin = id ? serverPins.get(id) : undefined
         if (pin) {
@@ -1328,6 +1429,7 @@ export function DashboardGlobe({
       macroGridMat.color.setHex(palette.macroGridHex)
       macroGridMat.opacity = isDark ? 0.08 : 0.065
       mesoGridMat.color.setHex(palette.mesoGridHex)
+      buildDeploymentOrigin(latestRef.current.deploymentLocation)
       syncPins(latestRef.current.servers, true)
     }
 
@@ -1372,6 +1474,23 @@ export function DashboardGlobe({
         }
       }
       return { type: "ocean" as const }
+    }
+
+    const pickDeploymentLocation = (clientX: number, clientY: number, rect: DOMRect) => {
+      if (!rect.width || !rect.height) return null
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1
+      raycaster.setFromCamera(pointer, camera)
+      const point = raycaster.ray.intersectSphere(globeBounds, globeHit)
+      if (!point) return null
+      const localPoint = point.clone()
+      earthGroup.worldToLocal(localPoint)
+      const [longitude, latitude] = vec3ToLonLat(localPoint)
+      const hit = pickAtClientPoint(clientX, clientY, rect)
+      const countryCode = hit?.type === "country"
+        ? hit.iso2
+        : hit?.type === "server" ? hit.server.countryCode : undefined
+      return { latitude, longitude, country_code: countryCode }
     }
 
     // OrbitControls applies 2π * rotateSpeed per viewport height. Match that
@@ -1428,6 +1547,11 @@ export function DashboardGlobe({
       const rect = canvas.getBoundingClientRect()
       const mx = e.clientX - rect.left
       const my = e.clientY - rect.top
+      if (deploymentLocationPickingRef.current) {
+        canvas.style.cursor = "crosshair"
+        tooltipEl.classList.remove("is-visible")
+        return
+      }
       const hit = pickAtClientPoint(e.clientX, e.clientY, rect)
       if (!hit || hit.type === "ocean") {
         canvas.style.cursor = "grab"
@@ -1470,6 +1594,12 @@ export function DashboardGlobe({
       pointerDown = null
       if (!down || down.moved) return
       if ((e.clientX - down.x) ** 2 + (e.clientY - down.y) ** 2 > 36) return
+
+      if (deploymentLocationPickingRef.current) {
+        const location = pickDeploymentLocation(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect())
+        if (location) callbacksRef.current.onSelectDeploymentLocation?.(location)
+        return
+      }
 
       const hit = pickAtClientPoint(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect())
       if (!hit || hit.type === "ocean") {
@@ -1667,7 +1797,6 @@ export function DashboardGlobe({
 
     let frame = 0
     let disposed = false
-    let atlasLoaded = false
     let globePresented = false
     let lastSolarUpdate = performance.now()
     const tick = (now: number) => {
@@ -1737,7 +1866,10 @@ export function DashboardGlobe({
       updateCameraOffset(!globePresented)
       updatePins(nowSec, delta)
       renderer.render(scene, camera)
-      if (atlasLoaded && !globePresented) {
+      // Present the WebGL surface after its first frame. The detailed atlas is
+      // uploaded asynchronously and must not be allowed to keep the entire
+      // globe hidden when a Worker is slow or unavailable on first load.
+      if (!globePresented) {
         globePresented = true
         setGlobeReady(true)
       }
@@ -1768,9 +1900,14 @@ export function DashboardGlobe({
         if (mode !== "GLOBAL") enterGlobal(false)
       },
       syncTheme: nextPalette => setTheme(nextPalette),
+      syncDeploymentLocation: location => {
+        buildDeploymentOrigin(location)
+        if (mode === "SERVER" && activeServerId) rebuildActiveSshArc(serverPins.get(activeServerId)?.server ?? null)
+      },
     }
 
     resize()
+    buildDeploymentOrigin(latestRef.current.deploymentLocation)
     frame = requestAnimationFrame(tick)
     void atlasReady.then(images => {
       if (disposed) return
@@ -1784,7 +1921,6 @@ export function DashboardGlobe({
       regionTexture.dispose()
       visualTexture = nextVisual
       regionTexture = nextRegion
-      atlasLoaded = true
     })
 
     return () => {
@@ -1803,6 +1939,7 @@ export function DashboardGlobe({
       renderer.domElement.removeEventListener("pointermove", onFramePointerMove)
       window.removeEventListener("keydown", onKeyDown)
       clearServerMicroLayer()
+      clearDeploymentOrigin()
       clearActiveSshArc()
       pinBatch?.dispose()
       disposeObject3D(earthGroup)
@@ -1829,6 +1966,10 @@ export function DashboardGlobe({
     apiRef.current?.syncTheme(themePalette)
   }, [themePalette])
 
+  useEffect(() => {
+    apiRef.current?.syncDeploymentLocation(deploymentLocation)
+  }, [deploymentLocation])
+
   if (webglFailed) {
     return (
       <div className="console-globe console-globe-fallback" role="group" aria-label={t("orbitGlobeLabel")}>
@@ -1842,6 +1983,7 @@ export function DashboardGlobe({
       ref={containerRef}
       className="console-globe"
       data-ready={globeReady ? "true" : "false"}
+      data-picking={deploymentLocationPicking ? "true" : undefined}
       role="group"
       aria-label={t("orbitGlobeLabel")}
     >

@@ -719,6 +719,24 @@ func (e ConnectionMode) Valid() bool {
 	}
 }
 
+// Defines values for DashboardDeploymentLocationMode.
+const (
+	DashboardDeploymentLocationModeAuto   DashboardDeploymentLocationMode = "auto"
+	DashboardDeploymentLocationModeManual DashboardDeploymentLocationMode = "manual"
+)
+
+// Valid indicates whether the value is a known member of the DashboardDeploymentLocationMode enum.
+func (e DashboardDeploymentLocationMode) Valid() bool {
+	switch e {
+	case DashboardDeploymentLocationModeAuto:
+		return true
+	case DashboardDeploymentLocationModeManual:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DesktopUpdateStatus.
 const (
 	DesktopUpdateStatusAvailable   DesktopUpdateStatus = "available"
@@ -1739,6 +1757,24 @@ func (e GetAIHistoryParamsKind) Valid() bool {
 	case Messages:
 		return true
 	case Tasks:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PutDashboardDeploymentLocationJSONBodyMode.
+const (
+	PutDashboardDeploymentLocationJSONBodyModeAuto   PutDashboardDeploymentLocationJSONBodyMode = "auto"
+	PutDashboardDeploymentLocationJSONBodyModeManual PutDashboardDeploymentLocationJSONBodyMode = "manual"
+)
+
+// Valid indicates whether the value is a known member of the PutDashboardDeploymentLocationJSONBodyMode enum.
+func (e PutDashboardDeploymentLocationJSONBodyMode) Valid() bool {
+	switch e {
+	case PutDashboardDeploymentLocationJSONBodyModeAuto:
+		return true
+	case PutDashboardDeploymentLocationJSONBodyModeManual:
 		return true
 	default:
 		return false
@@ -3541,11 +3577,26 @@ type CreateScheduledTaskRequest struct {
 	Timezone       string            `json:"timezone,omitempty"`
 }
 
+// DashboardDeploymentLocation EasySSH 实例在地图上的部署起点。自动位置来自服务端公网出口 IP 的近似地理定位，手动位置来自用户在地图上的校正。
+type DashboardDeploymentLocation struct {
+	City        *string                         `json:"city,omitempty"`
+	CountryCode *string                         `json:"country_code,omitempty"`
+	Latitude    *float64                        `json:"latitude,omitempty"`
+	Longitude   *float64                        `json:"longitude,omitempty"`
+	Mode        DashboardDeploymentLocationMode `json:"mode"`
+	Region      *string                         `json:"region,omitempty"`
+}
+
+// DashboardDeploymentLocationMode defines model for DashboardDeploymentLocation.Mode.
+type DashboardDeploymentLocationMode string
+
 // DashboardOverview 今日执行数与资源概况在同一数据库读取快照内取得；分布覆盖所有未删除主机，LAN 表示内网，空地区代码表示未定位。完整的今日活动见活动概览接口。
 type DashboardOverview struct {
-	DeploymentServerID string                 `json:"deployment_server_id,omitempty"`
-	Distribution       []DashboardRegionCount `json:"distribution"`
-	Stats              DashboardStats         `json:"stats"`
+	// DeploymentLocation EasySSH 实例在地图上的部署起点。自动位置来自服务端公网出口 IP 的近似地理定位，手动位置来自用户在地图上的校正。
+	DeploymentLocation *DashboardDeploymentLocation `json:"deployment_location,omitempty"`
+	DeploymentServerID string                       `json:"deployment_server_id,omitempty"`
+	Distribution       []DashboardRegionCount       `json:"distribution"`
+	Stats              DashboardStats               `json:"stats"`
 }
 
 // DashboardRegionCount defines model for DashboardRegionCount.
@@ -6356,6 +6407,18 @@ type PutDashboardDeploymentJSONBody struct {
 	ServerID string `json:"server_id"`
 }
 
+// PutDashboardDeploymentLocationJSONBody defines parameters for PutDashboardDeploymentLocation.
+type PutDashboardDeploymentLocationJSONBody struct {
+	// CountryCode 可选的 ISO alpha-2 国家代码，用于标注地图上手动选择的地区。
+	CountryCode *string                                    `json:"country_code,omitempty"`
+	Latitude    *float64                                   `json:"latitude,omitempty"`
+	Longitude   *float64                                   `json:"longitude,omitempty"`
+	Mode        PutDashboardDeploymentLocationJSONBodyMode `json:"mode"`
+}
+
+// PutDashboardDeploymentLocationJSONBodyMode defines parameters for PutDashboardDeploymentLocation.
+type PutDashboardDeploymentLocationJSONBodyMode string
+
 // PutDashboardFavoriteJSONBody defines parameters for PutDashboardFavorite.
 type PutDashboardFavoriteJSONBody struct {
 	Favorite bool `json:"favorite"`
@@ -6977,6 +7040,9 @@ type CreateConnectionJSONRequestBody = CreateConnectionInput
 
 // PutDashboardDeploymentJSONRequestBody defines body for PutDashboardDeployment for application/json ContentType.
 type PutDashboardDeploymentJSONRequestBody PutDashboardDeploymentJSONBody
+
+// PutDashboardDeploymentLocationJSONRequestBody defines body for PutDashboardDeploymentLocation for application/json ContentType.
+type PutDashboardDeploymentLocationJSONRequestBody PutDashboardDeploymentLocationJSONBody
 
 // PutDashboardFavoriteJSONRequestBody defines body for PutDashboardFavorite for application/json ContentType.
 type PutDashboardFavoriteJSONRequestBody PutDashboardFavoriteJSONBody

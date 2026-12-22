@@ -4,6 +4,7 @@ import type { components } from "@/generated/openapi"
 export type DashboardOverview = components["schemas"]["DashboardOverview"]
 export type OverviewRegionCount = components["schemas"]["DashboardRegionCount"]
 export type OverviewRegionServer = components["schemas"]["DashboardRegionServer"]
+export type DashboardDeploymentLocation = components["schemas"]["DashboardDeploymentLocation"]
 
 /** 浏览器所在时区；“今日”的活动统计按该时区划分。 */
 export function localTimezone(): string {
@@ -30,6 +31,16 @@ export const dashboardApi = {
   setDeployment(server_id: string) {
     return apiFetch<void>("/dashboard/deployment", {
       method: "PUT", body: JSON.stringify({ server_id }),
+    })
+  },
+  setDeploymentLocation(input: {
+    mode: "auto" | "manual"
+    latitude?: number
+    longitude?: number
+    country_code?: string
+  }) {
+    return apiFetch<void>("/dashboard/deployment-location", {
+      method: "PUT", body: JSON.stringify(input),
     })
   },
 }

@@ -91,6 +91,29 @@
   overflow: hidden;
 }
 
+.console-deployment-picker {
+  position: absolute;
+  z-index: 20;
+  top: .75rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  max-width: min(90%, 32rem);
+  padding: .25rem .375rem .25rem .625rem;
+  border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--background) 88%, transparent);
+  box-shadow: 0 8px 24px color-mix(in oklab, var(--foreground) 10%, transparent);
+  color: var(--foreground);
+  font-size: .75rem;
+  transform: translateX(-50%);
+  backdrop-filter: blur(12px);
+  pointer-events: auto;
+}
+
+.console-globe[data-picking="true"] .console-globe-webgl { cursor: crosshair; }
+
 .console-info-panels {
   position: relative;
   z-index: 10;

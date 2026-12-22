@@ -48,11 +48,11 @@ Agent 接入初始化直接创建 `chat_connections`、`chat_bindings`、`chat_a
 
 ## 服务端启动自动迁移
 
-服务端默认启用 `EASYSSH_AUTO_MIGRATE=on`。更新程序并重新启动时，在现有文件锁和数据库会话锁内读取 Goose 版本。旧实例必须先停止，HTTP 和后台任务均在迁移及校验通过后才启动。当前服务端 schema 为 **13**，从 schema 12 增量执行 `00013_add_workspace_preferences_and_execution_context.sql`。该迁移只新增保留性字段：`servers.favorite`（默认 false）、`owners.deployment_server_id`（可空）、`task_runs.execution_text`（可空）以及任务、操作记录、AI 工具执行的 `channel`（默认空字符串）。既有业务行不被改写，旧客户端不会提供这些新字段，因此后端代码只按 schema 13 读取和写入。
+服务端默认启用 `EASYSSH_AUTO_MIGRATE=on`。更新程序并重新启动时，在现有文件锁和数据库会话锁内读取 Goose 版本。旧实例必须先停止，HTTP 和后台任务均在迁移及校验通过后才启动。当前服务端 schema 为 **14**，从 schema 13 增量执行 `00014_add_dashboard_deployment_location.sql`。该迁移新增 EasySSH 部署位置模式、可空经纬度和地区标识字段，默认使用自动识别，不改写既有业务行。上一版的 `deployment_server_id` 仍保留，用于已有的服务器路径绑定。
 
 自动升级由普通启动触发，**本轮未执行**。离线升级需先停服，在部署环境运行 `./easyssh-api maintenance schema-upgrade`，每次只推进一版；回退使用 `./easyssh-api maintenance schema-rollback`。程序会在升级前创建并校验恢复点。SQLite/PostgreSQL 的迁移在事务内执行。MySQL DDL 会隐式提交，遇到中断或版本标记与结构不一致时必须停止并按恢复点处理，不能盲目重试。
 
-`00013` 的 Down 会删除上述新增列，因此会丢失升级后保存的收藏、部署起点、执行原文和渠道归属。回退前应确认这些值可以从升级前恢复点重建。该 Down 不会删除 schema 12 及更早的业务数据。
+`00014` 的 Down 会删除人工校正的部署位置字段，因此会丢失已经保存的手动地图位置。回退前应确认这些值可以从升级前恢复点重建。`00013` 的 Down 仍会删除收藏、部署起点、执行原文和渠道归属，回退前同样需要确认这些值可以恢复。
 ## 系统内置操作与历史
 
 Web 和桌面端均提供创建、上传、下载、校验、恢复副本、删除、搜索和分页。创建、校验、恢复在后台执行，页面每 3 秒更新状态。备份密码仅存于当前任务内存，不写入历史或日志；每次校验和恢复重新输入密码。
@@ -270,7 +270,7 @@ EasySSHDesktop maintenance schema-rollback --file /backup/before-rollback.age --
 
 桌面端 schema 2 的 `00002_reset_sync_documents.sql` 清空 `desktop_sync_spaces.document` 以及 `desktop_sync_vault` 的 `document` 和 `conflicts`，把 `desktop_sync_vault.current_ref` 重置为本机实际应用的版本，并删除已废弃的 `desktop_sync_spaces.remote_heads` 和 `desktop_sync_vault.heads` 列（同步游标改存在文档内）。设备绑定、数据加入关系和本地业务数据保留，升级后的第一次同步自动重新对齐。这是桌面端的第一个增量迁移，schema 1 的数据库在新版本首次启动时自动升级。
 
-当前服务端迁移链为 schema 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13，桌面端为 schema 1 → 2 → 3（`00003_add_recycle_bin.sql` 新增 `desktop_recycle_bin` 表）。`schema-rollback` 每次仅退一版，不能回退到初始化基线之前。历史迁移的回退限制仍按各版本说明处理，尤其是同步文档、AI 历史及本轮 schema 13 新增字段，无法从 Down 恢复已丢失的数据。
+当前服务端迁移链为 schema 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14，桌面端为 schema 1 → 2 → 3（`00003_add_recycle_bin.sql` 新增 `desktop_recycle_bin` 表）。`schema-rollback` 每次仅退一版，不能回退到初始化基线之前。历史迁移的回退限制仍按各版本说明处理，尤其是同步文档、AI 历史及本轮 schema 14 新增的人工部署位置字段，无法从 Down 恢复已丢失的数据。
 ## 数据保留
 
 服务端在“系统设置 → 数据保留”中分别设置任务、日志和已删除数据的保留期，可选 7、14、30、60、90、180、365 天或永久。新实例默认分别保留 **14、30、7 天**。升级保留现有实例的选择。`system_config` 中对应的字段为 `task_retention_days`、`log_retention_days` 和 `deleted_retention_days`，0 表示永久保留。

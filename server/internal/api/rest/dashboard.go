@@ -5,6 +5,7 @@ import (
 	"github.com/easyssh/server/internal/domain/operationrecord"
 	"github.com/google/uuid"
 	"net/http"
+	"strings"
 
 	"github.com/easyssh/server/internal/domain/dashboard"
 	"github.com/gin-gonic/gin"
@@ -68,6 +69,41 @@ func (h *DashboardHandler) SetDeployment(c *gin.Context) {
 		id = &parsed
 	}
 	if err := h.dashboardService.SetDeployment(c.Request.Context(), id); err != nil {
+		accessError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *DashboardHandler) SetDeploymentLocation(c *gin.Context) {
+	var input struct {
+		Mode        string   `json:"mode" binding:"required"`
+		Latitude    *float64 `json:"latitude"`
+		Longitude   *float64 `json:"longitude"`
+		CountryCode string   `json:"country_code"`
+	}
+	if !accessBody(c, &input) {
+		return
+	}
+	input.Mode = strings.ToLower(strings.TrimSpace(input.Mode))
+	if input.Mode != "auto" && input.Mode != "manual" {
+		RespondError(c, http.StatusBadRequest, "invalid_deployment_location_mode", "mode must be auto or manual")
+		return
+	}
+	if input.Mode == "manual" && (input.Latitude == nil || input.Longitude == nil) {
+		RespondError(c, http.StatusBadRequest, "invalid_deployment_coordinates", "manual deployment location requires latitude and longitude")
+		return
+	}
+	if input.Mode == "manual" && (*input.Latitude < -90 || *input.Latitude > 90 || *input.Longitude < -180 || *input.Longitude > 180) {
+		RespondError(c, http.StatusBadRequest, "invalid_deployment_coordinates", "deployment coordinates are outside the valid range")
+		return
+	}
+	input.CountryCode = strings.ToUpper(strings.TrimSpace(input.CountryCode))
+	if input.CountryCode != "" && len(input.CountryCode) != 2 {
+		RespondError(c, http.StatusBadRequest, "invalid_deployment_country_code", "country_code must be an ISO alpha-2 code")
+		return
+	}
+	if err := h.dashboardService.SetDeploymentLocation(c.Request.Context(), input.Mode, input.Latitude, input.Longitude, input.CountryCode); err != nil {
 		accessError(c, err)
 		return
 	}

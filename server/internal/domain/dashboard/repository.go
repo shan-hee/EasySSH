@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"fmt"
 	"github.com/easyssh/shared/protocol"
 	"net/netip"
 	"sort"
@@ -10,6 +11,7 @@ import (
 	"database/sql"
 	"github.com/easyssh/server/internal/access"
 	"github.com/easyssh/server/internal/domain/operationrecord"
+	"github.com/easyssh/server/internal/pkg/geoip"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -27,14 +29,27 @@ type Repository interface {
 	Overview(context.Context, string) (*Overview, error)
 	SetFavorite(context.Context, uuid.UUID, bool) error
 	SetDeployment(context.Context, *uuid.UUID) error
+	SetDeploymentLocation(context.Context, string, *float64, *float64, string) error
 }
 
 type repository struct {
-	db *gorm.DB
+	db  *gorm.DB
+	geo *geoip.Client
 }
 
-func NewRepository(db *gorm.DB) Repository {
-	return &repository{db: db}
+func optionalString(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
+}
+
+func NewRepository(db *gorm.DB, geoClients ...*geoip.Client) Repository {
+	var geo *geoip.Client
+	if len(geoClients) > 0 {
+		geo = geoClients[0]
+	}
+	return &repository{db: db, geo: geo}
 }
 
 func (r *repository) CountActiveSessions(ctx context.Context) (int64, error) {
@@ -153,9 +168,52 @@ func (r *repository) Overview(ctx context.Context, timezone string) (*Overview, 
 		if err != nil {
 			return err
 		}
+		var owner struct {
+			DeploymentServerID     *uuid.UUID
+			DeploymentLocationMode string
+			DeploymentLatitude     *float64
+			DeploymentLongitude    *float64
+			DeploymentCountryCode  string
+			DeploymentRegion       string
+			DeploymentCity         string
+		}
+		if err := tx.Table("owners").Select("deployment_server_id, deployment_location_mode, deployment_latitude, deployment_longitude, deployment_country_code, deployment_region, deployment_city").
+			Where("id = ?", access.Current(ctx).Actor().ID).Scan(&owner).Error; err != nil {
+			return err
+		}
 		// A deleted host cannot remain a visible route origin.
-		return tx.Table("owners").Joins("JOIN servers ON servers.id = owners.deployment_server_id AND servers.deleted_at IS NULL").
-			Where("owners.id = ?", access.Current(ctx).Actor().ID).Select("servers.id").Scan(&out.DeploymentServerID).Error
+		if owner.DeploymentServerID != nil {
+			var serverID uuid.UUID
+			if err := tx.Table("servers").Where("id = ? AND deleted_at IS NULL", *owner.DeploymentServerID).Select("id").Scan(&serverID).Error; err != nil {
+				return err
+			}
+			if serverID != uuid.Nil {
+				out.DeploymentServerID = serverID.String()
+			}
+		}
+		location := &protocol.DashboardDeploymentLocation{
+			Mode:        protocol.DashboardDeploymentLocationMode(owner.DeploymentLocationMode),
+			CountryCode: optionalString(owner.DeploymentCountryCode),
+			Region:      optionalString(owner.DeploymentRegion),
+			City:        optionalString(owner.DeploymentCity),
+		}
+		if location.Mode == "" {
+			location.Mode = "auto"
+		}
+		if location.Mode == "manual" && owner.DeploymentLatitude != nil && owner.DeploymentLongitude != nil {
+			location.Latitude = owner.DeploymentLatitude
+			location.Longitude = owner.DeploymentLongitude
+		} else if location.Mode == "auto" && r.geo != nil {
+			if detected, detectErr := r.geo.PublicLocation(ctx); detectErr == nil {
+				location.CountryCode = optionalString(detected.CountryCode)
+				location.Region = optionalString(detected.Region)
+				location.City = optionalString(detected.City)
+				location.Latitude = &detected.Latitude
+				location.Longitude = &detected.Longitude
+			}
+		}
+		out.DeploymentLocation = location
+		return nil
 	}, opts)
 	return &out, err
 }
@@ -172,6 +230,36 @@ func (r *repository) SetDeployment(ctx context.Context, id *uuid.UUID) error {
 	return r.withHost(ctx, id, func(tx *gorm.DB) error {
 		return tx.Table("owners").Where("id = ?", access.Current(ctx).Actor().ID).UpdateColumn("deployment_server_id", id).Error
 	})
+}
+
+func (r *repository) SetDeploymentLocation(ctx context.Context, mode string, latitude, longitude *float64, countryCode string) error {
+	if err := access.Current(ctx).RequireOwner(ctx, protocol.OwnerManage); err != nil {
+		return err
+	}
+	if mode != "auto" && mode != "manual" {
+		return fmt.Errorf("invalid deployment location mode")
+	}
+	if mode == "manual" {
+		if latitude == nil || longitude == nil || *latitude < -90 || *latitude > 90 || *longitude < -180 || *longitude > 180 {
+			return fmt.Errorf("invalid deployment coordinates")
+		}
+		countryCode = strings.ToUpper(strings.TrimSpace(countryCode))
+		if countryCode != "" && (len(countryCode) != 2 || countryCode[0] < 'A' || countryCode[0] > 'Z' || countryCode[1] < 'A' || countryCode[1] > 'Z') {
+			return fmt.Errorf("invalid deployment country code")
+		}
+	} else {
+		latitude = nil
+		longitude = nil
+		countryCode = ""
+	}
+	return r.db.WithContext(ctx).Table("owners").Where("id = ?", access.Current(ctx).Actor().ID).Updates(map[string]any{
+		"deployment_location_mode": mode,
+		"deployment_latitude":      latitude,
+		"deployment_longitude":     longitude,
+		"deployment_country_code":  countryCode,
+		"deployment_region":        "",
+		"deployment_city":          "",
+	}).Error
 }
 
 func (r *repository) withHost(ctx context.Context, id *uuid.UUID, write func(*gorm.DB) error) error {

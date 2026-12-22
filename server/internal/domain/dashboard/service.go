@@ -9,6 +9,7 @@ type Service interface {
 	GetOverview(context.Context, string) (*Overview, error)
 	SetFavorite(context.Context, uuid.UUID, bool) error
 	SetDeployment(context.Context, *uuid.UUID) error
+	SetDeploymentLocation(context.Context, string, *float64, *float64, string) error
 }
 type service struct{ repo Repository }
 
@@ -21,4 +22,7 @@ func (s *service) SetFavorite(ctx context.Context, id uuid.UUID, favorite bool) 
 }
 func (s *service) SetDeployment(ctx context.Context, id *uuid.UUID) error {
 	return s.repo.SetDeployment(ctx, id)
+}
+func (s *service) SetDeploymentLocation(ctx context.Context, mode string, latitude, longitude *float64, countryCode string) error {
+	return s.repo.SetDeploymentLocation(ctx, mode, latitude, longitude, countryCode)
 }

@@ -96,6 +96,12 @@ func CheckUpgradeSource(ctx context.Context, db *sql.DB, driver string, version 
 		{"task_runs", "channel", version >= 13},
 		{"operation_records", "channel", version >= 13},
 		{"ai_tool_executions", "channel", version >= 13},
+		{"owners", "deployment_location_mode", version >= 14},
+		{"owners", "deployment_latitude", version >= 14},
+		{"owners", "deployment_longitude", version >= 14},
+		{"owners", "deployment_country_code", version >= 14},
+		{"owners", "deployment_region", version >= 14},
+		{"owners", "deployment_city", version >= 14},
 	} {
 		rows, err := db.QueryContext(ctx, "SELECT * FROM "+field.table+" WHERE 1=0")
 		if err != nil {

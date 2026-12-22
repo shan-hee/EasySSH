@@ -1342,6 +1342,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/deployment-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["putDashboardDeploymentLocation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/overview": {
         parameters: {
             query?: never;
@@ -6509,8 +6525,21 @@ export interface components {
         DashboardOverview: {
             /** Format: uuid */
             deployment_server_id?: string;
+            deployment_location?: components["schemas"]["DashboardDeploymentLocation"];
             stats: components["schemas"]["DashboardStats"];
             distribution: components["schemas"]["DashboardRegionCount"][];
+        };
+        /** @description EasySSH 实例在地图上的部署起点。自动位置来自服务端公网出口 IP 的近似地理定位，手动位置来自用户在地图上的校正。 */
+        DashboardDeploymentLocation: {
+            /** @enum {string} */
+            mode: "auto" | "manual";
+            country_code?: string;
+            region?: string;
+            city?: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
         };
         FileInfo: {
             name: string;
@@ -10369,6 +10398,38 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    putDashboardDeploymentLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    mode: "auto" | "manual";
+                    /** Format: double */
+                    latitude?: number;
+                    /** Format: double */
+                    longitude?: number;
+                    /** @description 可选的 ISO alpha-2 国家代码，用于标注地图上手动选择的地区。 */
+                    country_code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 已保存部署位置 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
         };
     };
     getDashboardOverview: {

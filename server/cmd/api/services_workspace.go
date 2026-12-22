@@ -65,7 +65,7 @@ func (workspace *workspaceServices) open(ctx context.Context, database *gorm.DB,
 	workspace.audit = auditlog.NewService(auditLogRepo)
 
 	// 仪表盘聚合服务
-	dashboardRepo := dashboard.NewRepository(database)
+	dashboardRepo := dashboard.NewRepository(database, geo)
 	workspace.dashboard = dashboard.NewService(dashboardRepo)
 
 	// 监控服务

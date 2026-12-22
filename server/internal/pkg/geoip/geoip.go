@@ -16,10 +16,12 @@ import (
 )
 
 type Location struct {
-	Country     string `json:"country"`
-	CountryCode string `json:"country_code"`
-	Region      string `json:"region"`
-	City        string `json:"city"`
+	Country     string  `json:"country"`
+	CountryCode string  `json:"country_code"`
+	Region      string  `json:"region"`
+	City        string  `json:"city"`
+	Latitude    float64 `json:"latitude,omitempty"`
+	Longitude   float64 `json:"longitude,omitempty"`
 }
 
 func (l *Location) String() string {
@@ -43,6 +45,8 @@ type Client struct {
 	cache      *ttlcache.Cache[string, Location]
 	mu         sync.Mutex
 	retryAfter time.Time
+	public     *Location
+	publicAt   time.Time
 }
 
 func NewClient() *Client {
@@ -54,6 +58,57 @@ func NewClient() *Client {
 			ttlcache.WithDisableTouchOnHit[string, Location](),
 		),
 	}
+}
+
+// PublicLocation resolves the approximate location of the EasySSH process's
+// public egress address. The request is server-side so the browser's own IP is
+// never mistaken for the deployment location. The result is cached in memory
+// for one day because this is only an approximate map origin.
+func (c *Client) PublicLocation(ctx context.Context) (*Location, error) {
+	if c == nil {
+		return nil, fmt.Errorf("geoip client is nil")
+	}
+	c.mu.Lock()
+	if c.public != nil && time.Since(c.publicAt) < 24*time.Hour {
+		location := *c.public
+		c.mu.Unlock()
+		return &location, nil
+	}
+	c.mu.Unlock()
+
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.ipify.org?format=json", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/json")
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("public IP lookup failed: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("public IP lookup returned HTTP %d", resp.StatusCode)
+	}
+	var result struct {
+		IP string `json:"ip"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 8*1024)).Decode(&result); err != nil {
+		return nil, fmt.Errorf("invalid public IP response: %w", err)
+	}
+	if net.ParseIP(strings.TrimSpace(result.IP)) == nil {
+		return nil, fmt.Errorf("public IP response contains an invalid address")
+	}
+	location, err := c.Lookup(ctx, result.IP)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	c.public = location
+	c.publicAt = time.Now()
+	c.mu.Unlock()
+	return location, nil
 }
 
 func (c *Client) Lookup(ctx context.Context, ipOrHost string) (*Location, error) {
@@ -85,7 +140,7 @@ func (c *Client) Lookup(ctx context.Context, ipOrHost string) (*Location, error)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		"https://ipwho.is/"+key+"?fields=success,message,country,country_code,region,city", nil)
+		"https://ipwho.is/"+key+"?fields=success,message,country,country_code,region,city,latitude,longitude", nil)
 	if err != nil {
 		return nil, err
 	}

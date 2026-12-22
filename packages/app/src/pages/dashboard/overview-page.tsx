@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/page-header"
 import { useAuthReady } from "@/hooks/use-auth-ready"
 import { dashboardOverviewQueryOptions } from "@/lib/dashboard-query-options"
 import { queryKeys } from "@/lib/query-keys"
-import { dashboardApi, localTimezone, type DashboardOverview } from "@/lib/api/dashboard"
+import { dashboardApi, localTimezone, type DashboardOverview, type DashboardDeploymentLocation } from "@/lib/api/dashboard"
 import { fetchActivityOverview, operationRecordsApi } from "@/lib/api/operation-records"
 import { scheduledTasksApi } from "@/lib/api/scheduled-tasks"
 import { readCatalog } from "@/lib/paged-catalog"
@@ -18,7 +18,12 @@ import { DashboardDirectory } from "./components/dashboard-directory"
 
 const refresh = { staleTime: 30_000, refetchInterval: 60_000 }
 
-type Preference = { id: string; favorite: boolean } | { deployment: string }
+type Preference = { id: string; favorite: boolean } | { deployment: string } | { deploymentLocation: {
+  mode: "auto" | "manual"
+  latitude?: number
+  longitude?: number
+  country_code?: string
+} }
 
 export default function DashboardPage() {
   const { t } = useTranslation("dashboard")
@@ -38,12 +43,23 @@ export default function DashboardPage() {
   const preference = useMutation({
     mutationFn: (change: Preference) => "deployment" in change
       ? dashboardApi.setDeployment(change.deployment)
-      : dashboardApi.setFavorite(change.id, change.favorite),
+      : "deploymentLocation" in change
+        ? dashboardApi.setDeploymentLocation(change.deploymentLocation)
+        : dashboardApi.setFavorite(change.id, change.favorite),
     onSuccess: async (_, change) => {
       await client.cancelQueries({ queryKey: queryKeys.dashboard.overview })
       client.setQueryData<DashboardOverview>(queryKeys.dashboard.overview, current => {
         if (!current) return current
         if ("deployment" in change) return { ...current, deployment_server_id: change.deployment || undefined }
+        if ("deploymentLocation" in change) return {
+          ...current,
+          deployment_location: change.deploymentLocation.mode === "auto"
+            ? { mode: "auto" as const } as DashboardDeploymentLocation
+            : {
+              ...(current.deployment_location ?? { mode: "manual" as const }),
+              ...change.deploymentLocation,
+            } as DashboardDeploymentLocation,
+        }
         return { ...current, distribution: current.distribution.map(region => ({
           ...region, servers: region.servers.map(server => server.id === change.id
             ? { ...server, favorite: change.favorite } : server),
@@ -92,7 +108,6 @@ export default function DashboardPage() {
         overview={summary.data}
         saving={preference.isPending}
         onFavorite={(id, favorite) => preference.mutate({ id, favorite })}
-        onOrigin={deployment => preference.mutate({ deployment })}
         activities={logsAllowed ? recent.data?.records : undefined}
         trend={logsAllowed ? trend.data : undefined}
         issues={logsAllowed ? issues.data : undefined}
@@ -113,6 +128,7 @@ export default function DashboardPage() {
         onOpenTasks={tasksAllowed ? () => navigate("/dashboard/tasks") : undefined}
         onOpenSchedules={tasksAllowed ? () => navigate("/dashboard/tasks?tab=schedules") : undefined}
         logsAllowed={logsAllowed}
+        onDeploymentLocation={location => preference.mutate({ deploymentLocation: location })}
       />
     </>
   )

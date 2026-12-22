@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next"
-import { FolderOpen, MapPinOff, Network, Terminal, X } from "lucide-react"
+import { FolderOpen, MapPin, MapPinOff, Network, Terminal, X } from "lucide-react"
 
 import { RollingNumber } from "@/components/motion/rolling-number"
 import { Button } from "@/components/ui/button"
 import { ListScroll } from "@/components/ui/scroll-area"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import type { DashboardDeploymentLocation } from "@/lib/api/dashboard"
 import { getServerIdentity } from "@/lib/server-utils"
 import { regionName, type DirectoryServer } from "./dashboard-data"
 
@@ -14,16 +14,47 @@ interface Region {
   count: number
 }
 
-export function DashboardRegionPanel({ regions, country, onSelect }: {
+export function DeploymentLocationControl({ location, onStartPicking, onReset }: {
+  location?: DashboardDeploymentLocation
+  onStartPicking: () => void
+  onReset?: () => void
+}) {
+  const { t } = useTranslation("dashboard")
+  const locationLabel = [location?.city, location?.region, location?.country_code].filter(Boolean).join(" · ") || t("deploymentLocationUnavailable")
+  const manuallyAdjusted = location?.mode === "manual"
+  return (
+    <div className="space-y-1.5">
+      <div className="flex min-w-0 items-center gap-2 rounded-md bg-muted/40 px-2 py-1.5" title={t("deploymentOriginHint")}>
+        <MapPin className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate">EasySSH · {locationLabel}</span>
+        <span className="shrink-0 text-[10px] text-muted-foreground">{t(manuallyAdjusted ? "manualLocated" : "autoLocated")}</span>
+      </div>
+      <div className="flex items-center justify-between gap-2 px-1 text-[11px]">
+        <button type="button" className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          onClick={onStartPicking}>
+          {t(manuallyAdjusted ? "adjustDeploymentLocation" : "deploymentLocationWrong")}
+        </button>
+        {manuallyAdjusted && onReset && <button type="button" className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          onClick={onReset}>{t("restoreAutoLocation")}</button>}
+      </div>
+    </div>
+  )
+}
+
+export function DashboardRegionPanel({ regions, country, onSelect, deploymentLocation, onStartLocationPicking, onResetDeploymentLocation }: {
   regions: Region[]
   country: string | null
   onSelect: (code: string | null) => void
+  deploymentLocation?: DashboardDeploymentLocation
+  onStartLocationPicking: () => void
+  onResetDeploymentLocation: () => void
 }) {
   const { t, i18n } = useTranslation("dashboard")
   const maxCount = Math.max(1, ...regions.map(item => item.count))
   return (
     <section className="console-distribution">
       <h2 className="flex h-8 shrink-0 items-center text-sm font-semibold">{t("distribution")}</h2>
+      <DeploymentLocationControl location={deploymentLocation} onStartPicking={onStartLocationPicking} onReset={onResetDeploymentLocation} />
       <ListScroll outside className="console-regions">
         {!regions.length && <p className="console-empty">{t("noLocatedHosts")}</p>}
         {regions.map(({ code, name, count }) => {
@@ -62,16 +93,15 @@ export function DashboardRegionPanel({ regions, country, onSelect }: {
   )
 }
 
-export function ServerContext({ server, route, hosts, origin, onOrigin, onClose, onConnect, onOpenSftp, saving }: {
+export function ServerContext({ server, route, deploymentLocation, onClose, onConnect, onOpenSftp, onStartLocationPicking, onResetDeploymentLocation }: {
   server: DirectoryServer
   route: (DirectoryServer | null)[]
-  hosts: Map<string, DirectoryServer>
-  origin?: DirectoryServer
-  onOrigin: (id: string) => void
+  deploymentLocation?: DashboardDeploymentLocation
   onClose: () => void
   onConnect?: (id: string) => void
   onOpenSftp?: (id: string) => void
-  saving: boolean
+  onStartLocationPicking: () => void
+  onResetDeploymentLocation: () => void
 }) {
   const { t, i18n } = useTranslation("dashboard")
   const { label, address, hasDistinctName } = getServerIdentity(server)
@@ -91,17 +121,7 @@ export function ServerContext({ server, route, hosts, origin, onOrigin, onClose,
           {[server.os, server.group, server.connected && t("statusConnected")].filter(Boolean).join(" · ")}
         </p>
         <p className="tabular-nums"><span className="text-muted-foreground">{t("lastConnected")} </span>{last}</p>
-        {!!route.length && <Select disabled={saving} value={origin?.id || "unset"} onValueChange={value => onOrigin(value === "unset" ? "" : value)}>
-          <SelectTrigger size="sm" className="w-full min-w-0 px-2 text-xs" aria-label={t("deploymentOrigin")} title={t("deploymentOriginHint")}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="unset">{t("chooseDeployment")}</SelectItem>
-            {[...hosts.values()].map(host => <SelectItem key={host.id} value={host.id}>
-              <span className="truncate">EasySSH · {host.name || host.host}</span>
-            </SelectItem>)}
-          </SelectContent>
-        </Select>}
+        <DeploymentLocationControl location={deploymentLocation} onStartPicking={onStartLocationPicking} onReset={onResetDeploymentLocation} />
         {!!path && <p aria-label={t("connectionRoutes")} title={t("routeHint")} className="leading-5 [overflow-wrap:anywhere]">{path}</p>}
       </ListScroll>
       <div className="flex shrink-0 flex-wrap gap-2 pt-2">

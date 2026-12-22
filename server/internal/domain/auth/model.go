@@ -21,6 +21,12 @@ const (
 // Owner 用户模型
 type Owner struct {
 	DeploymentServerID        *uuid.UUID `gorm:"type:char(36)" json:"-"`
+	DeploymentLocationMode    string     `gorm:"size:16;not null;default:auto" json:"-"`
+	DeploymentLatitude        *float64   `gorm:"column:deployment_latitude" json:"-"`
+	DeploymentLongitude       *float64   `gorm:"column:deployment_longitude" json:"-"`
+	DeploymentCountryCode     string     `gorm:"size:2;not null;default:''" json:"-"`
+	DeploymentRegion          string     `gorm:"size:100;not null;default:''" json:"-"`
+	DeploymentCity            string     `gorm:"size:100;not null;default:''" json:"-"`
 	Slot                      int        `gorm:"not null;uniqueIndex;check:slot = 1" json:"-"`
 	PendingTwoFactorSecret    string     `gorm:"type:text" json:"-"`
 	PendingTwoFactorExpiresAt *time.Time `json:"-"`

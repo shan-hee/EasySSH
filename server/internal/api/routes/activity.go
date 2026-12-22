@@ -21,6 +21,7 @@ func (r registrar) activityRoutes(v1 *middleware.PolicyRoutes) {
 		dashboardRoutes.GET("/overview", middleware.OwnerRoute(protocol.WorkspaceRead, ""), r.handlers.Dashboard.GetOverview) // 仪表盘聚合概览
 		dashboardRoutes.PUT("/favorites/:id", middleware.OwnerRoute(protocol.OwnerManage, ""), r.handlers.Dashboard.SetFavorite)
 		dashboardRoutes.PUT("/deployment", middleware.OwnerRoute(protocol.OwnerManage, ""), r.handlers.Dashboard.SetDeployment)
+		dashboardRoutes.PUT("/deployment-location", middleware.OwnerRoute(protocol.OwnerManage, ""), r.handlers.Dashboard.SetDeploymentLocation)
 	}
 
 	// 全部日志路由（团队治理，需要管理员审计权限）

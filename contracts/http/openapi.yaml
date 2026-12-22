@@ -6584,12 +6584,34 @@ components:
           x-go-name: DeploymentServerID
           x-go-type: string
           x-go-type-skip-optional-pointer: true
+        deployment_location:
+          $ref: '#/components/schemas/DashboardDeploymentLocation'
         stats:
           $ref: '#/components/schemas/DashboardStats'
         distribution:
           type: array
           items:
             $ref: '#/components/schemas/DashboardRegionCount'
+    DashboardDeploymentLocation:
+      type: object
+      required: [mode]
+      description: EasySSH 实例在地图上的部署起点。自动位置来自服务端公网出口 IP 的近似地理定位，手动位置来自用户在地图上的校正。
+      properties:
+        mode:
+          type: string
+          enum: [auto, manual]
+        country_code:
+          type: string
+        region:
+          type: string
+        city:
+          type: string
+        latitude:
+          type: number
+          format: double
+        longitude:
+          type: number
+          format: double
     FileInfo:
       type: object
       required:
@@ -12432,6 +12454,41 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+  /dashboard/deployment-location:
+    put:
+      operationId: putDashboardDeploymentLocation
+      tags: [dashboard]
+      security:
+      - ownerCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode:
+                  type: string
+                  enum: [auto, manual]
+                latitude:
+                  type: number
+                  format: double
+                  minimum: -90
+                  maximum: 90
+                longitude:
+                  type: number
+                  format: double
+                  minimum: -180
+                  maximum: 180
+                country_code:
+                  type: string
+                  description: 可选的 ISO alpha-2 国家代码，用于标注地图上手动选择的地区。
+      responses:
+        '204':
+          description: 已保存部署位置
+        '400':
           $ref: '#/components/responses/Error'
   /dashboard/overview:
     get:

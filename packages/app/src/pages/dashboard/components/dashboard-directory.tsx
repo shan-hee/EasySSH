@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import { useTranslation } from "react-i18next"
 import { RollingNumber } from "@/components/motion/rolling-number"
 import { Button } from "@/components/ui/button"
-import type { DashboardOverview } from "@/lib/api/dashboard"
+import type { DashboardOverview, DashboardDeploymentLocation } from "@/lib/api/dashboard"
 import { DashboardRegionPanel, ServerContext } from "./dashboard-region-panel"
 import { DashboardConnectionRail } from "./dashboard-connection-rail"
 import { DashboardActivity, type ActivityProps } from "./dashboard-activity"
@@ -15,7 +15,6 @@ interface DirectoryProps extends ActivityProps {
   overview?: DashboardOverview
   saving: boolean
   onFavorite: (id: string, favorite: boolean) => void
-  onOrigin: (id: string) => void
   trend?: Trend
   loading: boolean
   refreshing: boolean
@@ -25,6 +24,12 @@ interface DirectoryProps extends ActivityProps {
   onOpenServers?: () => void
   onOpenTasks?: () => void
   onOpenSftp?: (id: string) => void
+  onDeploymentLocation: (location: {
+    mode: "auto" | "manual"
+    latitude?: number
+    longitude?: number
+    country_code?: string
+  }) => void
 }
 
 function ExecutionTrend({ trend }: { trend: Trend }) {
@@ -46,9 +51,9 @@ function ExecutionTrend({ trend }: { trend: Trend }) {
 }
 
 export function DashboardDirectory({
-  overview, saving, onFavorite, onOrigin, trend, schedules, activities, issues, activityFailed,
+  overview, saving, onFavorite, trend, schedules, activities, issues, activityFailed,
   loading, failed, refreshing, onRefresh, onConnect, onOpenServers, onOpenTasks, onOpenSchedules, logsAllowed,
-  onOpenSftp,
+  onOpenSftp, onDeploymentLocation,
 }: DirectoryProps) {
   const frameRef = useRef<HTMLDivElement>(null)
   const { t, i18n } = useTranslation("dashboard")
@@ -62,6 +67,7 @@ export function DashboardDirectory({
   const [view, setView] = useState<ServerView>("allHosts")
   const [country, setCountry] = useState<string | null>(null)
   const [selectedServerId, setSelectedServerId] = useState<string | null>(null)
+  const [deploymentLocationPicking, setDeploymentLocationPicking] = useState(false)
   const hoveredServerId = useRef<string | null>(null)
   const setHoveredServerId = (id: string | null) => { hoveredServerId.current = id }
   const [globeCenter, setGlobeCenter] = useState<{ x: number | null; y: number | null }>({ x: null, y: null })
@@ -101,6 +107,10 @@ export function DashboardDirectory({
   const selectCountry = (code: string | null) => {
     selectHost(null)
     setCountry(code)
+  }
+  const selectDeploymentLocation = (location: { latitude: number; longitude: number; country_code?: string }) => {
+    setDeploymentLocationPicking(false)
+    onDeploymentLocation({ mode: "manual", ...location })
   }
   const revealHost = (id: string | null) => {
     selectHost(id)
@@ -200,21 +210,36 @@ export function DashboardDirectory({
               "--globe-center-x": globeCenter.x == null ? "50%" : `${globeCenter.x}px`,
               "--globe-center-y": globeCenter.y == null ? "50%" : `${globeCenter.y}px`,
             } as CSSProperties}>
+              {deploymentLocationPicking && <div className="console-deployment-picker" role="status">
+                <span>{t("pickDeploymentLocation")}</span>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setDeploymentLocationPicking(false)}>
+                  {t("cancelDeploymentLocation")}
+                </Button>
+              </div>}
               <Suspense fallback={<div className="console-globe" aria-hidden><div className="console-globe-loading" /></div>}>
                 <Globe distribution={regions} routeIds={routeIds} selectedCountryCode={country}
                   selectedServerId={selected?.id} hoveredExternalRef={hoveredServerId}
                   centerX={globeCenter.x} centerY={globeCenter.y}
+                  deploymentLocation={overview?.deployment_location as DashboardDeploymentLocation | undefined}
+                  deploymentLocationPicking={deploymentLocationPicking}
+                  onSelectDeploymentLocation={selectDeploymentLocation}
                   onSelectCountry={selectCountry} onSelectServer={revealHost} />
               </Suspense>
             </div>
             <div ref={rightPanelsRef} className="console-info-panels">
               <div className="console-insights">
                 {selected ? (
-                  <ServerContext server={selected} route={route} hosts={hosts} origin={origin}
-                    onOrigin={onOrigin} saving={saving} onClose={() => selectHost(null)}
-                    onConnect={onConnect} onOpenSftp={onOpenSftp} />
+                  <ServerContext server={selected} route={route}
+                    onClose={() => selectHost(null)}
+                    onConnect={onConnect} onOpenSftp={onOpenSftp}
+                    deploymentLocation={overview?.deployment_location}
+                    onStartLocationPicking={() => setDeploymentLocationPicking(true)}
+                    onResetDeploymentLocation={() => onDeploymentLocation({ mode: "auto" })} />
                 ) : (
-                  <DashboardRegionPanel regions={groups} country={country} onSelect={selectCountry} />
+                  <DashboardRegionPanel regions={groups} country={country} onSelect={selectCountry}
+                    deploymentLocation={overview?.deployment_location}
+                    onStartLocationPicking={() => setDeploymentLocationPicking(true)}
+                    onResetDeploymentLocation={() => onDeploymentLocation({ mode: "auto" })} />
                 )}
                 <Suspense fallback={null}>
                   <DashboardActivity activities={activities} schedules={upcoming} issues={issues} activityFailed={activityFailed} hosts={hosts}
