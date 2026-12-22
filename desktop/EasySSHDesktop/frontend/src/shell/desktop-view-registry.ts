@@ -22,7 +22,8 @@ export const desktopViews = {
   tasks: view("taskManagementLabel", async () => { const m = await import("./desktop-task-center-view"); return { default: m.DesktopTaskCenterView } }, ["taskCenter"]),
   "activity-logs": view("activityLogLabel", async () => { const m = await import("./desktop-activity-logs-view"); return { default: m.DesktopActivityLogsView } }, ["logsAudit"]),
   mcp: view("mcpAccessLabel", async () => { const m = await import("./desktop-mcp-view"); return { default: m.DesktopMCPView } }, ["desktopMcp", "taskCenter", "logsAudit", "servers"]),
-  "backup-restore": view("backupRestoreLabel", async () => { const m = await import("./desktop-backup-restore-view"); return { default: m.DesktopBackupRestoreView } }, ["settingsManagementBackup", "settingsRetention"]),
+  retention: view("dataRetentionLabel", async () => { const m = await import("./desktop-retention-view"); return { default: m.DesktopRetentionView } }, ["settingsRetention"]),
+  "backup-restore": view("backupRestoreLabel", async () => { const m = await import("./desktop-backup-restore-view"); return { default: m.DesktopBackupRestoreView } }, ["settingsManagementBackup"]),
   sync: view("syncSettingsLabel", async () => { const m = await import("./desktop-sync-view"); return { default: m.DesktopSyncView } }, ["settingsManagementBackup"]),
 }
 

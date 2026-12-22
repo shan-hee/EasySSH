@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { Browser, Window } from "@wailsio/runtime"
-import { Plug } from "lucide-react"
+import { Eraser, Plug } from "lucide-react"
 import { Button } from "@easyssh/app/components/ui/button"
 import {
   Dialog,
@@ -22,7 +22,6 @@ import {
   ArchiveRestore,
   Bot,
   FileText,
-  FolderOpen,
   Globe,
   Info,
   KeyRound,
@@ -36,7 +35,6 @@ import {
   toast,
 } from "@easyssh/app/desktop"
 import type { Locale } from "@easyssh/app/i18n"
-import { DesktopService } from "../../bindings/github.com/easyssh/easyssh-desktop/internal/app"
 import type { DesktopRuntimeBindingInfo } from "../adapters/desktop-runtime"
 import { DesktopHeaderActions } from "./desktop-header-actions"
 import { DesktopSyncAction } from "./desktop-sync-action"
@@ -190,6 +188,7 @@ function DesktopSettingsMenu({
   onOpenTasks,
   onOpenActivityLogs,
   onOpenMCP,
+  onOpenRetention,
   onOpenBackupRestore,
 }: {
   runtime: DesktopRuntimeBindingInfo | null
@@ -198,18 +197,12 @@ function DesktopSettingsMenu({
   onOpenTasks: (taskID?: string) => void
   onOpenActivityLogs: () => void
   onOpenMCP: () => void
+  onOpenRetention: () => void
   onOpenBackupRestore: () => void
 }) {
   const { t } = useTranslation("desktop")
   const [aboutOpen, setAboutOpen] = useState(false)
   const [proxyOpen, setProxyOpen] = useState(false)
-
-  const handleOpenDataDir = useCallback(() => {
-    void DesktopService.OpenDataDir().catch((error) => {
-      console.error(t("desktopActionErrorMessage"), error)
-      toast.error(t("dataDirOpenFailedMessage"))
-    })
-  }, [t])
 
   return (
     <>
@@ -253,14 +246,14 @@ function DesktopSettingsMenu({
             <Globe className="h-4 w-4" />
             <span>{t("networkProxyLabel")}</span>
           </DropdownMenuItem>
+          <DesktopViewMenuItem view="retention" onSelect={onOpenRetention}>
+            <Eraser className="h-4 w-4" />
+            <span>{t("dataRetentionLabel")}</span>
+          </DesktopViewMenuItem>
           <DesktopViewMenuItem view="backup-restore" onSelect={onOpenBackupRestore}>
             <ArchiveRestore className="h-4 w-4" />
             <span>{t("backupRestoreLabel")}</span>
           </DesktopViewMenuItem>
-          <DropdownMenuItem onSelect={handleOpenDataDir}>
-            <FolderOpen className="h-4 w-4" />
-            <span>{t("openDataDirLabel")}</span>
-          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setAboutOpen(true)}>
             <Info className="h-4 w-4" />
@@ -290,6 +283,7 @@ export function DesktopWindowActions({
   onOpenTasks,
   onOpenActivityLogs,
   onOpenMCP,
+  onOpenRetention,
   onOpenBackupRestore,
   onOpenSync,
 }: {
@@ -303,6 +297,7 @@ export function DesktopWindowActions({
   onOpenTasks: (taskID?: string) => void
   onOpenActivityLogs: () => void
   onOpenMCP: () => void
+  onOpenRetention: () => void
   onOpenBackupRestore: () => void
   onOpenSync: () => void
 }) {
@@ -345,6 +340,7 @@ export function DesktopWindowActions({
         onOpenTasks={onOpenTasks}
         onOpenActivityLogs={onOpenActivityLogs}
         onOpenMCP={onOpenMCP}
+        onOpenRetention={onOpenRetention}
         onOpenBackupRestore={onOpenBackupRestore}
       />
       <DesktopHeaderActions locale={locale} onLocaleChange={onLocaleChange} onOpenTask={onOpenTasks} />

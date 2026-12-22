@@ -40,6 +40,7 @@
   "proxySaveLabel": "保存",
   "proxySavingLabel": "保存中…",
   "returnToTerminalLabel": "返回终端",
+  "dataRetentionLabel": "数据管理",
   "backupRestoreLabel": "备份与恢复",
   "syncLabel": "设备同步",
   "syncSettingsLabel": "同步设置",

@@ -1390,7 +1390,7 @@ export function TerminalComponent({
             })}
 
             {(isConnectionConfigVisible || onCloseServerCreation) && (
-              <div className="absolute inset-0 z-20 min-h-0 min-w-0 overflow-hidden">
+              <div data-slot="workbench-home" className="absolute inset-0 z-20 min-h-0 min-w-0 overflow-hidden">
                 <ServerConnectionConfigs
                   onConnect={handleConnectFromHome}
                   serverApi={serverApi}

@@ -1,5 +1,6 @@
 import { startDesktopSync } from "./adapters/desktop-sync"
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react"
+import { Window } from "@wailsio/runtime"
 import { RoutePending } from "@easyssh/app/components/route-pending"
 import { Button } from "@easyssh/app/components/ui/button"
 import { Link2 } from "lucide-react"
@@ -52,6 +53,7 @@ const restoreSessionTransfer = (job: TransferJob) => job.kind !== "sftp_transfer
 const DesktopAIAssistantView = desktopViews.ai.Component
 const DesktopActivityLogsView = desktopViews["activity-logs"].Component
 const DesktopBackupRestoreView = desktopViews["backup-restore"].Component
+const DesktopRetentionView = desktopViews.retention.Component
 const DesktopSyncView = desktopViews.sync.Component
 const DesktopScriptsView = desktopViews.scripts.Component
 const DesktopSSHKeysView = desktopViews["ssh-keys"].Component
@@ -329,6 +331,11 @@ function DesktopContent({ activeView, setActiveView }: {
     setActiveView("mcp")
   }, [setActiveView])
 
+  const handleOpenRetention = useCallback(() => {
+    preloadDesktopView("retention")
+    setActiveView("retention")
+  }, [setActiveView])
+
   const handleOpenBackupRestore = useCallback(() => {
     preloadDesktopView("backup-restore")
     setActiveView("backup-restore")
@@ -348,16 +355,19 @@ function DesktopContent({ activeView, setActiveView }: {
     setActiveView(WORKBENCH_VIEW)
   }, [setActiveView])
 
-  // Press Esc in any secondary desktop view to return to the terminal workbench
-  // when no modal/popover/menu is open and focus is not inside an editor or input.
+  // Global Esc behavior on Desktop:
+  // - In secondary views: return to the terminal workbench.
+  // - On the workbench home server list: hide window to system tray (same as top-right ×),
+  //   keeping background SSH/SFTP sessions and local MCP running.
+  // Never intercepts modals, menus, IME composition, editors, xterm, or active session tabs.
   useEffect(() => {
-    if (activeView === WORKBENCH_VIEW) return
     const overlaySelector = [
       "[data-slot='dialog-content']",
       "[data-slot='alert-dialog-content']",
       "[data-slot='sheet-content']",
       "[data-slot='popover-content']",
       "[data-slot='dropdown-menu-content']",
+      "[data-slot='context-menu-content']",
       "[data-slot='select-content']",
       "[role='dialog']",
       "[role='alertdialog']",
@@ -388,8 +398,20 @@ function DesktopContent({ activeView, setActiveView }: {
           return
         }
       }
-      event.preventDefault()
-      handleReturnToWorkbench()
+
+      if (activeView !== WORKBENCH_VIEW) {
+        event.preventDefault()
+        handleReturnToWorkbench()
+        return
+      }
+
+      // Only hide to tray when viewing the home server list, never inside an active terminal/SFTP/RDP/VNC tab.
+      if (document.querySelector("[data-slot='workbench-home']")) {
+        event.preventDefault()
+        void Window.Close().catch((error) => {
+          console.error("Failed to hide desktop window on Escape:", error)
+        })
+      }
     }
 
     window.addEventListener("keydown", handleKeyDown)
@@ -408,6 +430,7 @@ function DesktopContent({ activeView, setActiveView }: {
       onOpenTasks={handleOpenTasks}
       onOpenActivityLogs={handleOpenActivityLogs}
       onOpenMCP={handleOpenMCP}
+      onOpenRetention={handleOpenRetention}
       onOpenBackupRestore={handleOpenBackupRestore}
       onOpenSync={handleOpenSync}
     />
@@ -506,6 +529,14 @@ function DesktopContent({ activeView, setActiveView }: {
                   onOpenTask={handleOpenTasks}
                   onOpenActivityLogs={handleOpenActivityLogs}
                 />
+              </DesktopViewBoundary>
+            ),
+          },
+          {
+            id: "retention",
+            content: (
+              <DesktopViewBoundary view="retention">
+                <DesktopRetentionView locale={locale} />
               </DesktopViewBoundary>
             ),
           },
