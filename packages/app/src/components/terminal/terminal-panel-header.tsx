@@ -18,16 +18,75 @@ export function PanelActions({ tool, children }: { tool: Key; children: ReactNod
 
 type Drop = { region: Region; style: CSSProperties; layout: HTMLElement }
 
-function dropTarget(layout: HTMLElement, x: number, y: number): Drop | null {
+const OUTER_EDGE_MARGIN = 48
+const TOP_EDGE_MARGIN = 72
+const TIGHT_EDGE_PX = 48
+
+function dropTarget(layout: HTMLElement, x: number, y: number, sourceRegion: Region): Drop | null {
   const box = layout.getBoundingClientRect()
-  if (x < box.left || x > box.right || y < box.top || y > box.bottom) return null
-  const edge = { left: x - box.left, right: box.right - x, top: y - box.top, bottom: box.bottom - y }
-  const nearest = (Object.keys(edge) as Region[]).sort((a, b) => edge[a] - edge[b])[0]
-  const under = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-panel-header], [data-terminal-panel]")
-  const existing = under && layout.contains(under) ? under.dataset.panelHeader ?? under.dataset.terminalPanel : null
-  const region = (under?.dataset.panelHeader && existing ? existing :
-    edge[nearest] < 32 ? nearest : existing || (edge[nearest] < 80 ? nearest : null)) as Region | null
-  if (!region) return null
+  if (
+    x < box.left - OUTER_EDGE_MARGIN ||
+    x > box.right + OUTER_EDGE_MARGIN ||
+    y < box.top - TOP_EDGE_MARGIN ||
+    y > box.bottom + OUTER_EDGE_MARGIN
+  ) {
+    return null
+  }
+
+  const outsideBox = x < box.left || x > box.right || y < box.top || y > box.bottom
+  const under = outsideBox
+    ? null
+    : document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-panel-header], [data-terminal-panel]")
+  const underHeader = under && layout.contains(under) ? (under.dataset.panelHeader as Region | undefined) : undefined
+  const existing = under && layout.contains(under)
+    ? ((under.dataset.panelHeader ?? under.dataset.terminalPanel) as Region | undefined)
+    : undefined
+
+  // 指针仍在源面板标签栏内时不触发换区，避免轻碰标签误切。
+  if (underHeader === sourceRegion) return null
+
+  const threshold: Record<Region, number> = {
+    left: Math.max(120, Math.min(box.width * 0.3, 360)),
+    right: Math.max(120, Math.min(box.width * 0.3, 360)),
+    top: Math.max(100, Math.min(box.height * 0.3, 240)),
+    bottom: Math.max(100, Math.min(box.height * 0.3, 240)),
+  }
+
+  const edge: Record<Region, number> = {
+    left: Math.max(0, x - box.left),
+    right: Math.max(0, box.right - x),
+    top: Math.max(0, y - box.top),
+    bottom: Math.max(0, box.bottom - y),
+  }
+
+  let region: Region | null
+  if (underHeader && underHeader !== sourceRegion) {
+    region = underHeader
+  } else {
+    const insideSourceBody = existing === sourceRegion
+    const candidates = (Object.keys(edge) as Region[])
+      .filter((r) => {
+        if (r === sourceRegion || edge[r] > threshold[r]) return false
+        if (!insideSourceBody) return true
+        // 在左右侧栏内向下拖到底部时允许直接触发底部停靠；其余边缘在离开源面板或贴边时触发。
+        if ((sourceRegion === "left" || sourceRegion === "right") && r === "bottom") return true
+        return edge[r] <= TIGHT_EDGE_PX
+      })
+      .sort((a, b) => edge[a] / threshold[a] - edge[b] / threshold[b])
+
+    const bestEdge = candidates[0] ?? null
+    const tightEdge = bestEdge && edge[bestEdge] <= Math.min(TIGHT_EDGE_PX, threshold[bestEdge] * 0.35) ? bestEdge : null
+
+    if (tightEdge) {
+      region = tightEdge
+    } else if (existing && existing !== sourceRegion) {
+      region = existing
+    } else {
+      region = bestEdge
+    }
+  }
+
+  if (!region || region === sourceRegion) return null
   const header = layout.querySelector<HTMLElement>(`[data-panel-header="${region}"]`)
   const body = layout.querySelector<HTMLElement>(`[data-terminal-panel="${region}"]:not([aria-hidden="true"])`)
   if (header && body && body.offsetHeight && header.offsetHeight) {
@@ -95,8 +154,7 @@ export function TerminalPanelHeader({ region, group, active, style, maximized, o
 
   const destination = (event: PointerEvent) => {
     const root = layout()
-    const drop = root && dropTarget(root, event.clientX, event.clientY)
-    return drop && drop.region !== region ? drop : null
+    return root ? dropTarget(root, event.clientX, event.clientY, region) : null
   }
   return (
     <div data-panel-header={region} style={style} className="@container/panelbar relative z-[54] flex h-8 min-w-0 select-none items-center gap-1 self-start px-1"
