@@ -15,7 +15,7 @@ export type ShownToken = { token: AccessToken; value?: string }
 export function TokenSecretDialog({ shown, onClose }: { shown: ShownToken | null; onClose: () => void }) {
   return (
     <Dialog open={!!shown} onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+      <DialogContent dismissOnEscape className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         {shown && <TokenSecret key={shown.token.id} {...shown} />}
       </DialogContent>
     </Dialog>

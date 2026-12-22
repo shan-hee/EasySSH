@@ -26,17 +26,25 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   )
 }
 
-type SearchInputProps = Omit<React.ComponentPropsWithoutRef<"input">, "type"> & {
+type SearchInputProps = Omit<React.ComponentProps<"input">, "type"> & {
   clearAction?: { label: string; onClear: () => void }
 }
 
-export function SearchInput({ className, id, name, clearAction, ...props }: SearchInputProps) {
+export function SearchInput({ ref, className, id, name, clearAction, ...props }: SearchInputProps) {
   const generatedId = React.useId()
   const input = React.useRef<HTMLInputElement>(null)
+  const setRef = React.useCallback(
+    (node: HTMLInputElement | null) => {
+      input.current = node
+      if (typeof ref === "function") ref(node)
+      else if (ref) ref.current = node
+    },
+    [ref],
+  )
   return (
     <div className={cn("relative h-8 w-full min-w-0 pointer-coarse:min-h-10", className)}>
       <Search aria-hidden="true" className="pointer-events-none absolute start-2.5 top-1/2 z-10 size-3.5 -translate-y-1/2 text-muted-foreground" />
-      <Input ref={input} type="search" id={id ?? generatedId} name={name ?? "search"}
+      <Input ref={setRef} type="search" id={id ?? generatedId} name={name ?? "search"}
         className={cn("h-full ps-8", clearAction && "pe-9 [&::-webkit-search-cancel-button]:hidden")} {...props} />
       {clearAction && !!props.value && (
         <Button type="button" size="icon-sm" variant="ghost" disabled={props.disabled}

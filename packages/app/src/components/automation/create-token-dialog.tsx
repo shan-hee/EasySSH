@@ -59,6 +59,7 @@ export function CreateTokenDialog({ open, onOpenChange }: { open: boolean; onOpe
     <Dialog open={open} onOpenChange={value => { if (!busy) onOpenChange(value) }}>
       <DialogContent
         showCloseButton={!busy}
+        dismissOnEscape={!busy}
         onExitComplete={() => setSecret("")}
         className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
       >

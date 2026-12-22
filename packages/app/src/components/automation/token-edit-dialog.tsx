@@ -27,7 +27,7 @@ export function TokenEditDialog({ token, onClose }: { token: AccessToken | null;
   const [busy, setBusy] = useState(false)
   return (
     <Dialog open={!!token} onOpenChange={open => { if (!open && !busy) onClose() }}>
-      <DialogContent showCloseButton={!busy} className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+      <DialogContent showCloseButton={!busy} dismissOnEscape={!busy} className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         {token && <TokenEdit key={token.id} token={token} busy={busy} setBusy={setBusy} onDone={onClose} />}
       </DialogContent>
     </Dialog>

@@ -21,6 +21,7 @@ import { toast } from "@easyssh/app/desktop"
 import { ListScroll } from "@easyssh/app/components/ui/scroll-area"
 import { Button } from "@easyssh/app/components/ui/button"
 import { Badge } from "@easyssh/app/components/ui/badge"
+import { Kbd } from "@easyssh/app/components/ui/kbd"
 import { Progress } from "@easyssh/app/components/ui/progress"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@easyssh/app/components/ui/tooltip"
 import {
@@ -90,6 +91,42 @@ export function MCPApprovalDialog() {
 
   const activeRequest = requests[activeIndex] ?? null
 
+  // Keyboard shortcuts while the approval dialog is open:
+  // ArrowLeft / ArrowRight to switch queue items; Ctrl/Cmd + Enter to allow once.
+  useEffect(() => {
+    if (!dialogOpen || !activeRequest) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229) return
+      const target = event.target as HTMLElement | null
+      const inEditable = Boolean(
+        target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "PRE"),
+      )
+      if (!inEditable && !event.metaKey && !event.ctrlKey && !event.altKey && requests.length > 1) {
+        if (event.key === "ArrowLeft" && activeIndex > 0) {
+          event.preventDefault()
+          selectRequest(requests[activeIndex - 1].id)
+          return
+        }
+        if (event.key === "ArrowRight" && activeIndex < requests.length - 1) {
+          event.preventDefault()
+          selectRequest(requests[activeIndex + 1].id)
+          return
+        }
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+        const expired =
+          activeRequest.status !== "pending" ||
+          (Number.isFinite(Date.parse(activeRequest.expires_at)) && Date.parse(activeRequest.expires_at) <= Date.now())
+        if (!expired && submittingId !== activeRequest.id) {
+          event.preventDefault()
+          void submitDecision(activeRequest.id, "allow_once")
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [activeIndex, activeRequest, dialogOpen, requests, selectRequest, submitDecision, submittingId])
+
   if (!activeRequest) return null
 
   const requestedAtMs = Date.parse(activeRequest.requested_at)
@@ -131,7 +168,7 @@ export function MCPApprovalDialog() {
     >
       <DialogContent
         showCloseButton={!isSubmitting}
-        dismissOnEscape={false}
+        dismissOnEscape={!isSubmitting}
         className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl [--wails-draggable:no-drag]"
       >
         {/* Header */}
@@ -354,7 +391,8 @@ export function MCPApprovalDialog() {
                   disabled={isSubmitting}
                   onClick={deferApprovals}
                 >
-                  {t("approval.actions.defer")}
+                  <span>{t("approval.actions.defer")}</span>
+                  <Kbd className="hidden sm:inline-flex">Esc</Kbd>
                 </Button>
                 <Button
                   type="button"
@@ -391,7 +429,10 @@ export function MCPApprovalDialog() {
                   onClick={() => void submitDecision(activeRequest.id, "allow_once")}
                 >
                   {isSubmitting ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                  {t("approval.actions.allowOnce")}
+                  <span>{t("approval.actions.allowOnce")}</span>
+                  <Kbd className="hidden border-primary-foreground/25 bg-primary-foreground/15 text-primary-foreground sm:inline-flex">
+                    Ctrl+↵
+                  </Kbd>
                 </Button>
               </div>
             </>

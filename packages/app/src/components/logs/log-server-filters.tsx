@@ -202,7 +202,33 @@ export function LogFilterBar({
   const { t: common } = useTranslation("common")
   const [advanced, setAdvanced] = React.useState(false)
   const [draft, setDraft] = React.useState(applied)
+  const searchInputRef = React.useRef<HTMLInputElement>(null)
   const dirty = JSON.stringify(draft) !== JSON.stringify(applied)
+
+  React.useEffect(() => {
+    const handleGlobalKey = (event: KeyboardEvent) => {
+      if (
+        event.key !== "/" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.keyCode === 229 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey
+      ) {
+        return
+      }
+      if (document.querySelector("[data-slot='dialog-content'], [role='dialog'], [role='alertdialog']")) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return
+      const input = searchInputRef.current
+      if (!input || input.offsetParent === null) return
+      event.preventDefault()
+      input.focus()
+    }
+    window.addEventListener("keydown", handleGlobalKey)
+    return () => window.removeEventListener("keydown", handleGlobalKey)
+  }, [])
   function apply() {
     onApply({ ...draft, source: draft.source.trim(), ip: draft.ip.trim(), keyword: draft.keyword.trim() })
   }
@@ -241,7 +267,7 @@ export function LogFilterBar({
   }
   return (
     <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-2">
-      <SearchInput aria-label={t("filterKeywordPlaceholder")} value={draft.keyword}
+      <SearchInput ref={searchInputRef} aria-label={t("filterKeywordPlaceholder")} value={draft.keyword}
         placeholder={t("filterKeywordPlaceholder")} onChange={event => setDraft({ ...draft, keyword: event.target.value })}
         onKeyDown={handleKeyDown} className="h-8 w-full sm:w-64" />
       {optionFilter("status", t("filterStatusTitle"), statusOptions)}

@@ -28,7 +28,7 @@ export function TokenPermissionsDialog({
 }) {
   return (
     <Dialog open={!!token} onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+      <DialogContent dismissOnEscape className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
         {token && (
           <TokenPermissions
             token={token}

@@ -348,6 +348,54 @@ function DesktopContent({ activeView, setActiveView }: {
     setActiveView(WORKBENCH_VIEW)
   }, [setActiveView])
 
+  // Press Esc in any secondary desktop view to return to the terminal workbench
+  // when no modal/popover/menu is open and focus is not inside an editor or input.
+  useEffect(() => {
+    if (activeView === WORKBENCH_VIEW) return
+    const overlaySelector = [
+      "[data-slot='dialog-content']",
+      "[data-slot='alert-dialog-content']",
+      "[data-slot='sheet-content']",
+      "[data-slot='popover-content']",
+      "[data-slot='dropdown-menu-content']",
+      "[data-slot='select-content']",
+      "[role='dialog']",
+      "[role='alertdialog']",
+      "[role='menu']",
+      "[role='listbox']",
+    ].join(", ")
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.keyCode === 229 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.shiftKey
+      ) {
+        return
+      }
+      if (document.querySelector(overlaySelector)) return
+
+      const target = event.target as HTMLElement | null
+      if (target) {
+        if (target.closest(".xterm, .monaco-editor, [contenteditable='true']")) return
+        if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT") {
+          target.blur()
+          return
+        }
+      }
+      event.preventDefault()
+      handleReturnToWorkbench()
+    }
+
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [activeView, handleReturnToWorkbench])
+
   const windowActions = (
     <DesktopWindowActions
       runtime={runtime}

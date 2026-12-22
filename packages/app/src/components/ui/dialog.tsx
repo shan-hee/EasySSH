@@ -69,7 +69,7 @@ function DialogContent({
   onExitComplete,
   overlayClassName,
   containerClassName,
-  dismissOnEscape = false,
+  dismissOnEscape = true,
   onEscapeKeyDown,
   onInteractOutside,
   onPointerDownOutside,
@@ -106,7 +106,15 @@ function DialogContent({
               {...focus}
               onEscapeKeyDown={(event) => {
                 onEscapeKeyDown?.(event)
-                if (!dismissOnEscape) event.preventDefault()
+                const target = event.target as HTMLElement | null
+                if (
+                  !dismissOnEscape ||
+                  event.isComposing ||
+                  event.keyCode === 229 ||
+                  Boolean(target?.closest(".monaco-editor, .xterm"))
+                ) {
+                  event.preventDefault()
+                }
               }}
               onInteractOutside={(event) => {
                 onInteractOutside?.(event)

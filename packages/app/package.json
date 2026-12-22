@@ -55,6 +55,7 @@
     "./components/ui/inline-status-badge": "./src/components/ui/inline-status-badge.tsx",
     "./components/ui/input": "./src/components/ui/input.tsx",
     "./components/ui/input-otp": "./src/components/ui/input-otp.tsx",
+    "./components/ui/kbd": "./src/components/ui/kbd.tsx",
     "./components/ui/label": "./src/components/ui/label.tsx",
     "./components/ui/popover": "./src/components/ui/popover.tsx",
     "./components/ui/progress": "./src/components/ui/progress.tsx",

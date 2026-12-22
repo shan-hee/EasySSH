@@ -9,11 +9,22 @@ import { ActivityLinks } from "@/components/activity/activity-links"
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
 import type { ColumnDef, Row } from "@tanstack/react-table"
-import { Download } from "lucide-react"
+import {
+  ChevronDown,
+  ChevronUp,
+  Download,
+  FileText,
+  History,
+  PanelTopClose,
+  PanelTopOpen,
+  Rocket,
+  Upload,
+} from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useAuthReady } from "@/hooks/use-auth-ready"
 import { DashboardPageContent } from "@/components/dashboard-page-content"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import {
   Dialog,
   DialogContent,
@@ -29,6 +40,7 @@ import type {
   AuditLogSummary,
 } from "@/lib/log-types"
 import { DataTable, DEFAULT_TABLE_PAGE_SIZE } from "@/components/ui/data-table"
+import { TablePagination } from "@/components/ui/table-pagination"
 import { DataTableToolbar } from "@/components/ui/data-table-toolbar"
 import type { DataTableColumnMeta } from "@/components/ui/column-meta"
 import {
@@ -61,6 +73,7 @@ import {
 } from "./log-table-parts"
 import { queryKeys } from "@/lib/query-keys"
 import { auditLogsQueryOptions } from "@/lib/dashboard-query-options"
+import { cn } from "@/lib/utils"
 
 interface LogsClientProps {
   defaultAction?: string
@@ -95,7 +108,15 @@ function formatLogSource(t: (key: string) => string, source?: string) {
     const client = value.slice(4).trim()
     return client ? `MCP · ${client}` : "MCP"
   }
+  if (value.toLowerCase() === "mcp") return "MCP"
   return value
+}
+
+function logTypeIcon(type?: AuditLogSummary["type"]) {
+  if (type === "connection") return History
+  if (type === "transfer") return Upload
+  if (type === "audit") return FileText
+  return Rocket
 }
 
 function statusLabel(t: (key: string) => string, status: AuditLogStatus) {
@@ -160,6 +181,7 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
   const [pageSize, setPageSize] = React.useState(DEFAULT_TABLE_PAGE_SIZE)
   const [selectedLogId, setSelectedLogId] = React.useState<string | null>(null)
   const [isDetailDialogOpen, setIsDetailDialogOpen] = React.useState(false)
+  const [overviewOpen, setOverviewOpen] = React.useState(true)
   const [appliedFilters, setAppliedFilters] = React.useState<LogFilterValues>(defaultFilters)
   const [sort, setSort] = React.useState<LogSortState>(defaultLogSort)
   const { options: serverOptions, error: serverError, retry: retryServers } = useLogServerOptions(servers, ready)
@@ -208,12 +230,32 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     if (logsQuery.data && page > totalPages) setPage(totalPages)
   }, [logsQuery.data, page, totalPages])
 
-  const selectedSummary = React.useMemo(
-    () => logs.find((log) => log.id === selectedLogId) || null,
-    [logs, selectedLogId]
+  const selectedIndex = React.useMemo(
+    () => (selectedLogId ? logs.findIndex((log) => log.id === selectedLogId) : -1),
+    [logs, selectedLogId],
   )
+  const selectedSummary = selectedIndex >= 0 ? logs[selectedIndex] : null
   const selectedLog = detailQuery.data ?? selectedSummary
   const detailPreviewValue = auditLogDetailPreview(detailQuery.data)
+
+  // Step through records with ArrowUp / ArrowDown while inspecting a log detail dialog.
+  React.useEffect(() => {
+    if (!isDetailDialogOpen || selectedIndex < 0) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.keyCode === 229 || event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "PRE")) return
+      if (event.key === "ArrowUp" && selectedIndex > 0) {
+        event.preventDefault()
+        setSelectedLogId(logs[selectedIndex - 1].id)
+      } else if (event.key === "ArrowDown" && selectedIndex < logs.length - 1) {
+        event.preventDefault()
+        setSelectedLogId(logs[selectedIndex + 1].id)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [isDetailDialogOpen, logs, selectedIndex])
 
   const handleRefresh = () => Promise.all([
     logsQuery.refetch({ cancelRefetch: false }),
@@ -236,12 +278,21 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     setAppliedFilters(values)
   }
 
+  const handleQuickSource = (sourceValue: string) => {
+    handleApplyFilters({ ...appliedFilters, source: sourceValue })
+  }
+
   const handleSort = React.useCallback((field: string) => {
     setSort(nextLogSort(sort, field))
     setPage(1)
     setSelectedLogId(null)
     setIsDetailDialogOpen(false)
   }, [sort])
+
+  const openLogDetail = React.useCallback((log: AuditLogSummary) => {
+    setSelectedLogId(log.id)
+    setIsDetailDialogOpen(true)
+  }, [])
 
   const logColumns = React.useMemo<ColumnDef<AuditLogSummary>[]>(() => {
     const meta = (m: DataTableColumnMeta): DataTableColumnMeta => m
@@ -260,8 +311,8 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     {
       id: "status",
       accessorKey: "status",
-      size: 130,
-      minSize: 110,
+      size: 120,
+      minSize: 105,
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnStatus")} field="status" sort={sort} onSort={handleSort} />,
       cell: ({ row }: { row: Row<AuditLogSummary> }) => {
@@ -279,42 +330,81 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     {
       id: "action",
       accessorKey: "action",
-      size: 192,
-      minSize: 148,
+      size: 240,
+      minSize: 180,
       meta: meta({ align: "left", grow: true }),
       header: () => <LogSortHeader label={t("columnAction")} field="action" sort={sort} onSort={handleSort} />,
       cell: ({ row }: { row: Row<AuditLogSummary> }) => {
-        const action = row.original.action
-        const label = actionLabel(t, action)
-        return <span className="block truncate font-medium" title={label === action ? action : label}>{label === action ? action.replaceAll("_", " ") || t("actionOther") : label}</span>
+        const log = row.original
+        const action = log.action
+        const mapped = actionLabel(t, action)
+        const title = mapped === action ? action.replaceAll("_", " ") || t("actionOther") : mapped
+        const subtitle = resourceLabel(log.resource)
+        const showSubtitle = Boolean(subtitle && subtitle !== title && subtitle !== log.server_name)
+        const Icon = logTypeIcon(log.type)
+        return (
+          <div className="flex w-full min-w-0 items-center gap-2">
+            <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            <div className="min-w-0">
+              <div className="truncate font-medium" title={title}>{title}</div>
+              {showSubtitle ? (
+                <div
+                  className={cn(
+                    "mt-0.5 truncate text-xs text-muted-foreground dark:text-detail-foreground",
+                    (action === "command" || action === "execute_command") && "font-mono",
+                  )}
+                  title={subtitle}
+                >
+                  {subtitle}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        )
+      },
+    },
+    {
+      id: "server_name",
+      accessorKey: "server_name",
+      size: 138,
+      minSize: 110,
+      meta: meta({ align: "left" }),
+      header: t("columnServer"),
+      cell: ({ row }: { row: Row<AuditLogSummary> }) => {
+        const label = row.original.server_name || row.original.resources?.[0]?.name ||
+          serverOptions.find((option) => option.value === row.original.server_id)?.label || "—"
+        return (
+          <span className="block w-full truncate" title={label === "—" ? undefined : label}>
+            {label}
+          </span>
+        )
+      },
+    },
+    {
+      id: "source",
+      accessorKey: "source",
+      size: 136,
+      minSize: 96,
+      meta: meta({ align: "left" }),
+      header: () => <LogSortHeader label={t("columnSource")} field="source" sort={sort} onSort={handleSort} />,
+      cell: ({ row }: { row: Row<AuditLogSummary> }) => {
+        const label = formatLogSource(t, row.original.source)
+        return <span className="block truncate text-xs text-muted-foreground" title={label}>{label}</span>
       },
     },
     {
       id: "resource",
       accessorKey: "resource",
-      size: 210,
+      size: 200,
       minSize: 120,
       meta: meta({ align: "left" }),
       header: () => <LogSortHeader label={t("columnResource")} field="resource" sort={sort} onSort={handleSort} />,
       cell: ({ row }: { row: Row<AuditLogSummary> }) => {
         const log = row.original
         const label = resourceLabel(log.resource) || log.server_name || log.resources?.[0]?.name ||
-          serverOptions.find(option => option.value === log.server_id)?.label || log.source || "—"
+          serverOptions.find(option => option.value === log.server_id)?.label || formatLogSource(t, log.source) || "—"
         return <span className="block w-full truncate" title={label}>{label}</span>
       },
-    },
-    {
-      id: "server_name",
-      accessorKey: "server_name",
-      size: 120,
-      minSize: 100,
-      meta: meta({ align: "left" }),
-      header: t("columnServer"),
-      cell: ({ row }: { row: Row<AuditLogSummary> }) => (
-        <span className="block w-full truncate" title={row.original.server_name || undefined}>
-          {row.original.server_name || "-"}
-        </span>
-      ),
     },
     {
       id: "username",
@@ -328,12 +418,12 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     {
       id: "duration",
       accessorKey: "duration",
-      size: 90,
+      size: 92,
       minSize: 80,
-      meta: meta({ align: "left" }),
-      header: () => <LogSortHeader label={t("columnDuration")} field="duration_ms" sort={sort} onSort={handleSort} />,
+      meta: meta({ align: "right" }),
+      header: () => <LogSortHeader label={t("columnDuration")} field="duration_ms" sort={sort} onSort={handleSort} align="right" />,
       cell: ({ row }: { row: Row<AuditLogSummary> }) => (
-        <span className="whitespace-nowrap font-mono text-xs">
+        <span className="whitespace-nowrap font-mono text-xs tabular-nums">
           {formatLogDuration(row.original.duration)}
         </span>
       ),
@@ -365,18 +455,6 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
       ),
     },
     {
-      id: "source",
-      accessorKey: "source",
-      size: 140,
-      minSize: 96,
-      meta: meta({ align: "left" }),
-      header: () => <LogSortHeader label={t("columnSource")} field="source" sort={sort} onSort={handleSort} />,
-      cell: ({ row }: { row: Row<AuditLogSummary> }) => {
-        const label = formatLogSource(t, row.original.source)
-        return <span className="block truncate text-xs text-muted-foreground" title={label}>{label}</span>
-      },
-    },
-    {
       id: "ip",
       accessorKey: "ip",
       size: 196,
@@ -390,8 +468,8 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     {
       id: "progress",
       accessorKey: "progress",
-      size: 150,
-      minSize: 130,
+      size: 140,
+      minSize: 120,
       meta: meta({ align: "left" }),
       header: t("columnProgress"),
       cell: ({ row }: { row: Row<AuditLogSummary> }) => (
@@ -406,8 +484,8 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     {
       id: "files",
       accessorKey: "total_count",
-      size: 90,
-      minSize: 80,
+      size: 86,
+      minSize: 76,
       meta: meta({ align: "left" }),
       header: t("columnFiles"),
       cell: ({ row }: { row: Row<AuditLogSummary> }) => (
@@ -457,10 +535,16 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
     return { typeOptions, statusOptions }
   }, [desktopMode, t])
 
+  const quickSourceValue = appliedFilters.source.trim().toLowerCase()
+
   return (
     // 内容画布填满可视高度，剩余高度交给表格行区域；固定部分本身放不下时才由外层页面滚动。
     <DashboardPageContent className="min-h-auto gap-3 sm:gap-4">
-      {overview?.({ server: filteredServer })}
+      {overview ? (
+        <Collapsible open={overviewOpen} onOpenChange={setOverviewOpen} className="shrink-0">
+          <CollapsibleContent>{overview({ server: filteredServer })}</CollapsibleContent>
+        </Collapsible>
+      ) : null}
       {serverError && (
         <LogLoadError message={t("serverOptionsFailed")} retry={() => void retryServers()} pending={false} />
       )}
@@ -469,67 +553,183 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
           retry={handleRefresh} pending={logsQuery.isFetching} />
       )}
 
-      <DataTable
-        data={logs}
-        columns={logColumns}
-        loading={initialLoading && logs.length === 0}
-        currentPage={page}
-        pageCount={totalPages}
-        pageSize={pageSize}
-        totalRows={totalRows}
-        onPageChange={handlePageChange}
-        onPageSizeChange={handlePageSizeChange}
-        emptyMessage={t(desktopMode ? "emptyMessage" : "auditEmpty")}
-        density="standard"
-        selection={{
-          tableId: desktopMode ? "desktop-activity" : "audit-logs",
-          scope: JSON.stringify([appliedFilters, sort]),
-          rowId: row => row.id,
-          rowLabel: row => `${actionLabel(t, row.action)} · ${row.id}`,
-          actions: selected => [
-            { label: common("tableExportSelection"), icon: Download, onSelect: () => {
-              downloadJson(selected, "logs-selected")
-            } },
-            copySelection(common("tableCopyIds"), selected.map(row => row.id)),
-          ],
-        }}
-        initialColumnVisibility={{ category: false, source: desktopMode, ip: false, type: desktopMode, duration: desktopMode, details: false }}
-        onRowClick={(log) => {
-          setSelectedLogId(log.id)
-          setIsDetailDialogOpen(true)
-        }}
-        getRowClassName={(log) => (
-          selectedSummary?.id === log.id ? "bg-muted hover:bg-muted" : undefined
-        )}
-        toolbar={(table, multiSelect) => (
-          <DataTableToolbar
-            filterSlot={
-              <LogFilterBar
-                key={JSON.stringify(appliedFilters)}
-                applied={appliedFilters}
-                onApply={handleApplyFilters}
-                onReset={() => handleApplyFilters(createLogFilters())}
-                {...filterOptions}
-                serverOptions={serverOptions}
-                showSourceFilter
-                showIpFilter={!desktopMode}
-                t={t}
-              />
-            }
-            onRefresh={handleRefresh}
-          >
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {t("lastUpdated", { time: logsQuery.dataUpdatedAt ? formatLogTime(new Date(logsQuery.dataUpdatedAt).toISOString(), locale, timeZone) : "—" })}
-            </span>
-            {multiSelect}
-            <LogColumns table={table} t={t} />
-            <Button variant="outline" size="sm" disabled={!logs.length || logsQuery.isPending} onClick={() => downloadJson(logs, "logs")} className="h-8">
-              <Download />
-              {t("exportCurrentPage")}
-            </Button>
-          </DataTableToolbar>
-        )}
-      />
+      {/* Desktop quick source filter pills */}
+      {desktopMode ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-1" role="group" aria-label={t("columnSource")}>
+          {([
+            { value: "", label: t("sourceAll") },
+            { value: "desktop", label: t("sourceDesktop") },
+            { value: "mcp", label: t("sourceMcp") },
+          ] as const).map((item) => {
+            const active =
+              item.value === ""
+                ? quickSourceValue === ""
+                : item.value === "mcp"
+                  ? quickSourceValue.startsWith("mcp")
+                  : quickSourceValue === item.value
+            return (
+              <Button
+                key={item.value || "all"}
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-pressed={active}
+                className="h-7 px-2.5 text-xs text-muted-foreground aria-pressed:bg-surface-selected aria-pressed:font-semibold aria-pressed:text-foreground"
+                onClick={() => handleQuickSource(item.value)}
+              >
+                {item.label}
+              </Button>
+            )
+          })}
+        </div>
+      ) : null}
+
+      <div className="hidden min-h-0 flex-1 flex-col md:flex">
+        <DataTable
+          data={logs}
+          columns={logColumns}
+          loading={initialLoading && logs.length === 0}
+          currentPage={page}
+          pageCount={totalPages}
+          pageSize={pageSize}
+          totalRows={totalRows}
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
+          emptyMessage={t(desktopMode ? "emptyMessage" : "auditEmpty")}
+          density="standard"
+          selection={{
+            tableId: desktopMode ? "desktop-activity" : "audit-logs",
+            scope: JSON.stringify([appliedFilters, sort]),
+            rowId: row => row.id,
+            rowLabel: row => `${actionLabel(t, row.action)} · ${row.id}`,
+            actions: selected => [
+              { label: common("tableExportSelection"), icon: Download, onSelect: () => {
+                downloadJson(selected, "logs-selected")
+              } },
+              copySelection(common("tableCopyIds"), selected.map(row => row.id)),
+            ],
+          }}
+          initialColumnVisibility={{
+            category: false,
+            resource: !desktopMode,
+            source: desktopMode,
+            ip: false,
+            type: false,
+            duration: desktopMode,
+            details: false,
+          }}
+          onRowClick={openLogDetail}
+          getRowClassName={(log) => (
+            selectedSummary?.id === log.id ? "bg-surface-selected hover:bg-surface-selected" : undefined
+          )}
+          toolbar={(table, multiSelect) => (
+            <DataTableToolbar
+              filterSlot={
+                <LogFilterBar
+                  key={JSON.stringify(appliedFilters)}
+                  applied={appliedFilters}
+                  onApply={handleApplyFilters}
+                  onReset={() => handleApplyFilters(createLogFilters())}
+                  {...filterOptions}
+                  serverOptions={serverOptions}
+                  showSourceFilter
+                  showIpFilter={!desktopMode}
+                  t={t}
+                />
+              }
+              onRefresh={handleRefresh}
+            >
+              <span className="hidden text-xs tabular-nums text-muted-foreground xl:inline">
+                {t("lastUpdated", { time: logsQuery.dataUpdatedAt ? formatLogTime(new Date(logsQuery.dataUpdatedAt).toISOString(), locale, timeZone) : "—" })}
+              </span>
+              {overview ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="size-8 text-muted-foreground"
+                  aria-label={t(overviewOpen ? "hideOverview" : "showOverview")}
+                  title={t(overviewOpen ? "hideOverview" : "showOverview")}
+                  onClick={() => setOverviewOpen((open) => !open)}
+                >
+                  {overviewOpen ? <PanelTopClose className="size-4" /> : <PanelTopOpen className="size-4" />}
+                </Button>
+              ) : null}
+              {multiSelect}
+              <LogColumns table={table} t={t} />
+              <Button variant="outline" size="sm" disabled={!logs.length || logsQuery.isPending} onClick={() => downloadJson(logs, "logs")} className="h-8">
+                <Download />
+                {t("exportCurrentPage")}
+              </Button>
+            </DataTableToolbar>
+          )}
+        />
+      </div>
+
+      {/* Narrow-window responsive card list */}
+      <div className="flex min-h-0 flex-1 flex-col gap-3 md:hidden">
+        <LogFilterBar
+          key={JSON.stringify(appliedFilters)}
+          applied={appliedFilters}
+          onApply={handleApplyFilters}
+          onReset={() => handleApplyFilters(createLogFilters())}
+          {...filterOptions}
+          serverOptions={serverOptions}
+          showSourceFilter
+          showIpFilter={!desktopMode}
+          t={t}
+        />
+        <ListScroll className="min-h-40 flex-1" contentClassName="space-y-2 pb-1">
+          {logs.length === 0 ? (
+            <div className="rounded-lg border border-divider/80 px-4 py-10 text-center text-sm text-muted-foreground">
+              {t(desktopMode ? "emptyMessage" : "auditEmpty")}
+            </div>
+          ) : (
+            logs.map((log) => {
+              const Icon = logTypeIcon(log.type)
+              const mapped = actionLabel(t, log.action)
+              const title = mapped === log.action ? log.action.replaceAll("_", " ") || t("actionOther") : mapped
+              const subtitle = resourceLabel(log.resource)
+              return (
+                <button
+                  key={log.id}
+                  type="button"
+                  onClick={() => openLogDetail(log)}
+                  className={cn(
+                    "w-full min-w-0 rounded-lg border border-divider/80 bg-card px-3 py-2.5 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-ring",
+                    selectedSummary?.id === log.id && "bg-surface-selected",
+                  )}
+                >
+                  <div className="flex items-start gap-2">
+                    <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{title}</span>
+                    <InlineStatusBadge status={log.status} label={statusLabel(t, log.status)} />
+                  </div>
+                  {subtitle && subtitle !== title ? (
+                    <p className="mt-1 truncate pl-6 text-xs text-muted-foreground" title={subtitle}>
+                      {subtitle}
+                    </p>
+                  ) : null}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-6 text-[11px] text-muted-foreground">
+                    <LogTimestamp value={log.created_at} inline />
+                    {log.server_name ? <span>· {log.server_name}</span> : null}
+                    {log.source ? <span>· {formatLogSource(t, log.source)}</span> : null}
+                    {log.duration ? <span className="font-mono tabular-nums">· {formatLogDuration(log.duration)}</span> : null}
+                  </div>
+                </button>
+              )
+            })
+          )}
+        </ListScroll>
+        <TablePagination
+          page={page}
+          totalPages={totalPages}
+          totalItems={totalRows}
+          pageSize={pageSize}
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
+        />
+      </div>
 
       <Dialog open={isDetailDialogOpen} onOpenChange={(open) => {
         setIsDetailDialogOpen(open)
@@ -538,16 +738,52 @@ export function LogsClient({ defaultAction, desktopMode = false, overview, serve
         }
       }}>
         <DialogContent dismissOnEscape className="flex max-h-[90dvh] min-w-0 flex-col sm:max-w-3xl">
-          <DialogHeader className="shrink-0">
-            <DialogTitle className="line-clamp-2 [overflow-wrap:anywhere]">{selectedLog?.action ? actionLabel(t, selectedLog.action) : detailTitle(t, selectedLog?.type)}</DialogTitle>
-            <DialogDescription asChild>
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                {selectedLog ? <>
-                  <InlineStatusBadge label={statusLabel(t, selectedLog.status)} status={selectedLog.status} />
-                  <span className="font-mono text-xs [overflow-wrap:anywhere]">ID: {selectedLog.id}</span>
-                </> : <span>{t(desktopMode ? "emptyMessage" : "auditEmpty")}</span>}
+          <DialogHeader className="shrink-0 pr-8">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <DialogTitle className="line-clamp-2 [overflow-wrap:anywhere]">{selectedLog?.action ? actionLabel(t, selectedLog.action) : detailTitle(t, selectedLog?.type)}</DialogTitle>
+                <DialogDescription asChild>
+                  <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                    {selectedLog ? <>
+                      <InlineStatusBadge label={statusLabel(t, selectedLog.status)} status={selectedLog.status} />
+                      <span className="font-mono text-xs [overflow-wrap:anywhere]">ID: {selectedLog.id}</span>
+                    </> : <span>{t(desktopMode ? "emptyMessage" : "auditEmpty")}</span>}
+                  </div>
+                </DialogDescription>
               </div>
-            </DialogDescription>
+              {logs.length > 1 && selectedIndex >= 0 ? (
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="size-7"
+                    disabled={selectedIndex <= 0}
+                    title={t("previousRecord")}
+                    aria-label={t("previousRecord")}
+                    onClick={() => {
+                      if (selectedIndex > 0) setSelectedLogId(logs[selectedIndex - 1].id)
+                    }}
+                  >
+                    <ChevronUp className="size-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="size-7"
+                    disabled={selectedIndex >= logs.length - 1}
+                    title={t("nextRecord")}
+                    aria-label={t("nextRecord")}
+                    onClick={() => {
+                      if (selectedIndex < logs.length - 1) setSelectedLogId(logs[selectedIndex + 1].id)
+                    }}
+                  >
+                    <ChevronDown className="size-4" />
+                  </Button>
+                </div>
+              ) : null}
+            </div>
           </DialogHeader>
           {detailQuery.error && (
             <LogLoadError message={getErrorMessage(detailQuery.error, t("detailLoadFailed"))}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useQuery } from "@easyssh/app/providers/query-provider"
 import { useTranslation } from "react-i18next"
 import { ListScroll } from "@easyssh/app/components/ui/scroll-area"
@@ -19,6 +19,30 @@ export function MCPToolCatalogPanel() {
   const { t } = useTranslation("desktopMcp")
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState<MCPToolCategory | "all">("all")
+  const searchInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key !== "/" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.keyCode === 229 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey
+      ) {
+        return
+      }
+      if (document.querySelector("[data-slot='dialog-content'], [role='dialog'], [role='alertdialog']")) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return
+      event.preventDefault()
+      searchInputRef.current?.focus()
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [])
 
   const toolsQuery = useQuery({
     queryKey: queryKeys.desktopMcp.tools,
@@ -56,6 +80,7 @@ export function MCPToolCatalogPanel() {
     <div className="@container/catalog flex min-h-0 min-w-0 flex-1 flex-col gap-3">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <SearchInput
+          ref={searchInputRef}
           className="h-8 sm:max-w-xs"
           value={query}
           placeholder={t("tools.searchPlaceholder")}

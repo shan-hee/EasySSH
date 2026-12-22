@@ -87,6 +87,7 @@ export function MCPClientDialog({
     >
       <DialogContent
         showCloseButton={!busy}
+        dismissOnEscape={!busy}
         onExitComplete={() => setCreated(null)}
         className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl [--wails-draggable:no-drag]"
       >

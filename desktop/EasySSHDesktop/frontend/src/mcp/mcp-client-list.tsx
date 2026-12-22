@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@easyssh/app/providers/query-provider"
 import { useTranslation } from "react-i18next"
 import {
@@ -70,6 +70,30 @@ export function MCPClientList({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
   const [modeFilter, setModeFilter] = useState<"all" | MCPPermissionMode>("all")
   const [busyId, setBusyId] = useState<string | null>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key !== "/" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.keyCode === 229 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey
+      ) {
+        return
+      }
+      if (document.querySelector("[data-slot='dialog-content'], [role='dialog'], [role='alertdialog']")) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return
+      event.preventDefault()
+      searchInputRef.current?.focus()
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [])
 
   const invalidateClients = async () => {
     await Promise.all([
@@ -219,6 +243,7 @@ export function MCPClientList({
       {/* Filter toolbar */}
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <SearchInput
+          ref={searchInputRef}
           className="h-8 flex-1 basis-52 sm:max-w-xs"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
