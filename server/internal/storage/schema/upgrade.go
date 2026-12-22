@@ -10,6 +10,46 @@ import (
 	"strings"
 )
 
+// Goose records a version even when Up contains only comments. A hot reload
+// can embed the generator's unfinished template as soon as schema.go changes.
+// Reject it before creating a recovery journal or initializing a new database.
+func validateMigrationSQL(files fs.FS) error {
+	names, err := fs.Glob(files, "*.sql")
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		data, err := fs.ReadFile(files, name)
+		if err != nil {
+			return err
+		}
+		_, body, _ := strings.Cut(string(data), "-- +goose Up")
+		up, down, _ := strings.Cut(body, "-- +goose Down")
+		if !hasMigrationSQL(up) {
+			return fmt.Errorf("%s: empty Goose Up section; complete the migration and rebuild", name)
+		}
+		if name != "00001_initial.sql" && !hasMigrationSQL(down) {
+			return fmt.Errorf("%s: empty Goose Down section; complete the migration and rebuild", name)
+		}
+	}
+	return nil
+}
+
+// Only check for a statement. Goose owns SQL parsing and dialect directives.
+func hasMigrationSQL(section string) bool {
+	for {
+		section = strings.TrimSpace(section)
+		switch {
+		case strings.HasPrefix(section, "--"):
+			_, section, _ = strings.Cut(section, "\n")
+		case strings.HasPrefix(section, "/*"):
+			_, section, _ = strings.Cut(section, "*/")
+		default:
+			return section != ""
+		}
+	}
+}
+
 // UpgradeDigest binds an interrupted upgrade to exactly the scripts it started
 // with. Never edit a released migration; add a new version instead.
 func UpgradeDigest(driver string, from int64) (string, error) {

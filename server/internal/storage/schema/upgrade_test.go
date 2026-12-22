@@ -8,11 +8,39 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/easyssh/shared/dbmigration"
 	_ "github.com/glebarez/go-sqlite"
 	"github.com/pressly/goose/v3"
 )
+
+func TestValidateMigrationSQL(t *testing.T) {
+	const name = "00002_add_location.sql"
+	for _, tc := range []struct {
+		name, up, down, wantEmpty string
+	}{
+		{"generated template", "-- TODO: implement the forward migration.", "-- TODO: implement rollback and document any data loss.", "Up"},
+		{"comments only", "/* unfinished */\n-- no SQL", "SELECT 1;", "Up"},
+		{"unfinished rollback", "SELECT 1;", "-- TODO", "Down"},
+		{"explicit no-op", "-- unchanged on this driver\r\nSELECT 1;", "SELECT 1;", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			files := fstest.MapFS{
+				"00001_initial.sql": {Data: []byte("-- +goose Up\nSELECT 1;\n")},
+				name:                {Data: []byte("-- +goose Up\n" + tc.up + "\n-- +goose Down\n" + tc.down + "\n")},
+			}
+			err := validateMigrationSQL(files)
+			if tc.wantEmpty == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), name+": empty Goose "+tc.wantEmpty) {
+				t.Fatalf("expected empty %s in %s, got %v", tc.wantEmpty, name, err)
+			}
+		})
+	}
+}
 
 func TestRequireOperationRecordActorsPreservesDataAndDependencies(t *testing.T) {
 	ctx := context.Background()

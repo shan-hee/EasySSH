@@ -50,7 +50,9 @@ Agent 接入初始化直接创建 `chat_connections`、`chat_bindings`、`chat_a
 
 服务端默认启用 `EASYSSH_AUTO_MIGRATE=on`。更新程序并重新启动时，在现有文件锁和数据库会话锁内读取 Goose 版本。旧实例必须先停止，HTTP 和后台任务均在迁移及校验通过后才启动。当前服务端 schema 为 **14**，从 schema 13 增量执行 `00014_add_dashboard_deployment_location.sql`。该迁移新增 EasySSH 部署位置模式、可空经纬度和地区标识字段，默认使用自动识别，不改写既有业务行。上一版的 `deployment_server_id` 仍保留，用于已有的服务器路径绑定。
 
-自动升级由普通启动触发，**本轮未执行**。离线升级需先停服，在部署环境运行 `./easyssh-api maintenance schema-upgrade`，每次只推进一版；回退使用 `./easyssh-api maintenance schema-rollback`。程序会在升级前创建并校验恢复点。SQLite/PostgreSQL 的迁移在事务内执行。MySQL DDL 会隐式提交，遇到中断或版本标记与结构不一致时必须停止并按恢复点处理，不能盲目重试。
+离线升级需先停服，在部署环境运行 `./easyssh-api maintenance schema-upgrade` 升至当前程序的目标版本。回退一版使用 `./easyssh-api maintenance schema-rollback`。程序会在升级前创建并校验恢复点。SQLite/PostgreSQL 的迁移在事务内执行。MySQL DDL 会隐式提交，遇到中断或版本标记与结构不一致时必须停止并按恢复点处理，不能盲目重试。
+
+如果提示 `schema N disagrees with 表.字段`，先停服并备份。核对实际列、Goose 版本和对应迁移日志中的 `scripts_sha256`。日志中的 `complete` 只表明当时嵌入程序的脚本已执行完毕。若当时嵌入的是空模板，Goose 仍可能记为已应用，重新启动不会重放同一版本。不要直接删除版本记录或运行回退脚本。
 
 `00014` 的 Down 会删除人工校正的部署位置字段，因此会丢失已经保存的手动地图位置。回退前应确认这些值可以从升级前恢复点重建。`00013` 的 Down 仍会删除收藏、部署起点、执行原文和渠道归属，回退前同样需要确认这些值可以恢复。
 ## 系统内置操作与历史
@@ -245,6 +247,8 @@ node scripts/new-migration.mjs desktop add_server_notes
 ```
 
 工具读取现有序列，拒绝缺号、重复描述和数据库间文件不一致，创建下一编号的全部脚本，并同步对应 `schema.go` 的 `Version`。模板的 `Up` / `Down` 尚无可执行 SQL，必须补全才可发布。`BaselineVersion` 固定为 1，不能随新迁移递增。
+
+开发时先停止 Air，再生成模板，避免 `schema.go` 的变更触发热重载。服务端在初始化和升级前检查当前数据库方言的迁移，增量脚本的 `Up` 或 `Down` 为空或只有注释时会停止。SQL 通过 `go:embed` 编入程序，补全脚本后需重新编译启动，仅修改磁盘上的 SQL 不会更新正在运行的程序。
 
 初始化只提供 `-- +goose Up`，直接创建当前完整结构，不包含旧库升级过程，也不提供删除整个基线的 Down。运行时不会回退到基线之前。后续迁移必须提供非空的 `-- +goose Up` 和 `-- +goose Down`，并说明数据损失及恢复点需求。SQLite/PostgreSQL 由 Goose 将每个方向和版本记录放在同一事务，失败回滚；MySQL 显式使用 `NO TRANSACTION`，DDL 隐式提交，数据修改需使用事务及异常回滚处理，DDL 中断从恢复点恢复，不能声称完整事务回滚。
 

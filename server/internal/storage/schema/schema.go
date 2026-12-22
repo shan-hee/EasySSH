@@ -30,6 +30,9 @@ func Definition(driver string) (dbmigration.Definition, error) {
 	if err != nil {
 		return dbmigration.Definition{}, err
 	}
+	if err := validateMigrationSQL(files); err != nil {
+		return dbmigration.Definition{}, fmt.Errorf("%s: %w", driver, err)
+	}
 	return dbmigration.Definition{Files: files, Version: Version}, nil
 }
 

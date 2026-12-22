@@ -23,6 +23,16 @@ import worldData from "./dashboard-world-data"
 const COUNTRY_GROUPS: Record<string, { display_name: string; members: string[] }> = {
   CHN: { display_name: "China", members: ["China", "Taiwan"] },
 }
+
+// The bundled boundary data uses CN-TW for Taiwan, while the API stores
+// deployment locations with ISO alpha-2 codes. Keep the map's internal key
+// intact and normalize only when a picked location is sent to the API.
+function deploymentCountryCode(code: string | undefined) {
+  const normalized = code?.trim().toUpperCase()
+  if (normalized === "CN-TW") return "TW"
+  return normalized && /^[A-Z]{2}$/.test(normalized) ? normalized : undefined
+}
+
 const EARTH_RADIUS = 5.84
 const CAMERA_FOV = 35
 const POLAR_SAFE_TILT = THREE.MathUtils.degToRad(48)
@@ -1163,14 +1173,22 @@ export function DashboardGlobe({
       const vEnd = to.destination
       const angle = vStart.angleTo(vEnd)
       if (angle < 0.00001) return
-      const apex = EARTH_RADIUS * (1.02 + Math.min(0.26, angle * 0.14))
+      // Keep short hops, such as a manually corrected deployment location to a
+      // Singapore host, above the globe surface. At the previous 1.006 radius
+      // the segment could be hidden by the globe and the endpoint halo even
+      // though the route contained both points.
+      const surfaceRadius = EARTH_RADIUS * 1.014
+      const apex = Math.max(
+        surfaceRadius + 0.08,
+        EARTH_RADIUS * (1.02 + Math.min(0.26, angle * 0.14)),
+      )
 
       const q = new THREE.Quaternion().setFromUnitVectors(vStart, vEnd)
       const pts: THREE.Vector3[] = []
       for (let i = 0; i <= 64; i += 1) {
         const frac = i / 64
         const dir = vStart.clone().applyQuaternion(new THREE.Quaternion().slerp(q, frac)).normalize()
-        pts.push(dir.multiplyScalar(EARTH_RADIUS * 1.006 + Math.sin(frac * Math.PI) * (apex - EARTH_RADIUS * 1.006)))
+        pts.push(dir.multiplyScalar(surfaceRadius + Math.sin(frac * Math.PI) * (apex - surfaceRadius)))
       }
 
       const curve = new THREE.CatmullRomCurve3(pts)
@@ -1184,6 +1202,10 @@ export function DashboardGlobe({
         new THREE.TubeGeometry(curve, 64, srv.connected ? 0.012 : 0.009, 6, false),
         new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: routeOpacity, depthWrite: false }),
       )
+      // Route geometry must win over the globe surface and the pin halo when
+      // two nearby points are connected.
+      glow.renderOrder = 42
+      line.renderOrder = 43
       const pulseDot = new THREE.Mesh(
         new THREE.SphereGeometry(0.042, 12, 12),
         new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: srv.connected ? 0.95 : 0.72 }),
@@ -1200,14 +1222,18 @@ export function DashboardGlobe({
       if (route[route.length - 1] !== srv.id) return
       const group = new THREE.Group()
       let previous: PinEntry | undefined = deploymentOriginPin(latestRef.current.deploymentLocation)
-      for (const id of route) {
+      for (const [index, id] of route.entries()) {
         const pin = id ? serverPins.get(id) : undefined
         if (pin) {
           routeCountries.add(pin.server.countryCode)
           if (previous) addSegment(group, previous, pin, srv)
+          previous = pin
+        } else if (index > 0) {
+          // A missing intermediate jump host breaks the route. The leading
+          // null is the synthetic EasySSH origin used when no deployment
+          // server is bound, so it must not discard the manual map location.
+          previous = undefined
         }
-        // Never bridge an unknown or unlocated jump host.
-        previous = pin
       }
       earthGroup.add(group)
       activeArcGroup = group
@@ -1487,9 +1513,9 @@ export function DashboardGlobe({
       earthGroup.worldToLocal(localPoint)
       const [longitude, latitude] = vec3ToLonLat(localPoint)
       const hit = pickAtClientPoint(clientX, clientY, rect)
-      const countryCode = hit?.type === "country"
+      const countryCode = deploymentCountryCode(hit?.type === "country"
         ? hit.iso2
-        : hit?.type === "server" ? hit.server.countryCode : undefined
+        : hit?.type === "server" ? hit.server.countryCode : undefined)
       return { latitude, longitude, country_code: countryCode }
     }
 
