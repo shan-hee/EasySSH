@@ -1154,8 +1154,10 @@ export function DashboardGlobe({
 
     const buildDeploymentOrigin = (location?: DashboardDeploymentLocation) => {
       clearDeploymentOrigin()
-      if (!location || !Number.isFinite(location.latitude) || !Number.isFinite(location.longitude)) return
-      const normal = lonLatToVec3(location.longitude, location.latitude, 1).normalize()
+      const latitude = location?.latitude
+      const longitude = location?.longitude
+      if (typeof latitude !== "number" || typeof longitude !== "number" || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return
+      const normal = lonLatToVec3(longitude, latitude, 1).normalize()
       const radius = EARTH_RADIUS * 1.008
       const group = new THREE.Group()
       const color = palette.microAccentHex
@@ -1184,8 +1186,10 @@ export function DashboardGlobe({
     }
 
     const deploymentOriginPin = (location?: DashboardDeploymentLocation): PinEntry | undefined => {
-      if (!location || !Number.isFinite(location.latitude) || !Number.isFinite(location.longitude)) return undefined
-      const destination = lonLatToVec3(location.longitude, location.latitude, 1)
+      const latitude = location?.latitude
+      const longitude = location?.longitude
+      if (!location || typeof latitude !== "number" || typeof longitude !== "number" || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return undefined
+      const destination = lonLatToVec3(longitude, latitude, 1)
       return {
         server: {
           id: "__easyssh_deployment_origin__",
@@ -1193,8 +1197,8 @@ export function DashboardGlobe({
           region: location.region || location.city || "EasySSH",
           name: "EasySSH",
           host: "EasySSH",
-          longitude: location.longitude,
-          latitude: location.latitude,
+          longitude,
+          latitude,
           center: destination.clone(),
           clusterSize: 1,
           first: true,
