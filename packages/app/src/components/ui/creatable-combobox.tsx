@@ -161,7 +161,7 @@ export function CreatableCombobox({
   }
 
   return (
-    <Popover open={visible} onOpenChange={setOpen}>
+    <Popover modal={false} open={visible} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
         <div className={cn("relative", className)}>
           {leadingIcon && (
