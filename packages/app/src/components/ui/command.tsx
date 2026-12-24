@@ -78,12 +78,15 @@ const CommandList = React.forwardRef<
 
   useSynchronousSelectedItemScroll({ listRef, selectedKey: selectedValue })
 
+  // cmdk 的 asChild 会替换子组件的内部节点，滚动视口和滑轨需要留在列表外层。
   return (
-    <CommandPrimitive.List {...props} ref={setListRef} asChild>
-      <ListScroll className={cn("max-h-[300px] bg-popover", className)} viewportClassName="scroll-auto [overflow-anchor:none]">
-        {children}
-      </ListScroll>
-    </CommandPrimitive.List>
+    <ListScroll
+      ref={setListRef}
+      className={cn("max-h-[300px] bg-popover", className)}
+      viewportClassName="scroll-auto [overflow-anchor:none]"
+    >
+      <CommandPrimitive.List {...props}>{children}</CommandPrimitive.List>
+    </ListScroll>
   )
 })
 

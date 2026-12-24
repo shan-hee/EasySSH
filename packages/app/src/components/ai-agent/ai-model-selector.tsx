@@ -175,7 +175,7 @@ export function AIModelSelector({
         <PopoverContent
           align="start"
           sideOffset={4}
-          className="w-[var(--radix-popover-trigger-width)] min-w-[280px] overflow-hidden p-0"
+          className="flex w-[var(--radix-popover-trigger-width)] min-w-[280px] flex-col overflow-hidden p-0"
         >
           <Command shouldFilter={false}>
             <CommandInput
