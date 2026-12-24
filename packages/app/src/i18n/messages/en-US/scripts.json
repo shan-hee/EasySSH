@@ -76,5 +76,26 @@
   "executeCount": "Run on {count}",
   "refreshAfterStart": "Run started. Refresh the task list.",
   "reviewScript": "Review script",
-  "startUnconfirmed": "Batch {id} was created, but its start was not confirmed. Check the task status before running it again."
+  "startUnconfirmed": "Batch {id} was created, but its start was not confirmed. Check the task status before running it again.",
+  "aiMeta": {
+    "sectionTitle": "AI Execution Metadata, Parameters & Status",
+    "statusLabel": "Lifecycle Status",
+    "statusPublished": "Published (Executable)",
+    "statusDraft": "Draft (Review Required)",
+    "riskLabel": "Risk Level",
+    "riskLow": "Low",
+    "riskMedium": "Medium",
+    "riskHigh": "High",
+    "timeoutLabel": "Timeout (sec)",
+    "idempotentLabel": "Idempotent Script",
+    "idempotentDesc": "Marks this script as safe to re-run for controlled auto-remediation",
+    "detailLabel": "Preconditions & Expected Outcome",
+    "detailPlaceholder": "Target OS, preconditions, expected outcome...",
+    "verificationLabel": "Verification / Health Check Hint",
+    "verificationPlaceholder": "e.g. curl -sf http://127.0.0.1:8520/api/health",
+    "paramsSchemaLabel": "Structured Parameter Schema",
+    "required": "Required",
+    "defaultPlaceholder": "Default (optional)",
+    "addParam": "Add Param"
+  }
 }

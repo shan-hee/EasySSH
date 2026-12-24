@@ -83,6 +83,8 @@
     "./hooks/useFileTransfer": "./src/hooks/useFileTransfer.ts",
     "./i18n": "./src/i18n/index.ts",
     "./lib/ai-agent-types": "./src/lib/ai-agent-types.ts",
+    "./lib/ai-mcp-preview": "./src/lib/ai-mcp-preview/index.ts",
+    "./components/ai-mcp/unified-diff-view": "./src/components/ai-mcp/unified-diff-view.tsx",
     "./lib/api-client": "./src/lib/api-client.ts",
     "./lib/api/auth": "./src/lib/api/auth.ts",
     "./lib/api/servers": "./src/lib/api/servers.ts",
@@ -108,6 +110,7 @@
     "./pages/dashboard/ai-assistant-page": "./src/pages/dashboard/ai-assistant-page.tsx",
     "./pages/dashboard/dashboard-error": "./src/pages/dashboard/dashboard-error.tsx",
     "./pages/dashboard/logs-page": "./src/pages/dashboard/logs-page.tsx",
+    "./pages/dashboard/mcp-oauth-authorize-page": "./src/pages/dashboard/mcp-oauth-authorize-page.tsx",
     "./pages/dashboard/operation-logs-page": "./src/pages/dashboard/operation-logs-page.tsx",
     "./pages/dashboard/overview-page": "./src/pages/dashboard/overview-page.tsx",
     "./pages/dashboard/scripts-page": "./src/pages/dashboard/scripts-page.tsx",
@@ -147,7 +150,9 @@
     "./lib/websocket-terminal": "./src/lib/websocket-terminal.ts",
     "./lib/workspace-task-navigation": "./src/lib/workspace-task-navigation.ts",
     "./pages/dashboard/chat-connections-page": "./src/pages/dashboard/chat-connections-page.tsx",
-    "./pages/dashboard/mcp-page": "./src/pages/dashboard/mcp-page.tsx"
+    "./pages/dashboard/mcp-page": "./src/pages/dashboard/mcp-page.tsx",
+    "./pages/dashboard/ops-context-page": "./src/pages/dashboard/ops-context-page.tsx",
+    "./components/ai-mcp/ops-context-workspace": "./src/components/ai-mcp/ops-context-workspace.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",

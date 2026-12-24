@@ -21,7 +21,7 @@ export function ServerConnectionSummary({
   server,
   icon = <ServerIcon className="size-5 text-muted-foreground" />,
 }: {
-  server: Pick<Server, "name" | "host" | "port" | "username"> & Partial<Pick<Server, "status">>
+  server: Pick<Server, "name" | "host" | "port" | "username"> & Partial<Pick<Server, "id" | "status" | "tags">>
   icon?: ReactNode
 }) {
   const { label, address, hasDistinctName } = getServerIdentity(server)
@@ -29,8 +29,10 @@ export function ServerConnectionSummary({
     <>
       <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center">{icon}</span>
       <span className="grid min-w-0 content-center gap-0.5">
-        <span className={cn("block truncate text-sm font-medium leading-5", !hasDistinctName && "font-mono text-[13px]")} title={label}>
-          {label}
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className={cn("block truncate text-sm font-medium leading-5", !hasDistinctName && "font-mono text-[13px]")} title={label}>
+            {label}
+          </span>
         </span>
         {hasDistinctName && (
           <span className="block truncate font-mono text-xs leading-4 text-muted-foreground dark:text-detail-foreground" title={address}>

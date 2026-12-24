@@ -55,6 +55,7 @@ const DesktopActivityLogsView = desktopViews["activity-logs"].Component
 const DesktopBackupRestoreView = desktopViews["backup-restore"].Component
 const DesktopRetentionView = desktopViews.retention.Component
 const DesktopSyncView = desktopViews.sync.Component
+const DesktopOpsContextView = desktopViews["ops-context"].Component
 const DesktopScriptsView = desktopViews.scripts.Component
 const DesktopSSHKeysView = desktopViews["ssh-keys"].Component
 const DesktopTaskCenterView = desktopViews.tasks.Component
@@ -315,6 +316,11 @@ function DesktopContent({ activeView, setActiveView }: {
     setActiveView("scripts")
   }, [setActiveView])
 
+  const handleOpenOpsContext = useCallback(() => {
+    preloadDesktopView("ops-context")
+    setActiveView("ops-context")
+  }, [setActiveView])
+
   const handleOpenTasks = useCallback((taskID?: string) => {
     preloadDesktopView("tasks")
     setRequestedTaskRunID(taskID || null)
@@ -426,6 +432,7 @@ function DesktopContent({ activeView, setActiveView }: {
       onToggleAiAssistant={handleToggleAiAssistant}
       onLocaleChange={handleLocaleChange}
       onOpenScripts={handleOpenScripts}
+      onOpenOpsContext={handleOpenOpsContext}
       onOpenSSHKeys={handleOpenSSHKeys}
       onOpenTasks={handleOpenTasks}
       onOpenActivityLogs={handleOpenActivityLogs}
@@ -497,6 +504,18 @@ function DesktopContent({ activeView, setActiveView }: {
             content: (
               <DesktopViewBoundary view="scripts">
                 <DesktopScriptsView adapters={scriptAdapters} locale={locale} />
+              </DesktopViewBoundary>
+            ),
+          },
+          {
+            id: "ops-context",
+            content: (
+              <DesktopViewBoundary view="ops-context">
+                <DesktopOpsContextView
+                  locale={locale}
+                  api={serverApi}
+                  aiConfig={aiAssistantAdapters.aiConfig}
+                />
               </DesktopViewBoundary>
             ),
           },

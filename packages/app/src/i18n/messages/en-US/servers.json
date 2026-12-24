@@ -170,5 +170,8 @@
   "moveLater": "Move down",
   "groupFailed": "Could not load groups",
   "clearSearch": "Clear search",
-  "connectHint": "Double-click to connect · {name}"
+  "connectHint": "Double-click to connect · {name}",
+  "opsContextSectionTitle": "Server Ops Context (AI Runbook)",
+  "automaticMaintenance": "Maintain profile automatically",
+  "automaticMaintenanceHint": "Update systems, services and paths after a successful connection."
 }

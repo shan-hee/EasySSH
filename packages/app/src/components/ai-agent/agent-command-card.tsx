@@ -1,5 +1,5 @@
 import { useToolCallElapsed, type ToolCallMessagePartProps } from "@assistant-ui/react"
-import { ChevronRight, PanelRight, Server, SquareTerminal, TriangleAlert } from "lucide-react"
+import { ChevronRight, CornerDownLeft, PanelRight, Server, SquareTerminal, TriangleAlert } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { formatToolDuration, ToolFallbackApproval } from "@/components/assistant-ui/elements/tool-fallback.aui"
 import { useToolExpansion } from "@/components/assistant-ui/elements/tool-timeline"
@@ -20,7 +20,11 @@ export function AgentCommandCard({ task, part, disabled }: { task: TaskView; par
   const waiting = task.status === "waiting_confirm"
   const { open, onOpenChange } = useToolExpansion()
   const command = String(task.arguments?.command ?? "")
-  const server = workspace?.serverName(taskServerId(task)) ?? ""
+  const serverId = taskServerId(task)
+  const server = workspace?.serverName(serverId) ?? ""
+  const terminal = workspace?.terminalInput
+  // xterm.input forwards control characters (including Enter) to the remote shell.
+  const canPrefill = terminal?.serverId === serverId && command.trim() && !/\p{Cc}/u.test(command)
   const result = commandResult(task)
   const duration = result.durationMs ?? (task.status === "running" ? elapsed : undefined)
   return (
@@ -69,6 +73,20 @@ export function AgentCommandCard({ task, part, disabled }: { task: TaskView; par
             {server && <span className="inline-flex min-w-0 items-center gap-1"><Server className="size-3 shrink-0" /><span className="truncate">{server}</span></span>}
             <span className="flex-1" />
             {result.output && <CopyIconButton value={result.output} tooltip={t("commandCopyOutput")} />}
+            {terminal && canPrefill ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1 px-2 text-xs text-muted-foreground"
+                title={t("commandPrefillHint")}
+                disabled={disabled}
+                onClick={() => terminal.insert(command)}
+              >
+                <CornerDownLeft className="size-3.5" />
+                {t("commandPrefill")}
+              </Button>
+            ) : null}
             {workspace && <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs text-muted-foreground" onClick={() => workspace.select(task.id)}>
               <PanelRight className="size-3.5" />{t("commandOpenRecord")}
             </Button>}

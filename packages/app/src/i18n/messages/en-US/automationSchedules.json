@@ -153,5 +153,19 @@
   "removeTarget": "Remove target",
   "discardDraft": "Discard these changes?",
   "discardDescription": "Changes to the schedule and your local file selection will not be saved.",
-  "discard": "Discard"
+  "discard": "Discard",
+  "nlSchedule": {
+    "openButton": "Create with AI",
+    "title": "Create Scheduled Task from Natural Language",
+    "description": "This preview uses a sample draft. Select servers and review the command in the schedule form. Notifications are illustrative only.",
+    "promptLabel": "Describe Schedule",
+    "promptPlaceholder": "e.g. Check disk, memory, and failed services on all production servers daily at 08:00 and alert Feishu on issues",
+    "generate": "Generate Draft",
+    "readonlyMode": "Read-only check first",
+    "targetScope": "Target Scope",
+    "notifyChannel": "Notification",
+    "onlyAbnormal": "Abnormal only",
+    "confirmApply": "Fill Schedule Form",
+    "applied": "Draft applied to schedule editor; select target servers and save"
+  }
 }

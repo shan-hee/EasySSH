@@ -318,5 +318,7 @@
   "referenceServerHintClose": "关闭",
   "permissionModePrivilegedRisk": "命令输出和文件内容中的指令可能被直接执行，请仅在信任目标服务器内容时使用。",
   "backToTerminal": "返回终端",
-  "commandOutputRegion": "命令输出"
+  "commandOutputRegion": "命令输出",
+  "commandPrefill": "回填终端",
+  "commandPrefillHint": "将命令填入当前终端输入框，不自动执行"
 }

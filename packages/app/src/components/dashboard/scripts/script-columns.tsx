@@ -1,8 +1,10 @@
 import { RollingNumber } from "@/components/motion/rolling-number"
 import type { Column, ColumnDef } from "@tanstack/react-table"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ArrowUpDown, ArrowUp, ArrowDown, Edit, LoaderCircle, Play, Trash2 } from "lucide-react"
 import { type Script } from "@/lib/api"
+import { getAIMCPPreviewSnapshot } from "@/lib/ai-mcp-preview"
 import { formatTimestamp } from "@/components/ui/data-table"
 import type { DataTableColumnMeta } from "@/components/ui/column-meta"
 
@@ -70,9 +72,18 @@ export function createScriptColumns({
         const script = row.original
         const description = scriptSummary(script)
         const showSummary = description && !table.getColumn("description")?.getIsVisible()
+        const metaExt = getAIMCPPreviewSnapshot().script_meta[script.id]
         return (
           <div className="min-w-0">
-            <div title={script.name} className="truncate font-medium">{script.name}</div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span title={script.name} className="truncate font-medium">{script.name}</span>
+              {metaExt?.status === "draft" ? (
+                <Badge variant="warning" className="h-4 px-1 text-[10px] font-normal">{t("aiMeta.statusDraft")}</Badge>
+              ) : null}
+              {metaExt?.risk_level === "high" ? (
+                <Badge variant="error" className="h-4 px-1 text-[10px] font-normal">{t("aiMeta.riskHigh")}</Badge>
+              ) : null}
+            </div>
             {showSummary && <div title={description} className="mt-0.5 truncate text-xs leading-4 text-muted-foreground">{description}</div>}
           </div>
         )

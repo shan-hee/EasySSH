@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { Browser, Window } from "@wailsio/runtime"
-import { Eraser, Plug } from "lucide-react"
+import { BookOpen, Eraser, Plug } from "lucide-react"
 import { Button } from "@easyssh/app/components/ui/button"
 import {
   Dialog,
@@ -184,6 +184,7 @@ function DesktopViewMenuItem({ view, onSelect, children }: {
 function DesktopSettingsMenu({
   runtime,
   onOpenScripts,
+  onOpenOpsContext,
   onOpenSSHKeys,
   onOpenTasks,
   onOpenActivityLogs,
@@ -193,6 +194,7 @@ function DesktopSettingsMenu({
 }: {
   runtime: DesktopRuntimeBindingInfo | null
   onOpenScripts: () => void
+  onOpenOpsContext: () => void
   onOpenSSHKeys: () => void
   onOpenTasks: (taskID?: string) => void
   onOpenActivityLogs: () => void
@@ -228,6 +230,10 @@ function DesktopSettingsMenu({
           <DesktopViewMenuItem view="ssh-keys" onSelect={onOpenSSHKeys}>
             <KeyRound className="h-4 w-4" />
             <span>{t("keyPairsLabel")}</span>
+          </DesktopViewMenuItem>
+          <DesktopViewMenuItem view="ops-context" onSelect={onOpenOpsContext}>
+            <BookOpen className="h-4 w-4" />
+            <span>{t("opsContextLabel")}</span>
           </DesktopViewMenuItem>
           <DesktopViewMenuItem view="tasks" onSelect={() => onOpenTasks()}>
             <ListChecks className="h-4 w-4" />
@@ -279,6 +285,7 @@ export function DesktopWindowActions({
   onToggleAiAssistant,
   onLocaleChange,
   onOpenScripts,
+  onOpenOpsContext,
   onOpenSSHKeys,
   onOpenTasks,
   onOpenActivityLogs,
@@ -293,6 +300,7 @@ export function DesktopWindowActions({
   onToggleAiAssistant: () => void
   onLocaleChange: (locale: Locale) => void
   onOpenScripts: () => void
+  onOpenOpsContext: () => void
   onOpenSSHKeys: () => void
   onOpenTasks: (taskID?: string) => void
   onOpenActivityLogs: () => void
@@ -336,6 +344,7 @@ export function DesktopWindowActions({
       <DesktopSettingsMenu
         runtime={runtime}
         onOpenScripts={onOpenScripts}
+        onOpenOpsContext={onOpenOpsContext}
         onOpenSSHKeys={onOpenSSHKeys}
         onOpenTasks={onOpenTasks}
         onOpenActivityLogs={onOpenActivityLogs}

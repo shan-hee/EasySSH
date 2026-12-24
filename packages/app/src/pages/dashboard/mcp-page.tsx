@@ -9,12 +9,16 @@ import {
   CircleStop,
   ArrowRight,
   Loader2,
-  ChevronRight,
+  ExternalLink,
   Plus,
 } from "lucide-react"
 import { toast } from "sonner"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { Button } from "@/components/ui/button"
+import { Disclosure } from "@/components/ui/disclosure"
+import { MCPAccessDialog } from "@/components/automation/mcp-access-dialog"
+import { MCPUsagePanel } from "@/components/ai-mcp/mcp-usage-panel"
+import { useAIMCPPreviewStore } from "@/lib/ai-mcp-preview"
 import { Progress } from "@/components/ui/progress"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PageHeader } from "@/components/page-header"
@@ -56,7 +60,8 @@ export default function MCPPage() {
   const { runtime } = useRuntime()
   const web = runtime?.profile === "web"
 
-  const [activeTab, setActiveTab] = useState<"tokens" | "tools" | "runs">("tokens")
+  const [activeTab, setActiveTab] = useState<"tokens" | "tools" | "runs" | "insights">("tokens")
+  const previewStore = useAIMCPPreviewStore()
   const [creating, setCreating] = useState(false)
   const [viewing, setViewing] = useState<AccessToken | null>(null)
   const [editing, setEditing] = useState<AccessToken | null>(null)
@@ -127,24 +132,33 @@ export default function MCPPage() {
               <CopyButton value={endpoint} label={t("copyEndpoint")} />
             </div>
             <Button onClick={() => setCreating(true)}><Plus />{t("createToken")}</Button>
+            <MCPAccessDialog settings={previewStore.access} />
           </div>
-          <details className="group w-full">
-            <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-              <ChevronRight aria-hidden="true" className="size-4 transition-transform group-open:rotate-90" />{t("connectionTitle")}
-            </summary>
-            <p className="my-3 text-xs leading-5 text-muted-foreground">{t("connectionDescription")}</p>
+          <Disclosure summary={t("connectionTitle")} summaryClassName="w-fit text-sm" contentClassName="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs leading-5 text-muted-foreground">{t("connectionDescription")}</p>
+              {previewStore.access.oauth_enabled && (
+                <Button type="button" variant="ghost" size="sm"
+                  onClick={() => navigate("/dashboard/mcp/oauth/authorize?client_name=Codex&scope=monitor.read+files.read+scripts.execute")}>
+                  {t("oauth.previewButton")}<ExternalLink />
+                </Button>
+              )}
+            </div>
             <MCPConnection />
-          </details>
+          </Disclosure>
         </section>
 
         <Tabs value={activeTab} onValueChange={value => {
-          if (value === "tokens" || value === "tools" || value === "runs") setActiveTab(value)
+          if (value === "tokens" || value === "tools" || value === "runs" || value === "insights") {
+            setActiveTab(value)
+          }
         }} className="flex-1 min-h-64 min-w-0 gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <TabsList variant="underline">
               <TabsTrigger value="tokens">{t("tabs.tokens")}</TabsTrigger>
               <TabsTrigger value="tools">{t("tabs.tools")}</TabsTrigger>
               <TabsTrigger value="runs">{t("tabs.runs")}</TabsTrigger>
+              <TabsTrigger value="insights">{t("tabs.insights")}</TabsTrigger>
             </TabsList>
             {activeTab === "runs" ? (
               <Button
@@ -265,6 +279,10 @@ export default function MCPPage() {
                 })}
               </ListScroll>
             )}
+          </TabsContent>
+
+          <TabsContent value="insights" className="mt-0 min-h-0 flex-col data-[state=active]:flex">
+            <MCPUsagePanel />
           </TabsContent>
         </Tabs>
       </DashboardPageContent>

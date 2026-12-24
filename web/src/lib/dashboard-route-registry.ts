@@ -94,6 +94,12 @@ export const dashboardRouteRegistry: readonly DashboardRouteDefinition[] = [
     },
   },
   {
+    url: "/dashboard/ops-context",
+    namespaces: ["automation", "servers"],
+    path: "ops-context",
+    load: () => import("@easyssh/app/pages/dashboard/ops-context-page"),
+  },
+  {
     url: "/dashboard/scripts",
     namespaces: ["scripts"],
     path: "scripts",

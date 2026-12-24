@@ -9,6 +9,8 @@ export interface TaskRun {
   source_id?: string
   client_id?: string
   client_name?: string
+  operation_id?: string
+  reason?: string
   task_type: string
   title: string
   description?: string

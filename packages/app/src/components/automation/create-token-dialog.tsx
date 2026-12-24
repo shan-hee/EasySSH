@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CopyButton, MCPConnection } from "./mcp-connection"
 import { TokenAuthorizationEditor } from "./token-authorization-editor"
+import { TokenFineGrainedScopes } from "./token-fine-grained-scopes"
 import { automationApi } from "@/lib/api/automation"
 import type { Grant } from "@/lib/api/grants"
 import { scriptsApi } from "@/lib/api/scripts"
@@ -31,6 +32,7 @@ import { newTokenAuthorization, tokenAuthorizationIssue, tokenResources } from "
 import { cn } from "@/lib/utils"
 
 export const expiryDays = [7, 30, 90, 180, 365]
+const tempExpiryMinutes = [30, 120] as const
 
 async function loadActiveGrants() {
   const grants: Grant[] = []
@@ -74,9 +76,11 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
   const queryClient = useQueryClient()
   const sources = useQuery({ queryKey: queryKeys.automation.tokenSources, queryFn: loadTokenSources, staleTime: 0 })
   const [draft, setDraft] = useState(newTokenAuthorization)
+  const [previewingScopes, setPreviewingScopes] = useState(false)
   const [grantId, setGrantId] = useState("")
   const [name, setName] = useState("")
   const [days, setDays] = useState(30)
+  const [tempMinutes, setTempMinutes] = useState<number | null>(null)
   const [connections, setConnections] = useState(4)
   const servers = sources.data?.servers ?? []
   const scripts = sources.data?.scripts ?? []
@@ -89,14 +93,16 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
   const issue = !sources.isSuccess || grant ? null : tokenAuthorizationIssue(draft, servers, scripts)
   const validConnections = Number.isInteger(connections) && connections >= 1 && connections <= 100
   const missingGrant = Boolean(grantId && !grant)
-  const canCreate = !busy && sources.isSuccess && !missingGrant && !issue && !nameTooLong && (!!grant || validConnections)
+  const showWarning = previewingScopes || nameTooLong || !!issue
+  const canCreate = !showWarning && !busy && sources.isSuccess && !missingGrant && (!!grant || validConnections)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!canCreate) return
     setBusy(true)
     try {
-      const expires = Math.min(Date.now() + days * 86400000, grant?.expires_at ? Date.parse(grant.expires_at) : Infinity)
+      const durationMs = tempMinutes !== null ? tempMinutes * 60_000 : days * 86400000
+      const expires = Math.min(Date.now() + durationMs, grant?.expires_at ? Date.parse(grant.expires_at) : Infinity)
       if (!Number.isFinite(expires) || expires <= Date.now()) {
         toast.error(t("missingGrant"))
         void sources.refetch()
@@ -160,24 +166,65 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
             scripts={scripts}
             loading={sources.isPending}
             disabled={busy || !sources.isSuccess}
-            onChange={setDraft}
+            onChange={(nextDraft) => {
+              setDraft(nextDraft)
+              const highRisk =
+                nextDraft.permissions.actions.includes("terminal.connect") ||
+                nextDraft.permissions.actions.includes("files.delete") ||
+                nextDraft.permissions.actions.includes("docker.manage")
+              if (highRisk && tempMinutes === null && days > 7) {
+                setDays(7)
+              }
+            }}
           />
         )}
 
-        {/* Expiry applies to both permission sources. */}
+        {!grant && (
+          <TokenFineGrainedScopes
+            open={previewingScopes}
+            selectedActions={draft.permissions.actions}
+            disabled={busy || !sources.isSuccess}
+            onOpenChange={setPreviewingScopes}
+          />
+        )}
+
+        {/* Expiry applies to both permission sources (including quick temporary grants #62). */}
         <section className="space-y-4 border-t pt-4">
           <div className="space-y-2">
             <span className="text-xs font-medium text-foreground">{t("expiry")}</span>
             <div className="flex flex-wrap gap-1.5">
+              {tempExpiryMinutes.map((mins) => {
+                const selected = tempMinutes === mins
+                return (
+                  <button
+                    key={`m-${mins}`}
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={selected}
+                    onClick={() => setTempMinutes(mins)}
+                    className={cn(
+                      "rounded-lg border px-3 py-1.5 text-xs font-medium tabular-nums transition-colors",
+                      selected
+                        ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                        : "bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
+                    )}
+                  >
+                    {mins < 60 ? t("minutesOption", { count: mins }) : t("hoursOption", { count: mins / 60 })}
+                  </button>
+                )
+              })}
               {expiryDays.map((value) => {
-                const selected = days === value
+                const selected = tempMinutes === null && days === value
                 return (
                   <button
                     key={value}
                     type="button"
                     disabled={busy}
                     aria-pressed={selected}
-                    onClick={() => setDays(value)}
+                    onClick={() => {
+                      setTempMinutes(null)
+                      setDays(value)
+                    }}
                     className={cn(
                       "rounded-lg border px-3 py-1.5 text-xs font-medium tabular-nums transition-colors",
                       selected
@@ -217,7 +264,7 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
             <div className="mt-2.5 grid gap-4 border-t pt-4 sm:grid-cols-2">
               <label className="space-y-1.5 text-xs">
                 <span className="font-medium text-foreground">{t("permissionSource")}</span>
-                <Select value={grantId || "new"} disabled={busy || !grants.length} onValueChange={(value) => setGrantId(value === "new" ? "" : value)}>
+                <Select value={grantId || "new"} disabled={busy || previewingScopes || !grants.length} onValueChange={(value) => setGrantId(value === "new" ? "" : value)}>
                   <SelectTrigger className="h-9 w-full bg-background text-xs">
                     <SelectValue />
                   </SelectTrigger>
@@ -256,11 +303,11 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
           <span
             className={cn(
               "size-2 shrink-0 rounded-full",
-              nameTooLong || issue ? "bg-amber-500" : "bg-emerald-500",
+              showWarning ? "bg-caution" : "bg-positive",
             )}
           />
-          <p className={cn("min-w-0 break-words", nameTooLong || issue ? "text-caution" : "text-muted-foreground")}>
-            {nameTooLong
+          <p className={cn("min-w-0 break-words", showWarning ? "text-caution" : "text-muted-foreground")}>
+            {previewingScopes ? t("fineGrained.previewNotice") : nameTooLong
               ? t("authorization.nameTooLong")
               : issue
                 ? t(`authorization.issues.${issue}`)

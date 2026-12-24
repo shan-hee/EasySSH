@@ -11,10 +11,10 @@ export interface AIConfigAdapter {
 /**
  * AI 配置状态 Hook - 检查 AI 服务是否已配置可用
  */
-export function useAIConfig(adapter: AIConfigAdapter) {
+export function useAIConfig(adapter: AIConfigAdapter, available = true) {
   const { ready } = useAuthReady()
   const queryFn = adapter.getAIConfig
-  const enabled = !adapter.waitForAuth || ready
+  const enabled = available && (!adapter.waitForAuth || ready)
 
   const query = useQuery({
     queryKey: adapter.queryKey ?? ["aiConfig"],
@@ -29,7 +29,7 @@ export function useAIConfig(adapter: AIConfigAdapter) {
 
   return {
     ...query,
-    isConfigured: query.data?.configured ?? false,
+    isConfigured: enabled && query.data?.configured === true,
     provider: query.data?.provider,
     model: query.data?.model,
     models: query.data?.models ?? [],

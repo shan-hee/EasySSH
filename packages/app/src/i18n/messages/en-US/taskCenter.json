@@ -132,5 +132,38 @@
   "moreFilters": "Filters",
   "copyFailed": "Unable to copy. Check clipboard permissions.",
   "confirmCancel": "Cancel “{name}”? Completed operations will not be undone.",
-  "confirmRetry": "Run “{name}” again? Check its targets and previous results first to avoid repeating completed operations."
+  "confirmRetry": "Run “{name}” again? Check its targets and previous results first to avoid repeating completed operations.",
+  "aiOps": {
+    "reasonLabel": "Reason",
+    "openTerminalHandoff": "Open Terminal",
+    "pauseOperation": "Simulate pause",
+    "resumeOperation": "Simulate resume",
+    "operationPaused": "Pause simulated. Actual tasks are unaffected.",
+    "operationResumed": "Resume simulated. Actual tasks are unaffected.",
+    "fileSnapshots": "File Snapshots",
+    "saveAsScriptDraft": "Save as Draft Script",
+    "savedAsScriptDraft": "Captured execution command; review and publish in Scripts",
+    "analysisDraft": "Analyze this task and suggest diagnostic steps without making changes.\nTask ID {id}\nTask type {type}\nServer ID {server}\nStatus {status}\nError code {code}",
+    "analyzeWithAI": "Analyze with AI",
+    "timelineToggle": "Timeline",
+    "timelineExplicit": "Correlated",
+    "timelineInferred": "Inferred Group",
+    "timelineStepCount": "{count} steps"
+  },
+  "snapshots": {
+    "dialogTitle": "File Change Snapshots & Restore",
+    "dialogDesc": "Verifies current remote SHA-256 before restoring. Conflicting subsequent edits require explicit confirmation.",
+    "restored": "Restored",
+    "conflict": "Modified Since",
+    "conflictDetected": "Remote file changed after this AI edit. Review the diff below before forcing restore.",
+    "conflictExplanation": "Current remote SHA-256 does not match the post-edit hash. Restoring now would overwrite subsequent changes.",
+    "conflictDiffTitle": "Current Remote -> Target Snapshot Diff",
+    "originalChangeDiff": "Original Change Diff (Before -> After)",
+    "alreadyRestored": "Snapshot already restored",
+    "restoredSuccess": "Restored {path} to pre-change snapshot (preview mock)",
+    "restoreVersion": "Restore Version",
+    "confirmForceRestore": "Force Restore Over New Baseline",
+    "close": "Close",
+    "empty": "No file change snapshots available"
+  }
 }

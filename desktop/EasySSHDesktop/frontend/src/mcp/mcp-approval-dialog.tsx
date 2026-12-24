@@ -33,6 +33,8 @@ import {
   DialogTitle,
 } from "@easyssh/app/components/ui/dialog"
 import { LogTimestamp } from "@easyssh/app/components/logs/log-table-parts"
+import { UnifiedDiffView } from "@easyssh/app/components/ai-mcp/unified-diff-view"
+import { buildUnifiedDiff } from "@easyssh/app/lib/ai-mcp-preview"
 import { useCopyToClipboard } from "@easyssh/app/hooks/use-copy-to-clipboard"
 import { formatBytesString } from "@easyssh/app/lib/format-utils"
 import { cn } from "@easyssh/app/lib/utils"
@@ -48,6 +50,7 @@ function operationIcon(type: MCPApprovalOperationType) {
     case "command":
       return Terminal
     case "file_write":
+    case "file_edit":
       return FilePen
     case "file_mkdir":
       return FolderPlus
@@ -156,6 +159,9 @@ export function MCPApprovalDialog() {
   const toolLabel = t(`tools.names.${activeRequest.tool_name}`, {
     defaultValue: activeRequest.tool_name,
   })
+  // D4: session-level allow is strictly restricted to fixed-version script executions.
+  const supportsSessionAllow =
+    activeRequest.supports_session_allow ?? activeRequest.operation_type === "script"
 
   return (
     <Dialog
@@ -348,9 +354,11 @@ export function MCPApprovalDialog() {
             <div className="min-w-0">
               <dt className="text-muted-foreground">{t("approval.fields.server")}</dt>
               <dd className="mt-0.5 min-w-0">
-                <span className="block truncate font-medium text-foreground">
-                  {activeRequest.server_name || activeRequest.server_id || "—"}
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="truncate font-medium text-foreground">
+                    {activeRequest.server_name || activeRequest.server_id || "—"}
+                  </span>
+                </div>
                 {activeRequest.server_target ? (
                   <span className="block truncate font-mono text-[11px] text-muted-foreground">
                     {activeRequest.server_target}
@@ -374,6 +382,14 @@ export function MCPApprovalDialog() {
               </dd>
             </div>
           </dl>
+
+          {/* Operation reason */}
+          {activeRequest.reason ? (
+            <div className="rounded-md border border-divider bg-muted/25 px-3.5 py-2.5 text-xs">
+              <span className="font-medium text-muted-foreground">{t("approval.fields.reason")}: </span>
+              <span className="text-foreground">{activeRequest.reason}</span>
+            </div>
+          ) : null}
 
           {/* Payload details */}
           <ApprovalPayloadView request={activeRequest} />
@@ -406,22 +422,24 @@ export function MCPApprovalDialog() {
                 </Button>
               </div>
               <div className="flex items-center gap-2">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isSubmitting}
-                      onClick={() => void submitDecision(activeRequest.id, "allow_session")}
-                    >
-                      {t("approval.actions.allowSession")}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="top" className="max-w-xs">
-                    {t("approval.actions.allowSessionHint")}
-                  </TooltipContent>
-                </Tooltip>
+                {supportsSessionAllow ? (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isSubmitting}
+                        onClick={() => void submitDecision(activeRequest.id, "allow_session")}
+                      >
+                        {t("approval.actions.allowSession")}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="max-w-xs">
+                      {t("approval.actions.allowSessionHint")}
+                    </TooltipContent>
+                  </Tooltip>
+                ) : null}
                 <Button
                   type="button"
                   size="sm"
@@ -527,7 +545,12 @@ function ApprovalPayloadView({ request }: { request: DesktopMCPApprovalRequest }
     )
   }
 
-  if (operation_type === "file_write") {
+  if (operation_type === "file_write" || operation_type === "file_edit") {
+    const computedDiff =
+      payload.diff ||
+      (payload.previous_content !== undefined && payload.content !== undefined
+        ? buildUnifiedDiff(payload.previous_content, payload.content, payload.path || "file")
+        : "")
     return (
       <div className="space-y-3">
         {payload.path ? (
@@ -536,8 +559,8 @@ function ApprovalPayloadView({ request }: { request: DesktopMCPApprovalRequest }
             <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground [overflow-wrap:anywhere]">
               {payload.path}
             </code>
-            <Badge variant={payload.overwrite ? "warning" : "secondary"} className="h-5 font-normal">
-              {t(payload.overwrite ? "approval.flags.overwrite" : "approval.flags.newFile")}
+            <Badge variant={payload.overwrite || operation_type === "file_edit" ? "warning" : "secondary"} className="h-5 font-normal">
+              {t(payload.overwrite || operation_type === "file_edit" ? "approval.flags.overwrite" : "approval.flags.newFile")}
             </Badge>
             {typeof payload.bytes === "number" ? (
               <span className="font-mono text-muted-foreground tabular-nums">
@@ -546,11 +569,52 @@ function ApprovalPayloadView({ request }: { request: DesktopMCPApprovalRequest }
             ) : null}
           </div>
         ) : null}
-        {payload.diff ? (
-          <ApprovalCodeBlock title={t("approval.sections.fileDiff")} value={payload.diff} />
+        {computedDiff ? (
+          <UnifiedDiffView
+            title={t("approval.sections.fileDiff")}
+            diff={computedDiff}
+            copyLabel={t("setup.copyConfig")}
+            copyFailedLabel={t("setup.copyFailed")}
+          />
         ) : payload.content !== undefined ? (
           <ApprovalCodeBlock title={t("approval.sections.fileContent")} value={payload.content} />
         ) : null}
+      </div>
+    )
+  }
+
+  if (operation_type === "docker_action") {
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="text-muted-foreground">{t("approval.fields.container")}:</span>
+        <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">
+          {payload.container_name || payload.container_id || "—"}
+        </code>
+        {payload.docker_action ? (
+          <Badge variant={payload.docker_action === "remove" ? "error" : "warning"} className="h-5 font-normal">
+            {payload.docker_action}
+          </Badge>
+        ) : null}
+      </div>
+    )
+  }
+
+  if (operation_type === "file_transfer") {
+    return (
+      <div className="space-y-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground">{t("approval.fields.sourcePath")}:</span>
+          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground [overflow-wrap:anywhere]">
+            {payload.source_path || payload.path || "—"}
+          </code>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-muted-foreground">{t("approval.fields.targetPath")}:</span>
+          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground [overflow-wrap:anywhere]">
+            {payload.target_server_name ? `${payload.target_server_name}:` : ""}
+            {payload.target_path || "—"}
+          </code>
+        </div>
       </div>
     )
   }

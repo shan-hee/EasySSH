@@ -153,5 +153,19 @@
   "removeTarget": "移除目标",
   "discardDraft": "放弃本次编辑？",
   "discardDescription": "计划内容和已选的本地文件将不会保存。",
-  "discard": "放弃编辑"
+  "discard": "放弃编辑",
+  "nlSchedule": {
+    "openButton": "AI 自然语言创建",
+    "title": "自然语言创建计划任务",
+    "description": "当前使用示例生成草稿。请在计划任务表单中选择服务器并核对命令，通知设置仅供预览。",
+    "promptLabel": "任务描述",
+    "promptPlaceholder": "例如：每天早上八点检查所有生产服务器的磁盘、内存和服务状态，有异常发飞书通知",
+    "generate": "生成草稿",
+    "readonlyMode": "只读检查优先",
+    "targetScope": "目标范围",
+    "notifyChannel": "通知渠道",
+    "onlyAbnormal": "仅异常时通知",
+    "confirmApply": "填入计划任务表单",
+    "applied": "已填入计划任务草稿，请核对目标服务器后保存"
+  }
 }

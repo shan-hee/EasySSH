@@ -17,5 +17,6 @@
   "backToMainMenu": "返回主菜单",
   "automation": "开放与自动化",
   "mcp": "MCP 接入",
-  "chatConnections": "Agent 接入"
+  "chatConnections": "Agent 接入",
+  "opsContext": "运维档案"
 }

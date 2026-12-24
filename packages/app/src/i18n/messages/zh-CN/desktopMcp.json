@@ -328,7 +328,11 @@
       "path": "目标路径",
       "script": "脚本名称",
       "params": "脚本参数",
-      "task": "目标任务"
+      "task": "目标任务",
+      "reason": "操作原因",
+      "container": "目标容器",
+      "sourcePath": "源路径",
+      "targetPath": "目标路径"
     },
     "sections": {
       "command": "执行命令",

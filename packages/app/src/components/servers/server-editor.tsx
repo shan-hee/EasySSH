@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Switch } from "@/components/ui/switch"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Disclosure } from "@/components/ui/disclosure"
@@ -17,6 +18,7 @@ import type { SSHKeyApi } from "@/lib/api/ssh-keys"
 import { JumpServerSelector, type JumpServerApi } from "./jump-server-selector"
 import { ServerTagCombobox } from "./server-tag-combobox"
 import { SSHKeySelector } from "./ssh-key-selector"
+import { setOpsMaintenance } from "@/lib/ai-mcp-preview"
 
 export type ServerEditorTarget =
   | { kind: "create" }
@@ -37,6 +39,7 @@ function initialDraft(target: ServerEditorTarget, duplicateName: string) {
     description: server?.description ?? "",
     group: server?.group ?? "",
     jumpServer: server?.jump_server_id ?? "",
+    automaticMaintenance: true,
   }
 }
 
@@ -109,6 +112,9 @@ export function ServerEditor({ target, api, groups, tags, onSave, onClose, resto
         ...draft, host: draft.host.trim(), username: draft.username.trim(),
         group: draft.group.trim(), name: draft.name.trim(), tags: withTag(newTag),
       })
+      if (editing) {
+        setOpsMaintenance(`server:${target.server.id}`, draft.automaticMaintenance)
+      }
       onClose()
     } catch (cause) {
       setError(getErrorMessage(cause, t(editing ? "toastUpdateFailed" : "toastCreateFailed")))
@@ -196,7 +202,7 @@ export function ServerEditor({ target, api, groups, tags, onSave, onClose, resto
                     onChange={event => patch({ group: event.target.value })} />
                   <datalist id={`${id}-groups`}>{groups.map(group => <option key={group} value={group} />)}</datalist>
                 </div>
-                <div className="min-w-0 space-y-2">
+                <div className="min-w-0 space-y-2 sm:col-span-2">
                   <Label htmlFor={`${id}-tags`}>{t("quickFormTagsLabel")}</Label>
                   <ServerTagCombobox id={`${id}-tags`} value={newTag} onValueChange={setNewTag} availableTags={tags}
                     selectedTags={draft.tags} onAddTag={tag => patch({ tags: withTag(tag) })}
@@ -209,6 +215,10 @@ export function ServerEditor({ target, api, groups, tags, onSave, onClose, resto
                     <span className="truncate">{tag}</span><X className="size-3 shrink-0" />
                   </button>)}
                 </div>}
+              </div>
+              <div className="flex items-center justify-between gap-4 border-t border-divider py-4">
+                <div><Label htmlFor={`${id}-automatic-maintenance`}>{t("automaticMaintenance")}</Label><p className="mt-1 text-xs text-muted-foreground">{t("automaticMaintenanceHint")}</p></div>
+                <Switch id={`${id}-automatic-maintenance`} checked={draft.automaticMaintenance} onCheckedChange={automaticMaintenance => patch({ automaticMaintenance })} />
               </div>
               <Disclosure
                 open={advanced}

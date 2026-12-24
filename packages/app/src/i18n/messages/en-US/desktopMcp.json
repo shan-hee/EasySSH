@@ -328,7 +328,11 @@
       "path": "Target path",
       "script": "Script",
       "params": "Parameters",
-      "task": "Task"
+      "task": "Task",
+      "reason": "Reason",
+      "container": "Container",
+      "sourcePath": "Source path",
+      "targetPath": "Target path"
     },
     "sections": {
       "command": "Command",

@@ -90,7 +90,7 @@ function DashboardLayoutContent() {
   const { runtime, isLoading: isRuntimeLoading } = useRuntime()
   const configErrorToastId = useRef<string | number | null>(null)
   const usesViewportWorkspace = pathname.replace(/\/$/, "") === "/dashboard" ||
-    ["/dashboard/terminal", "/dashboard/ai-assistant", "/dashboard/tasks", "/dashboard/settings"].some(
+    ["/dashboard/terminal", "/dashboard/ai-assistant", "/dashboard/tasks", "/dashboard/settings", "/dashboard/ops-context"].some(
       (route) => pathname === route || pathname.startsWith(`${route}/`),
     )
   const usesWorkspaceFrame = isWorkspaceFrameRoute(pathname)

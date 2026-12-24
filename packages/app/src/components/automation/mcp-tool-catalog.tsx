@@ -23,6 +23,7 @@ function classifyTool(name: string): { category: ToolCategoryKey; safety: ToolSa
   switch (name) {
     case "list_servers":
     case "get_server_info":
+    case "get_server_context":
     case "get_system_info":
       return { category: "servers", safety: "readonly" }
     case "list_directory":

@@ -70,6 +70,7 @@ export const createAppRouter = () => {
         ErrorBoundary: RouteErrorBoundary,
         children: [
           ...dashboardRoutes,
+          { path: "mcp/oauth/authorize", loader: dashboardLoader, lazy: lazyPage(() => import("@easyssh/app/pages/dashboard/mcp-oauth-authorize-page"), ["automation", "servers"]), ErrorBoundary: RouteErrorBoundary },
           { path: "sync-authorize", loader: dashboardLoader, lazy: lazyPage(() => import("@easyssh/app/pages/dashboard/sync-authorize-page"), ["settingsManagementBackup"]), ErrorBoundary: RouteErrorBoundary },
           { path: "sftp", element: <Navigate to="/dashboard/terminal?sftpPicker=1" replace /> },
           { path: "access-tokens", element: <Navigate to="/dashboard/mcp" replace /> },

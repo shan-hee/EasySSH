@@ -1,5 +1,9 @@
 import { Suspense, useCallback, useState } from "react"
-import { useSearchParams } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
+import { useAIConfig } from "@/hooks/use-ai-config"
+import { getAIConfig } from "@/lib/api/ai-config"
+import { hasCapability, useRuntime } from "@/shell/runtime"
 
 import { TaskCenterView } from "@/components/task-center/task-center-view"
 import type { TaskRun } from "@/components/task-center/task-center-contracts"
@@ -21,6 +25,10 @@ const schedulesResource = createPreloadableComponent(async () => {
 const AutomationSchedulesPage = schedulesResource.Component
 
 export default function TaskCenterPage() {
+  const navigate = useNavigate()
+  const { t } = useTranslation("taskCenter")
+  const { runtime } = useRuntime()
+  const { isConfigured } = useAIConfig({ getAIConfig, waitForAuth: true }, hasCapability(runtime, "ai"))
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedRunID = searchParams.get("run")
   const activeTab = searchParams.get("tab") === "schedules" ? "schedules" : "runs"
@@ -72,10 +80,22 @@ export default function TaskCenterPage() {
       definitionFilter={definitionId ? { id: definitionId, name: definitionName } : null}
       onClearDefinitionFilter={clearDefinitionFilter}
       onDownloadArtifact={handleDownloadArtifact}
+      onNavigatePath={navigate}
+      onAnalyzeTask={isConfigured ? run => navigate("/dashboard/ai-assistant", {
+        state: {
+          taskPrompt: t("aiOps.analysisDraft", {
+            id: run.id,
+            type: run.task_type,
+            status: run.status,
+            server: run.server_id || "—",
+            code: run.error_code || "—",
+          }),
+        },
+      }) : undefined}
       schedulesContent={
         <ResourceBoundary onRetry={schedulesResource.reset}>
           <Suspense fallback={<RoutePending />}>
-            <AutomationSchedulesPage embedded onViewRuns={handleViewScheduleRuns} />
+            <AutomationSchedulesPage embedded aiAvailable={isConfigured} onViewRuns={handleViewScheduleRuns} />
           </Suspense>
         </ResourceBoundary>
       }

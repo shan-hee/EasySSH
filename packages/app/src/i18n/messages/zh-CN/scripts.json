@@ -76,5 +76,26 @@
   "executeCount": "在 {count} 台上执行",
   "refreshAfterStart": "任务已启动，请刷新任务列表。",
   "reviewScript": "核对脚本内容",
-  "startUnconfirmed": "已创建批次 {id}，尚未确认启动结果。请先核实任务状态，避免重复执行。"
+  "startUnconfirmed": "已创建批次 {id}，尚未确认启动结果。请先核实任务状态，避免重复执行。",
+  "aiMeta": {
+    "sectionTitle": "AI 执行属性、参数约束与状态",
+    "statusLabel": "发布状态",
+    "statusPublished": "已发布（AI 可执行）",
+    "statusDraft": "草稿（待审核，不可执行）",
+    "riskLabel": "风险等级",
+    "riskLow": "低风险",
+    "riskMedium": "中风险",
+    "riskHigh": "高风险",
+    "timeoutLabel": "默认超时（秒）",
+    "idempotentLabel": "支持幂等重复执行",
+    "idempotentDesc": "声明该脚本可安全重复运行，用于受控自动修复与重试判定",
+    "detailLabel": "前置条件与预期说明",
+    "detailPlaceholder": "适用系统、前置条件与预期效果…",
+    "verificationLabel": "健康检查 / 成功验证提示",
+    "verificationPlaceholder": "例如：curl -sf http://127.0.0.1:8520/api/health",
+    "paramsSchemaLabel": "结构化参数定义",
+    "required": "必填",
+    "defaultPlaceholder": "默认值（可选）",
+    "addParam": "添加参数"
+  }
 }

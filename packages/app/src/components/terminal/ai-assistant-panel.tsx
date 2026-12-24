@@ -54,6 +54,7 @@ interface AiAssistantPanelProps {
   isOpen: boolean
   onClose: () => void
   terminalSession: TerminalSession
+  onInsertCommand?: (text: string) => void
   adapters: AIAssistantWorkspaceAdapters
   backgroundColor?: string
 }
@@ -125,6 +126,7 @@ export function AiAssistantPanel({
   isOpen,
   onClose,
   terminalSession,
+  onInsertCommand,
   adapters,
   backgroundColor,
 }: AiAssistantPanelProps) {
@@ -718,7 +720,11 @@ export function AiAssistantPanel({
 
   return (
     <AssistantRuntimeProvider runtime={agentSession.runtime}>
-    <AgentWorkspaceProvider sessionId={sessionId} tasks={agentSession.tasks} messages={session?.messages} scope={session?.scope} active={isOpen} loadFile={adapters.aiSession.getTaskFile} saveFile={adapters.aiSession.saveTaskFile}>
+    <AgentWorkspaceProvider sessionId={sessionId} tasks={agentSession.tasks} messages={session?.messages} scope={session?.scope} active={isOpen}
+      terminalInput={isConfigured && isOpen && onInsertCommand && terminalSession.serverId
+        ? { serverId: terminalSession.serverId, insert: onInsertCommand }
+        : undefined}
+      loadFile={adapters.aiSession.getTaskFile} saveFile={adapters.aiSession.saveTaskFile}>
     <aside
       data-terminal-panel={position}
       onKeyDown={event => {

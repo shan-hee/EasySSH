@@ -318,5 +318,7 @@
   "referenceServerHintClose": "Close",
   "permissionModePrivilegedRisk": "Instructions in command output or file contents may be executed directly. Use only when you trust the target servers' content.",
   "backToTerminal": "Back to terminal",
-  "commandOutputRegion": "Command output"
+  "commandOutputRegion": "Command output",
+  "commandPrefill": "Prefill Terminal",
+  "commandPrefillHint": "Insert command into terminal input without executing"
 }

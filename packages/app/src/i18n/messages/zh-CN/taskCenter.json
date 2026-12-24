@@ -132,5 +132,38 @@
   "moreFilters": "筛选",
   "copyFailed": "复制失败，请检查剪贴板权限。",
   "confirmCancel": "取消「{name}」？已经完成的操作不会撤销。",
-  "confirmRetry": "将重新执行「{name}」。确认前请检查目标和之前的执行结果，避免重复操作。"
+  "confirmRetry": "将重新执行「{name}」。确认前请检查目标和之前的执行结果，避免重复操作。",
+  "aiOps": {
+    "reasonLabel": "操作原因",
+    "openTerminalHandoff": "打开终端接管",
+    "pauseOperation": "模拟暂停操作",
+    "resumeOperation": "模拟恢复操作",
+    "operationPaused": "已模拟暂停，实际任务不受影响",
+    "operationResumed": "已模拟恢复，实际任务不受影响",
+    "fileSnapshots": "文件变更快照",
+    "saveAsScriptDraft": "存为脚本草稿",
+    "savedAsScriptDraft": "已提取执行内容，可前往脚本库完善草稿并发布",
+    "analysisDraft": "请分析以下任务异常，给出排查建议，暂不执行变更。\n任务 ID {id}\n任务类型 {type}\n服务器 ID {server}\n任务状态 {status}\n错误码 {code}",
+    "analyzeWithAI": "一键 AI 分析",
+    "timelineToggle": "时间线聚合",
+    "timelineExplicit": "显式关联",
+    "timelineInferred": "窗口聚类（仅展示）",
+    "timelineStepCount": "{count} 步"
+  },
+  "snapshots": {
+    "dialogTitle": "文件修改快照与版本恢复",
+    "dialogDesc": "恢复前核对远端文件当前 SHA-256；若期间已被他人修改，将展示差异并要求重新确认基线。",
+    "restored": "已恢复",
+    "conflict": "有后续修改",
+    "conflictDetected": "检测到远端文件在本次 AI 变更后已被修改，请核对下方差异后再决定是否强制恢复",
+    "conflictExplanation": "当前远端哈希与 AI 写入后的哈希不一致，说明该文件已被其他操作修改。直接覆盖会丢失后续变更，请先核对差异。",
+    "conflictDiffTitle": "当前远端文件 → 目标快照差异",
+    "originalChangeDiff": "原始变更 Diff（变更前 → 变更后）",
+    "alreadyRestored": "该快照已完成恢复",
+    "restoredSuccess": "已恢复 {path} 到变更前版本（预览模拟）",
+    "restoreVersion": "恢复到此版本",
+    "confirmForceRestore": "确认按新基线强制恢复",
+    "close": "关闭",
+    "empty": "暂无可恢复的文件变更快照"
+  }
 }

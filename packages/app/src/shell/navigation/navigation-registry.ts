@@ -10,6 +10,7 @@ import {
   ScrollText,
   Settings,
   Terminal,
+  BookOpen,
 } from "lucide-react"
 import type { AppCapability, RuntimeInfo, RuntimeProfile } from "@/shell/runtime/types"
 import { hasAllCapabilities } from "@/shell/runtime/capabilities"
@@ -71,6 +72,13 @@ const workbench: NavigationItemDefinition[] = [
     url: "/dashboard/scripts",
     icon: ScrollText,
     requiredCapabilities: ["scripts"],
+  },
+  {
+    titleKey: "opsContext",
+    url: "/dashboard/ops-context",
+    icon: BookOpen,
+    profiles: ["web"],
+    requiredCapabilities: ["servers"],
   },
   {
     titleKey: "tasks",

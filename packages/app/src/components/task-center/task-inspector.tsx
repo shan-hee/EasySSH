@@ -1,6 +1,6 @@
 import { RollingNumber } from "@/components/motion/rolling-number"
 import { ListScroll } from "@/components/ui/scroll-area"
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
 import type { TFunction } from "i18next"
@@ -11,10 +11,22 @@ import {
   CircleStop,
   Copy,
   Download,
+  FileCode2,
+  History,
   Loader2,
   PanelRightClose,
+  PauseCircle,
+  PlayCircle,
   RotateCcw,
+  Sparkles,
+  Terminal,
 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { FileSnapshotRestoreDialog } from "@/components/ai-mcp/file-snapshot-restore-dialog"
+import {
+  toggleOperationPaused,
+  useAIMCPPreviewStore,
+} from "@/lib/ai-mcp-preview"
 
 import { ExecutionResult } from "@/components/task-center/execution-result"
 import type { TaskEvent, TaskRun } from "@/components/task-center/task-center-contracts"
@@ -48,6 +60,8 @@ export interface TaskInspectorProps {
   onRefresh?: () => Promise<unknown>
   refreshError?: string
   onClose?: () => void
+  onNavigatePath?: (path: string) => void
+  onAnalyzeTask?: (run: TaskRun) => void
   t: TFunction
   formatTimestamp: (value: string | undefined) => string
 }
@@ -65,11 +79,23 @@ export function TaskInspector({
   onRefresh,
   refreshError,
   onClose,
+  onNavigatePath,
+  onAnalyzeTask,
   t,
   formatTimestamp,
 }: TaskInspectorProps) {
   const { isCopied: copiedId, copyToClipboard } = useCopyToClipboard({ copiedDuration: 1500 })
   const { isCopied: copiedText, copyToClipboard: copyText } = useCopyToClipboard({ copiedDuration: 1500 })
+  const previewStore = useAIMCPPreviewStore()
+  const [snapshotOpen, setSnapshotOpen] = useState(false)
+  const overlay = previewStore.task_overlays[run.id]
+  const operationId = overlay?.operation_id ?? run.operation_id ?? undefined
+  const reasonText = overlay?.reason ?? run.reason ?? undefined
+  const isOperationPaused = Boolean(operationId && previewStore.paused_operations[operationId])
+  const linkedSnapshot = previewStore.file_snapshots.find(
+    (s) => s.task_id === run.id || (run.server_id && s.server_id === run.server_id),
+  )
+  const isAbnormal = ["failed", "partial_success", "timeout", "unknown"].includes(run.status)
   const executionText = run.execution_text
   const active = isTaskActive(run.status)
   const duration = active ? "" : formatRunDuration(run.started_at, run.finished_at)
@@ -153,6 +179,87 @@ export function TaskInspector({
       {/* 中间可滚动检查区 */}
       <ListScroll className="flex-1" contentClassName="space-y-6 px-4 pt-2.5 pb-4 [overflow-wrap:anywhere] sm:px-5">
         {refreshError && <p role="alert" className="text-sm text-negative">{refreshError}</p>}
+
+        {/* 操作原因与人工接管快捷栏 (#45 #50 #51 #52 #72 #87) */}
+        <div className="space-y-2">
+          {reasonText ? (
+            <div className="rounded-md border border-divider bg-muted/25 px-3 py-2 text-xs">
+              <span className="font-medium text-muted-foreground">{t("aiOps.reasonLabel")}: </span>
+              <span className="text-foreground">{reasonText}</span>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {run.server_id && onNavigatePath ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1 text-xs"
+                onClick={() => onNavigatePath(`/dashboard/terminal?serverId=${encodeURIComponent(run.server_id!)}`)}
+              >
+                <Terminal className="size-3.5" />
+                {t("aiOps.openTerminalHandoff")}
+              </Button>
+            ) : null}
+            {operationId ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1 text-xs"
+                onClick={() => {
+                  const next = toggleOperationPaused(operationId)
+                  toast.info(t(next ? "aiOps.operationPaused" : "aiOps.operationResumed"))
+                }}
+              >
+                {isOperationPaused ? <PlayCircle className="size-3.5" /> : <PauseCircle className="size-3.5" />}
+                {t(isOperationPaused ? "aiOps.resumeOperation" : "aiOps.pauseOperation")}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1 text-xs"
+              onClick={() => setSnapshotOpen(true)}
+            >
+              <History className="size-3.5" />
+              {t("aiOps.fileSnapshots")}
+              {linkedSnapshot ? (
+                <Badge variant="secondary" className="ml-0.5 h-4 px-1 text-[10px]">
+                  {previewStore.file_snapshots.length}
+                </Badge>
+              ) : null}
+            </Button>
+            {executionText && run.status === "succeeded" ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1 text-xs"
+                onClick={() => {
+                  toast.success(t("aiOps.savedAsScriptDraft"))
+                  onNavigatePath?.("/dashboard/scripts")
+                }}
+              >
+                <FileCode2 className="size-3.5" />
+                {t("aiOps.saveAsScriptDraft")}
+              </Button>
+            ) : null}
+            {isAbnormal && onAnalyzeTask ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-7 gap-1 text-xs"
+                onClick={() => onAnalyzeTask(run)}
+              >
+                <Sparkles className="size-3.5" />
+                {t("aiOps.analyzeWithAI")}
+              </Button>
+            ) : null}
+          </div>
+        </div>
         {executionText && (
           <section className="min-w-0">
             <div className="mb-1 flex items-center justify-between">
@@ -340,6 +447,11 @@ export function TaskInspector({
           </div>
         </div>
       ) : null}
+      <FileSnapshotRestoreDialog
+        open={snapshotOpen}
+        onOpenChange={setSnapshotOpen}
+        initialSnapshotId={linkedSnapshot?.id ?? null}
+      />
     </div>
   )
 }

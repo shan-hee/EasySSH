@@ -28,6 +28,7 @@ const routeTitles = [
   { path: "/dashboard/logs", navKey: "logCenter", namespace: "nav", key: "logCenter" },
   { path: "/dashboard/operation-logs", navKey: "logCenter", namespace: "nav", key: "logCenter" },
   { path: "/dashboard/scripts", navKey: "scripts", namespace: "scripts", key: "pageTitle" },
+  { path: "/dashboard/ops-context", navKey: "opsContext", namespace: "automation", key: "title" },
   { path: "/dashboard/tasks", navKey: "tasks", namespace: "taskCenter", key: "title" },
   { path: "/dashboard/mcp", navKey: "mcp", namespace: "automation", key: "mcpTitle" },
   { path: "/dashboard/settings", navKey: "systemSettings", namespace: "settingsMain", key: "pageTitle" },

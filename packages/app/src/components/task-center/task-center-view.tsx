@@ -4,6 +4,8 @@ import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useSta
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   CircleStop,
+  GitBranch,
+  History,
   Inbox,
   Loader2,
   PanelRightOpen,
@@ -11,6 +13,9 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { FileSnapshotRestoreDialog } from "@/components/ai-mcp/file-snapshot-restore-dialog"
+import { useAIMCPPreviewStore } from "@/lib/ai-mcp-preview"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -25,6 +30,7 @@ import type {
   TaskRun,
   TaskRunListResponse,
   TaskRunStatus,
+  TaskRunSummary,
 } from "@/components/task-center/task-center-contracts"
 import { patchTaskRunDetail, patchTaskRunList, taskRealtimePatchFromEvent } from "@/components/task-center/task-center-realtime"
 import { TaskInspector } from "@/components/task-center/task-inspector"
@@ -82,6 +88,8 @@ export interface TaskCenterViewProps {
   definitionFilter?: { id: string; name?: string } | null
   onClearDefinitionFilter?: () => void
   onDownloadArtifact?: (run: TaskRun) => Promise<void>
+  onNavigatePath?: (path: string) => void
+  onAnalyzeTask?: (run: TaskRun) => void
   requestedRunID?: string | null
   onClearRequestedRun?: () => void
 }
@@ -96,6 +104,8 @@ export function TaskCenterView({
   definitionFilter = null,
   onClearDefinitionFilter,
   onDownloadArtifact,
+  onNavigatePath,
+  onAnalyzeTask,
   requestedRunID: externalRequestedRunID,
   onClearRequestedRun,
 }: TaskCenterViewProps) {
@@ -143,6 +153,9 @@ export function TaskCenterView({
   const pendingActionsRef = useRef<Record<string, "cancel" | "retry">>({})
   const [downloadingArtifactId, setDownloadingArtifactId] = useState<string | null>(null)
   const [loadingEvents, setLoadingEvents] = useState(false)
+  const [timelineMode, setTimelineMode] = useState(false)
+  const [snapshotsOpen, setSnapshotsOpen] = useState(false)
+  const previewStore = useAIMCPPreviewStore()
   const handledRequestedRunRef = useRef<string | null>(null)
   const previousDefinition = useRef(definitionFilter?.id)
 
@@ -519,6 +532,8 @@ export function TaskCenterView({
         onAction={runAction}
         onRefresh={() => detailQuery.refetch({ cancelRefetch: false })}
         onClose={onClose}
+        onNavigatePath={onNavigatePath}
+        onAnalyzeTask={onAnalyzeTask}
         t={t}
         formatTimestamp={formatTimestamp}
       />
@@ -543,6 +558,19 @@ export function TaskCenterView({
           <SearchInput value={keyword} aria-label={t("searchPlaceholder")}
             placeholder={t("searchPlaceholder")} className="h-8 max-w-72"
             onChange={event => { changePage(); setKeyword(event.target.value) }} />
+          <Button variant={timelineMode ? "secondary" : "outline"} size="sm" aria-pressed={timelineMode}
+            title={t("aiOps.timelineToggle")} onClick={() => setTimelineMode((v) => !v)}>
+            <GitBranch className="size-3.5" /><span className="hidden sm:inline">{t("aiOps.timelineToggle")}</span>
+          </Button>
+          <Button variant="outline" size="sm" title={t("aiOps.fileSnapshots")} onClick={() => setSnapshotsOpen(true)}>
+            <History className="size-3.5" />
+            <span className="hidden md:inline">{t("aiOps.fileSnapshots")}</span>
+            {previewStore.file_snapshots.length > 0 ? (
+              <Badge variant="secondary" className="h-4 px-1 text-[10px] tabular-nums">
+                {previewStore.file_snapshots.length}
+              </Badge>
+            ) : null}
+          </Button>
           <Button variant={advanced ? "secondary" : "outline"} size="sm" aria-expanded={advanced}
             title={t("moreFilters")} aria-label={t("moreFilters")} onClick={() => setAdvanced(!advanced)}>
             <SlidersHorizontal /><span className="hidden sm:inline">{t("moreFilters")}</span>
@@ -638,6 +666,38 @@ export function TaskCenterView({
                   </Button>
                 ) : null}
               </div>
+            ) : timelineMode ? (
+              <div className="space-y-3 p-2.5">
+                {groupRunsIntoTimeline(runs, previewStore.task_overlays).map((group) => (
+                  <section key={group.key} className="overflow-hidden rounded-lg border border-divider bg-card">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-divider bg-muted/30 px-3 py-2 text-xs">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="truncate font-medium text-foreground">{group.label}</span>
+                        <Badge variant={group.inferred ? "outline" : "secondary"} className="h-4 px-1.5 text-[10px] font-normal">
+                          {group.inferred ? t("aiOps.timelineInferred") : t("aiOps.timelineExplicit")}
+                        </Badge>
+                      </div>
+                      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                        {t("aiOps.timelineStepCount", { count: group.runs.length })}
+                      </span>
+                    </div>
+                    <div className="divide-y divide-divider">
+                      {group.runs.map((run) => (
+                        <TaskRunRow
+                          key={run.id}
+                          run={run}
+                          isSelected={effectiveSelectedRunId === run.id && (!isWideSplit || !inspectorCollapsed)}
+                          pendingAction={pendingActions[run.id]}
+                          openDetails={openDetails}
+                          runAction={runAction}
+                          formatTimestamp={formatTimestamp}
+                          formatShortTimestamp={formatShortTimestamp}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
             ) : (
               <div className="divide-y divide-divider">
                 {runs.map(run => (
@@ -698,6 +758,7 @@ export function TaskCenterView({
   return (
     <>
       {confirmDialog}
+      <FileSnapshotRestoreDialog open={snapshotsOpen} onOpenChange={setSnapshotsOpen} />
       {!hidePageHeader ? <PageHeader title={t("title")} /> : null}
       <DashboardPageContent className="min-h-0 gap-3 overflow-y-auto scrollbar-custom">
         {schedulesContent ? (
@@ -945,4 +1006,67 @@ function useSplitListWidth() {
   }
 
   return { container, width, handle }
+}
+
+interface TimelineGroup {
+  key: string
+  label: string
+  inferred: boolean
+  runs: TaskRunSummary[]
+}
+
+const INFERRED_WINDOW_MS = 15 * 60 * 1000
+
+function groupRunsIntoTimeline(
+  runs: TaskRunSummary[],
+  overlays: Record<string, { operation_id?: string; client_label?: string }>,
+): TimelineGroup[] {
+  const groups: TimelineGroup[] = []
+  const explicitMap = new Map<string, TimelineGroup>()
+
+  for (const run of runs) {
+    const overlay = overlays[run.id]
+    const explicitId = overlay?.operation_id || run.operation_id
+    const actor = run.client_name || overlay?.client_label || run.trigger_type
+    const serverLabel = run.server_name || run.server_id || "workspace"
+
+    if (explicitId) {
+      const key = `explicit:${actor}:${explicitId}`
+      let group = explicitMap.get(key)
+      if (!group) {
+        group = {
+          key,
+          label: `${actor} · ${serverLabel} (${explicitId.slice(0, 8)})`,
+          inferred: false,
+          runs: [],
+        }
+        explicitMap.set(key, group)
+        groups.push(group)
+      }
+      group.runs.push(run)
+      continue
+    }
+
+    // Inferred visual clustering: same actor + same server within 15-minute window.
+    const ts = Date.parse(run.created_at) || 0
+    const match = groups.find((item) => {
+      if (!item.inferred) return false
+      const head = item.runs[0]
+      const headActor = head.client_name || overlays[head.id]?.client_label || head.trigger_type
+      const headServer = head.server_name || head.server_id || "workspace"
+      const headTs = Date.parse(head.created_at) || 0
+      return headActor === actor && headServer === serverLabel && Math.abs(headTs - ts) <= INFERRED_WINDOW_MS
+    })
+    if (match) {
+      match.runs.push(run)
+    } else {
+      groups.push({
+        key: `inferred:${run.id}`,
+        label: `${actor} · ${serverLabel}`,
+        inferred: true,
+        runs: [run],
+      })
+    }
+  }
+  return groups
 }

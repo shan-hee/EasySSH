@@ -815,6 +815,7 @@ function TabTerminalContentComponent({
                 isOpen={canUseAi}
                 onClose={() => setTabState(session.id, { isAiInputOpen: false })}
                 terminalSession={session}
+                onInsertCommand={keyboardActive && hasReadyServer && hasTerminalInputApi ? handleInsertTerminalText : undefined}
                 adapters={aiAssistantAdapters}
                 backgroundColor={hasWorkspaceBackground ? undefined : terminalSurfaceBackground}
               />

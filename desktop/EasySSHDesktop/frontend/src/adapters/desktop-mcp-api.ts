@@ -31,8 +31,11 @@ export type MCPApprovalStatus =
 export type MCPApprovalOperationType =
   | "command"
   | "file_write"
+  | "file_edit"
   | "file_mkdir"
   | "file_delete"
+  | "docker_action"
+  | "file_transfer"
   | "script"
   | "task_cancel"
   | "other"
@@ -153,6 +156,12 @@ export interface DesktopMCPApprovalPayload {
   script_params?: Record<string, string>
   task_id?: string
   task_title?: string
+  container_id?: string
+  container_name?: string
+  docker_action?: string
+  source_path?: string
+  target_path?: string
+  target_server_name?: string
   raw_arguments?: Record<string, unknown>
 }
 
@@ -169,6 +178,8 @@ export interface DesktopMCPApprovalRequest {
   operation_type: MCPApprovalOperationType
   risk_level: "normal" | "high"
   summary: string
+  reason?: string
+  supports_session_allow?: boolean
   payload: DesktopMCPApprovalPayload
   status: MCPApprovalStatus
   requested_at: string

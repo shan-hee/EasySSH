@@ -49,6 +49,9 @@ export const breadcrumbRouteConfig: Record<string, BreadcrumbConfig> = {
     // 仅显示系统名称 + 当前页面标题
     showTitle: true,
   },
+  '/dashboard/ops-context': {
+    showTitle: true,
+  },
   '/dashboard/tasks': {
     // 仅显示系统名称 + 当前页面标题
     showTitle: true,

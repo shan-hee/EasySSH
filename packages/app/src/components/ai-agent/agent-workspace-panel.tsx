@@ -42,12 +42,13 @@ type Workspace = {
   close: () => void
   active: boolean
   loadFile: typeof getAITaskFile
+  terminalInput?: { serverId: string; insert: (text: string) => void }
   saveFile?: (sessionId: string, taskId: string) => Promise<void>
 }
 const Context = createContext<Workspace | null>(null)
 
 /** 本会话的命令与文件记录。面板只在用户打开时显示，命令输出已在消息卡片中实时展示。 */
-export function AgentWorkspaceProvider({ sessionId, tasks, servers, messages, scope, active = true, loadFile, saveFile, children }: {
+export function AgentWorkspaceProvider({ sessionId, tasks, servers, messages, scope, active = true, loadFile, saveFile, terminalInput, children }: {
   sessionId: string | null
   tasks: TaskView[]
   servers?: ManagedServer[]
@@ -56,6 +57,7 @@ export function AgentWorkspaceProvider({ sessionId, tasks, servers, messages, sc
   active?: boolean
   loadFile: typeof getAITaskFile
   saveFile?: Workspace["saveFile"]
+  terminalInput?: Workspace["terminalInput"]
   children: ReactNode
 }) {
   const items = useMemo(() => tasks.filter(isWorkspaceTask).sort((a, b) => a.created_at.localeCompare(b.created_at)), [tasks])
@@ -74,7 +76,7 @@ export function AgentWorkspaceProvider({ sessionId, tasks, servers, messages, sc
   const select = useCallback((taskId?: string) => setSelection({ open: true, taskId: taskId ?? null }), [setSelection])
   const toggle = useCallback(() => setSelection((current) => ({ ...current, open: !current.open })), [setSelection])
   const close = useCallback(() => setSelection((current) => ({ ...current, open: false })), [setSelection])
-  const value = useMemo(() => ({ sessionId, tasks: items, serverName, open: selection.open, selectedId: selection.taskId, select, toggle, close, active, loadFile, saveFile }), [sessionId, items, serverName, selection, select, toggle, close, active, loadFile, saveFile])
+  const value = useMemo(() => ({ sessionId, tasks: items, serverName, open: selection.open, selectedId: selection.taskId, select, toggle, close, active, loadFile, saveFile, terminalInput }), [sessionId, items, serverName, selection, select, toggle, close, active, loadFile, saveFile, terminalInput])
   return <Context.Provider value={value}>{children}</Context.Provider>
 }
 

@@ -71,7 +71,7 @@ export interface AIAssistantWorkspaceViewProps {
    * 当前会话由宿主路由承载（Web 的 `?session=`）：刷新或外部链接按它恢复，会话切换后回写，无参数即空白新会话。
    * 未提供时（桌面、分享），进入视图恢复最近会话。
    */
-  routeSession?: { id?: string; onChange: (sessionId: string | undefined) => void }
+  routeSession?: { id?: string; taskPrompt?: string; onChange: (sessionId: string | undefined) => void }
   canConfigure?: boolean
   active?: boolean
   hidePageHeader?: boolean
@@ -89,6 +89,7 @@ export function AIAssistantWorkspaceView({
 }: AIAssistantWorkspaceViewProps) {
   const routeSessionId = routeSession?.id
   const onRouteSessionChange = routeSession?.onChange
+  const taskPrompt = routeSession?.taskPrompt
   const lastRouteSessionId = useRef<string | undefined>(undefined)
   const { t } = useTranslation("aiAssistant")
   const safetyHint = useId()
@@ -236,6 +237,12 @@ export function AIAssistantWorkspaceView({
 
   useEffect(() => {
     if (!onRouteSessionChange || !active || !ready || isLoading) return
+    if (taskPrompt && isConfigured && agentSession.transport !== "connecting") {
+      // Keep the user's draft and let them review the task context before sending.
+      setDraft(current => current.endsWith(taskPrompt) ? current : current ? `${current}\n\n${taskPrompt}` : taskPrompt)
+      onRouteSessionChange(sessionId ?? undefined)
+      return
+    }
     const routeChanged = routeSessionId !== lastRouteSessionId.current
     lastRouteSessionId.current = routeSessionId
     // 路由新指向另一个会话（刷新、外部链接）时恢复它；其余情况以当前会话为准回写，加载中不回写。
@@ -244,7 +251,7 @@ export function AIAssistantWorkspaceView({
     } else if (agentSession.transport !== "connecting" && (routeSessionId ?? null) !== sessionId) {
       onRouteSessionChange(sessionId ?? undefined)
     }
-  }, [active, agentSession.transport, isLoading, onRouteSessionChange, ready, restoreSession, routeSessionId, sessionId])
+  }, [active, agentSession.transport, isConfigured, isLoading, onRouteSessionChange, ready, restoreSession, routeSessionId, sessionId, setDraft, taskPrompt])
 
   useEffect(() => {
     if (onRouteSessionChange || !active || !ready || isLoading || !isConfigured || session || agentSession.transport !== "idle") return

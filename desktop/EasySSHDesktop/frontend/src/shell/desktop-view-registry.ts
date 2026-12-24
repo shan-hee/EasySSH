@@ -17,6 +17,7 @@ function view<Props extends object>(
 
 export const desktopViews = {
   ai: view("aiAssistantLabel", async () => { const m = await import("./desktop-ai-assistant-view"); return { default: m.DesktopAIAssistantView } }, ["aiAssistant", "accountSettings"]),
+  "ops-context": view("opsContextLabel", async () => { const m = await import("./desktop-ops-context-view"); return { default: m.DesktopOpsContextView } }, ["automation", "servers"]),
   scripts: view("scriptLibraryLabel", async () => { const m = await import("./desktop-scripts-view"); return { default: m.DesktopScriptsView } }, ["scripts", "servers"]),
   "ssh-keys": view("keyPairsLabel", async () => { const m = await import("./desktop-ssh-keys-view"); return { default: m.DesktopSSHKeysView } }, ["accountSettings", "servers"]),
   tasks: view("taskManagementLabel", async () => { const m = await import("./desktop-task-center-view"); return { default: m.DesktopTaskCenterView } }, ["taskCenter"]),

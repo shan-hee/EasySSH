@@ -170,5 +170,8 @@
   "moveLater": "下移",
   "groupFailed": "分组加载失败",
   "clearSearch": "清空搜索",
-  "connectHint": "双击连接 · {name}"
+  "connectHint": "双击连接 · {name}",
+  "opsContextSectionTitle": "服务器运维说明（AI 上下文）",
+  "automaticMaintenance": "自动维护档案",
+  "automaticMaintenanceHint": "连接成功后更新系统、服务和路径等可计算信息。"
 }

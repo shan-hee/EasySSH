@@ -14,6 +14,7 @@ export const routePolicies: RoutePolicy[] = [
   { pattern: /^\/dashboard\/ssh-keys(?:\/|$)/, requiredCapabilities: ["servers"], profiles: ["web"], fallbackPath: "/dashboard/terminal" },
   { pattern: /^\/dashboard\/logs(?:\/|$)/, requiredCapabilities: ["audit"], profiles: ["web"], fallbackPath: "/dashboard/terminal" },
   { pattern: /^\/dashboard\/settings(?:\/|$)/, requiredCapabilities: ["settings"], profiles: ["web"], fallbackPath: "/dashboard/terminal" },
+  { pattern: /^\/dashboard\/ops-context(?:\/|$)/, requiredCapabilities: ["servers"], profiles: ["web"], fallbackPath: "/dashboard/terminal" },
   { pattern: /^\/dashboard\/tasks(?:\/|$)/, requiredCapabilities: ["automation"], profiles: ["web"], fallbackPath: "/dashboard/terminal" },
   { pattern: /^\/dashboard\/mcp(?:\/|$)/, requiredCapabilities: ["automation"], profiles: ["web"], fallbackPath: "/dashboard/terminal" },
   { pattern: /^\/dashboard\/operation-logs(?:\/|$)/, requiredCapabilities: ["activity_log"], profiles: ["web"], fallbackPath: "/dashboard/terminal" },
