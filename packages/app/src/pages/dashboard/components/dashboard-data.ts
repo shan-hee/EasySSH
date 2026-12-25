@@ -35,23 +35,22 @@ export function directoryIndex(overview?: DashboardOverview) {
   return hosts
 }
 
-// Keep gaps explicit. A missing intermediate is never a direct connection.
-export function connectionRoute(target: DirectoryServer, hosts: Map<string, DirectoryServer>, origin?: DirectoryServer) {
+// The deployment location is drawn separately. Only SSH jump hosts precede the target.
+export function connectionRoute(target: DirectoryServer, hosts: Map<string, DirectoryServer>) {
   const seen = new Set([target.id])
-  const chain: DirectoryServer[] = [target]
+  const chain: (DirectoryServer | null)[] = [target]
   let jump = target.jump_server_id
   while (jump) {
     const next = hosts.get(jump)
-    if (!next || seen.has(jump)) break
+    if (!next || seen.has(jump)) {
+      chain.push(null)
+      break
+    }
     chain.push(next)
     seen.add(jump)
     jump = next.jump_server_id
   }
-  chain.reverse()
-  const route: (DirectoryServer | null)[] = [...chain]
-  if (jump) route.unshift(null)
-  if (!origin || route[0]?.id !== origin.id) route.unshift(origin ?? null)
-  return route
+  return chain.reverse()
 }
 
 export function shortTime(value: string, language: string, now: number) {

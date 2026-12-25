@@ -108,7 +108,7 @@ export function ServerContext({ server, route, deploymentLocation, onClose, onCo
   const { label, address, hasDistinctName } = getServerIdentity(server)
   const last = server.last_connected && Number.isFinite(Date.parse(server.last_connected))
     ? new Date(server.last_connected).toLocaleString(i18n.language) : "—"
-  const path = route.map((host, index) => host ? host.name || host.host : index ? t("missingJump") : "EasySSH").join(" → ")
+  const path = ["EasySSH", ...route.map(host => host ? host.name || host.host : t("missingJump"))].join(" → ")
   return (
     <section className="console-distribution">
       <div className="flex h-8 shrink-0 items-center justify-between gap-2">
@@ -123,7 +123,7 @@ export function ServerContext({ server, route, deploymentLocation, onClose, onCo
         </p>
         <p className="tabular-nums"><span className="text-muted-foreground">{t("lastConnected")} </span>{last}</p>
         <DeploymentLocationControl location={deploymentLocation} onStartPicking={onStartLocationPicking} onReset={onResetDeploymentLocation} />
-        {!!path && <p aria-label={t("connectionRoutes")} title={t("routeHint")} className="leading-5 [overflow-wrap:anywhere]">{path}</p>}
+        <p aria-label={t("connectionRoutes")} title={t("routeHint")} className="leading-5 [overflow-wrap:anywhere]">{path}</p>
       </ListScroll>
       <div className="flex shrink-0 flex-wrap gap-2 pt-2">
         {onConnect && <Button size="sm" onClick={() => onConnect(server.id)}><Terminal />{t("connect")}</Button>}

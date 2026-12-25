@@ -16,7 +16,7 @@
 
 控制台概览由 `GET /dashboard/overview` 提供统计、地区、服务器目录和近期活动。目录搜索、排序和分页使用同一查询口径。`connected` 只表示当前仍存在的已建立连接，`last_connected` 表示最近连接时间，`favorite`、`group`、`os` 和 `jump_server_id` 是独立字段。未定位服务器保留在全量目录，地区筛选不把缺少地图坐标误认为内网。
 
-收藏和部署起点分别使用 `PUT /dashboard/favorites/{id}` 与 `PUT /dashboard/deployment`。两个写入都由服务端按当前所有者授权，成功后更新对应行或概览缓存。浏览器旧的本地收藏和部署偏好不会自动导入，正式页面不再读取它们。
+收藏和部署位置分别使用 `PUT /dashboard/favorites/{id}` 与 `PUT /dashboard/deployment-location`。两个写入都由服务端按当前所有者授权，恢复自动识别时重新读取概览获取坐标。地球连线从 `deployment_location` 出发，只沿目标服务器的 `jump_server_id` 逐级追溯跳板机。旧版 `deployment_server_id` 不参与路径计算。跳板机缺失或无法定位时，地图保留断点。
 
 ### 任务、脚本与日志
 

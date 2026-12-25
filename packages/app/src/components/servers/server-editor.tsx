@@ -189,38 +189,6 @@ export function ServerEditor({ target, api, groups, tags, onSave, onSaveAndConne
             <FormDialogTabContent value="quick" disabled={saving}>
               {/* 核心连接参数 */}
               <div className="space-y-3.5">
-                <div className="grid grid-cols-[minmax(0,1fr)_5.25rem] gap-3 sm:grid-cols-[minmax(0,1fr)_6.5rem]">
-                  <div className="min-w-0 space-y-1.5">
-                    <Label htmlFor={`${id}-host`} className="text-xs font-medium">
-                      {t("quickFormHostLabel")} <span aria-hidden="true" className="text-negative">*</span>
-                    </Label>
-                    <Input
-                      id={`${id}-host`}
-                      spellCheck={false}
-                      autoCapitalize="none"
-                      autoComplete="off"
-                      className="h-9 bg-background font-mono text-sm"
-                      placeholder={t("quickFormHostPlaceholder")}
-                      value={draft.host}
-                      aria-invalid={invalid === "host"}
-                      onChange={event => patch({ host: event.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor={`${id}-port`} className="text-xs font-medium">
-                      {t("quickFormPortLabel")} <span aria-hidden="true" className="text-negative">*</span>
-                    </Label>
-                    <Input
-                      id={`${id}-port`}
-                      inputMode="numeric"
-                      className="h-9 bg-background font-mono text-sm tabular-nums"
-                      value={draft.port}
-                      aria-invalid={invalid === "port"}
-                      onChange={event => patch({ port: event.target.value })}
-                    />
-                  </div>
-                </div>
-
                 {/* 显示信息放在身份字段之前，认证方式变化时不会把它推到更下面。 */}
                 <div className="space-y-3">
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -274,6 +242,38 @@ export function ServerEditor({ target, api, groups, tags, onSave, onSaveAndConne
                       onExpandedChange={setTagsExpanded}
                       placeholder={t("quickFormTagsPlaceholder")}
                       createLabel={tag => t("quickFormCreateTag", { tag })}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-[minmax(0,1fr)_5.25rem] gap-3 sm:grid-cols-[minmax(0,1fr)_6.5rem]">
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor={`${id}-host`} className="text-xs font-medium">
+                      {t("quickFormHostLabel")} <span aria-hidden="true" className="text-negative">*</span>
+                    </Label>
+                    <Input
+                      id={`${id}-host`}
+                      spellCheck={false}
+                      autoCapitalize="none"
+                      autoComplete="off"
+                      className="h-9 bg-background font-mono text-sm"
+                      placeholder={t("quickFormHostPlaceholder")}
+                      value={draft.host}
+                      aria-invalid={invalid === "host"}
+                      onChange={event => patch({ host: event.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`${id}-port`} className="text-xs font-medium">
+                      {t("quickFormPortLabel")} <span aria-hidden="true" className="text-negative">*</span>
+                    </Label>
+                    <Input
+                      id={`${id}-port`}
+                      inputMode="numeric"
+                      className="h-9 bg-background font-mono text-sm tabular-nums"
+                      value={draft.port}
+                      aria-invalid={invalid === "port"}
+                      onChange={event => patch({ port: event.target.value })}
                     />
                   </div>
                 </div>

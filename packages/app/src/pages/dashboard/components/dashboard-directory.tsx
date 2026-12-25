@@ -88,9 +88,7 @@ export function DashboardDirectory({
   }, [hosts])
   const stats = overview?.stats
   const selected = selectedServerId ? hosts.get(selectedServerId) : undefined
-  const origin = hosts.get(overview?.deployment_server_id ?? "")
-  const route = useMemo(() => selected ? connectionRoute(selected, hosts, origin) : [],
-    [selected, hosts, origin])
+  const route = useMemo(() => selected ? connectionRoute(selected, hosts) : [], [selected, hosts])
   const routeIds = useMemo(() => route.map(host => host?.id ?? null), [route])
   const upcoming = useMemo(() => schedules?.filter(task => task.next_run_at && Date.parse(task.next_run_at) > now)
     .sort((a, b) => Date.parse(a.next_run_at!) - Date.parse(b.next_run_at!)), [schedules, now])

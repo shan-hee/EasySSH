@@ -34,11 +34,6 @@ export const dashboardApi = {
       method: "PUT", body: JSON.stringify({ favorite }),
     })
   },
-  setDeployment(server_id: string) {
-    return apiFetch<void>("/dashboard/deployment", {
-      method: "PUT", body: JSON.stringify({ server_id }),
-    })
-  },
   setDeploymentLocation(input: {
     mode: "auto" | "manual"
     latitude?: number

@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/page-header"
 import { useAuthReady } from "@/hooks/use-auth-ready"
 import { dashboardOverviewQueryOptions } from "@/lib/dashboard-query-options"
 import { queryKeys } from "@/lib/query-keys"
-import { dashboardApi, localTimezone, type DashboardOverview, type DashboardDeploymentLocation } from "@/lib/api/dashboard"
+import { dashboardApi, localTimezone, type DashboardOverview } from "@/lib/api/dashboard"
 import { fetchActivityOverview, operationRecordsApi } from "@/lib/api/operation-records"
 import { scheduledTasksApi } from "@/lib/api/scheduled-tasks"
 import { readCatalog } from "@/lib/paged-catalog"
@@ -18,7 +18,7 @@ import { DashboardDirectory } from "./components/dashboard-directory"
 
 const refresh = { staleTime: 30_000, refetchInterval: 60_000 }
 
-type Preference = { id: string; favorite: boolean } | { deployment: string } | { deploymentLocation: {
+type Preference = { id: string; favorite: boolean } | { deploymentLocation: {
   mode: "auto" | "manual"
   latitude?: number
   longitude?: number
@@ -41,24 +41,20 @@ export default function DashboardPage() {
     ...dashboardOverviewQueryOptions(), ...refresh, enabled: ready, refetchOnMount: "always",
   })
   const preference = useMutation({
-    mutationFn: (change: Preference) => "deployment" in change
-      ? dashboardApi.setDeployment(change.deployment)
-      : "deploymentLocation" in change
-        ? dashboardApi.setDeploymentLocation(change.deploymentLocation)
-        : dashboardApi.setFavorite(change.id, change.favorite),
+    mutationFn: (change: Preference) => "deploymentLocation" in change
+      ? dashboardApi.setDeploymentLocation(change.deploymentLocation)
+      : dashboardApi.setFavorite(change.id, change.favorite),
     onSuccess: async (_, change) => {
       await client.cancelQueries({ queryKey: queryKeys.dashboard.overview })
+      if ("deploymentLocation" in change && change.deploymentLocation.mode === "auto") {
+        await client.invalidateQueries({ queryKey: queryKeys.dashboard.overview })
+        return
+      }
       client.setQueryData<DashboardOverview>(queryKeys.dashboard.overview, current => {
         if (!current) return current
-        if ("deployment" in change) return { ...current, deployment_server_id: change.deployment || undefined }
         if ("deploymentLocation" in change) return {
           ...current,
-          deployment_location: change.deploymentLocation.mode === "auto"
-            ? { mode: "auto" as const } as DashboardDeploymentLocation
-            : {
-              ...(current.deployment_location ?? { mode: "manual" as const }),
-              ...change.deploymentLocation,
-            } as DashboardDeploymentLocation,
+          deployment_location: change.deploymentLocation,
         }
         return { ...current, distribution: current.distribution.map(region => ({
           ...region, servers: region.servers.map(server => server.id === change.id

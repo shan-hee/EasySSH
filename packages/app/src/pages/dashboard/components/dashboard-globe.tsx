@@ -1279,16 +1279,14 @@ export function DashboardGlobe({
       if (route[route.length - 1] !== srv.id) return
       const group = new THREE.Group()
       let previous: PinEntry | undefined = deploymentOriginPin(latestRef.current.deploymentLocation)
-      for (const [index, id] of route.entries()) {
+      for (const id of route) {
         const pin = id ? serverPins.get(id) : undefined
         if (pin) {
           routeCountries.add(pin.server.countryCode)
           if (previous) addSegment(group, previous, pin, srv)
           previous = pin
-        } else if (index > 0) {
-          // A missing intermediate jump host breaks the route. The leading
-          // null is the synthetic EasySSH origin used when no deployment
-          // server is bound, so it must not discard the manual map location.
+        } else {
+          // Never draw a direct connection across an unknown or unmapped jump host.
           previous = undefined
         }
       }
@@ -1429,9 +1427,8 @@ export function DashboardGlobe({
     const renderTagInnerHtml = (srv: GlobeServerPoint) => {
       const col = statusColor(srv.connected)
       const { routeIds } = latestRef.current
-      const statusText = routeIds[0] === srv.id ? "EasySSH" :
-        routeIds.includes(srv.id) && srv.id !== activeServerId ? callbacksRef.current.t("jumpHost") :
-          srv.connected ? callbacksRef.current.t("statusConnected") : callbacksRef.current.t("statusDisconnected")
+      const statusText = routeIds.includes(srv.id) && srv.id !== activeServerId ? callbacksRef.current.t("jumpHost") :
+        srv.connected ? callbacksRef.current.t("statusConnected") : callbacksRef.current.t("statusDisconnected")
       return `<span class="console-globe-sig-dot" style="background:${col}"></span><span>${escapeHtml(srv.name)}</span><span class="console-globe-tag-sub">${escapeHtml(statusText)}</span>`
     }
 
