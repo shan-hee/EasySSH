@@ -69,6 +69,7 @@ export interface RetentionAdapter {
 
 const retentionQueryKey = ["settings", "retention"] as const
 const recycleQueryKey = ["settings", "recycle-bin"] as const
+const EMPTY_ENTRIES: readonly RecycleBinEntry[] = []
 const RECYCLE_KINDS: readonly RecycleBinKind[] = ["server", "script", "ai_session"]
 
 function kindIcon(kind: RecycleBinKind) {
@@ -118,7 +119,7 @@ export function RetentionPanel({
   const [kindFilter, setKindFilter] = useState<"all" | RecycleBinKind>("all")
   const searchInputRef = useRef<HTMLInputElement>(null)
 
-  const entries = deleted.data ?? []
+  const entries = deleted.data ?? EMPTY_ENTRIES
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

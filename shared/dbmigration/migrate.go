@@ -89,7 +89,28 @@ func Tables(ctx context.Context, db *sql.DB, driver string) ([]string, error) {
 	default:
 		return nil, errors.New("unsupported database driver")
 	}
-	rows, err := db.QueryContext(ctx, query)
+	return queryNames(ctx, db, query)
+}
+
+// Columns reads metadata with a stable result type. PostgreSQL cannot reuse a
+// cached SELECT * plan after a migration adds or removes a column.
+func Columns(ctx context.Context, db *sql.DB, driver, table string) ([]string, error) {
+	var query string
+	switch driver {
+	case "sqlite":
+		query = "SELECT name FROM pragma_table_info(?) ORDER BY cid"
+	case "postgres":
+		query = "SELECT column_name FROM information_schema.columns WHERE table_catalog = current_database() AND table_schema = 'public' AND table_name = $1 ORDER BY ordinal_position"
+	case "mysql":
+		query = "SELECT column_name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? ORDER BY ordinal_position"
+	default:
+		return nil, errors.New("unsupported database driver")
+	}
+	return queryNames(ctx, db, query, table)
+}
+
+func queryNames(ctx context.Context, db *sql.DB, query string, args ...any) ([]string, error) {
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

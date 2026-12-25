@@ -127,7 +127,11 @@ func assertModelColumns(t *testing.T, ctx context.Context, db *sql.DB, driver st
 	columns := make(map[string]map[string]bool, len(tables))
 	for _, table := range tables {
 		columns[table] = map[string]bool{}
-		for _, name := range schemaColumnNames(t, ctx, db, driver, table) {
+		names, err := dbmigration.Columns(ctx, db, driver, table)
+		if err != nil {
+			t.Fatalf("%s table %s columns: %v", driver, table, err)
+		}
+		for _, name := range names {
 			columns[table][name] = true
 		}
 	}

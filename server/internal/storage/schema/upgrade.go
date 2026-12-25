@@ -8,6 +8,8 @@ import (
 	"io/fs"
 	"strconv"
 	"strings"
+
+	"github.com/easyssh/shared/dbmigration"
 )
 
 // Goose records a version even when Up contains only comments. A hot reload
@@ -117,6 +119,7 @@ func CheckUpgradeSource(ctx context.Context, db *sql.DB, driver string, version 
 			return err
 		}
 	}
+	columnsByTable := make(map[string][]string)
 	for _, field := range []struct {
 		table, column string
 		present       bool
@@ -145,17 +148,17 @@ func CheckUpgradeSource(ctx context.Context, db *sql.DB, driver string, version 
 		{"owners", "deployment_city", version >= 14},
 		{"grants", "context_scopes", version >= 15},
 	} {
-		rows, err := db.QueryContext(ctx, "SELECT * FROM "+field.table+" WHERE 1=0")
-		if err != nil {
-			return err
-		}
-		columns, columnErr := rows.Columns()
-		closeErr := rows.Close()
-		if columnErr != nil {
-			return columnErr
-		}
-		if closeErr != nil {
-			return closeErr
+		columns, found := columnsByTable[field.table]
+		if !found {
+			var err error
+			columns, err = dbmigration.Columns(ctx, db, driver, field.table)
+			if err != nil {
+				return fmt.Errorf("read %s columns: %w", field.table, err)
+			}
+			if len(columns) == 0 {
+				return fmt.Errorf("schema %d is missing table %s", version, field.table)
+			}
+			columnsByTable[field.table] = columns
 		}
 		present := false
 		for _, column := range columns {

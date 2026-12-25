@@ -134,35 +134,3 @@ func newSchemaDatabase(t *testing.T, ctx context.Context, driver string) *sql.DB
 	}
 	return db
 }
-
-func schemaColumnNames(t *testing.T, ctx context.Context, db *sql.DB, driver, table string) []string {
-	t.Helper()
-	var query string
-	switch driver {
-	case "sqlite":
-		query = "SELECT name FROM pragma_table_info(?) ORDER BY cid"
-	case "postgres":
-		query = "SELECT column_name FROM information_schema.columns WHERE table_catalog = current_database() AND table_schema = 'public' AND table_name = $1 ORDER BY ordinal_position"
-	case "mysql":
-		query = "SELECT column_name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? ORDER BY ordinal_position"
-	default:
-		t.Fatalf("unsupported test dialect %q", driver)
-	}
-	rows, err := db.QueryContext(ctx, query, table)
-	if err != nil {
-		t.Fatalf("%s table %s columns: %v", driver, table, err)
-	}
-	defer rows.Close()
-	var names []string
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			t.Fatalf("%s table %s column: %v", driver, table, err)
-		}
-		names = append(names, name)
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("%s table %s columns: %v", driver, table, err)
-	}
-	return names
-}
