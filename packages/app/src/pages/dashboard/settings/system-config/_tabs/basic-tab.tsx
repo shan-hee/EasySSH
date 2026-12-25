@@ -62,7 +62,7 @@ export function BasicTab() {
       <section className="space-y-3.5">
         <h3 className="text-sm font-semibold">{t("brandingGroup")}</h3>
         <div className="grid items-start gap-x-5 gap-y-4 @2xl/settings:grid-cols-2 @4xl/settings:grid-cols-3">
-          <FormInput form={form} name="system_name" label={t("fieldSystemName")} description={t("fieldSystemNameDesc")} required placeholder="EasySSH" className="@2xl/settings:col-span-2 @4xl/settings:col-span-1" />
+          <FormInput form={form} name="system_name" label={t("fieldSystemName")} required placeholder="EasySSH" className="@2xl/settings:col-span-2 @4xl/settings:col-span-1" />
           <ImageUrlField form={form} name="system_logo" label={t("fieldSystemLogo")} placeholder="https://example.com/logo.svg" url={logoUrl} previewClassName="h-10" />
           <ImageUrlField form={form} name="system_favicon" label={t("fieldFavicon")} placeholder="https://example.com/favicon.ico" url={faviconUrl} previewClassName="h-6" />
         </div>
@@ -70,8 +70,8 @@ export function BasicTab() {
       <section className="space-y-3.5">
         <h3 className="text-sm font-semibold">{t("regionalGroup")}</h3>
         <div className="grid gap-x-5 gap-y-4 @2xl/settings:grid-cols-3">
-          <FormSelect form={form} name="default_language" label={t("fieldDefaultLanguage")} description={t("fieldDefaultLanguageDesc")} required options={languageOptions} />
-          <FormSelect form={form} name="default_timezone" label={t("fieldDefaultTimezone")} description={t("fieldDefaultTimezoneDesc")} required options={timezoneOptions} />
+          <FormSelect form={form} name="default_language" label={t("fieldDefaultLanguage")} required options={languageOptions} />
+          <FormSelect form={form} name="default_timezone" label={t("fieldDefaultTimezone")} required options={timezoneOptions} />
           <FormSelect form={form} name="date_format" label={t("fieldDateFormat")} description={example ? t("dateFormatPreview", { value: example }) : undefined} required options={dateFormatOptions} />
         </div>
       </section>

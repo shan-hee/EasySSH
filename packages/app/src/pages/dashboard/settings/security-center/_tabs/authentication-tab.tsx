@@ -48,7 +48,6 @@ function LoginSecuritySection() {
   return (
     <SettingsSection
       title={t("loginProtectionTitle")}
-      description={t("loginProtectionDescription")}
     >
       {isLoading ? <SectionLoading /> : <>
         <div className="grid gap-4 @2xl/settings:grid-cols-3">

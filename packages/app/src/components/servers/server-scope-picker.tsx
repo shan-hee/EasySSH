@@ -1,9 +1,15 @@
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Check, Folder, Minus, Server as ServerIcon, Tag, X } from "lucide-react"
+import { Folder, Server as ServerIcon, Tag, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { SearchInput } from "@/components/ui/input"
 import { ListScroll } from "@/components/ui/scroll-area"
 import { Spinner } from "@/components/ui/spinner"
@@ -12,7 +18,7 @@ import { formatHostPort } from "@/lib/server-utils"
 import type { Server } from "@/lib/server-types"
 
 /**
- * Inline searchable multi-select of servers with one-click group and tag toggles.
+ * Searchable multi-select of servers with group and tag toggles.
  * Picking a group or tag toggles its current members only; servers added later are not included.
  */
 export function ServerScopePicker({
@@ -21,6 +27,7 @@ export function ServerScopePicker({
   loading = false,
   disabled = false,
   limit = 100,
+  listClassName,
   onChange,
 }: {
   servers: Server[]
@@ -28,6 +35,7 @@ export function ServerScopePicker({
   loading?: boolean
   disabled?: boolean
   limit?: number
+  listClassName?: string
   onChange: (serverIds: string[]) => void
 }) {
   const { t } = useTranslation("common")
@@ -36,7 +44,8 @@ export function ServerScopePicker({
   const [limitError, setLimitError] = useState(false)
 
   const selected = useMemo(() => new Set(value), [value])
-  const byId = useMemo(() => new Map(servers.map((server) => [server.id, server])), [servers])
+  const availableIds = useMemo(() => new Set(servers.map((server) => server.id)), [servers])
+  const unavailable = loading ? [] : value.filter(id => !availableIds.has(id))
 
   const { groups, tags } = useMemo(() => {
     const groupMap = new Map<string, { label: string; ids: string[] }>()
@@ -59,15 +68,16 @@ export function ServerScopePicker({
     }
 
     return {
-      groups: [...groupMap.entries()].sort((a, b) => a[1].label.localeCompare(b[1].label)),
-      tags: [...tagMap.entries()].sort((a, b) => a[0].localeCompare(b[0])),
+      groups: [...groupMap].map(([key, group]) => ({ key, ...group })).sort((a, b) => a.label.localeCompare(b.label)),
+      tags: [...tagMap].map(([tag, ids]) => ({ key: tag, label: tag, ids })).sort((a, b) => a.label.localeCompare(b.label)),
     }
   }, [servers])
 
+  const filterSelected = selectedOnly && value.length > 0
   const filteredServers = useMemo(() => {
     const needle = query.trim().toLowerCase()
     return servers.filter((server) => {
-      if (selectedOnly && !selected.has(server.id)) return false
+      if (filterSelected && !selected.has(server.id)) return false
       if (!needle) return true
       return [
         server.name,
@@ -77,11 +87,12 @@ export function ServerScopePicker({
         ...(server.tags ?? []),
       ].some((text) => text?.toLowerCase().includes(needle))
     })
-  }, [query, selected, selectedOnly, servers])
+  }, [query, selected, filterSelected, servers])
 
   const apply = (ids: string[]) => {
     const unique = [...new Set(ids)]
     setLimitError(unique.length > limit)
+    if (!unique.length) setSelectedOnly(false)
     if (unique.length <= limit) onChange(unique)
   }
 
@@ -92,11 +103,6 @@ export function ServerScopePicker({
         ? value.filter((serverId) => !ids.includes(serverId))
         : [...value, ...ids],
     )
-  }
-
-  const serverName = (serverId: string) => {
-    const server = byId.get(serverId)
-    return server?.name || server?.host || serverId
   }
 
   const visibleIds = filteredServers.map((server) => server.id)
@@ -110,136 +116,81 @@ export function ServerScopePicker({
         <SearchInput
           className="h-8 flex-1 basis-48"
           value={query}
+          clearAction={{ label: t("clearSearch"), onClear: () => setQuery("") }}
           disabled={disabled}
           placeholder={t("serverPicker.search")}
           aria-label={t("serverPicker.search")}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <div className="flex shrink-0 items-center gap-1.5 text-xs">
-          <span className="tabular-nums text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-1">
+          {[
+            { label: t("serverPicker.groups"), Icon: Folder, options: groups },
+            { label: t("serverPicker.tags"), Icon: Tag, options: tags },
+          ].map(({ label, Icon, options }) => !loading && options.length > 0 && (
+            <DropdownMenu key={label}>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" size="icon-sm" disabled={disabled} title={label} aria-label={label}>
+                  <Icon className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" aria-label={label} className="w-56">
+                {options.map(({ key, label, ids }) => {
+                  const count = ids.filter(id => selected.has(id)).length
+                  return (
+                    <DropdownMenuCheckboxItem
+                      key={key}
+                      checked={count === ids.length ? true : count > 0 ? "indeterminate" : false}
+                      disabled={disabled}
+                      onSelect={event => event.preventDefault()}
+                      onCheckedChange={() => toggle(ids)}
+                    >
+                      <span className="truncate">{label}</span>
+                      <span className="ml-auto text-xs tabular-nums text-muted-foreground">{count}/{ids.length}</span>
+                    </DropdownMenuCheckboxItem>
+                  )
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ))}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disabled || !value.length}
+            aria-pressed={filterSelected}
+            title={t("serverPicker.selectedOnly")}
+            aria-label={`${t("serverPicker.selectedOnly")} · ${t("serverPicker.selectedCount", { count: value.length })}`}
+            className="px-2 text-xs tabular-nums aria-pressed:bg-surface-selected"
+            onClick={() => setSelectedOnly(!filterSelected)}
+          >
             {t("serverPicker.selectedCount", { count: value.length })}
-          </span>
-          {value.length > 0 ? (
-            <Button
-              type="button"
-              variant={selectedOnly ? "secondary" : "ghost"}
-              size="sm"
-              disabled={disabled}
-              aria-pressed={selectedOnly}
-              className="h-7 px-2 text-xs"
-              onClick={() => setSelectedOnly((prev) => !prev)}
-            >
-              {t("serverPicker.selectedOnly")}
-            </Button>
-          ) : null}
-          {filteredServers.length > 0 ? (
+          </Button>
+          {filteredServers.length > 0 && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
               disabled={disabled}
-              className="h-7 px-2 text-xs"
+              className="px-2 text-xs"
               onClick={() => toggle(visibleIds)}
             >
               {allVisibleSelected ? t("serverPicker.clearAll") : t("serverPicker.selectAll")}
             </Button>
-          ) : null}
-          {value.length > 0 && !allVisibleSelected ? (
+          )}
+          {value.length > 0 && !allVisibleSelected && (
             <Button
               type="button"
               variant="ghost"
               size="sm"
               disabled={disabled}
-              className="h-7 px-2 text-xs text-muted-foreground"
-              onClick={() => {
-                setSelectedOnly(false)
-                apply([])
-              }}
+              className="px-2 text-xs text-muted-foreground"
+              onClick={() => apply([])}
             >
               {t("serverPicker.clearAll")}
             </Button>
-          ) : null}
+          )}
         </div>
       </div>
-
-      {/* Quick group & tag toggles */}
-      {(groups.length > 0 || tags.length > 0) && !loading ? (
-        <div className="space-y-2">
-          {groups.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("serverPicker.groups")}>
-              <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                <Folder className="size-3" aria-hidden="true" />
-              </span>
-              {groups.map(([key, group]) => {
-                const count = group.ids.filter((serverId) => selected.has(serverId)).length
-                const state = count === group.ids.length ? "all" : count > 0 ? "some" : "none"
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    disabled={disabled}
-                    aria-pressed={state === "all"}
-                    onClick={() => toggle(group.ids)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs transition-colors",
-                      state === "all"
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : state === "some"
-                          ? "border-primary/40 bg-primary/10 text-foreground"
-                          : "bg-background text-muted-foreground hover:border-foreground/25 hover:text-foreground",
-                    )}
-                  >
-                    {state === "all" ? (
-                      <Check className="size-3" />
-                    ) : state === "some" ? (
-                      <Minus className="size-3" />
-                    ) : null}
-                    <span className="max-w-36 truncate">{group.label}</span>
-                    <span className="opacity-70 tabular-nums">{group.ids.length}</span>
-                  </button>
-                )
-              })}
-            </div>
-          ) : null}
-
-          {tags.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("serverPicker.tags")}>
-              <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                <Tag className="size-3" aria-hidden="true" />
-              </span>
-              {tags.map(([tag, ids]) => {
-                const count = ids.filter((serverId) => selected.has(serverId)).length
-                const state = count === ids.length ? "all" : count > 0 ? "some" : "none"
-                return (
-                  <button
-                    key={tag}
-                    type="button"
-                    disabled={disabled}
-                    aria-pressed={state === "all"}
-                    onClick={() => toggle(ids)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs transition-colors",
-                      state === "all"
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : state === "some"
-                          ? "border-primary/40 bg-primary/10 text-foreground"
-                          : "bg-background text-muted-foreground hover:border-foreground/25 hover:text-foreground",
-                    )}
-                  >
-                    {state === "all" ? (
-                      <Check className="size-3" />
-                    ) : state === "some" ? (
-                      <Minus className="size-3" />
-                    ) : null}
-                    <span className="max-w-32 truncate">{tag}</span>
-                    <span className="opacity-70 tabular-nums">{ids.length}</span>
-                  </button>
-                )
-              })}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
 
       {/* Inline server list */}
       <div className="rounded-lg border border-divider bg-background">
@@ -257,7 +208,7 @@ export function ServerScopePicker({
             {t("serverPicker.noMatch")}
           </p>
         ) : (
-          <ListScroll className="max-h-52" contentClassName="divide-y divide-divider">
+          <ListScroll className={cn("max-h-52", listClassName)} contentClassName="divide-y divide-divider">
             {filteredServers.map((server) => {
               const checked = selected.has(server.id)
               return (
@@ -285,10 +236,10 @@ export function ServerScopePicker({
                     </div>
                   </div>
                   {server.tags && server.tags.length > 0 ? (
-                    <div className="hidden shrink-0 flex-wrap gap-1 sm:flex">
+                    <div className="hidden max-w-[40%] gap-1 sm:flex">
                       {server.tags.slice(0, 2).map((tag) => (
-                        <Badge key={tag} variant="secondary" className="h-5 px-1.5 text-[10px] font-normal">
-                          {tag}
+                        <Badge key={tag} variant="secondary" className="h-5 min-w-0 shrink px-1.5 text-[10px] font-normal">
+                          <span className="truncate">{tag}</span>
                         </Badge>
                       ))}
                     </div>
@@ -306,17 +257,17 @@ export function ServerScopePicker({
         </p>
       ) : null}
 
-      {/* Compact removable summary when filtered or many servers exist */}
-      {value.length > 0 && value.length <= 12 && (query.trim() || servers.length > 6) ? (
+      {/* Unavailable selections cannot be removed from the server list. */}
+      {unavailable.length > 0 ? (
         <div className="flex flex-wrap gap-1.5" aria-label={t("serverPicker.selected")}>
-          {value.map((serverId) => (
+          {unavailable.map((serverId) => (
             <Badge key={serverId} variant="secondary" className="max-w-full gap-1 pr-1 font-normal">
-              <span className="max-w-40 truncate">{serverName(serverId)}</span>
+              <span className="max-w-40 truncate">{serverId}</span>
               <button
                 type="button"
                 disabled={disabled}
                 className="rounded-sm opacity-60 hover:opacity-100"
-                aria-label={t("serverPicker.remove", { name: serverName(serverId) })}
+                aria-label={t("serverPicker.remove", { name: serverId })}
                 onClick={() => apply(value.filter((item) => item !== serverId))}
               >
                 <X className="size-3" />

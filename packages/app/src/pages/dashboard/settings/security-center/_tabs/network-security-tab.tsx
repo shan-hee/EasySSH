@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { FormDialogHint } from "@/components/ui/form-dialog"
 
 const schema = webSecuritySchema.merge(corsConfigSchema)
 
@@ -61,18 +62,17 @@ export function NetworkSecurityTab() {
 
   return (
     <div className="space-y-8">
-      <SettingsSection title={t("proxyTitle")} description={t("proxyDescription")}>
+      <SettingsSection title={t("proxyTitle")}>
         <FormTextarea form={form} name="trusted_proxies" label={t("trustedProxies")} description={`${t("trustedProxiesDescription")} ${t("restartRequired")}`} rows={4} placeholder={"127.0.0.1\n::1\n10.0.0.0/8"} required />
       </SettingsSection>
 
 
-      <SettingsSection title={t("cookieTitle")} description={t("cookieDescription")}>
+      <SettingsSection title={t("cookieTitle")}>
         <div className="grid gap-4 @2xl/settings:grid-cols-3">
           <FormSelect
             form={form}
             name="cookie_secure_mode"
             label={t("cookieSecureMode")}
-            description={t("cookieSecureModeDescription")}
             options={[
               { value: "auto", label: t("cookieSecureAuto") },
               { value: "always", label: t("cookieSecureAlways") },
@@ -96,7 +96,10 @@ export function NetworkSecurityTab() {
 
       <SettingsSection title={t("originTitle")}>
         <div className="space-y-1.5">
-          <Label htmlFor="cors-origin">{t("corsOrigins")}</Label>
+          <div className="flex items-center gap-1">
+            <Label htmlFor="cors-origin">{t("corsOrigins")}</Label>
+            <FormDialogHint ariaLabel={t("corsOriginsDescription")}>{t("corsOriginsDescription")}</FormDialogHint>
+          </div>
           <div className="flex gap-2">
             <Input id="cors-origin" value={originInput} onChange={(event) => setOriginInput(event.target.value)} onKeyDown={(event) => { if (!event.nativeEvent.isComposing && event.key === "Enter") { event.preventDefault(); addOrigin() } }} placeholder="https://admin.example.com" />
             <Button type="button" variant="outline" size="icon" aria-label={t("addOrigin")} onClick={addOrigin}><Plus className="size-4" /></Button>
@@ -106,13 +109,12 @@ export function NetworkSecurityTab() {
               <Badge key={origin} variant="secondary" className="max-w-full gap-1 pr-1 font-normal"><span className="truncate" title={origin}>{origin}</span><button type="button" className="shrink-0 rounded-sm p-1 text-muted-foreground hover:text-foreground" aria-label={t("removeOrigin", { origin })} onClick={() => removeOrigin(origin)}><X className="size-3" /></button></Badge>
             ))}
           </div>}
-          <p className="text-xs text-muted-foreground">{t("corsOriginsDescription")}</p>
         </div>
       </SettingsSection>
 
 
-      <SettingsSection title={t("browserPolicyTitle")} description={t("browserPolicyDescription")}>
-        <FormTextarea form={form} name="content_security_policy" label="Content-Security-Policy" description={t("cspDescription")} rows={6} placeholder={t("cspPlaceholder")} />
+      <SettingsSection title={t("browserPolicyTitle")}>
+        <FormTextarea form={form} name="content_security_policy" label="Content-Security-Policy" rows={6} placeholder={t("cspPlaceholder")} />
       </SettingsSection>
     </div>
   )

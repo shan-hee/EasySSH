@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { FormDialogHint } from "@easyssh/app/components/ui/form-dialog"
 import { useTranslation } from "react-i18next"
 import { useClientAuth } from "@easyssh/app/components/client-auth-provider"
 import { Switch } from "@easyssh/app/components/ui/switch"
@@ -8,12 +9,12 @@ import { getErrorMessage } from "@easyssh/app/lib/error-utils"
 
 const options = [
   { field: "notify_email_login", label: "notificationsEmailLoginLabel", description: "notificationsEmailLoginDescription" },
-  { field: "notify_new_device", label: "notificationsNewDeviceLabel", description: "notificationsNewDeviceDescription" },
-  { field: "notify_new_location", label: "notificationsNewLocationLabel", description: "notificationsNewLocationDescription" },
-  { field: "notify_task_in_app", label: "notificationsTaskInAppLabel", description: "notificationsTaskInAppDescription" },
+  { field: "notify_new_device", label: "notificationsNewDeviceLabel" },
+  { field: "notify_new_location", label: "notificationsNewLocationLabel" },
+  { field: "notify_task_in_app", label: "notificationsTaskInAppLabel" },
   { field: "notify_task_success", label: "notificationsTaskSuccessLabel", description: "notificationsTaskSuccessDescription" },
-  { field: "notify_task_failure", label: "notificationsTaskFailureLabel", description: "notificationsTaskFailureDescription" },
-  { field: "notify_task_partial", label: "notificationsTaskPartialLabel", description: "notificationsTaskPartialDescription" },
+  { field: "notify_task_failure", label: "notificationsTaskFailureLabel" },
+  { field: "notify_task_partial", label: "notificationsTaskPartialLabel" },
   { field: "notify_task_external", label: "notificationsTaskExternalLabel", description: "notificationsTaskExternalDescription" },
 ] as const
 
@@ -41,14 +42,14 @@ export function AccountNotifications() {
       {groups.map(group => (
         <SettingsSection key={group.title} title={group.title}>
           <div className="divide-y divide-divider">
-            {group.items.map(({ field, label, description }) => (
-              <div className="flex items-center justify-between gap-4 py-3" key={field}>
-                <label className="min-w-0 space-y-1" htmlFor={`notification-${field}`}>
-                  <span className="block text-sm font-medium">{t(label)}</span>
-                  <span className="block text-xs leading-5 text-muted-foreground">{t(description)}</span>
-                </label>
-                <Switch id={`notification-${field}`} checked={user?.[field] ?? (field !== "notify_task_external")}
-                  disabled={busy || !user} onCheckedChange={value => void update(field, value)} />
+            {group.items.map(option => (
+              <div className="flex items-center justify-between gap-4 py-3" key={option.field}>
+                <div className="flex min-w-0 items-center gap-1">
+                  <label className="text-sm font-medium" htmlFor={`notification-${option.field}`}>{t(option.label)}</label>
+                  {"description" in option && <FormDialogHint ariaLabel={t(option.description)}>{t(option.description)}</FormDialogHint>}
+                </div>
+                <Switch id={`notification-${option.field}`} checked={user?.[option.field] ?? (option.field !== "notify_task_external")}
+                  disabled={busy || !user} onCheckedChange={value => void update(option.field, value)} />
               </div>
             ))}
           </div>

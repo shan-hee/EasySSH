@@ -62,6 +62,7 @@ export function UpdateDialog({
       <DialogContent dismissOnEscape className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(32rem,calc(100dvh-2rem))] sm:max-w-xl`}>
         <FormDialogHeader
           title={isPullOnly ? t('dockerUpdateTitle') : t('dockerUpdateRestartTitle')}
+          showDescription
           description={updateInfo?.containerName && (
             isPullOnly
               ? t('dockerUpdateDesc', { name: updateInfo.containerName })

@@ -140,11 +140,11 @@ export function ConnectionForm({
     }
   }
 
-  const hint = error || (
-    nameTooLong ? t("nameTooLong") : !botReady ? t("formHintBotRequired")
-    : missingScope ? t("missingScope") : !accessReady ? t("formHintServerRequired")
-    : !agentReady ? t("promptInvalid") : connection ? t("editStopsWork") : t("formHintReady")
-  )
+  const hint = error || (nameTooLong ? t("nameTooLong")
+    : missingScope ? t("missingScope")
+    : selectedServerIds.length > 100 ? t("serversHelp")
+    : !agentReady ? t("promptInvalid")
+    : connection ? t("editStopsWork") : undefined)
 
   return (
     <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => void submit(event)}>
@@ -207,12 +207,7 @@ export function ConnectionForm({
                     )}
                   >
                     <ChannelIcon provider={item} size="md" />
-                    <div className="min-w-0 flex-1 pr-4">
-                      <div className="flex items-center gap-1">
-                        <p className="text-sm font-medium text-foreground">{t(`providers.${item}`)}</p>
-                        <FormDialogHint ariaLabel={t(`platformTagline.${item}`)}>{t(`platformTagline.${item}`)}</FormDialogHint>
-                      </div>
-                    </div>
+                    <span className="min-w-0 flex-1 pr-4 text-sm font-medium text-foreground">{t(`providers.${item}`)}</span>
                     <span
                       aria-hidden="true"
                       className={cn(
@@ -229,8 +224,6 @@ export function ConnectionForm({
               })}
             </div>
           )}
-
-          <FormDialogHint ariaLabel={t(`setupHelp.${provider}`)}>{t(`setupHelp.${provider}`)}</FormDialogHint>
 
           {provider === "feishu" && !connection && <FeishuSteps />}
 
@@ -307,7 +300,13 @@ export function ConnectionForm({
 
         <FormDialogTabContent value="access" disabled={busy}>
           <div className="space-y-2">
-            <Label className="text-xs font-medium">{t("permissionMode")}</Label>
+            <div className="flex items-center gap-1">
+              <Label className="text-xs font-medium">{t("permissionMode")}</Label>
+              <FormDialogHint ariaLabel={t("permissionMode")}>
+                {t("modes.readonly")} · {t("modeHelp.readonly")}<br />
+                {t("modes.balanced")} · {t("modeHelp.balanced")}
+              </FormDialogHint>
+            </div>
             <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label={t("permissionMode")}>
               {(["readonly", "balanced"] as const).map((item) => {
                 const selected = mode === item
@@ -338,7 +337,6 @@ export function ConnectionForm({
                     </span>
                     <div className="min-w-0 flex-1 pr-4">
                       <p className="text-sm font-medium text-foreground">{t(`modes.${item}`)}</p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t(`modeHelp.${item}`)}</p>
                     </div>
                     <span
                       aria-hidden="true"
@@ -392,7 +390,10 @@ export function ConnectionForm({
 
         <FormDialogTabContent value="agent" disabled={busy}>
           <div className="space-y-2">
-            <Label htmlFor="chat-prompt" className="text-xs font-medium">{t("systemPrompt")}</Label>
+            <div className="flex items-center gap-1">
+              <Label htmlFor="chat-prompt" className="text-xs font-medium">{t("systemPrompt")}</Label>
+              <FormDialogHint ariaLabel={t("systemPromptHelp")}>{t("systemPromptHelp")}</FormDialogHint>
+            </div>
             <SystemPromptEditor id="chat-prompt" value={systemPrompt} servers={selectedServers} disabled={busy} onChange={setSystemPrompt} />
           </div>
           <label className="flex items-center justify-between gap-3 border-t border-divider pt-4 text-sm">

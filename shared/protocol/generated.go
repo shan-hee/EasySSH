@@ -3281,13 +3281,17 @@ type AutomationToken struct {
 
 	// Editable The token owns its grant. Tokens bound to a share grant follow that grant.
 	Editable   bool               `json:"editable"`
-	ExpiresAt  time.Time          `json:"expires_at"`
+	ExpiresAt  *time.Time         `json:"expires_at"`
 	GrantID    openapi_types.UUID `json:"grant_id"`
 	GrantName  string             `json:"grant_name"`
 	ID         openapi_types.UUID `json:"id"`
 	LastUsedAt *time.Time         `json:"last_used_at,omitempty"`
 	Name       string             `json:"name"`
 	RevokedAt  *time.Time         `json:"revoked_at,omitempty"`
+
+	// Scheduled Grant and token are valid but activation is in the future.
+	Scheduled bool       `json:"scheduled"`
+	StartsAt  *time.Time `json:"starts_at"`
 
 	// Viewable False for tokens issued before encrypted copies were kept; rotate to view.
 	Viewable bool `json:"viewable"`
@@ -3637,13 +3641,15 @@ type CreateAISessionResponse struct {
 	SessionID string             `json:"session_id"`
 }
 
-// CreateAutomationToken defines model for CreateAutomationToken.
+// CreateAutomationToken Omit starts_at for immediate activation. Supply a future expires_at within 366 days and after starts_at, or set long_lived=true without an expiry. A token cannot outlive its grant.
 type CreateAutomationToken struct {
 	// Authorization 未指定有效期且 long_lived=false 时默认 24 小时。long_lived=true 与 expires_at 互斥。连接和会话数量为 0 或省略时分别默认为 4、3。default_content 默认为 terminal。
 	Authorization *CreateGrantInput   `json:"authorization,omitempty"`
-	ExpiresAt     time.Time           `json:"expires_at"`
+	ExpiresAt     *time.Time          `json:"expires_at,omitempty"`
 	GrantID       *openapi_types.UUID `json:"grant_id,omitempty"`
+	LongLived     bool                `json:"long_lived,omitempty"`
 	Name          string              `json:"name"`
+	StartsAt      *time.Time          `json:"starts_at,omitempty"`
 }
 
 // CreateBatchTaskRequest command 必须提供 content；script 必须提供 script_id，可携带 script_version 和 parameters。省略 execution_mode 时使用 parallel。

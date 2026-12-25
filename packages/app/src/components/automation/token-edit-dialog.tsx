@@ -16,7 +16,8 @@ import {
   FormDialogTabTrigger,
 } from "@/components/ui/form-dialog"
 import { PageLoading } from "@/components/page-loading"
-import { expiryDays, loadTokenSources } from "./create-token-dialog"
+import { loadTokenSources } from "./create-token-dialog"
+import { TokenLimitsFields, useTokenValidity, validTokenConnections } from "./token-limits-fields"
 import {
   TokenDetailedPermissionsFields,
   TokenQuickAuthorizationFields,
@@ -28,10 +29,6 @@ import { queryKeys } from "@/lib/query-keys"
 import type { Script } from "@/lib/script-types"
 import type { Server } from "@/lib/server-types"
 import { draftFromGrant, tokenAuthorizationIssue, tokenResources } from "@/lib/token-authorization"
-import { cn } from "@/lib/utils"
-
-const formatTime = (value: string) =>
-  new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
 
 const PERMISSION_TAB_ISSUES = new Set([
   "selectPermissions",
@@ -47,7 +44,7 @@ export function TokenEditDialog({ token, onClose }: { token: AccessToken | null;
       <DialogContent
         showCloseButton={!busy}
         dismissOnEscape={!busy}
-        className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(42rem,calc(100dvh-2rem))] sm:max-w-2xl`}
+        className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(40rem,calc(100dvh-2rem))] sm:max-w-2xl`}
       >
         {token && <TokenEdit key={token.id} token={token} busy={busy} setBusy={setBusy} onDone={onClose} />}
       </DialogContent>
@@ -69,6 +66,7 @@ function TokenEdit({ token, onDone, busy, setBusy }: { token: AccessToken; onDon
   if (detail.isSuccess && sources.isSuccess) {
     return (
       <TokenEditForm
+        start={token.starts_at ?? token.created_at}
         header={header}
         busy={busy}
         setBusy={setBusy}
@@ -102,6 +100,7 @@ function TokenEditForm({
   busy,
   setBusy,
   header,
+  start,
   detail,
   servers,
   scripts,
@@ -110,6 +109,7 @@ function TokenEditForm({
   busy: boolean
   setBusy: (value: boolean) => void
   header: ReactNode
+  start: string
   detail: GrantDetail
   servers: Server[]
   scripts: Script[]
@@ -125,18 +125,17 @@ function TokenEditForm({
   const [{ draft: initial, uniform }] = useState(() => draftFromGrant(baseline))
   const [draft, setDraft] = useState(initial)
   const [name, setName] = useState(grant.name)
-  // 0 keeps the current expiry; other values count from now, as at creation.
-  const [days, setDays] = useState(0)
+  const validity = useTokenValidity({ existing: { start, end: grant.expires_at } })
   const [connections, setConnections] = useState(grant.max_connections)
   const tokenName = name.trim()
   const nameInvalid = !tokenName || new TextEncoder().encode(tokenName).length > 100
   const issue = tokenAuthorizationIssue(draft, servers, scripts)
-  const validConnections = Number.isInteger(connections) && connections >= 1 && connections <= 100
-  const canSave = !busy && !issue && !nameInvalid && validConnections
+  const validConnections = validTokenConnections(connections)
+  const limitsIssue = validity.preview.error ?? (!validConnections ? t("invalidConnections") : undefined)
+  const canSave = !busy && !issue && !nameInvalid && !limitsIssue
 
   const permissionIssue = Boolean(issue && PERMISSION_TAB_ISSUES.has(issue))
   const quickIssue = nameInvalid || Boolean(issue && !PERMISSION_TAB_ISSUES.has(issue))
-  const expiryBadge = days === 0 ? t("edit.keepExpiryShort") : t("daysOption", { count: days })
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -149,7 +148,9 @@ function TokenEditForm({
       setActiveTab("permissions")
       return
     }
-    if (!validConnections) {
+    const { expires, error } = validity.resolve(Date.now())
+    if (error || limitsIssue) {
+      if (error && !limitsIssue) toast.error(error)
       setActiveTab("limits")
       return
     }
@@ -159,7 +160,8 @@ function TokenEditForm({
       await grantsApi.update(grant.id, grant.version, {
         name: tokenName,
         resources: tokenResources(draft),
-        expires_at: days ? new Date(Date.now() + days * 86400000).toISOString() : grant.expires_at,
+        expires_at: validity.choice === "keep" ? grant.expires_at : expires === null ? null : new Date(expires).toISOString(),
+        long_lived: expires === null,
         max_sessions: grant.max_sessions,
         max_connections: connections,
         upload_limit: grant.upload_limit,
@@ -183,7 +185,7 @@ function TokenEditForm({
     ? t(tokenName ? "authorization.nameTooLong" : "edit.nameRequired")
     : issue
       ? t(`authorization.issues.${issue}`)
-      : t("edit.effect")
+      : limitsIssue ?? t("edit.effect")
 
   return (
     <form onSubmit={(event) => void submit(event)} className="flex min-h-0 flex-1 flex-col">
@@ -195,7 +197,6 @@ function TokenEditForm({
             value="quick"
             icon={<Zap className="size-3.5" />}
             status={quickIssue ? "error" : "complete"}
-            badge={draft.serverIds.length > 0 ? draft.serverIds.length : undefined}
             disabled={busy}
           >
             {t("dialogTabs.quick")}
@@ -204,7 +205,6 @@ function TokenEditForm({
             value="permissions"
             icon={<ShieldCheck className="size-3.5" />}
             status={permissionIssue ? "error" : draft.preset === "custom" ? "configured" : "none"}
-            badge={draft.permissions.actions.length}
             disabled={busy}
           >
             {t("dialogTabs.permissions")}
@@ -212,8 +212,8 @@ function TokenEditForm({
           <FormDialogTabTrigger
             value="limits"
             icon={<Clock className="size-3.5" />}
-            status={!validConnections ? "error" : days > 0 ? "configured" : "none"}
-            badge={expiryBadge}
+            status={limitsIssue ? "error" : validity.changed || connections !== grant.max_connections ? "configured" : "none"}
+            badge={validity.label}
             disabled={busy}
           >
             {t("dialogTabs.limits")}
@@ -229,7 +229,7 @@ function TokenEditForm({
           )}
 
           <label className="block space-y-1.5 text-xs">
-            <span className="font-medium text-foreground">{t("name")}</span>
+            <span className="block font-medium">{t("name")}</span>
             <Input
               maxLength={100}
               value={name}
@@ -260,74 +260,17 @@ function TokenEditForm({
         </FormDialogTabContent>
 
         <FormDialogTabContent value="limits" disabled={busy}>
-          <section className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-medium text-foreground">{t("expiry")}</span>
-              {grant.expires_at && days === 0 ? (
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {t("edit.keepExpiry", { date: formatTime(grant.expires_at) })}
-                </span>
-              ) : null}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {grant.expires_at ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setDays(0)}
-                  className={cn(
-                    "rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
-                    days === 0
-                      ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                      : "bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
-                  )}
-                >
-                  {t("edit.keepExpiryShort")}
-                </button>
-              ) : null}
-              {expiryDays.map((value) => {
-                const selected = days === value
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => setDays(value)}
-                    className={cn(
-                      "rounded-lg border px-3 py-1.5 text-xs font-medium tabular-nums transition-colors",
-                      selected
-                        ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                        : "bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
-                    )}
-                  >
-                    {t("daysOption", { count: value })}
-                  </button>
-                )
-              })}
-            </div>
-          </section>
-
-          <section className="grid gap-4 border-t border-divider pt-4 sm:grid-cols-2">
-            <label className="space-y-1.5 text-xs">
-              <span className="font-medium text-foreground">{t("maxConnections")}</span>
-              <Input
-                type="number"
-                min={1}
-                max={100}
-                value={connections}
-                disabled={busy}
-                className="h-9 bg-background text-xs tabular-nums"
-                onChange={(event) => setConnections(Number(event.target.value))}
-                aria-invalid={!validConnections}
-              />
-            </label>
-          </section>
+          <TokenLimitsFields
+            validity={validity}
+            connections={connections}
+            onConnectionsChange={setConnections}
+          />
         </FormDialogTabContent>
       </FormDialogTabs>
 
       <FormDialogFooter
         status={footerStatus}
-        statusTone={nameInvalid || issue || !validConnections ? "caution" : "muted"}
+        statusTone={nameInvalid || issue || limitsIssue ? "caution" : "muted"}
         showStatusDot
       >
         <DialogClose asChild>
@@ -336,7 +279,7 @@ function TokenEditForm({
           </Button>
         </DialogClose>
         <Button type="submit" size="sm" disabled={!canSave}>
-          {busy ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
           {busy ? t("edit.saving") : t("edit.save")}
         </Button>
       </FormDialogFooter>

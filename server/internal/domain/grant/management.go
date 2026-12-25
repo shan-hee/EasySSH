@@ -97,6 +97,17 @@ func (s *Service) Update(ctx context.Context, scope access.Scope, id uuid.UUID, 
 		if g.RevokedAt != nil {
 			return access.ErrRevoked
 		}
+		if g.Purpose == "automation" && req.ExpiresAt != nil {
+			var invalid int64
+			if err := tx.Model(&AutomationToken{}).
+				Where("grant_id = ? AND grant_version = ? AND revoked_at IS NULL AND starts_at >= ?", id, version, req.ExpiresAt).
+				Count(&invalid).Error; err != nil {
+				return err
+			}
+			if invalid > 0 {
+				return invalidRequest("activation must precede expiry")
+			}
+		}
 		var old []Resource
 		if err := tx.Where("grant_id = ?", id).Find(&old).Error; err != nil {
 			return err
@@ -137,7 +148,7 @@ func (s *Service) Update(ctx context.Context, scope access.Scope, id uuid.UUID, 
 		// An automation grant is its token's own permission set, so an edit carries
 		// that token forward. Tokens bound to a share grant still end with it.
 		if g.Purpose == "automation" {
-			if err := tx.Model(&AutomationToken{}).Where("grant_id = ? AND grant_version = ? AND revoked_at IS NULL", id, version).Updates(map[string]any{"grant_version": version + 1, "name": req.Name, "expires_at": req.ExpiresAt.UTC()}).Error; err != nil {
+			if err := tx.Model(&AutomationToken{}).Where("grant_id = ? AND grant_version = ? AND revoked_at IS NULL", id, version).Updates(map[string]any{"grant_version": version + 1, "name": req.Name, "expires_at": req.ExpiresAt}).Error; err != nil {
 				return err
 			}
 		}

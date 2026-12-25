@@ -143,8 +143,8 @@ func (s *ticketService) Create(ctx context.Context, req CreateTicketRequest) (st
 
 	now := time.Now().UTC()
 	expires := now.Add(s.ttl)
-	if req.Scope.ExpiresAt().Before(expires) {
-		expires = req.Scope.ExpiresAt()
+	if deadline := req.Scope.ExpiresAt(); !deadline.IsZero() && deadline.Before(expires) {
+		expires = deadline
 	}
 	actor := req.Scope.Actor()
 	record := &TicketRecord{

@@ -11,7 +11,6 @@ import {
   Folder,
   KeyRound,
   Loader2,
-  Lock,
   Pencil,
   Server as ServerIcon,
   ShieldAlert,
@@ -420,9 +419,17 @@ function MCPClientForm({
 
           {/* Permission Mode */}
           <section className="space-y-2.5 border-t border-divider pt-4" aria-labelledby={`${formId}-mode`}>
-            <h3 id={`${formId}-mode`} className="text-xs font-medium text-foreground">
-              {t("dialog.modeLabel")}
-            </h3>
+            <div className="flex items-center gap-1">
+              <h3 id={`${formId}-mode`} className="text-xs font-medium text-foreground">
+                {t("dialog.modeLabel")}
+              </h3>
+              <FormDialogHint ariaLabel={t("dialog.modeLabel")}>
+                {PERMISSION_MODES.map(({ value }) => (
+                  <span key={value} className="block">{t(`modes.${value}.label`)} · {t(`modes.${value}.description`)}</span>
+                ))}
+                {t("dialog.securityGuard")}
+              </FormDialogHint>
+            </div>
             <div className="grid gap-2 sm:grid-cols-3">
               {PERMISSION_MODES.map(({ value, icon: Icon }) => {
                 const selected = permissionMode === value
@@ -458,7 +465,6 @@ function MCPClientForm({
                           )}
                         />
                         <span>{t(`modes.${value}.label`)}</span>
-                        <FormDialogHint ariaLabel={t(`modes.${value}.description`)}>{t(`modes.${value}.description`)}</FormDialogHint>
                       </span>
                       {value === "ask" ? (
                         <Badge variant="secondary" className="h-4 px-1.5 text-[10px] font-normal">
@@ -470,20 +476,18 @@ function MCPClientForm({
                 )
               })}
             </div>
-            <div className="flex items-center gap-1.5">
-              <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <FormDialogHint ariaLabel={t("dialog.securityGuard")}>{t("dialog.securityGuard")}</FormDialogHint>
-            </div>
           </section>
         </FormDialogTabContent>
 
         <FormDialogTabContent value="scope" disabled={busy}>
           <section className="space-y-3" aria-labelledby={`${formId}-scope`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
               <h3 id={`${formId}-scope`} className="text-xs font-medium text-foreground">
                 {t("dialog.scopeLabel")}
               </h3>
-              <FormDialogHint ariaLabel={t("dialog.scopeLocalOnly")}>{t("dialog.scopeLocalOnly")}</FormDialogHint>
+              <FormDialogHint ariaLabel={t("dialog.scopeLabel")}>
+                {t("dialog.scopeLocalOnly")} {scopeType === "all" && t("dialog.scopeTypes.allHint")}
+              </FormDialogHint>
             </div>
 
             <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby={`${formId}-scope`}>
@@ -512,7 +516,6 @@ function MCPClientForm({
 
             {scopeType === "all" ? (
               <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/35 px-3.5 py-3 text-xs">
-                <FormDialogHint ariaLabel={t("dialog.scopeTypes.allHint")}>{t("dialog.scopeTypes.allHint")}</FormDialogHint>
                 <span className="shrink-0 font-medium tabular-nums text-foreground">
                   {t("dialog.matchedServersPreview", { count: localServers.length })}
                 </span>

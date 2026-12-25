@@ -140,7 +140,7 @@ export function GrantManagerDialog({ open, onOpenChange, server, grantId, review
           restoreFocus()
         } : undefined}
       >
-        <FormDialogHeader icon={<Share2 className="size-4" />} title={t("manage")} />
+        <FormDialogHeader icon={<Share2 className="size-4" />} title={t("manage")} description={reviewServer ? t("affectedHint") : undefined} showDescription />
         {open && (
           <GrantManagerContent
             busy={busy}
@@ -404,7 +404,6 @@ function GrantManagerContent({
           </FormDialogTabList>
 
           <FormDialogTabContent value="scope" disabled={busy}>
-            <FormDialogHint ariaLabel={t("originHint")}>{t("originHint")}</FormDialogHint>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1.5 text-xs">
                 <span className="font-medium text-foreground">{t("name")}</span>
@@ -587,11 +586,12 @@ function GrantManagerContent({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ListScroll className="flex-1" contentClassName="space-y-5 px-5 py-5 sm:px-6">
-        {reviewServer && <FormDialogHint ariaLabel={t("affectedHint")}>{t("affectedHint")}</FormDialogHint>}
-        {link && <FormDialogHint ariaLabel={t("originHint")}>{t("originHint")}</FormDialogHint>}
         {link && (
           <div className="space-y-2 rounded-lg border p-3">
-            <p className="text-sm">{t("linkOnce")}</p>
+            <div className="flex items-center gap-1 text-sm">
+              {t("linkOnce")}
+              <FormDialogHint ariaLabel={t("originHint")}>{t("originHint")}</FormDialogHint>
+            </div>
             <div className="flex items-center gap-2">
               <Input className="min-w-0 flex-1 font-mono" readOnly autoComplete="off" value={linkVisible ? link : "••••••••••••••••"} aria-label={t("shareLink")} />
               <Button type="button" variant="ghost" size="sm" aria-pressed={linkVisible} onClick={() => setLinkVisible(!linkVisible)}>{t(linkVisible ? "hideLink" : "showLink")}</Button>

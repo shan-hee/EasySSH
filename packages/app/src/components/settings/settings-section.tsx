@@ -1,4 +1,5 @@
 import type * as React from "react"
+import { FormDialogHint } from "@/components/ui/form-dialog"
 import { cn } from "@/lib/utils"
 
 interface SettingsSectionProps {
@@ -20,13 +21,15 @@ export function SettingsSection({
 }: SettingsSectionProps) {
   return (
     <section className={cn("min-w-0 space-y-4", className)}>
-      {(title || description || actions) && (
-        <header className="space-y-1.5">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
-            {title && <h3 className="workspace-section-heading flex min-w-0 items-center gap-2">{icon}<span className="[overflow-wrap:anywhere]">{title}</span></h3>}
-            {actions && <div className="shrink-0 empty:hidden">{actions}</div>}
-          </div>
-          {description && <p className="max-w-prose text-sm leading-6 text-muted-foreground text-pretty">{description}</p>}
+      {(title || actions) && (
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          {title && (
+            <div className="flex min-w-0 items-center gap-1">
+              <h3 className="workspace-section-heading flex min-w-0 items-center gap-2">{icon}<span className="[overflow-wrap:anywhere]">{title}</span></h3>
+              {description && <FormDialogHint ariaLabel={description}>{description}</FormDialogHint>}
+            </div>
+          )}
+          {actions && <div className="shrink-0 empty:hidden">{actions}</div>}
         </header>
       )}
       <div className="space-y-4">{children}</div>

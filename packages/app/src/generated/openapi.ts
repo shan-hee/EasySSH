@@ -4304,6 +4304,8 @@ export interface components {
         };
         AutomationToken: {
             active: boolean;
+            /** @description Grant and token are valid but activation is in the future. */
+            scheduled: boolean;
             /** @description False for tokens issued before encrypted copies were kept; rotate to view. */
             viewable: boolean;
             /** @description The token owns its grant. Tokens bound to a share grant follow that grant. */
@@ -4319,17 +4321,23 @@ export interface components {
             /** Format: date-time */
             last_used_at?: string | null;
             /** Format: date-time */
-            expires_at: string;
+            starts_at: string | null;
+            /** Format: date-time */
+            expires_at: string | null;
             /** Format: date-time */
             revoked_at?: string | null;
         };
+        /** @description Omit starts_at for immediate activation. Supply a future expires_at within 366 days and after starts_at, or set long_lived=true without an expiry. A token cannot outlive its grant. */
         CreateAutomationToken: {
             name: string;
             /** Format: uuid */
             grant_id?: string;
             authorization?: components["schemas"]["CreateGrantInput"];
             /** Format: date-time */
-            expires_at: string;
+            starts_at?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            long_lived?: boolean;
         };
         AutomationTokenCreated: {
             /** @description Stored only as a hash and an encrypted copy; never logged. */

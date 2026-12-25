@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef } from "react"
+import { lazy, Suspense } from "react"
 import { useTranslation } from "react-i18next"
 import { Settings } from "lucide-react"
 
@@ -15,7 +15,6 @@ const TerminalSettingsContent = lazy(() => import("./terminal-settings-content")
 export function TerminalSettingsDialog(props: TerminalSettingsContentProps) {
   const { t } = useTranslation("terminal")
   const { t: tCommon } = useTranslation("common")
-  const titleRef = useRef<HTMLHeadingElement>(null)
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
@@ -23,15 +22,10 @@ export function TerminalSettingsDialog(props: TerminalSettingsContentProps) {
         dismissOnEscape
         onEscapeKeyDown={event => { if (event.isComposing || event.keyCode === 229) event.preventDefault() }}
         className={`${FORM_DIALOG_CONTENT_CLASS} h-[720px] sm:max-w-3xl`}
-        onOpenAutoFocus={(event) => {
-          event.preventDefault()
-          titleRef.current?.focus()
-        }}
       >
         <FormDialogHeader
           icon={<Settings className="size-4" />}
           title={t("ariaSettings")}
-          titleRef={titleRef}
         />
         <ResourceBoundary renderError={(recovery) => (
           <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto">

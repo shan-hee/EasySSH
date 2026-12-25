@@ -14,6 +14,7 @@ import { toast } from "@/components/ui/sonner"
 import type { LocalDataConfigUpdate, LocalDataItem, LocalDataOverview, LocalDataSchedule } from "@/lib/api/settings"
 import { getErrorMessage } from "@/lib/error-utils"
 import { cn } from "@/lib/utils"
+import { FormDialogHint } from "@/components/ui/form-dialog"
 
 export interface LocalDataAdapter {
   load(): Promise<LocalDataOverview>
@@ -83,15 +84,13 @@ function DatasetRow({
 
   return (
     <li className="space-y-4 py-5 first:pt-1 last:pb-1">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-medium text-foreground">{title}</h3>
-            <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium", statusTone)}>
-              {t(`status_${item.status}`)}
-            </span>
-          </div>
-          {description && <p className="text-xs text-muted-foreground">{description}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <h3 className="text-sm font-medium text-foreground">{title}</h3>
+          {description && <FormDialogHint ariaLabel={description}>{description}</FormDialogHint>}
+          <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", statusTone)}>
+            {t(`status_${item.status}`)}
+          </span>
         </div>
         <Button
           type="button"
@@ -222,7 +221,6 @@ function DatasetRow({
               </Button>
             )}
           </div>
-          <p className="text-[11px] text-muted-foreground">{t("sourceUrlHint")}</p>
         </div>
       )}
     </li>
@@ -314,7 +312,6 @@ export function LocalDataPanel({ adapter }: { adapter: LocalDataAdapter }) {
     <div className="@container/localdata space-y-6">
       <SettingsSection
         title={t("title")}
-        description={t("description")}
         actions={
           <Button type="button" size="sm" variant="outline" disabled={globalBusy} onClick={() => void handleSyncAll()}>
             {syncingAll ? <Loader2 className="size-3.5 animate-spin" /> : <Database className="size-3.5" />}

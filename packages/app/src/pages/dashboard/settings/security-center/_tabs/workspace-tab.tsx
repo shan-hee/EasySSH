@@ -24,10 +24,10 @@ export function WorkspaceTab() {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 @2xl/settings:grid-cols-2">
-        <FormInput form={form} name="max_tabs" label={t("maxTabs")} description={t("maxTabsDescription")} type="number" min={1} max={200} />
+        <FormInput form={form} name="max_tabs" label={t("maxTabs")} type="number" min={1} max={200} />
         <FormInput form={form} name="inactive_minutes" label={t("inactiveMinutes")} description={t("inactiveMinutesDescription")} type="number" min={5} max={1440} />
       </div>
-      <FormSwitch form={form} name="hibernate" label={t("hibernate")} description={t("hibernateDescription")} />
+      <FormSwitch form={form} name="hibernate" label={t("hibernate")} />
     </div>
   )
 }

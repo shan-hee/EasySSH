@@ -166,7 +166,7 @@ export default function RemoteDesktopLauncher({ protocol, serverApi, onConnect, 
               {selected.name && <span className="min-w-0 break-all font-mono text-xs text-muted-foreground">{selected.host}</span>}
             </div>
           ) : (
-            <Input autoFocus className="h-9 bg-background" value={search} aria-label={t(`${protocol}Search`)} placeholder={t(`${protocol}Search`)}
+            <Input className="h-9 bg-background" value={search} aria-label={t(`${protocol}Search`)} placeholder={t(`${protocol}Search`)}
               onChange={event => { setSearch(event.target.value); setLoading(true) }} />
           )}
           {loading ? <p role="status" className="py-4 text-center text-sm text-muted-foreground">{t("common:loading")}</p>

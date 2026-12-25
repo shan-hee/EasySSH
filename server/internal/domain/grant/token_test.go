@@ -20,7 +20,7 @@ func TestAutomationTokenUsesGrantWithoutChangingLegacySessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	view, raw, err := s.CreateToken(ctx, owner, CreateTokenInput{Name: "agent", GrantID: g.Grant.ID, ExpiresAt: time.Now().Add(time.Hour)})
+	view, raw, err := s.CreateToken(ctx, owner, CreateTokenInput{Name: "agent", GrantID: g.Grant.ID, ExpiresAt: new(time.Now().Add(time.Hour))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestAutomationTokenInvalidatedByGrantVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, raw, err := s.CreateToken(ctx, owner, CreateTokenInput{Name: "agent", GrantID: g.Grant.ID, ExpiresAt: time.Now().Add(time.Hour)})
+	_, raw, err := s.CreateToken(ctx, owner, CreateTokenInput{Name: "agent", GrantID: g.Grant.ID, ExpiresAt: new(time.Now().Add(time.Hour))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestInlineTokenAuthorizationIsAtomicAndNotAShare(t *testing.T) {
 	s, ctx, owner, input, second := grantActivityFixture(t)
 	input.Resources[0].Actions = []protocol.Action{protocol.FilesRead}
 	input.Resources = append(input.Resources, protocol.GrantResourceInput{ServerID: second, Actions: []protocol.Action{protocol.MonitorRead}})
-	view, raw, err := s.CreateToken(ctx, owner, CreateTokenInput{Name: "external agent", Authorization: &input, ExpiresAt: time.Now().Add(time.Hour)})
+	view, raw, err := s.CreateToken(ctx, owner, CreateTokenInput{Name: "external agent", Authorization: &input, ExpiresAt: new(time.Now().Add(time.Hour))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestInlineTokenAuthorizationIsAtomicAndNotAShare(t *testing.T) {
 	}
 	invalid := input
 	invalid.Resources = []protocol.GrantResourceInput{{ServerID: uuid.New(), Actions: []protocol.Action{protocol.FilesRead}}}
-	if _, _, err := s.CreateToken(ctx, owner, CreateTokenInput{Name: "invalid", Authorization: &invalid, ExpiresAt: time.Now().Add(time.Hour)}); err == nil {
+	if _, _, err := s.CreateToken(ctx, owner, CreateTokenInput{Name: "invalid", Authorization: &invalid, ExpiresAt: new(time.Now().Add(time.Hour))}); err == nil {
 		t.Fatal("missing server accepted")
 	}
 	var after int64
@@ -171,7 +171,7 @@ func TestInlineTokenAuthorizationIsAtomicAndNotAShare(t *testing.T) {
 
 func TestAutomationTokenRevealAndRotate(t *testing.T) {
 	s, ctx, owner, input, _ := grantActivityFixture(t)
-	view, raw, err := s.CreateToken(ctx, owner, CreateTokenInput{Name: "agent", Authorization: &input, ExpiresAt: time.Now().Add(time.Hour)})
+	view, raw, err := s.CreateToken(ctx, owner, CreateTokenInput{Name: "agent", Authorization: &input, ExpiresAt: new(time.Now().Add(time.Hour))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestAutomationTokenRevealAndRotate(t *testing.T) {
 func TestAutomationGrantEditKeepsItsToken(t *testing.T) {
 	s, ctx, owner, input, _ := grantActivityFixture(t)
 	serverID := input.Resources[0].ServerID.String()
-	view, raw, err := s.CreateToken(ctx, owner, CreateTokenInput{Name: "agent", Authorization: &input, ExpiresAt: time.Now().Add(time.Hour)})
+	view, raw, err := s.CreateToken(ctx, owner, CreateTokenInput{Name: "agent", Authorization: &input, ExpiresAt: new(time.Now().Add(time.Hour))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,11 +271,113 @@ func TestAutomationGrantEditKeepsItsToken(t *testing.T) {
 		t.Fatalf("edited permission not applied: %v", err)
 	}
 	items, err := s.ListTokens(ctx, owner)
-	if err != nil || len(items) != 1 || !items[0].Active || items[0].Name != edited.Name || items[0].ExpiresAt.Sub(expires).Abs() > time.Second {
+	if err != nil || len(items) != 1 || !items[0].Active || items[0].Name != edited.Name || items[0].ExpiresAt == nil || items[0].ExpiresAt.Sub(expires).Abs() > time.Second {
 		t.Fatalf("token did not follow the edit: %+v %v", items, err)
 	}
 	edited.ExpiresAt = nil
 	if err := s.Update(ctx, owner, view.GrantID, detail.Grant.Version+1, edited); !errors.Is(err, ErrInvalidRequest) {
 		t.Fatalf("automation edit without expiry accepted: %v", err)
+	}
+	edited.LongLived = true
+	if err := s.Update(ctx, owner, view.GrantID, detail.Grant.Version+1, edited); err != nil {
+		t.Fatal(err)
+	}
+	if updated, err := s.AuthenticateToken(ctx, raw); err != nil || !updated.ExpiresAt().IsZero() {
+		t.Fatalf("failed to remove token expiry: %v", err)
+	}
+	edited.LongLived = false
+	edited.ExpiresAt = &expires
+	if err := s.Update(ctx, owner, view.GrantID, detail.Grant.Version+2, edited); err != nil {
+		t.Fatal(err)
+	}
+	if updated, err := s.AuthenticateToken(ctx, raw); err != nil || updated.ExpiresAt().Sub(expires).Abs() > time.Second {
+		t.Fatalf("failed to restore token expiry: %v", err)
+	}
+}
+
+func TestAutomationTokenActivationWindow(t *testing.T) {
+	s, ctx, owner, input, _ := grantActivityFixture(t)
+	start := time.Now().UTC().Add(time.Hour)
+	req := CreateTokenInput{Name: "scheduled", Authorization: &input, StartsAt: &start, ExpiresAt: &start}
+	if _, _, err := s.CreateToken(ctx, owner, req); !errors.Is(err, ErrInvalidRequest) {
+		t.Fatalf("accepted empty validity window: %v", err)
+	}
+	req.ExpiresAt = new(start.Add(time.Hour))
+	view, raw, err := s.CreateToken(ctx, owner, req)
+	if err != nil || view.Active || !view.Scheduled || view.StartsAt == nil || !view.StartsAt.Equal(start) {
+		t.Fatalf("unexpected activation metadata: %+v %v", view, err)
+	}
+	if _, err = s.AuthenticateToken(ctx, raw); !errors.Is(err, access.ErrUnauthenticated) {
+		t.Fatalf("accepted token before activation: %v", err)
+	}
+	items, err := s.ListTokens(ctx, owner)
+	if err != nil || len(items) != 1 || items[0].Active || !items[0].Scheduled {
+		t.Fatalf("missing scheduled token: %+v %v", items, err)
+	}
+	if err = s.db.Model(&AutomationToken{}).Where("session_id = ?", view.SessionID).Update("starts_at", time.Now().UTC().Add(-time.Minute)).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.AuthenticateToken(ctx, raw); err != nil {
+		t.Fatalf("token did not activate: %v", err)
+	}
+}
+
+func TestLongLivedAutomationToken(t *testing.T) {
+	s, ctx, owner, input, _ := grantActivityFixture(t)
+	req := CreateTokenInput{Name: "long-lived", Authorization: &input, LongLived: true}
+	view, raw, err := s.CreateToken(ctx, owner, req)
+	if err != nil || !view.Active || view.ExpiresAt != nil {
+		t.Fatalf("unexpected token metadata: %+v %v", view, err)
+	}
+	items, err := s.ListTokens(ctx, owner)
+	if err != nil || len(items) != 1 || !items[0].Active || items[0].ExpiresAt != nil {
+		t.Fatalf("unexpected list entry: %+v %v", items, err)
+	}
+	detail, err := s.Detail(ctx, owner, view.GrantID)
+	if err != nil || detail.Grant.ExpiresAt != nil {
+		t.Fatalf("unexpected expiry on machine grant: %v", err)
+	}
+	scope, err := s.AuthenticateToken(ctx, raw)
+	if err != nil || !scope.ExpiresAt().IsZero() {
+		t.Fatalf("unexpected scope deadline: %v", err)
+	}
+	restored, err := s.Restore(ctx, scope.Actor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	resource := access.Requirement{Action: protocol.FilesList, ServerID: input.Resources[0].ServerID.String()}
+	lease, err := restored.OpenWork(ctx, access.Connection, resource)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Close(nil)
+	if err := s.RevokeToken(ctx, owner, view.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	if lease.Context().Err() == nil {
+		t.Fatal("revoking a long-lived token did not interrupt work")
+	}
+	if err := scope.Check(ctx, resource); !errors.Is(err, access.ErrRevoked) {
+		t.Fatalf("revoked scope remained usable: %v", err)
+	}
+}
+
+func TestTokenExpiryMustBeExplicitAndWithinGrant(t *testing.T) {
+	s, ctx, owner, input, _ := grantActivityFixture(t)
+	input.LongLived = false
+	input.ExpiresAt = new(time.Now().Add(2 * time.Hour))
+	g, err := s.Create(ctx, owner, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, req := range []CreateTokenInput{
+		{Name: "unspecified", Authorization: &input},
+		{Name: "conflicting", Authorization: &input, LongLived: true, ExpiresAt: new(time.Now().Add(time.Hour))},
+		{Name: "unbounded", GrantID: g.Grant.ID, LongLived: true},
+		{Name: "too late", GrantID: g.Grant.ID, ExpiresAt: new(time.Now().Add(3 * time.Hour))},
+	} {
+		if _, _, err := s.CreateToken(ctx, owner, req); !errors.Is(err, ErrInvalidRequest) {
+			t.Fatalf("%s: unexpected result %v", req.Name, err)
+		}
 	}
 }

@@ -2,6 +2,7 @@ import { ListScroll } from "@/components/ui/scroll-area"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
+import { FormDialogHint } from "@/components/ui/form-dialog"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
 import { ScriptParameterRules } from "./script-parameter-rules"
@@ -61,7 +62,10 @@ export function ApprovedScriptsField({ value, scripts, disabled, onChange }: {
   const { t } = useTranslation("sharing")
   const id = useId()
   return <fieldset disabled={disabled} className="min-w-0 space-y-3 border-t pt-3" aria-labelledby={id}>
-    <p id={id} className="text-sm font-medium">{t("approvedScripts")}</p>
+    <div className="flex items-center gap-1">
+      <span id={id} className="text-sm font-medium">{t("approvedScripts")}</span>
+      <FormDialogHint ariaLabel={t("scriptVersions")}>{t("scriptVersions")}</FormDialogHint>
+    </div>
     <ListScroll className="max-h-44" contentClassName="space-y-2">
       {scripts.map(script => <label key={script.id} className="flex items-center gap-2 text-sm">
         <Checkbox disabled={disabled} checked={value.some(item => item.script_id === script.id)} onCheckedChange={checked => onChange(checked === true
@@ -88,6 +92,5 @@ export function ApprovedScriptsField({ value, scripts, disabled, onChange }: {
         </details>
       </div>
     })}
-    <p className="text-xs text-muted-foreground">{t("scriptVersions")}</p>
   </fieldset>
 }

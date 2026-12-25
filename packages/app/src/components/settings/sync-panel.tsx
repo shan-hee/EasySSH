@@ -145,11 +145,16 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
     })
   }
 
+  const syncHint = !desktopMode ? t(status?.can_sync === false ? "syncPermissionHint" : "syncWebLoginHint")
+    : !status?.connected ? t("syncInitialHint")
+    : !status.enabled ? t("syncPausedSettingsHint")
+    : undefined
+
   return (
     <div className="@container/sync space-y-6">
       {confirmDialog}
       <SettingsSection title={desktopMode ? t("syncDesktopTitle") : t("syncServerTitle")}
-        description={desktopMode ? t("syncDesktopDescription") : t("syncServerDescription")}
+        description={syncHint}
         icon={<Cloud className="size-5" />}
         className="border-b pb-6"
         actions={status?.connected && adapter.setEnabled && (
@@ -182,9 +187,6 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
               <div><dt className="text-xs text-muted-foreground">{t("syncAccount")}</dt><dd className="mt-1 break-all font-medium">{status.account_name}</dd></div>
               <div><dt className="text-xs text-muted-foreground">{t("syncServerURL")}</dt><dd className="mt-1 break-all">{status.server_url}</dd></div>
             </dl>
-            {!status.enabled && (
-              <FormDialogHint ariaLabel={t("syncPausedSettingsHint")}>{t("syncPausedSettingsHint")}</FormDialogHint>
-            )}
           </>
         )}
         {!status && !error && <PageLoading className="min-h-0 py-6" />}
@@ -205,11 +207,6 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
               )}
           </div>
         )}
-        {!desktopMode && (
-          <FormDialogHint ariaLabel={t(status?.can_sync === false ? "syncPermissionHint" : "syncWebLoginHint")}>
-            {t(status?.can_sync === false ? "syncPermissionHint" : "syncWebLoginHint")}
-          </FormDialogHint>
-        )}
         {desktopMode && status && !status.connected && !login && (
           <form className="space-y-4" onSubmit={(event) => {
             event.preventDefault()
@@ -223,7 +220,6 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
                 <Input id="sync-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={t("syncDevicePlaceholder")} maxLength={100} required disabled={busy} />
               </div>
             </div>
-            <FormDialogHint ariaLabel={t("syncInitialHint")}>{t("syncInitialHint")}</FormDialogHint>
             <Button type="submit" disabled={busy || !url.trim() || !name.trim()}>
               {busy && <Loader2 className="size-4 animate-spin" />}{t("syncConnect")}
             </Button>
@@ -231,9 +227,11 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
         )}
         {login && (
           <div className="space-y-3 rounded-lg border p-4">
-            <p className="text-sm">{t("syncLoginWaiting")}</p>
+            <div className="flex items-center gap-1 text-sm">
+              {t("syncLoginWaiting")}
+              <FormDialogHint ariaLabel={t("syncLoginCodeHint")}>{t("syncLoginCodeHint")}</FormDialogHint>
+            </div>
             <p className="select-all break-all font-mono text-lg tabular-nums">{login.code}</p>
-            <FormDialogHint ariaLabel={t("syncLoginCodeHint")}>{t("syncLoginCodeHint")}</FormDialogHint>
             <Button variant="outline" disabled={busy} onClick={() => void action(async () => {
               setLogin(null)
               await adapter.cancelLogin!()
@@ -246,7 +244,7 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
 
       {desktopMode && status?.connected && adapter.setScopes && (
         <SyncContentSettings key={`scopes-${status.space_id}`} scopes={status.scopes ?? emptySyncScopes}
-          grants={status.grants ?? emptySyncScopes} disabled={disabled} paused={!status.enabled}
+          grants={status.grants ?? emptySyncScopes} disabled={disabled}
           onSave={(scopes) => action(() => adapter.setScopes!(scopes), t("syncScopesSaved"))}
           onCopyAIConfig={adapter.enrollAIConfig ? () => {
             void confirm({ description: t("syncCopyAIConfigConfirm") }).then((approved) => {
@@ -268,6 +266,7 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
           <FormDialogHeader
             icon={<Laptop className="size-4" />}
             title={t("syncEditScopes")}
+            showDescription
             description={editingDevice?.name}
           />
           {editingDevice && (
@@ -310,7 +309,7 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
       )}
 
       <div className="flex flex-wrap items-start justify-between gap-4 px-1">
-        <details className="min-w-0 flex-1 text-xs text-muted-foreground">
+        <details className="min-w-0 flex-1 text-sm text-muted-foreground">
           <summary className="w-fit cursor-pointer rounded-sm py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("syncHowItWorks")}</summary>
           <div className="mt-2 space-y-2 leading-5">
             <p>{t("syncTimingHint")}</p><p>{t("syncScope")}</p><p>{t("syncCredentialsHint")}</p>

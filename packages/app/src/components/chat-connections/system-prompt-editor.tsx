@@ -109,8 +109,7 @@ export function SystemPromptEditor({ id, value, servers, disabled, onChange }: {
         <span className="truncate font-mono text-xs text-muted-foreground dark:text-detail-foreground">{server.username}@{formatHostPort(server.host, server.port)}</span>
       </li>)}
     </ul>}
-    <p className="mt-1.5 flex justify-between gap-3 text-xs text-muted-foreground">
-      <span>{t("systemPromptHelp")}</span>
+    <p className="mt-1.5 text-right text-xs text-muted-foreground">
       <span className={cn("shrink-0 tabular-nums", content.length > MAX_LENGTH && "text-destructive")}>{t("systemPromptCount", { count: content.length })}</span>
     </p>
   </div>

@@ -36,7 +36,6 @@ export function AccessControlTab() {
         <FormTextarea form={form} name="allowlist_ips" label={t("labelAllowlist")} description={t("helperAllowlist")} placeholder={t("placeholderAllowlist")} rows={6} />
         <FormTextarea form={form} name="blocklist_ips" label={t("labelBlocklist")} description={t("helperBlocklist")} placeholder={t("placeholderBlocklist")} rows={6} />
       </div>
-      <p className="text-xs text-muted-foreground">{t("alertContent")}</p>
     </div>
   )
 }

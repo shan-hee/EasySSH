@@ -558,3 +558,91 @@ func TestAutomationTokenCipherColumnFollowsVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAutomationTokenValidityMigration(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "token-validity.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	definition, err := Definition("sqlite")
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider, err := goose.NewProvider(goose.DialectSQLite3, db, definition.Files, goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = provider.UpTo(ctx, 15); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		"PRAGMA foreign_keys = ON",
+		"INSERT INTO grants (id,public_id,secret_hash,name,version,default_content,max_sessions,max_connections,created_at,updated_at) VALUES ('g','public','hash','grant',1,'files',1,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)",
+		"INSERT INTO automation_tokens (session_id,name,grant_id,grant_version,token_hash,token_cipher,created_at,last_seen_at,expires_at) VALUES ('t','old','g',1,'hash','cipher',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'2030-01-01 00:00:00')",
+	} {
+		if _, err = db.ExecContext(ctx, stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, version := range []int64{16, 15, 16} {
+		if version == 16 {
+			_, err = provider.UpTo(ctx, version)
+		} else {
+			_, err = provider.DownTo(ctx, version)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = CheckUpgradeSource(ctx, db, "sqlite", version); err != nil {
+			t.Fatal(err)
+		}
+		var count int
+		if err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM automation_tokens WHERE session_id='t' AND token_cipher='cipher' AND expires_at='2030-01-01 00:00:00'").Scan(&count); err != nil || count != 1 {
+			t.Fatalf("lost token at schema %d: %v", version, err)
+		}
+	}
+	if _, err = db.ExecContext(ctx, "UPDATE automation_tokens SET starts_at='2029-01-01 00:00:00' WHERE session_id='t'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = provider.DownTo(ctx, 15); err == nil {
+		t.Fatal("rollback discarded a token activation time")
+	}
+	for _, version := range []int64{17, 16, 17} {
+		if version == 17 {
+			_, err = provider.UpTo(ctx, version)
+		} else {
+			_, err = provider.DownTo(ctx, version)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = CheckUpgradeSource(ctx, db, "sqlite", version); err != nil {
+			t.Fatal(err)
+		}
+		if version == 17 && CheckUpgradeSource(ctx, db, "sqlite", 16) == nil {
+			t.Fatal("accepted a mismatched token expiry constraint")
+		}
+		var count int
+		if err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM automation_tokens
+			WHERE session_id='t' AND token_hash='hash' AND token_cipher='cipher'
+			AND starts_at='2029-01-01 00:00:00' AND expires_at='2030-01-01 00:00:00'`).Scan(&count); err != nil || count != 1 {
+			t.Fatalf("lost token data at schema %d: %v", version, err)
+		}
+	}
+	if _, err = db.ExecContext(ctx, "UPDATE automation_tokens SET expires_at=NULL WHERE session_id='t'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = provider.DownTo(ctx, 16); err == nil {
+		t.Fatal("rollback lost a long-lived token")
+	}
+	if err = CheckUpgradeSource(ctx, db, "sqlite", 17); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM automation_tokens WHERE session_id='t' AND expires_at IS NULL").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("rollback changed token expiry: %v", err)
+	}
+}

@@ -268,7 +268,7 @@ func (s *Service) Restore(ctx context.Context, actor protocol.Actor) (access.Sco
 	if actor != actorOf(session) {
 		return access.Scope{}, access.ErrForbidden
 	}
-	return access.NewScope(actor, session.ExpiresAt, s)
+	return s.executionScope(session)
 }
 
 func (s *Service) Context(ctx context.Context, scope access.Scope) (*protocol.AccessContext, error) {

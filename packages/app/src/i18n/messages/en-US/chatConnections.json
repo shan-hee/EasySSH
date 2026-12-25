@@ -8,11 +8,6 @@
   "loadFailed": "Failed to load. Please try again.",
   "retry": "Retry",
   "empty": "Bring the Agent to your chat app",
-  "emptyHelp": "Connect a Telegram bot or a Feishu app and choose the servers it may access. When someone messages the bot, approve them here to get started.",
-  "setupHelp": {
-    "telegram": "The server needs access to Telegram.",
-    "feishu": "The server needs access to open.feishu.cn."
-  },
   "sections": {
     "bot": "Bot",
     "access": "Access",
@@ -113,15 +108,8 @@
   "noSessionsYet": "No conversations yet — message the bot to start",
   "connectTelegram": "Connect Telegram bot",
   "connectFeishu": "Connect Feishu app",
-  "platformTagline": {
-    "telegram": "Receives direct messages via long polling without a public webhook.",
-    "feishu": "Uses a Feishu long connection for direct messages and group @mentions."
-  },
   "openBotShort": "Open bot",
   "bindingsManage": "Manage",
-  "formHintBotRequired": "Enter a name and bot credentials",
-  "formHintServerRequired": "Select at least 1 server in Access",
-  "formHintReady": "Ready to verify credentials and save",
   "search": "Search channels, platforms or bots",
   "filterStatus": "Connection status",
   "clearFilters": "Clear filters",

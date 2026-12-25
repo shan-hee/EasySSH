@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { SettingsSection } from "./settings-section"
 import type { SyncCandidate } from "@/lib/sync/types"
+import { FormDialogHint } from "@/components/ui/form-dialog"
 
 const kinds = [
   { key: "server", label: "syncServerRecord" },
@@ -70,7 +71,7 @@ export function SyncDataPicker({ candidates, spaceID, sessionsEnabled, disabled,
           {t("syncEnrolledCount", { count: enrolled.length })}
         </Button>
       </div>
-      {scopeDisabled && <p className="rounded-lg bg-muted/40 p-3 text-xs leading-5 text-muted-foreground">{t("syncSessionsDisabledHint")}</p>}
+      {scopeDisabled && <p role="status" className="text-sm text-muted-foreground">{t("syncSessionsDisabledHint")}</p>}
       <div className="overflow-hidden rounded-lg border">
         {view === "available" && items.length > 0 && (
           <Label className="flex items-center gap-3 border-b bg-muted/30 px-4 py-3 text-xs">
@@ -107,8 +108,8 @@ export function SyncDataPicker({ candidates, spaceID, sessionsEnabled, disabled,
         </ListScroll>
       </div>
       {view === "available" && selectedKeys.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground">{t(paused ? "syncEnrollPausedHint" : "syncEnrollScheduleHint")}</p>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {paused && <FormDialogHint ariaLabel={t("syncEnrollPausedHint")}>{t("syncEnrollPausedHint")}</FormDialogHint>}
           <Button disabled={disabled || selectedKeys.length === 0} onClick={() => {
             void onEnroll(selectedKeys).then((saved) => { if (saved) setSelected([]) })
           }}>{t("syncEnrollAction", { count: selectedKeys.length })}</Button>

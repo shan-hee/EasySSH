@@ -81,7 +81,6 @@
   "quickFormTabSettings": "其他设置",
   "quickFormSaveAndConnectButton": "保存并连接",
   "quickFormSaveAndConnectLoading": "保存并连接中...",
-  "quickFormFooterHint": "填写主机、用户名与认证信息即可保存",
   "quickFormHostRequired": "请输入服务器地址。",
   "quickFormUsernameRequired": "请输入用户名。",
   "quickFormPortInvalid": "端口号必须是 1-65535 之间的数字。",

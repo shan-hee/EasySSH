@@ -126,8 +126,10 @@ func (l *Lease) watch() {
 		}
 	}
 	// Visitor deadlines stay fixed and interrupt blocked permission checks.
-	timer := time.AfterFunc(time.Until(l.scope.ExpiresAt()), func() { l.Close(ErrExpired) })
-	defer timer.Stop()
+	if deadline := l.scope.ExpiresAt(); !deadline.IsZero() {
+		timer := time.AfterFunc(time.Until(deadline), func() { l.Close(ErrExpired) })
+		defer timer.Stop()
+	}
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 	for {

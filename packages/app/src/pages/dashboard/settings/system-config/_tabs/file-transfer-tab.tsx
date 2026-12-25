@@ -47,35 +47,34 @@ export function FileTransferTab() {
 
   return (
     <div className="space-y-8">
-      <SettingsSection title={t("sessionTitle")} description={t("sessionDescription")}>
+      <SettingsSection title={t("sessionTitle")}>
         <div className="grid gap-4 @2xl/settings:grid-cols-2">
           <FormInput form={form} name="max_file_upload_size" label={t("maxUploadSize")} description={t("maxUploadSizeDesc")} type="number" min={1} max={1024} step={1} required />
-          <FormSwitch form={form} name="skip_excluded_on_upload" label={t("skipExcluded")} description={t("skipExcludedDesc")} className="self-end" />
+          <FormSwitch form={form} name="skip_excluded_on_upload" label={t("skipExcluded")} className="self-end" />
         </div>
-        <FormTextarea form={form} name="download_exclude_patterns" label={t("excludePatterns", { count: patternCount })} description={t("excludePatternsDesc")} rows={6} placeholder={"node_modules\n.git\ndist\nbuild"} required />
+        <FormTextarea form={form} name="download_exclude_patterns" label={t("excludePatterns", { count: patternCount })} rows={6} placeholder={"node_modules\n.git\ndist\nbuild\n*.log"} required />
       </SettingsSection>
 
 
-      <SettingsSection title={t("storageTitle")} description={t("storageDescription")}>
+      <SettingsSection title={t("storageTitle")}>
         <div className="grid gap-4 @2xl/settings:grid-cols-2">
-          <FormInput form={form} name="transfer_storage_path" label={t("storagePath")} description={t("storagePathDesc")} placeholder="/var/lib/easyssh/transfers" />
-          <FormInput form={form} name="transfer_max_storage_gb" label={t("maxStorage")} description={t("maxStorageDesc")} type="number" min={1} max={1024} step={1} required />
-          <FormInput form={form} name="transfer_retention_days" label={t("retentionDays")} description={t("retentionDaysDesc")} type="number" min={1} max={30} step={1} required />
+          <FormInput form={form} name="transfer_storage_path" label={t("storagePath")} placeholder={t("storagePathDesc")} />
+          <FormInput form={form} name="transfer_max_storage_gb" label={t("maxStorage")} type="number" min={1} max={1024} step={1} required />
+          <FormInput form={form} name="transfer_retention_days" label={t("retentionDays")} description={t("scheduledStagingNote")} type="number" min={1} max={30} step={1} required />
           <FormInput form={form} name="transfer_max_concurrency" label={t("transferConcurrency")} description={t("transferConcurrencyDesc")} type="number" min={1} max={16} step={1} required />
-          <FormInput form={form} name="transfer_max_entries" label={t("maxEntries")} description={t("maxEntriesDesc")} type="number" min={1} step={1} required />
-          <FormInput form={form} name="transfer_max_depth" label={t("maxDepth")} description={t("maxDepthDesc")} type="number" min={1} step={1} required />
+          <FormInput form={form} name="transfer_max_entries" label={t("maxEntries")} type="number" min={1} step={1} required />
+          <FormInput form={form} name="transfer_max_depth" label={t("maxDepth")} type="number" min={1} step={1} required />
         </div>
         <FormSwitch form={form} name="transfer_cleanup_enabled" label={t("cleanupEnabled")} description={t("cleanupEnabledDesc")} />
-        <p className="text-xs text-muted-foreground">{t("scheduledStagingNote")}</p>
       </SettingsSection>
 
 
       <SettingsSection title={t("poolTitle")} description={t("poolDescription")}>
         <div className="grid gap-4 @2xl/settings:grid-cols-2">
-          <FormInput form={form} name="sftp_max_idle_time_seconds" label={t("idleTime")} description={t("idleTimeDesc")} type="number" min={5} max={3600} />
-          <FormInput form={form} name="sftp_cleanup_interval_seconds" label={t("cleanupInterval")} description={t("cleanupIntervalDesc")} type="number" min={5} max={600} />
+          <FormInput form={form} name="sftp_max_idle_time_seconds" label={t("idleTime")} type="number" min={5} max={3600} />
+          <FormInput form={form} name="sftp_cleanup_interval_seconds" label={t("cleanupInterval")} type="number" min={5} max={600} />
           <FormInput form={form} name="sftp_max_life_time_minutes" label={t("maxLifetime")} description={t("maxLifetimeDesc")} type="number" min={0} max={1440} />
-          <FormInput form={form} name="sftp_conn_timeout_seconds" label={t("connTimeout")} description={t("connTimeoutDesc")} type="number" min={1} max={120} />
+          <FormInput form={form} name="sftp_conn_timeout_seconds" label={t("connTimeout")} type="number" min={1} max={120} />
           <FormInput form={form} name="sftp_max_sessions_per_conn" label={t("maxSessions")} description={t("maxSessionsDesc")} type="number" min={0} max={64} />
         </div>
       </SettingsSection>

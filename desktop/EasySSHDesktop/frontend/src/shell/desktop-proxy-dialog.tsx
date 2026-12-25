@@ -24,9 +24,9 @@ import {
 } from "../adapters/desktop-proxy"
 
 const proxyModes = [
-  { value: "system", icon: Monitor, title: "proxySystemLabel", description: "proxySystemDescription" },
-  { value: "direct", icon: Unplug, title: "proxyDirectLabel", description: "proxyDirectDescription" },
-  { value: "manual", icon: SlidersHorizontal, title: "proxyManualLabel", description: "proxyManualDescription" },
+  { value: "system", icon: Monitor, title: "proxySystemLabel" },
+  { value: "direct", icon: Unplug, title: "proxyDirectLabel" },
+  { value: "manual", icon: SlidersHorizontal, title: "proxyManualLabel" },
 ] as const
 
 export function DesktopProxyDialog({ open, onOpenChange, platform }: {
@@ -88,6 +88,7 @@ export function DesktopProxyDialog({ open, onOpenChange, platform }: {
         <FormDialogHeader
           icon={<Globe className="size-4" />}
           title={t("networkProxyLabel")}
+          badge={<FormDialogHint ariaLabel={t("proxyModeLabel")}>{t("proxyScopeDescription")}</FormDialogHint>}
           description={t("proxyDialogDescription")}
         />
         {loading ? (
@@ -108,23 +109,18 @@ export function DesktopProxyDialog({ open, onOpenChange, platform }: {
                   if (mode) setConfig(current => ({ ...current, mode }))
                   setError("")
                 }}>
-                {proxyModes.map(({ value, icon: Icon, title, description }) => (
-                  <label key={value} htmlFor={`${id}-${value}`} className={cn(
-                    "flex cursor-pointer items-center gap-3 py-3 first:pt-0",
-                    saving && "pointer-events-none opacity-60",
-                  )}>
-                    <Icon className="size-4 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 space-y-1">
-                      <span className="flex items-center gap-2 text-sm font-medium">
-                        {t(title)}
-                        {value === "system" && <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">{t("proxyDefaultLabel")}</span>}
-                        <FormDialogHint ariaLabel={t(value === "system" && platform !== "windows" ? "proxySystemEnvironmentDescription" : description)}>
-                          {t(value === "system" && platform !== "windows" ? "proxySystemEnvironmentDescription" : description)}
-                        </FormDialogHint>
-                      </span>
-                    </span>
-                    <RadioGroupItem id={`${id}-${value}`} value={value} />
-                  </label>
+                {proxyModes.map(({ value, icon: Icon, title }) => (
+                  <div key={value} className={cn("flex items-center gap-2 py-3 first:pt-0", saving && "pointer-events-none opacity-60")}>
+                    <label htmlFor={`${id}-${value}`} className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                      <Icon className="size-4 shrink-0 text-muted-foreground" />
+                      {t(title)}
+                      {value === "system" && <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">{t("proxyDefaultLabel")}</span>}
+                    </label>
+                    {value === "system" && platform !== "windows" && (
+                      <FormDialogHint ariaLabel={t(title)}>{t("proxySystemEnvironmentDescription")}</FormDialogHint>
+                    )}
+                    <RadioGroupItem className="ml-auto" id={`${id}-${value}`} value={value} />
+                  </div>
                 ))}
               </RadioGroup>
               {config.mode === "manual" && (
@@ -144,9 +140,9 @@ export function DesktopProxyDialog({ open, onOpenChange, platform }: {
                       <p role="alert" className="text-xs leading-5 text-destructive">{t("proxyAddressHint")}</p>
                     )}
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid items-start gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor={`${id}-username`} className="text-xs font-medium">{t("proxyUsernameLabel")}</Label>
+                      <Label htmlFor={`${id}-username`} className="min-h-5 text-xs font-medium">{t("proxyUsernameLabel")}</Label>
                       <Input id={`${id}-username`} className="h-9 bg-background text-sm" value={config.username} disabled={saving}
                         autoComplete="off" autoCapitalize="none" spellCheck={false}
                         placeholder={t("proxyUsernamePlaceholder")}
@@ -159,9 +155,7 @@ export function DesktopProxyDialog({ open, onOpenChange, platform }: {
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-1">
                         <Label htmlFor={`${id}-password`} className="text-xs font-medium">{t("proxyPasswordLabel")}</Label>
-                        <FormDialogHint ariaLabel={t(invalidCredentials ? "proxyCredentialsInvalidMessage" : "proxyAuthenticationHint")}>
-                          {t(invalidCredentials ? "proxyCredentialsInvalidMessage" : "proxyAuthenticationHint")}
-                        </FormDialogHint>
+                        <FormDialogHint ariaLabel={t("proxyAuthenticationHint")}>{t("proxyAuthenticationHint")}</FormDialogHint>
                       </div>
                       <Input id={`${id}-password`} className="h-9 bg-background text-sm" type="password" value={config.password}
                         disabled={saving || !config.username} autoComplete="new-password"
@@ -185,9 +179,6 @@ export function DesktopProxyDialog({ open, onOpenChange, platform }: {
                   )}
                 </div>
               )}
-              <div className="border-t border-divider pt-3">
-                <FormDialogHint ariaLabel={t("proxyScopeDescription")}>{t("proxyScopeDescription")}</FormDialogHint>
-              </div>
             </FormDialogBody>
             <FormDialogFooter
               status={error || undefined}

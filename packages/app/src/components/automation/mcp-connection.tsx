@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Check, Copy } from "lucide-react"
 import { toast } from "sonner"
+import { FormDialogHint } from "@/components/ui/form-dialog"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
@@ -52,24 +53,26 @@ export function MCPConnection({ token, revealed }: { token?: string; revealed?: 
   return (
     <div className="min-w-0 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Select value={client} onValueChange={value => {
-          const next = ids.find(id => id === value)
-          if (next) setClient(next)
-        }}>
-          <SelectTrigger aria-label={t("connectionTitle")} className="min-w-36"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {ids.map(id => <SelectItem key={id} value={id}>{t(`clients.${id}`)}</SelectItem>)}
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-1">
+          <Select value={client} onValueChange={value => {
+            const next = ids.find(id => id === value)
+            if (next) setClient(next)
+          }}>
+            <SelectTrigger aria-label={t("connectionTitle")} className="min-w-36"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {ids.map(id => <SelectItem key={id} value={id}>{t(`clients.${id}`)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <FormDialogHint ariaLabel={t("connectionTitle")}>
+            {t(`clientHints.${client}`)}{token ? "" : ` ${t("replaceToken")}`}
+          </FormDialogHint>
+        </div>
         <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
           {token && <span className="max-w-48 text-right leading-4 text-caution">{t("copyIncludesSecret")}</span>}
           <CopyButton key={client} value={snippet} label={t("copyConfig")} />
         </div>
       </div>
       <pre tabIndex={0} className="scrollbar-custom max-h-60 overflow-auto whitespace-pre-wrap rounded-md bg-surface-hover p-3 font-mono text-xs leading-5 [overflow-wrap:anywhere]">{visible}</pre>
-      <p className="text-xs leading-5 text-muted-foreground">
-        {t(`clientHints.${client}`)}{token ? "" : ` ${t("replaceToken")}`}
-      </p>
     </div>
   )
 }

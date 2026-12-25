@@ -29,7 +29,6 @@
   "schedule_monthly": "每月",
   "sourceUrlLabel": "自定义数据源地址（可选）",
   "sourceUrlPlaceholder": "留空则使用默认数据源",
-  "sourceUrlHint": "留空使用默认开源数据源；内网环境可填写自有镜像的 HTTP(S) 地址。",
   "saveSourceButton": "保存地址",
   "resetSourceButton": "恢复默认",
   "dataset_geoip_title": "GeoIP 离线库（MMDB）",

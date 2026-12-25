@@ -1128,9 +1128,10 @@ components:
           type: boolean
     AutomationToken:
       type: object
-      required: [id, name, grant_id, grant_name, created_at, expires_at, active, viewable, editable]
+      required: [id, name, grant_id, grant_name, created_at, starts_at, expires_at, active, scheduled, viewable, editable]
       properties:
         active: {type: boolean}
+        scheduled: {type: boolean, description: Grant and token are valid but activation is in the future.}
         viewable: {type: boolean, description: False for tokens issued before encrypted copies were kept; rotate to view.}
         editable: {type: boolean, description: The token owns its grant. Tokens bound to a share grant follow that grant.}
         id: {type: string, format: uuid}
@@ -1139,17 +1140,21 @@ components:
         grant_name: {type: string}
         created_at: {type: string, format: date-time}
         last_used_at: {type: string, format: date-time, nullable: true}
-        expires_at: {type: string, format: date-time}
+        starts_at: {type: string, format: date-time, nullable: true}
+        expires_at: {type: string, format: date-time, nullable: true}
         revoked_at: {type: string, format: date-time, nullable: true}
     CreateAutomationToken:
       type: object
-      required: [name, expires_at]
+      description: Omit starts_at for immediate activation. Supply a future expires_at within 366 days and after starts_at, or set long_lived=true without an expiry. A token cannot outlive its grant.
+      required: [name]
       properties:
         name: {type: string, minLength: 1, maxLength: 100}
         grant_id: {type: string, format: uuid}
         authorization:
           $ref: "#/components/schemas/CreateGrantInput"
-        expires_at: {type: string, format: date-time}
+        starts_at: {type: string, format: date-time, nullable: true}
+        expires_at: {type: string, format: date-time, nullable: true}
+        long_lived: {type: boolean, x-go-type-skip-optional-pointer: true}
     AutomationTokenCreated:
       type: object
       required: [token, metadata]

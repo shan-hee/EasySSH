@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import type { FormEvent } from "react"
 import { KeyRound } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -73,8 +73,6 @@ function ChallengeForm({
   const [authMethod, setAuthMethod] = useState<TerminalAuthMethod>(() => normalizeSSHAuthMethod(prompt?.auth_method))
   const [password, setPassword] = useState("")
   const [privateKey, setPrivateKey] = useState("")
-  const firstInputRef = useRef<HTMLInputElement | null>(null)
-  const firstTextAreaRef = useRef<HTMLTextAreaElement | null>(null)
 
   const prompts = useMemo(() => prompt?.prompts ?? [], [prompt])
   const isCredentialRetry = prompt?.kind === "credential_retry"
@@ -84,16 +82,6 @@ function ChallengeForm({
   ), [authMethod, isCredentialRetry])
   const needsPassword = credentialFields.includes("password")
   const needsPrivateKey = credentialFields.includes("key")
-
-  useEffect(() => {
-    if (!prompt?.request_id) return
-    const frame = window.requestAnimationFrame(() => {
-      const input = credentialFields[0] === "key" ? firstTextAreaRef.current : firstInputRef.current
-      input?.focus()
-      input?.select()
-    })
-    return () => window.cancelAnimationFrame(frame)
-  }, [prompt?.request_id, credentialFields])
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -141,6 +129,7 @@ function ChallengeForm({
                     ? tTerminal("authPassphraseTitle")
                     : tTerminal("authChallengeTitle")
               }
+              showDescription
               description={
                 isCredentialRetry
                   ? tTerminal("authRetryServer", { server: serverName })
@@ -194,7 +183,6 @@ function ChallengeForm({
                     <div className="relative">
                       <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
-                        ref={firstInputRef}
                         id={`terminal-auth-${prompt.request_id}-passphrase`}
                         type="password"
                         value={answers[0] ?? ""}
@@ -215,7 +203,6 @@ function ChallengeForm({
                         <div className="relative">
                           <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                           <Input
-                            ref={credentialFields[0] === "password" ? firstInputRef : undefined}
                             id={`terminal-auth-${prompt.request_id}-password`}
                             type="password"
                             value={password}
@@ -235,7 +222,6 @@ function ChallengeForm({
                         onChange={setPrivateKey}
                         label={tTerminal("authRetryPrivateKeyLabel")}
                         placeholder={tTerminal("authRetryPrivateKeyPlaceholder")}
-                        inputRef={credentialFields[0] === "key" ? firstTextAreaRef : undefined}
                       />
                     )
                   ))
@@ -250,7 +236,6 @@ function ChallengeForm({
                       <div className="relative">
                         <KeyRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
-                          ref={index === 0 ? firstInputRef : undefined}
                           id={inputId}
                           type={item.echo ? "text" : "password"}
                           value={answers[index] ?? ""}

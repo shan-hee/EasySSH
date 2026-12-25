@@ -16,7 +16,7 @@ import (
 //go:embed */*.sql
 var scripts embed.FS
 
-const Version int64 = 15
+const Version int64 = 17
 
 const BaselineVersion int64 = 1
 

@@ -46,9 +46,9 @@ function AIContextSettings() {
   return <section className="space-y-4 pt-3">
     <FormSwitch form={form} name="compaction_enabled" label={t("compactionLabel")} description={t("compactionDesc")} />
     {form.watch("compaction_enabled") && <div className="grid gap-4 @2xl/settings:grid-cols-3">
-      <FormInput form={form} name="context_window_k" label={t("contextWindowLabel")} description={t("contextWindowDesc")} type="number" min={4} max={10000} />
-      <FormInput form={form} name="threshold_percent" label={t("thresholdLabel")} description={t("thresholdDesc")} type="number" min={50} max={95} />
-      <FormInput form={form} name="keep_turns" label={t("keepTurnsLabel")} description={t("keepTurnsDesc")} type="number" min={1} max={20} />
+      <FormInput form={form} name="context_window_k" label={t("contextWindowLabel")} type="number" min={4} max={10000} />
+      <FormInput form={form} name="threshold_percent" label={t("thresholdLabel")} type="number" min={50} max={95} />
+      <FormInput form={form} name="keep_turns" label={t("keepTurnsLabel")} type="number" min={1} max={20} />
     </div>}
   </section>
 }
@@ -138,7 +138,7 @@ export function AIConfigWrapper() {
 
   return (
     <div className="space-y-4">
-      <FormSwitch form={form} name="enabled" label={t("fieldEnabledLabel")} description={t("fieldEnabledDesc")} />
+      <FormSwitch form={form} name="enabled" label={t("fieldEnabledLabel")} />
 
       {form.watch("enabled") && <>
         <div className="grid gap-4 @2xl/settings:grid-cols-[16rem_1fr]">
@@ -149,9 +149,8 @@ export function AIConfigWrapper() {
           form={form}
           name="api_key"
           label={t("fieldApiKeyLabel")}
-          description={hasApiKey ? t("fieldApiKeyDescConfigured") : t("fieldApiKeyDesc")}
           type="password"
-          placeholder={hasApiKey ? "••••••••••••••••" : t("fieldApiKeyPlaceholder")}
+          placeholder={hasApiKey ? t("fieldApiKeyDescConfigured") : t("fieldApiKeyPlaceholder")}
         />
         <AIModelSelector
           value={form.watch("models")}

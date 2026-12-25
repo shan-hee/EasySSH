@@ -7,6 +7,14 @@ import (
 	"github.com/easyssh/server/internal/access"
 )
 
+// All callers first validate the current token or session through sessionState.
+func (s *Service) executionScope(session Session) (access.Scope, error) {
+	if session.ClientKind == "automation" && session.ExpiresAt.IsZero() {
+		return access.NewLongLivedTokenScope(actorOf(session), s)
+	}
+	return access.NewScope(actorOf(session), session.ExpiresAt, s)
+}
+
 // OpenWork is the only visitor entry into the runtime. The connection limit
 // comes from persisted policy, never from a caller-supplied number.
 func (s *Service) OpenWork(ctx context.Context, scope access.Scope, kind access.WorkKind, requirements ...access.Requirement) (*access.Lease, error) {
@@ -21,7 +29,7 @@ func (s *Service) OpenWork(ctx context.Context, scope access.Scope, kind access.
 		return nil, access.ErrForbidden
 	}
 	// Use an issued scope with the current authoritative expiry for resumed work.
-	fresh, err := access.NewScope(actorOf(session), session.ExpiresAt, s)
+	fresh, err := s.executionScope(session)
 	if err != nil {
 		return nil, err
 	}

@@ -100,7 +100,11 @@ export function SSHKeySelector({ api, value, onChange, onPendingChange, onBusyCh
     <div className="space-y-1.5">
       <div className="flex h-7 items-center gap-1">
         <Label htmlFor={`${id}-select`} className="text-xs font-medium">{t("keySelectionLabel")}</Label>
-        <FormDialogHint ariaLabel={t("keyReferenceHint")}>{t("keyReferenceHint")}</FormDialogHint>
+        {(!selected || selected.passphrase_required) && (
+          <FormDialogHint ariaLabel={t(selected ? "keyPassphraseOnConnect" : "keyReferenceHint")}>
+            {t(selected ? "keyPassphraseOnConnect" : "keyReferenceHint")}
+          </FormDialogHint>
+        )}
       </div>
       <Select value={value || TEMPORARY_KEY} onValueChange={next => onChange(next === TEMPORARY_KEY ? "" : next)} disabled={loading || busy}>
         <SelectTrigger id={`${id}-select`} className="h-9 bg-background"><SelectValue /></SelectTrigger>
@@ -111,11 +115,6 @@ export function SSHKeySelector({ api, value, onChange, onPendingChange, onBusyCh
         </SelectContent>
       </Select>
     </div>
-    {selected?.passphrase_required && (
-      <FormDialogHint ariaLabel={t("keyPassphraseOnConnect")}>
-        {t("keyPassphraseOnConnect")}
-      </FormDialogHint>
-    )}
     <div className="flex flex-wrap gap-2">
       <Button type="button" variant="outline" size="sm" disabled={busy} onClick={openImport}>{t("keyImportAction")}</Button>
       {selected && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmDelete(true)}>{t("keyDeleteAction")}</Button>}

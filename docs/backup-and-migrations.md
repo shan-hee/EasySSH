@@ -48,7 +48,13 @@ Agent 接入初始化直接创建 `chat_connections`、`chat_bindings`、`chat_a
 
 ## 服务端启动自动迁移
 
-服务端默认启用 `EASYSSH_AUTO_MIGRATE=on`。更新程序并重新启动时，在现有文件锁和数据库会话锁内读取 Goose 版本。旧实例必须先停止，HTTP 和后台任务均在迁移及校验通过后才启动。当前服务端 schema 为 **15**，从 schema 14 增量执行 `00015_add_ops_context_and_grant_scopes.sql`。该迁移为 Grant 增加分层运维档案授权，并创建运维档案、修订历史和 AI 提案表。既有 Grant 默认只开启服务器层，迁移不改写既有运维档案数据。
+服务端默认启用 `EASYSSH_AUTO_MIGRATE=on`。更新程序并重新启动时，在现有文件锁和数据库会话锁内读取 Goose 版本。旧实例必须先停止，HTTP 和后台任务均在迁移及校验通过后才启动。当前服务端 schema 为 **17**。
+
+从 schema 16 升级时执行 `00017_allow_long_lived_automation_tokens.sql`，允许 `automation_tokens.expires_at` 为空。旧令牌及其到期时间不变。SQLite 会在事务内重建该表，升级前请预留足够磁盘空间。PostgreSQL 和 MySQL 修改原列的非空约束。回退到 16 时，如果仍有到期时间为空的记录（包括撤销或失效的令牌），迁移会拒绝回退。回退前需核对这些记录并决定如何保留数据，或评估恢复升级前的备份会影响哪些新数据。
+
+从 schema 15 升级到 16 时执行 `00016_add_automation_token_validity.sql`，为 `automation_tokens` 增加可空的 `starts_at`。旧令牌不设置生效时间，既有到期时间、权限和密文保持不变。若存在已设置生效时间的令牌，回退脚本会拒绝执行，避免丢失时间限制或让令牌提前生效。
+
+从 schema 14 升级到 15 时执行 `00015_add_ops_context_and_grant_scopes.sql`。该迁移为 Grant 增加分层运维档案授权，并创建运维档案、修订历史和 AI 提案表。既有 Grant 默认只开启服务器层，迁移不改写既有运维档案数据。
 
 离线升级需先停服，在部署环境运行 `./easyssh-api maintenance schema-upgrade` 升至当前程序的目标版本。回退一版使用 `./easyssh-api maintenance schema-rollback`。程序会在升级前创建并校验恢复点。SQLite/PostgreSQL 的迁移在事务内执行。MySQL DDL 会隐式提交，遇到中断或版本标记与结构不一致时必须停止并按恢复点处理，不能盲目重试。
 

@@ -58,6 +58,15 @@ func NewScope(actor protocol.Actor, expiresAt time.Time, authorizer Authorizer) 
 	return Scope{actor: actor, expiresAt: deadline, authorizer: authorizer}, nil
 }
 
+// NewLongLivedTokenScope is reserved for explicitly non-expiring automation
+// tokens. Each authorization still checks the token and grant in storage.
+func NewLongLivedTokenScope(actor protocol.Actor, authorizer Authorizer) (Scope, error) {
+	if actor.Kind != protocol.Visitor || !actor.Valid() || authorizer == nil {
+		return Scope{}, ErrUnauthenticated
+	}
+	return Scope{actor: actor, authorizer: authorizer}, nil
+}
+
 func (s Scope) Actor() protocol.Actor { return s.actor }
 func (s Scope) ExpiresAt() time.Time {
 	if s.expiresAt == nil {
@@ -74,7 +83,7 @@ func (s Scope) Check(ctx context.Context, requirement Requirement) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if !time.Now().Before(s.ExpiresAt()) {
+	if s.expiresAt != nil && !time.Now().Before(s.ExpiresAt()) {
 		return ErrExpired
 	}
 	if !requirement.Action.Valid() || requirement.Action.Shareable() && requirement.ServerID == "" {

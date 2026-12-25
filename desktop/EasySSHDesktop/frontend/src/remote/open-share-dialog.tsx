@@ -161,10 +161,10 @@ export function OpenShareDialog({ open, onOpenChange: setOpen }: {
           {handoffs.map((item) => (
             <div key={item.id} className="space-y-2 rounded-lg bg-muted/50 p-3">
               <p className="break-all text-sm">{item.origin}</p>
-              <p className="font-mono text-xl tracking-widest">
-                {item.confirmation}
-              </p>
-              <FormDialogHint ariaLabel={t("claimHint")}>{t("claimHint")}</FormDialogHint>
+              <div className="flex items-center gap-1">
+                <span className="font-mono text-xl tracking-widest">{item.confirmation}</span>
+                <FormDialogHint ariaLabel={t("claimHint")}>{t("claimHint")}</FormDialogHint>
+              </div>
               <div className="flex gap-2">
                 <Button
                   disabled={busy}

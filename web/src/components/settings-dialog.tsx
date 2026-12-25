@@ -47,10 +47,6 @@ export function SettingsDialog() {
     <Dialog open={section !== null} onOpenChange={value => { if (!value) setSection(null) }}>
       <DialogContent
         aria-describedby={undefined}
-        onOpenAutoFocus={event => {
-          event.preventDefault()
-          if (event.target instanceof HTMLElement) event.target.focus({ preventScroll: true })
-        }}
         className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(42rem,calc(100dvh-2rem))] sm:max-w-3xl lg:max-w-4xl`}
       >
         <FormDialogHeader title={t("accountSettings")} />

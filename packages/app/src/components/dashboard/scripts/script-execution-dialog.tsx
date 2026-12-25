@@ -145,6 +145,7 @@ export function ScriptExecutionDialog({
         <FormDialogHeader
           icon={<Play className="size-4" />}
           title={t("executeDialogTitle")}
+          showDescription
           description={script.name}
         />
 

@@ -13,6 +13,7 @@ import {
   FormDialogBody,
   FormDialogFooter,
   FormDialogHeader,
+  FormDialogHint,
 } from "@/components/ui/form-dialog"
 import { SettingsSection } from "@/components/settings/settings-section"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
@@ -156,13 +157,14 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
         {(busy || running) && <span role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />{t("instanceWorking")}</span>}
         <input ref={input} type="file" accept=".age,.easyssh.age" className="hidden" onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void upload(file) }} />
       </div>
-      <p className="text-sm text-muted-foreground">{t("instancePasswordNote")}</p>
-      <p className="text-sm text-muted-foreground">{t(data.activation?.available ? "instanceActivationNote" : "instanceRestoreNote")}</p>
       {data.activation?.operation && <p role="status" className="text-sm text-muted-foreground">{t(data.activation.operation.status === "rolled_back" ? (adapter.nativeRestart ? "instanceDesktopRestartRolledBack" : "instanceRestartRolledBack") : data.activation.operation.status === "switching" ? (adapter.nativeRestart ? "instanceDesktopRestartWaiting" : "instanceRestartWaiting") : (adapter.nativeRestart ? "instanceDesktopRestartSucceeded" : "instanceRestartSucceeded"))}{data.activation.operation.status === "switching" && !adapter.nativeRestart && <Button variant="link" onClick={() => navigate(`/instance-restart?operation=${encodeURIComponent(data.activation!.operation!.id)}`, { replace: true })}>{t("instanceRestartView")}</Button>}</p>}
       {!data.restore_available && loaded && <p className="text-sm text-muted-foreground">{t("instanceRestoreUnavailable")}</p>}
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
-        <h3 className="text-sm font-medium">{t("instanceHistory", { count: data.items.length })}</h3>
+        <div className="flex items-center gap-1">
+          <h3 className="text-sm font-medium">{t("instanceHistory", { count: data.items.length })}</h3>
+          {data.restore_available && <FormDialogHint ariaLabel={t("instanceRestore")}>{t(data.activation?.available ? "instanceActivationNote" : "instanceRestoreNote")}</FormDialogHint>}
+        </div>
         <SearchInput className="max-w-xs" value={query} onChange={event => { setQuery(event.target.value); setPage(0) }} placeholder={t("instanceSearch")} aria-label={t("instanceSearch")} />
       </div>
       <ListScroll horizontal key={currentPage} className="max-h-[52dvh]" tabIndex={0} role="region" aria-label={t("instanceHistory", { count: filtered.length })}>
@@ -194,12 +196,16 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
           <FormDialogHeader
             icon={<ArchiveRestore className="size-4" />}
             title={dialog?.action === "create" ? t("instanceCreate") : dialog?.action === "restore" ? t("instanceRestore") : t("instanceInspect")}
+            showDescription={dialog?.action === "restore"}
             description={dialog?.action === "restore" ? t("instanceRestoreConfirm") : t("instancePasswordNote")}
           />
           <FormDialogBody disabled={busy}>
             {dialog?.record && <p className="break-all rounded-md bg-muted/40 px-3 py-2 font-mono text-xs">{dialog.record.name}</p>}
             <div className="space-y-1.5">
-              <Label htmlFor="instance-password" className="text-xs font-medium">{t("instancePassword")}</Label>
+              <div className="flex items-center gap-1">
+                <Label htmlFor="instance-password" className="text-xs font-medium">{t("instancePassword")}</Label>
+                {dialog?.action === "create" && <FormDialogHint ariaLabel={t("instancePasswordNote")}>{t("instancePasswordNote")}</FormDialogHint>}
+              </div>
               <Input id="instance-password" className="h-9 bg-background text-sm" autoComplete={dialog?.action === "create" ? "new-password" : "off"} type="password" value={password} maxLength={256} onChange={event => setPassword(event.target.value)} disabled={busy} />
             </div>
             {dialog?.action === "create" && (

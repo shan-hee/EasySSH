@@ -1,7 +1,7 @@
 import { useMemo } from "react"
 import { useQuery } from "@easyssh/app/providers/query-provider"
 import { useTranslation } from "react-i18next"
-import { Lock, Pencil, Server as ServerIcon, Shield } from "lucide-react"
+import { Pencil, Server as ServerIcon, Shield } from "lucide-react"
 import { Badge } from "@easyssh/app/components/ui/badge"
 import { Button } from "@easyssh/app/components/ui/button"
 import { InlineStatusBadge } from "@easyssh/app/components/ui/inline-status-badge"
@@ -79,6 +79,7 @@ export function MCPClientPermissionsDialog({
                     />
                 </span>
               )}
+              showDescription
               description={formatClientScopeSummary(client, t)}
             />
 
@@ -96,7 +97,7 @@ export function MCPClientPermissionsDialog({
                     {t(`modes.${client.permission_mode}.label`)}
                   </Badge>
                   <FormDialogHint ariaLabel={t(`modes.${client.permission_mode}.description`)}>
-                    {t(`modes.${client.permission_mode}.description`)}
+                    {t(`modes.${client.permission_mode}.description`)} {t("dialog.securityGuard")}
                   </FormDialogHint>
                 </div>
               </section>
@@ -174,10 +175,6 @@ export function MCPClientPermissionsDialog({
                 )}
               </section>
 
-              <div className="flex items-center gap-1.5">
-                <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <FormDialogHint ariaLabel={t("dialog.securityGuard")}>{t("dialog.securityGuard")}</FormDialogHint>
-              </div>
             </FormDialogBody>
 
             {!client.revoked ? (

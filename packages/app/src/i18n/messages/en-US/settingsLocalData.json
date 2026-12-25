@@ -29,7 +29,6 @@
   "schedule_monthly": "Monthly",
   "sourceUrlLabel": "Custom source URL (optional)",
   "sourceUrlPlaceholder": "Leave empty to use the default source",
-  "sourceUrlHint": "Uses the default open-source feed when blank, or specify an internal HTTP(S) mirror.",
   "saveSourceButton": "Save URL",
   "resetSourceButton": "Reset",
   "dataset_geoip_title": "Offline GeoIP database (MMDB)",

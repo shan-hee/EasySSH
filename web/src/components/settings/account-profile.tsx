@@ -8,6 +8,7 @@ import { useClientAuth } from "@easyssh/app/components/client-auth-provider"
 import { useSystemConfig } from "@easyssh/app/contexts/system-config-context"
 import { ownerApi } from "../../lib/api/owner"
 import { toast } from "sonner"
+import { FormDialogHint } from "@easyssh/app/components/ui/form-dialog"
 import { useTranslation } from "react-i18next"
 import { getErrorMessage } from "@easyssh/app/lib/error-utils"
 
@@ -247,10 +248,11 @@ export function AccountProfile() {
           </button>
           <input ref={fileInputRef} type="file" accept="image/*" onChange={handleAvatarSelect} hidden />
           <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => fileInputRef.current?.click()}>
                 <Upload />{tAccount("avatarUpload")}
               </Button>
+              <FormDialogHint ariaLabel={tAccount("avatarSupportHint")}>{tAccount("avatarSupportHint")}</FormDialogHint>
               <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void handleGenerateDiceBearAvatar()}>
                 {generating ? <Loader2 className="animate-spin" /> : <Paintbrush />}{tAccount("avatarGenerate")}
               </Button>
@@ -258,7 +260,6 @@ export function AccountProfile() {
                 <X />{tAccount("avatarRemove")}
               </Button>}
             </div>
-            <p className="text-xs text-muted-foreground">{tAccount("avatarSupportHint")}</p>
           </div>
         </div>
         <div className="grid gap-4 @xl/account:grid-cols-2">
@@ -291,7 +292,6 @@ export function AccountProfile() {
               {timezones.map(([zone, key]) => <SelectItem key={zone} value={zone}>{tAccount(key)}</SelectItem>)}
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">{tAccount("timezoneHint")}</p>
         </div>
         <div className="flex flex-wrap justify-end gap-2">
           {changedTimezone && <Button variant="ghost" disabled={busy} onClick={() => setPreferencesForm({ timezone })}>{common("cancel")}</Button>}

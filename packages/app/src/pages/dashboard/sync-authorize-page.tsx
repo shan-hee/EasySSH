@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { AlertCircle, ArrowLeft, Check, CheckCircle2, Laptop, Loader2, Server, ShieldCheck, XCircle } from "lucide-react"
 import { useClientAuth } from "@/components/client-auth-provider"
+import { FormDialogHint } from "@/components/ui/form-dialog"
 import { SettingsSection } from "@/components/settings/settings-section"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -162,7 +163,7 @@ function AuthorizationRequest({ code }: { code: string }) {
         </div>
       ) : (
         <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); void decide("approve") }}>
-          <SettingsSection title={t("syncAuthorizeVerifyTitle")} description={t("syncAuthorizeVerifyHint")}
+          <SettingsSection title={t("syncAuthorizeVerifyTitle")}
             icon={<Laptop className="size-5" />} className="border-t pt-5">
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <div><dt className="text-xs text-muted-foreground">{t("syncDeviceName")}</dt>
@@ -176,7 +177,7 @@ function AuthorizationRequest({ code }: { code: string }) {
             <div className="space-y-2 rounded-lg bg-muted/40 p-4">
               <p className="text-xs text-muted-foreground">{t("syncAuthorizeVerificationCode")}</p>
               <p className="select-all break-all font-mono text-2xl font-semibold tracking-[0.2em]">{code.slice(-8).toUpperCase()}</p>
-              <p className="text-xs leading-5 text-muted-foreground">{t("syncAuthorizeCodeHint")}</p>
+              <p className="text-sm">{t("syncAuthorizeCodeHint")}</p>
             </div>
           </SettingsSection>
 
@@ -184,12 +185,14 @@ function AuthorizationRequest({ code }: { code: string }) {
             className="border-t pt-5">
             <div className="flex items-start gap-3 px-2 py-1">
               <Server className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <div className="min-w-0 flex-1 space-y-1"><p className="text-sm font-medium">{t("syncBaseTitle")}</p>
-                <p className="text-xs leading-5 text-muted-foreground">{t("syncAuthorizeBaseHint")}</p></div>
+              <div className="flex min-w-0 flex-1 items-center gap-1">
+                <p className="text-sm font-medium">{t("syncBaseTitle")}</p>
+                <FormDialogHint ariaLabel={t("syncAuthorizeBaseHint")}>{t("syncAuthorizeBaseHint")}</FormDialogHint>
+              </div>
               <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><Check className="size-3.5" />{t("syncAuthorizeRequired")}</span>
             </div>
             <SyncScopeOptions value={scopes} disabled={!canDecide} onChange={next => { setChecked(false); setScopes(next) }} />
-            <p className="text-xs leading-5 text-muted-foreground">{t("syncVaultTrustHint")}</p>
+            <p className="text-sm text-caution">{t("syncVaultTrustHint")}</p>
           </SettingsSection>
 
           <SettingsSection title={t("syncAuthorizeConfirmTitle")} className="border-t pt-5">

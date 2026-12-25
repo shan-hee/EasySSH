@@ -17,6 +17,7 @@ import {
   FormDialogBody,
   FormDialogFooter,
   FormDialogHeader,
+  FormDialogHint,
 } from "@/components/ui/form-dialog"
 import type { AccessResource } from "@/lib/api/grants"
 import { transferJobsApi } from "@/lib/api/transfer-jobs"
@@ -116,7 +117,10 @@ export function WorkspaceRelay({
 
               <div className="space-y-3 border-t border-divider pt-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor={`${formId}-target`} className="text-xs font-medium">{t("targetServer")}</Label>
+                  <div className="flex items-center gap-1">
+                    <Label htmlFor={`${formId}-target`} className="text-xs font-medium">{t("targetServer")}</Label>
+                    <FormDialogHint ariaLabel={t("relayHint")}>{t("relayHint")}</FormDialogHint>
+                  </div>
                   <Select
                     value={target}
                     onValueChange={(value) => {

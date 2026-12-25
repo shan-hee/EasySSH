@@ -61,11 +61,9 @@ function SettingRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0">
-        <div className="flex items-center gap-1">
-          <Label htmlFor={id}>{label}</Label>
-          {help && <FormDialogHint ariaLabel={help}>{help}</FormDialogHint>}
-        </div>
+      <div className="flex min-w-0 items-center gap-1">
+        <Label htmlFor={id}>{label}</Label>
+        {help && <FormDialogHint ariaLabel={help}>{help}</FormDialogHint>}
       </div>
       {children}
     </div>
@@ -290,7 +288,6 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                     "fontWeight",
                     "fontWeightLabel",
                     TERMINAL_FONT_WEIGHTS.map(value => ({ value, label: t(`fontWeight${value}`) })),
-                    "fontWeightHelp",
                   )}
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>div]:min-w-0 [&_[data-slot=select-trigger]]:w-full">
@@ -336,7 +333,10 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
               <TabsContent value="background" className="m-0 space-y-5">
                 <div className="space-y-4">
                   <div className="space-y-2">
-                    <Label>{t("backgroundImageLabel")}</Label>
+                    <div className="flex items-center gap-1">
+                      <Label>{t("backgroundImageLabel")}</Label>
+                      <FormDialogHint ariaLabel={t("backgroundFileHelp")}>{t("backgroundFileHelp")}</FormDialogHint>
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       <Button variant="outline" size="sm" onClick={() => imageRef.current?.click()}>
                         {t("backgroundChoose")}
@@ -387,7 +387,6 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                         reader.readAsDataURL(file)
                       }}
                     />
-                    <p className="text-xs text-muted-foreground">{t("backgroundFileHelp")}</p>
                     <div className="space-y-2">
                       <Label htmlFor="backgroundUrl">{t("backgroundUrlLabel")}</Label>
                       <div className="flex gap-2">
@@ -429,19 +428,19 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                           }
                           onValueCommit={([value]) => update("backgroundImageOpacity", value)}
                         />
-                        <p className="text-xs text-muted-foreground">
-                          {t("backgroundImageOpacityHelp")}
-                        </p>
                       </div>
                     )}
                 </div>
               </TabsContent>
               <TabsContent value="input" className="m-0 space-y-5">
-                {toggle("copyOnSelect", "copyOnSelectLabel", "copyOnSelectDescription")}
-                {toggle("rightClickPaste", "rightClickPasteLabel", "rightClickPasteDescription")}
+                {toggle("copyOnSelect", "copyOnSelectLabel")}
+                {toggle("rightClickPaste", "rightClickPasteLabel")}
                 {toggle("multiLinePasteWarning", "multiLinePasteLabel", "multiLinePasteHelp")}
                 <div className="space-y-4 border-t pt-4">
-                  <p className="text-sm font-medium">{t("tabShortcuts")}</p>
+                  <div className="flex items-center gap-1">
+                    <p className="text-sm font-medium">{t("tabShortcuts")}</p>
+                    <FormDialogHint ariaLabel={t("tabShortcuts")}>{t("shortcutHelp")} {t("zoomHelp")}</FormDialogHint>
+                  </div>
                   {TERMINAL_SHORTCUT_KEYS.map((key) => (
                     <div key={key} className="space-y-2">
                       <Label htmlFor={key}>{t(key)}</Label>
@@ -468,8 +467,6 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                       />
                     </div>
                   ))}
-                  <p className="text-xs text-muted-foreground">{t("shortcutHelp")}</p>
-                  <p className="text-xs text-muted-foreground">{t("zoomHelp")}</p>
                 </div>
               </TabsContent>
               <TabsContent value="session" className="m-0 space-y-5">
@@ -527,7 +524,6 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                     {toggle(
                       "completionUseScripts",
                       "completionUseScriptsLabel",
-                      "completionUseScriptsDescription",
                     )}
                     {toggle(
                       "completionUseRemotePaths",

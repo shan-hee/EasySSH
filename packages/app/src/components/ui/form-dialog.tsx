@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react"
+import type { ReactNode } from "react"
 import { Check, Info } from "lucide-react"
 import {
   DialogDescription,
@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils"
  * fixed header, optional tab bar, independently scrollable body, fixed footer.
  */
 export const FORM_DIALOG_CONTENT_CLASS =
-  "flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col gap-0 overflow-hidden p-0"
+  "flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col gap-0 overflow-hidden p-0 focus:outline-none [&>[data-slot=dialog-close]]:top-3"
 
 export function FormDialogHint({
   ariaLabel,
@@ -38,7 +38,7 @@ export function FormDialogHint({
           <Info className="size-3.5" aria-hidden="true" />
         </button>
       </TooltipTrigger>
-      <TooltipContent side={side}>{children}</TooltipContent>
+      <TooltipContent side={side} className="max-w-[min(22rem,calc(100vw-2rem))] leading-5 [overflow-wrap:anywhere]">{children}</TooltipContent>
     </Tooltip>
   )
 }
@@ -47,48 +47,39 @@ export function FormDialogHeader({
   icon,
   title,
   description,
-  srOnlyDescription = false,
+  showDescription = false,
   badge,
   className,
-  titleRef,
 }: {
   icon?: ReactNode
   title: ReactNode
   description?: ReactNode
-  srOnlyDescription?: boolean
+  showDescription?: boolean
   badge?: ReactNode
   className?: string
-  titleRef?: Ref<HTMLHeadingElement>
 }) {
   return (
     <DialogHeader
       className={cn(
-        "shrink-0 border-b border-divider px-5 py-4 pr-12 sm:px-6",
+        "shrink-0 border-b border-divider py-4 pl-5 pr-12 sm:pl-6",
         className,
       )}
     >
-      <div className="flex items-start gap-3">
+      <div className={cn("grid items-center text-left", icon && "grid-cols-[auto_minmax(0,1fr)] gap-x-3")}>
         {icon ? (
-          <span className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true">
+          <span className="inline-flex items-center text-muted-foreground" aria-hidden="true">
             {icon}
           </span>
         ) : null}
-        <div className="min-w-0 flex-1 text-left">
-          <div className="flex flex-wrap items-center gap-2">
-            <DialogTitle ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="truncate pr-0 text-base">{title}</DialogTitle>
-            {badge}
-            {description && !srOnlyDescription && typeof description === "string" ? (
-              <FormDialogHint ariaLabel={description}>{description}</FormDialogHint>
-            ) : null}
-          </div>
-          {description ? (
-            <DialogDescription
-              className="sr-only"
-            >
-              {description}
-            </DialogDescription>
-          ) : null}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <DialogTitle data-form-dialog-title="" className="truncate pr-0 text-base">{title}</DialogTitle>
+          {badge}
         </div>
+        {description ? (
+          <DialogDescription className={showDescription ? cn("mt-1 break-words", icon && "col-start-2") : "sr-only"}>
+            {description}
+          </DialogDescription>
+        ) : null}
       </div>
     </DialogHeader>
   )

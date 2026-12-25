@@ -13,7 +13,6 @@ import {
   FORM_DIALOG_CONTENT_CLASS,
   FormDialogBody,
   FormDialogFooter,
-  FormDialogHint,
   FormDialogHeader,
 } from "@easyssh/app/components/ui/form-dialog"
 import { useClientAuth } from "@easyssh/app/components/client-auth-provider"
@@ -70,7 +69,7 @@ function TwoStepVerification() {
     } finally { setBusy(false) }
   }
   const close = () => { setStage(undefined); setPassword(""); setCode(""); setSecret(""); setOtpauthURI(""); setBackup([]); setError(""); setRevealed(false) }
-  return <SettingsSection title={t("security2faTitle")} description={t("security2faDescription")}>
+  return <SettingsSection title={t("security2faTitle")}>
     <div className="flex flex-wrap items-center justify-between gap-4">
       <span className={user?.two_factor_enabled ? "text-sm text-positive" : "text-sm text-muted-foreground"}>
         {t(user?.two_factor_enabled ? "security2faStatusEnabled" : "security2faStatusDisabled")}
@@ -84,6 +83,7 @@ function TwoStepVerification() {
         <FormDialogHeader
           icon={<ShieldCheck className="size-4" />}
           title={t(stage === "backup" ? "security2faBackupDialogTitle" : stage === "disable" ? "security2faDisableDialogTitle" : "security2faTitle")}
+          showDescription={stage !== "password"}
           description={t(stage === "backup" ? "security2faBackupDialogDescription" : stage === "disable" ? "security2faDisableDialogDescription" : stage === "password" ? "security2faPasswordDescription" : "security2faQrDialogDescription")}
         />
         {stage === "backup" ? (
@@ -102,7 +102,6 @@ function TwoStepVerification() {
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => void copyBackup()}>{t("security2faBackupCopyAllButton")}</Button>
               </div>
-              <FormDialogHint ariaLabel={t("security2faBackupCopyHint")}>{t("security2faBackupCopyHint")}</FormDialogHint>
             </FormDialogBody>
             <FormDialogFooter status={error || undefined} statusTone="negative" statusRole="alert">
               <Button size="sm" disabled={busy} onClick={close}>{t("security2faBackupSavedButton")}</Button>
@@ -114,7 +113,7 @@ function TwoStepVerification() {
               {stage === "password" ? (
                 <div className="space-y-1.5">
                   <Label htmlFor="account-two-step-password" className="text-xs font-medium">{t("securityCurrentPasswordLabel")}</Label>
-                  <Input id="account-two-step-password" className="h-9 bg-background text-sm" disabled={busy} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
+                  <Input id="account-two-step-password" className="h-9 bg-background text-sm" disabled={busy} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
                 </div>
               ) : (
                 <>
@@ -129,7 +128,7 @@ function TwoStepVerification() {
                   )}
                   <div className="space-y-1.5">
                     <Label htmlFor="account-two-step" className="text-xs font-medium">{t(stage === "disable" ? "security2faDisableCodeLabel" : "security2faCodeInputLabel")}</Label>
-                    <Input id="account-two-step" className="h-9 bg-background font-mono text-sm" disabled={busy} inputMode={stage === "setup" ? "numeric" : "text"} autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus />
+                    <Input id="account-two-step" className="h-9 bg-background font-mono text-sm" disabled={busy} inputMode={stage === "setup" ? "numeric" : "text"} autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required />
                   </div>
                 </>
               )}

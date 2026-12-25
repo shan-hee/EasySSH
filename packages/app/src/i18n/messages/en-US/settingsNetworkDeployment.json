@@ -1,13 +1,10 @@
 {
   "proxyTitle": "Reverse-proxy trust",
-  "proxyDescription": "Controls which proxies may supply the real client IP. Incorrect values affect auditing, rate limits, and IP access rules.",
   "trustedProxies": "Trusted proxy IPs / CIDRs",
   "trustedProxiesDescription": "One per line. Enter only proxies directly in front of EasySSH; never use 0.0.0.0/0.",
   "restartRequired": "This value is loaded at startup. Restart EasySSH after saving it.",
   "cookieTitle": "Cookie policy",
-  "cookieDescription": "Control browser scope for login refresh-token and CSRF cookies.",
   "cookieSecureMode": "Secure mode",
-  "cookieSecureModeDescription": "Auto detects HTTP or HTTPS for each request, so one configuration works locally and on a real domain.",
   "cookieSecureAuto": "Auto (recommended)",
   "cookieSecureAlways": "HTTPS only",
   "cookieSecureNever": "Never require HTTPS",
@@ -18,8 +15,6 @@
   "corsOrigins": "Additional allowed CORS origins",
   "corsOriginsDescription": "Same-origin requests and the local development URL need no entry. Wildcard * is forbidden with credentials.",
   "browserPolicyTitle": "Browser content security policy",
-  "browserPolicyDescription": "Restrict allowed sources for scripts, styles, images, connections, and frames.",
-  "cspDescription": "Leave empty for EasySSH's built-in policy. A custom value applies to subsequent requests immediately.",
   "cspPlaceholder": "Leave empty to use the built-in Content-Security-Policy",
   "addOrigin": "Add origin",
   "removeOrigin": "Remove {origin}"

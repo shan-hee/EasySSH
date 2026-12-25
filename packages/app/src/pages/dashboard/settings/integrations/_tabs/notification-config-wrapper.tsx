@@ -126,7 +126,7 @@ export function NotificationConfigWrapper() {
   const saved = (field: "has_password" | "has_webhook_url" | "has_webhook_secret" | "has_dingtalk_webhook_url" | "has_dingtalk_secret" | "has_wecom_webhook_url") => form.watch(field)
   const savedPlaceholder = t("savedPlaceholder")
   // Optional secrets can be removed; required ones are dropped by disabling the channel.
-  const clearable = (field: "has_webhook_secret" | "has_dingtalk_secret") => saved(field) && <button type="button" className="underline-offset-2 hover:text-foreground hover:underline" onClick={() => form.setValue(field, false, { shouldDirty: true })}>{t("clearSaved")}</button>
+  const clearable = (field: "has_webhook_secret" | "has_dingtalk_secret") => saved(field) && <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline" onClick={() => form.setValue(field, false, { shouldDirty: true })}>{t("clearSaved")}</button>
 
   return (
     <div className="space-y-4">
@@ -152,16 +152,16 @@ export function NotificationConfigWrapper() {
           <FormInput form={form} name="webhook_url" label={t("webhook.url")} type="url" placeholder={saved("has_webhook_url") ? savedPlaceholder : "https://example.com/webhook/easyssh"} required={!saved("has_webhook_url")} />
           <FormSelect form={form} name="webhook_method" label={t("webhook.method")} options={methodOptions} required />
         </div>
-        <FormInput form={form} name="webhook_secret" label={t("webhook.secret")} type="password" placeholder={saved("has_webhook_secret") ? savedPlaceholder : t("webhook.secretPlaceholder")} description={clearable("has_webhook_secret")} />
+        <FormInput form={form} name="webhook_secret" label={t("webhook.secret")} type="password" placeholder={saved("has_webhook_secret") ? savedPlaceholder : t("webhook.secretPlaceholder")} action={clearable("has_webhook_secret")} />
       </ChannelCard>
 
       <ChannelCard form={form} channel="dingtalk" icon={<MessageSquare className="size-4" />} onTest={() => settingsApi.testDingTalkConnection(current().dingtalk!)}>
-        <FormInput form={form} name="dingtalk_webhook_url" label={t("chatbot.url")} type="url" placeholder={saved("has_dingtalk_webhook_url") ? savedPlaceholder : "https://oapi.dingtalk.com/robot/send?access_token=…"} required={!saved("has_dingtalk_webhook_url")} />
-        <FormInput form={form} name="dingtalk_secret" label={t("dingtalk.secret")} type="password" placeholder={saved("has_dingtalk_secret") ? savedPlaceholder : "SEC…"} description={clearable("has_dingtalk_secret")} />
+        <FormInput form={form} name="dingtalk_webhook_url" label={t("chatbot.url")} description={t("dingtalk.description")} type="url" placeholder={saved("has_dingtalk_webhook_url") ? savedPlaceholder : "https://oapi.dingtalk.com/robot/send?access_token=…"} required={!saved("has_dingtalk_webhook_url")} />
+        <FormInput form={form} name="dingtalk_secret" label={t("dingtalk.secret")} type="password" placeholder={saved("has_dingtalk_secret") ? savedPlaceholder : "SEC…"} action={clearable("has_dingtalk_secret")} />
       </ChannelCard>
 
       <ChannelCard form={form} channel="wecom" icon={<MessageCircle className="size-4" />} onTest={() => settingsApi.testWeComConnection(current().wecom!)}>
-        <FormInput form={form} name="wecom_webhook_url" label={t("chatbot.url")} type="url" placeholder={saved("has_wecom_webhook_url") ? savedPlaceholder : "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…"} required={!saved("has_wecom_webhook_url")} />
+        <FormInput form={form} name="wecom_webhook_url" label={t("chatbot.url")} description={t("wecom.description")} type="url" placeholder={saved("has_wecom_webhook_url") ? savedPlaceholder : "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=…"} required={!saved("has_wecom_webhook_url")} />
       </ChannelCard>
     </div>
   )
@@ -183,11 +183,10 @@ function ChannelCard({ channel, icon, form, onTest, help, children }: {
 
   return (
     <section aria-busy={testing} className="border-b border-divider pb-5 last:border-b-0">
-      <div className="flex items-start gap-3 py-1">
+      <div className="flex items-center gap-3 py-1">
         <span className="mt-0.5 shrink-0 text-muted-foreground">{icon}</span>
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-semibold">{title}</h3>
-          <p className="text-xs text-muted-foreground">{t(`${channel}.description`)}</p>
         </div>
         <Switch aria-label={title} disabled={testing} checked={enabled} onCheckedChange={checked => form.setValue(enabledField, checked, { shouldDirty: true, shouldValidate: true })} />
       </div>
@@ -214,7 +213,7 @@ function WebhookFormat() {
         <ChevronRight className="size-4 transition-transform group-data-[state=open]:rotate-90" />{t("webhook.formatTitle")}
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className="mt-2 space-y-2 text-xs text-muted-foreground">
+        <div className="mt-2 space-y-2 text-sm text-muted-foreground">
           <p>{t("webhook.formatBody")}</p>
           <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-foreground">{webhookSample}</pre>
           <p>{t("webhook.formatEvents")}</p>

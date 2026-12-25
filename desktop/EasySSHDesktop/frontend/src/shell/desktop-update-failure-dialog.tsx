@@ -100,6 +100,7 @@ export function DesktopUpdateFailureDialog() {
         <FormDialogHeader
           icon={<TriangleAlert className="size-4 text-destructive" />}
           title={t("updateFailureDialogTitle")}
+          showDescription
           description={notice.relaunched_original
             ? t("updateFailureRelaunchedDescription")
             : t("updateFailureNotRelaunchedDescription")}

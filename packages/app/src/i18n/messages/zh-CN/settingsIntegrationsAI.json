@@ -1,6 +1,5 @@
 {
   "fieldEnabledLabel": "启用 AI 服务",
-  "fieldEnabledDesc": "开启后 AI 助手使用以下服务商与模型",
   "fieldProviderLabel": "服务商类型",
   "providerOpenAI": "OpenAI",
   "providerOpenAIResponse": "OpenAI-Response",
@@ -9,7 +8,6 @@
   "fieldApiEndpointLabel": "API 端点",
   "fieldApiEndpointDesc": "填写服务商 API 根地址（如 OpenAI 的 https://api.openai.com/v1、Gemini 的 https://generativelanguage.googleapis.com/v1beta/openai）",
   "fieldApiKeyLabel": "API 密钥",
-  "fieldApiKeyDesc": "AI 服务的 API 密钥，加密保存在实例中。",
   "fieldApiKeyDescConfigured": "已配置 API 密钥，留空保留原有密钥",
   "fieldApiKeyPlaceholder": "输入 API 密钥",
   "fieldModelsLabel": "可用模型",
@@ -28,9 +26,6 @@
   "compactionLabel": "自动压缩上下文",
   "compactionDesc": "对话接近模型上下文上限时，把较早的轮次压缩为摘要再发送。完整历史仍保留，压缩会额外调用一次模型。",
   "contextWindowLabel": "上下文窗口（K tokens）",
-  "contextWindowDesc": "所用模型可接受的上下文长度，如 128、200、1000",
   "thresholdLabel": "触发阈值（%）",
-  "thresholdDesc": "请求达到窗口的该比例时压缩",
-  "keepTurnsLabel": "保留最近轮数",
-  "keepTurnsDesc": "最近几轮对话始终原文发送"
+  "keepTurnsLabel": "保留最近轮数"
 }

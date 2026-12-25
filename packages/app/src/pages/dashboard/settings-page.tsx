@@ -174,9 +174,6 @@ function SettingsContent() {
             {failed.length === 0 && <SettingsHeaderActions />}
           </div>
           <ListScroll outside key={activeItem.id} className="@container/settings flex-1" contentClassName="px-1 pb-8">
-            {["access-control", "notification-config", "backup"].includes(activeItem.id) && (
-              <p className="mb-5 text-sm leading-6 text-muted-foreground">{t(`${activeItem.nameKey}Description`)}</p>
-            )}
             {failed.length > 0 && (
               <div role="alert" className="space-y-3 py-3 text-sm text-negative">
                 <p className="break-words">{failed[0]?.loadError}</p>

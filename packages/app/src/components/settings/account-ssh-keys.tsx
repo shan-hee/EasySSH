@@ -233,9 +233,6 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
               <p className="text-sm">
                 {tAccount("sshEmptyTitle")}
               </p>
-              <FormDialogHint ariaLabel={tAccount(api.generate ? "sshEmptyDescription" : "sshEmptyImportDescription")}>
-                {tAccount(api.generate ? "sshEmptyDescription" : "sshEmptyImportDescription")}
-              </FormDialogHint>
             </div>
           ) : visibleKeys.length === 0 ? (
             <div className="flex flex-wrap items-center justify-center gap-3 py-10 text-sm text-muted-foreground">
@@ -328,14 +325,9 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
                 />
               </div>
               <div className="space-y-1.5">
-                <div className="flex items-center gap-1">
-                  <Label htmlFor="gen-algorithm" className="text-xs font-medium">
-                    {tAccount("sshGenerateAlgorithmLabel")}
-                  </Label>
-                  <FormDialogHint ariaLabel={tAccount("sshGenerateAlgorithmEd25519Hint")}>
-                    {tAccount("sshGenerateAlgorithmEd25519Hint")}
-                  </FormDialogHint>
-                </div>
+                <Label htmlFor="gen-algorithm" className="text-xs font-medium">
+                  {tAccount("sshGenerateAlgorithmLabel")}
+                </Label>
                 <Select
                   value={generateForm.algorithm}
                   onValueChange={(value: "rsa" | "ed25519") =>

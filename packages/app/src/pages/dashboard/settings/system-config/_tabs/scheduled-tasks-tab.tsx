@@ -49,7 +49,7 @@ export function ScheduledTasksTab() {
 
   return (
     <div className="space-y-8">
-      <SettingsSection title={t("runtimeTitle")} description={t("runtimeDescription")}>
+      <SettingsSection title={t("runtimeTitle")}>
         <dl className="grid grid-cols-2 gap-4 @2xl/settings:grid-cols-4">
           {metrics.map(metric => <div key={metric.label} className="min-w-0">
             <dt className="text-xs text-muted-foreground">{metric.label}</dt>
@@ -59,12 +59,12 @@ export function ScheduledTasksTab() {
       </SettingsSection>
 
 
-      <SettingsSection title={t("concurrencyTitle")} description={t("concurrencyDescription")}>
+      <SettingsSection title={t("concurrencyTitle")}>
         <FormInput
           form={form}
           name="job_queue_max_concurrency"
           label={t("maxConcurrency")}
-          description={t("maxConcurrencyDescription")}
+          description={t("concurrencyHint")}
           type="number"
           min={1}
           max={16}
@@ -72,7 +72,6 @@ export function ScheduledTasksTab() {
           required
           className="max-w-sm"
         />
-        <p className="text-xs text-muted-foreground">{t("concurrencyHint")}</p>
         {status?.scaling_down && <p className="text-xs text-caution">{t("scalingDownHint", { active: status.active, max: status.max_concurrency })}</p>}
       </SettingsSection>
     </div>

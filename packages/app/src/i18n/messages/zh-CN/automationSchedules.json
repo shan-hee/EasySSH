@@ -84,7 +84,6 @@
   "dialogTabContent": "任务内容",
   "dialogTabConfig": "任务配置",
   "dialogTabSchedule": "目标与调度",
-  "dialogTaskTypeReadonly": "任务类型创建后不可修改",
   "fieldTaskName": "任务名称",
   "fieldTaskNamePlaceholder": "例如：数据库备份",
   "fieldTaskDescription": "任务描述",

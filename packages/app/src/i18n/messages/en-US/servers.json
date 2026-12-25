@@ -79,7 +79,6 @@
   "quickFormTabSettings": "Other settings",
   "quickFormSaveAndConnectButton": "Save & connect",
   "quickFormSaveAndConnectLoading": "Saving & connecting...",
-  "quickFormFooterHint": "Enter host, username, and credentials to save",
   "quickFormHostRequired": "Please enter server address.",
   "quickFormUsernameRequired": "Please enter username.",
   "quickFormPortInvalid": "Port must be a number between 1 and 65535.",

@@ -84,7 +84,6 @@
   "dialogTabContent": "Task content",
   "dialogTabConfig": "Task Config",
   "dialogTabSchedule": "Targets & schedule",
-  "dialogTaskTypeReadonly": "Task type cannot be changed after creation",
   "fieldTaskName": "Task name",
   "fieldTaskNamePlaceholder": "e.g. Database backup",
   "fieldTaskDescription": "Task description",

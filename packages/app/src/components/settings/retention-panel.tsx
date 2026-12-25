@@ -301,19 +301,16 @@ export function RetentionPanel({
       field: "task_retention_days",
       icon: ListChecks,
       label: t("taskLabel"),
-      description: t("taskDescription"),
     },
     {
       field: "log_retention_days",
       icon: Activity,
       label: t("logLabel"),
-      description: t("logDescription"),
     },
     {
       field: "deleted_retention_days",
       icon: Trash2,
       label: t("deletedLabel"),
-      description: t("deletedDescription"),
     },
   ] as const
 
@@ -386,7 +383,7 @@ export function RetentionPanel({
       {/* Retention policies */}
       <SettingsSection title={t("title")} description={t("description")}>
         <div className="grid gap-5 @2xl/retention:grid-cols-3">
-          {fields.map(({ field, icon: Icon, label, description }) => (
+          {fields.map(({ field, icon: Icon, label }) => (
             <div key={field} className="grid content-start gap-2">
               <Label htmlFor={`retention-${field}`} className="flex items-center gap-1.5">
                 <Icon className="size-3.5 text-muted-foreground" aria-hidden="true" />
@@ -408,7 +405,6 @@ export function RetentionPanel({
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs leading-5 text-muted-foreground">{description}</p>
             </div>
           ))}
         </div>

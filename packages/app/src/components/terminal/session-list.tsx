@@ -280,6 +280,7 @@ export function SessionList({
         <DialogContent className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(36rem,calc(100dvh-2rem))] sm:max-w-2xl`}>
           <FormDialogHeader
             title={t("dialogTitle")}
+            showDescription
             description={selectedSession && t("dialogDescription", { id: selectedSession.id })}
           />
 

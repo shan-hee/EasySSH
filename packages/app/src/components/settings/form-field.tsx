@@ -14,18 +14,20 @@ import {
 } from "@/components/ui/select"
 import { useTranslation } from "react-i18next"
 import { cn } from "@/lib/utils"
+import { FormDialogHint } from "@/components/ui/form-dialog"
 
 interface BaseFormFieldProps<TFieldValues extends FieldValues> {
   form: UseFormReturn<TFieldValues>
   name: Path<TFieldValues>
   label: string
-  description?: React.ReactNode
+  description?: string
   required?: boolean
   disabled?: boolean
   className?: string
 }
 
 interface FormInputProps<TFieldValues extends FieldValues> extends BaseFormFieldProps<TFieldValues> {
+  action?: React.ReactNode
   type?: "text" | "number" | "email" | "url" | "password"
   placeholder?: string
   min?: number
@@ -63,26 +65,33 @@ function useFieldError<TFieldValues extends FieldValues>(form: UseFormReturn<TFi
   return getTranslatedErrorMessage(t, form.formState.errors[name])
 }
 
-/** Label above the control; help text and errors below it keep rows aligned in grids. */
-function Field({ id, label, required, description, error, className, children }: {
+/** Label above the control. Help text stays available from the info icon while errors remain visible. */
+function Field({ id, label, required, description, action, error, className, children }: {
   id: string
   label: string
   required?: boolean
-  description?: React.ReactNode
+  description?: string
+  action?: React.ReactNode
   error?: string
   className?: string
   children: React.ReactNode
 }) {
   return (
     <div className={cn("min-w-0 space-y-2", className)}>
-      {label && <Label htmlFor={id} className="min-h-5 flex-wrap items-baseline gap-x-1 gap-y-0 leading-5">
-        {label}
-        {required && <span aria-hidden="true" className="text-negative">*</span>}
-      </Label>}
+      {label && (
+        <div className="flex min-h-5 flex-wrap items-center gap-1">
+          <Label htmlFor={id} className="flex flex-wrap items-baseline gap-x-1 gap-y-0 leading-5">
+            {label}
+            {required && <span aria-hidden="true" className="text-negative">*</span>}
+          </Label>
+          {description && <FormDialogHint ariaLabel={description}>{description}</FormDialogHint>}
+          {action && <div className="ml-auto">{action}</div>}
+        </div>
+      )}
       {children}
       {error
         ? <p role="alert" id={`${id}-hint`} className="max-w-[52ch] text-xs leading-5 text-negative [overflow-wrap:anywhere]">{error}</p>
-        : description && <p id={`${id}-hint`} className="max-w-[52ch] text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">{description}</p>}
+        : description && <span id={`${id}-hint`} className="sr-only">{description}</span>}
     </div>
   )
 }
@@ -97,6 +106,7 @@ export function FormInput<TFieldValues extends FieldValues>({
   description,
   required,
   disabled,
+  action,
   type = "text",
   placeholder,
   min,
@@ -106,7 +116,7 @@ export function FormInput<TFieldValues extends FieldValues>({
 }: FormInputProps<TFieldValues>) {
   const error = useFieldError(form, name)
   return (
-    <Field id={name} label={label} required={required} description={description} error={error} className={className}>
+    <Field id={name} label={label} required={required} description={description} error={error} className={className} action={action}>
       <Input
         id={name}
         type={type}
@@ -141,14 +151,15 @@ export function FormSwitch<TFieldValues extends FieldValues>({
   const value = form.watch(name)
 
   return (
-    <div className={cn("flex min-w-0 max-w-xl items-start justify-between gap-4 py-1.5", className)}>
-      <div className="min-w-0 space-y-1">
+    <div className={cn("flex min-w-0 max-w-xl items-center justify-between gap-4 py-1.5", className)}>
+      <div className="flex min-w-0 items-center gap-1">
         <Label htmlFor={name}>{label}</Label>
-        {description && <p id={`${name}-hint`} className="max-w-[52ch] text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">{description}</p>}
+        {description && <FormDialogHint ariaLabel={description}>{description}</FormDialogHint>}
+        {description && <span id={`${name}-hint`} className="sr-only">{description}</span>}
       </div>
       <Switch
         id={name}
-        className="mt-0.5 shrink-0"
+        className="shrink-0"
         aria-describedby={description ? `${name}-hint` : undefined}
         checked={!!value}
         disabled={disabled}

@@ -71,6 +71,7 @@ function PermissionForm({ onOpenChange, fileName, currentPermissions, onConfirm 
         <FormDialogHeader
           icon={<Shield className="size-4" />}
           title={t("chmodDialogTitle")}
+          showDescription
           description={<span className="font-mono [overflow-wrap:anywhere]">{fileName} · {currentPermissions}</span>}
         />
         <FormDialogBody>

@@ -124,6 +124,7 @@ func CheckUpgradeSource(ctx context.Context, db *sql.DB, driver string, version 
 		{"security_config", "csrf_trusted_origins", version == BaselineVersion},
 		{"system_config", "public_url", version < 3},
 		{"automation_tokens", "token_cipher", version >= 4},
+		{"automation_tokens", "starts_at", version >= 16},
 		{"system_config", "task_retention_days", version >= 6},
 		{"system_config", "log_retention_days", version >= 6},
 		{"system_config", "deleted_retention_days", version >= 7},
@@ -237,6 +238,22 @@ func CheckUpgradeSource(ctx context.Context, db *sql.DB, driver string, version 
 	}
 	if err := checkOperationActorNullability(ctx, db, driver, version); err != nil {
 		return err
+	}
+	var expiryRequired bool
+	var expiryQuery string
+	switch driver {
+	case "sqlite":
+		expiryQuery = `SELECT "notnull" FROM pragma_table_info('automation_tokens') WHERE name='expires_at'`
+	case "postgres":
+		expiryQuery = "SELECT is_nullable = 'NO' FROM information_schema.columns WHERE table_schema='public' AND table_name='automation_tokens' AND column_name='expires_at'"
+	case "mysql":
+		expiryQuery = "SELECT is_nullable = 'NO' FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='automation_tokens' AND column_name='expires_at'"
+	}
+	if err := db.QueryRowContext(ctx, expiryQuery).Scan(&expiryRequired); err != nil {
+		return err
+	}
+	if expiryRequired != (version < 17) {
+		return fmt.Errorf("schema %d disagrees with automation_tokens.expires_at NOT NULL=%t; inspect interrupted DDL before retrying", version, expiryRequired)
 	}
 	if driver == "mysql" && version >= 9 {
 		var columns int

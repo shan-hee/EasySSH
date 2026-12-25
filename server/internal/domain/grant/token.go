@@ -29,7 +29,8 @@ type AutomationToken struct {
 	TokenHash    string     `gorm:"size:64;uniqueIndex;not null" json:"-"`
 	CreatedAt    time.Time  `gorm:"not null" json:"created_at"`
 	LastSeenAt   time.Time  `gorm:"not null" json:"last_used_at"`
-	ExpiresAt    time.Time  `gorm:"not null" json:"expires_at"`
+	StartsAt     *time.Time `json:"starts_at"`
+	ExpiresAt    *time.Time `json:"expires_at"`
 	RevokedAt    *time.Time `json:"revoked_at"`
 	// Encrypted with the instance key, like saved server credentials, so the
 	// owner can view the token again. Authentication still uses only the hash.
@@ -38,7 +39,11 @@ type AutomationToken struct {
 
 func (AutomationToken) TableName() string { return "automation_tokens" }
 func (t AutomationToken) executionSession() Session {
-	return Session{ID: t.SessionID, GrantID: t.GrantID, GrantVersion: t.GrantVersion, ClientKind: "automation", CreatedAt: t.CreatedAt, LastSeenAt: t.LastSeenAt, ExpiresAt: t.ExpiresAt, RevokedAt: t.RevokedAt}
+	session := Session{ID: t.SessionID, GrantID: t.GrantID, GrantVersion: t.GrantVersion, ClientKind: "automation", CreatedAt: t.CreatedAt, LastSeenAt: t.LastSeenAt, RevokedAt: t.RevokedAt}
+	if t.ExpiresAt != nil {
+		session.ExpiresAt = *t.ExpiresAt
+	}
+	return session
 }
 
 type TokenView struct {
@@ -48,9 +53,11 @@ type TokenView struct {
 	GrantName  string     `json:"grant_name"`
 	CreatedAt  time.Time  `json:"created_at"`
 	LastSeenAt *time.Time `json:"last_used_at"`
-	ExpiresAt  time.Time  `json:"expires_at"`
+	StartsAt   *time.Time `json:"starts_at"`
+	ExpiresAt  *time.Time `json:"expires_at"`
 	RevokedAt  *time.Time `json:"revoked_at"`
 	Active     bool       `json:"active"`
+	Scheduled  bool       `json:"scheduled"`
 	// Viewable is false for tokens issued before encrypted copies were kept.
 	Viewable bool `json:"viewable"`
 	// Editable tokens own their grant; tokens bound to a share grant follow it.
@@ -59,8 +66,28 @@ type TokenView struct {
 type CreateTokenInput struct {
 	Name          string                     `json:"name"`
 	GrantID       uuid.UUID                  `json:"grant_id"`
-	ExpiresAt     time.Time                  `json:"expires_at"`
+	StartsAt      *time.Time                 `json:"starts_at"`
+	ExpiresAt     *time.Time                 `json:"expires_at"`
+	LongLived     bool                       `json:"long_lived"`
 	Authorization *protocol.CreateGrantInput `json:"authorization,omitempty"`
+}
+
+// Scheduled tokens reserve capacity before they become active.
+const validTokenSQL = `t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > ?)
+	AND g.revoked_at IS NULL AND t.grant_version = g.version AND (g.expires_at IS NULL OR g.expires_at > ?)`
+
+func tokenExpiry(expires *time.Time, longLived bool, now time.Time) (*time.Time, error) {
+	if longLived != (expires == nil) {
+		return nil, invalidRequest("specify either a token expiry or long_lived")
+	}
+	if longLived {
+		return nil, nil
+	}
+	if !expires.After(now) || expires.After(now.Add(366*24*time.Hour)) {
+		return nil, invalidRequest("token expiry must be in the future and within one year")
+	}
+	utc := expires.UTC()
+	return &utc, nil
 }
 
 func (s *Service) CreateToken(ctx context.Context, scope access.Scope, input CreateTokenInput) (TokenView, string, error) {
@@ -70,16 +97,34 @@ func (s *Service) CreateToken(ctx context.Context, scope access.Scope, input Cre
 	}
 	input.Name = strings.TrimSpace(input.Name)
 	now := time.Now().UTC()
-	if input.Name == "" || len(input.Name) > 100 || (input.GrantID == uuid.Nil) == (input.Authorization == nil) || !input.ExpiresAt.After(now) || input.ExpiresAt.After(now.Add(366*24*time.Hour)) {
-		return view, "", invalidRequest("name, grant and expiry within one year are required")
+	if input.Name == "" || len(input.Name) > 100 || (input.GrantID == uuid.Nil) == (input.Authorization == nil) {
+		return view, "", invalidRequest("a token needs a name and one grant source")
+	}
+	if input.StartsAt != nil {
+		start := input.StartsAt.UTC()
+		if input.ExpiresAt != nil && !start.Before(*input.ExpiresAt) {
+			return view, "", invalidRequest("activation must precede expiry")
+		}
+		if start.After(now) {
+			input.StartsAt = &start
+		} else {
+			input.StartsAt = nil
+		}
 	}
 	if input.Authorization != nil {
 		input.Authorization.Name = input.Name
-		input.Authorization.ExpiresAt = &input.ExpiresAt
-		input.Authorization.LongLived = false
+		input.Authorization.ExpiresAt = input.ExpiresAt
+		input.Authorization.LongLived = input.LongLived
 		if err := normalizeRequestFor(input.Authorization, now, true); err != nil {
 			return view, "", err
 		}
+		input.ExpiresAt = input.Authorization.ExpiresAt
+	} else {
+		expiry, err := tokenExpiry(input.ExpiresAt, input.LongLived, now)
+		if err != nil {
+			return view, "", err
+		}
+		input.ExpiresAt = expiry
 	}
 	id := uuid.New()
 	token, cipher, err := s.newToken(id)
@@ -101,7 +146,7 @@ func (s *Service) CreateToken(ctx context.Context, scope access.Scope, input Cre
 			if req.ContextScopes != nil {
 				contextScopes = *req.ContextScopes
 			}
-			g = Grant{ID: uuid.New(), PublicID: uuid.NewString(), SecretHash: digest(secret), Name: input.Name, Version: 1, Purpose: "automation", DefaultContent: req.DefaultContent, ExpiresAt: &input.ExpiresAt, MaxSessions: req.MaxSessions, MaxConnections: req.MaxConnections, ContextScopes: contextScopes, UploadLimit: req.UploadLimit, DownloadLimit: req.DownloadLimit, AIRequestLimit: req.AIRequestLimit, CreatedAt: now, UpdatedAt: now}
+			g = Grant{ID: uuid.New(), PublicID: uuid.NewString(), SecretHash: digest(secret), Name: input.Name, Version: 1, Purpose: "automation", DefaultContent: req.DefaultContent, ExpiresAt: input.ExpiresAt, MaxSessions: req.MaxSessions, MaxConnections: req.MaxConnections, ContextScopes: contextScopes, UploadLimit: req.UploadLimit, DownloadLimit: req.DownloadLimit, AIRequestLimit: req.AIRequestLimit, CreatedAt: now, UpdatedAt: now}
 			if err := tx.Create(&g).Error; err != nil {
 				return err
 			}
@@ -117,23 +162,22 @@ func (s *Service) CreateToken(ctx context.Context, scope access.Scope, input Cre
 		if err := activeGrant(g, now); err != nil {
 			return err
 		}
-		if g.ExpiresAt != nil && input.ExpiresAt.After(*g.ExpiresAt) {
+		if g.ExpiresAt != nil && (input.ExpiresAt == nil || input.ExpiresAt.After(*g.ExpiresAt)) {
 			return invalidRequest("token expiry exceeds grant expiry")
 		}
 		var count int64
-		if err := tx.Table("automation_tokens AS t").Joins("JOIN grants g ON g.id = t.grant_id").Where("t.revoked_at IS NULL AND t.expires_at > ? AND g.revoked_at IS NULL AND t.grant_version = g.version AND (g.expires_at IS NULL OR g.expires_at > ?)", now, now).Count(&count).Error; err != nil {
+		if err := tx.Table("automation_tokens AS t").Joins("JOIN grants g ON g.id = t.grant_id").Where(validTokenSQL, now, now).Count(&count).Error; err != nil {
 			return err
 		}
 		if count >= 100 {
 			return access.ErrCapacity
 		}
-		row := AutomationToken{SessionID: id, Name: input.Name, GrantID: g.ID, GrantVersion: g.Version, TokenHash: digest(token), TokenCipher: &cipher, CreatedAt: now, LastSeenAt: now, ExpiresAt: input.ExpiresAt.UTC()}
+		row := AutomationToken{SessionID: id, Name: input.Name, GrantID: g.ID, GrantVersion: g.Version, TokenHash: digest(token), TokenCipher: &cipher, CreatedAt: now, LastSeenAt: now, StartsAt: input.StartsAt, ExpiresAt: input.ExpiresAt}
 		if err := tx.Create(&row).Error; err != nil {
 			return err
 		}
-		session := row.executionSession()
-		view = TokenView{SessionID: session.ID, Name: input.Name, GrantID: g.ID, GrantName: g.Name, CreatedAt: now, ExpiresAt: session.ExpiresAt, Active: true, Viewable: true, Editable: g.Purpose == "automation"}
-		return operationrecord.RecordConfiguration(tx, scope.Actor(), operationrecord.ConfigurationChange{Action: "token_create", ResourceKind: "access_token", ResourceID: session.ID.String(), Name: input.Name, Source: "manual", Fields: []string{"created"}})
+		view = TokenView{SessionID: row.SessionID, Name: input.Name, GrantID: g.ID, GrantName: g.Name, CreatedAt: now, StartsAt: row.StartsAt, ExpiresAt: row.ExpiresAt, Active: row.StartsAt == nil, Scheduled: row.StartsAt != nil, Viewable: true, Editable: g.Purpose == "automation"}
+		return operationrecord.RecordConfiguration(tx, scope.Actor(), operationrecord.ConfigurationChange{Action: "token_create", ResourceKind: "access_token", ResourceID: row.SessionID.String(), Name: input.Name, Source: "manual", Fields: []string{"created"}})
 	})
 	if err != nil {
 		return TokenView{}, "", err
@@ -146,8 +190,16 @@ func (s *Service) ListTokens(ctx context.Context, scope access.Scope) ([]TokenVi
 		return nil, err
 	}
 	items := []TokenView{}
-	err := s.db.WithContext(ctx).Table("automation_tokens AS s").Select("s.session_id, s.name, s.grant_id, g.name AS grant_name, s.created_at, s.last_seen_at, s.expires_at, s.revoked_at, (s.revoked_at IS NULL AND g.revoked_at IS NULL AND s.grant_version = g.version AND s.expires_at > ? AND (g.expires_at IS NULL OR g.expires_at > ?)) AS active, (s.token_cipher IS NOT NULL) AS viewable, (g.purpose = 'automation') AS editable", time.Now().UTC(), time.Now().UTC()).Joins("JOIN grants g ON g.id=s.grant_id").Order("active DESC, s.created_at DESC").Limit(500).Scan(&items).Error
+	now := time.Now().UTC()
+	err := s.db.WithContext(ctx).Table("automation_tokens AS t").
+		Select(`t.session_id, t.name, t.grant_id, g.name AS grant_name, t.created_at, t.last_seen_at, t.starts_at, t.expires_at, t.revoked_at,
+			(`+validTokenSQL+`) AS active, (t.token_cipher IS NOT NULL) AS viewable, (g.purpose = 'automation') AS editable`, now, now).
+		Joins("JOIN grants g ON g.id=t.grant_id").Order("active DESC, t.created_at DESC").Limit(500).Scan(&items).Error
 	for i := range items {
+		if items[i].Active && items[i].StartsAt != nil && now.Before(*items[i].StartsAt) {
+			items[i].Active = false
+			items[i].Scheduled = true
+		}
 		if items[i].LastSeenAt != nil && !items[i].LastSeenAt.After(items[i].CreatedAt) {
 			items[i].LastSeenAt = nil
 		}
@@ -171,7 +223,7 @@ func (s *Service) AuthenticateToken(ctx context.Context, raw string) (access.Sco
 		if err != nil {
 			return err
 		}
-		scope, err = access.NewScope(actorOf(session), session.ExpiresAt, s)
+		scope, err = s.executionScope(session)
 		if err != nil {
 			return err
 		}

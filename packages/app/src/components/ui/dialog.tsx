@@ -60,6 +60,15 @@ function DialogOverlay({
   )
 }
 
+// Focus the form shell so opening it doesn't activate a tooltip or a picker.
+function focusFormDialog(event: Event) {
+  const content = event.currentTarget
+  if (content instanceof HTMLElement && content.querySelector("[data-form-dialog-title]")) {
+    event.preventDefault()
+    content.focus({ preventScroll: true })
+  }
+}
+
 /** Keep this shell mounted; Root.open lets Motion finish exiting before disposal. */
 function DialogContent({
   ref,
@@ -87,7 +96,7 @@ function DialogContent({
   const { t } = useTranslation("common")
   const open = React.useContext(ModalOpenContext)
   const animation = useModalMotion()
-  const focus = useModalReturnFocus(onOpenAutoFocus, onCloseAutoFocus)
+  const focus = useModalReturnFocus(onOpenAutoFocus ?? focusFormDialog, onCloseAutoFocus)
   return (
     <AnimatePresence onExitComplete={onExitComplete}>
       {open && (

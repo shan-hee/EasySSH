@@ -9,7 +9,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import {
   FORM_DIALOG_CONTENT_CLASS,
-  FormDialogHint,
   FormDialogFooter,
   FormDialogHeader,
   FormDialogTabContent,
@@ -146,10 +145,6 @@ export function ServerEditor({ target, api, groups, tags, onSave, onSaveAndConne
       ? <Copy className="size-4" />
       : <ServerIcon className="size-4" />
 
-  const connectionPreview = draft.host.trim()
-    ? `${draft.username.trim() ? `${draft.username.trim()}@` : ""}${draft.host.trim()}${draft.port && draft.port !== "22" ? `:${draft.port}` : ""}`
-    : ""
-
   return <>
     <Dialog open onOpenChange={open => { if (!open) requestClose() }}>
       <DialogContent
@@ -163,6 +158,7 @@ export function ServerEditor({ target, api, groups, tags, onSave, onSaveAndConne
           <FormDialogHeader
             icon={headerIcon}
             title={t(editing ? "editDialogTitle" : target.kind === "duplicate" ? "duplicateDialogTitle" : "quickFormDialogTitle")}
+            showDescription={target.kind === "duplicate"}
             description={t(editing ? "editDialogDescription" : target.kind === "duplicate" ? "duplicateDialogDescription" : "quickFormDialogDescription")}
           />
 
@@ -394,13 +390,8 @@ export function ServerEditor({ target, api, groups, tags, onSave, onSaveAndConne
           </FormDialogTabs>
 
           <FormDialogFooter
-            status={error || (
-              <FormDialogHint ariaLabel={connectionPreview || t("quickFormFooterHint")}>
-                {connectionPreview ? `${t("quickFormFooterHint")} · ${connectionPreview}` : t("quickFormFooterHint")}
-              </FormDialogHint>
-            )}
-            statusTone={error ? "negative" : "muted"}
-            statusRole={error ? "alert" : "status"}
+            status={error || undefined}
+            statusTone="negative"
           >
             <Button type="button" variant="outline" size="sm" disabled={busy} onClick={requestClose}>
               {t("quickFormCancelButton")}

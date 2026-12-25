@@ -71,6 +71,7 @@ export default function MCPPage() {
   const tokens = useQuery({
     queryKey: queryKeys.automation.tokens,
     queryFn: automationApi.listTokens,
+    refetchInterval: query => query.state.data?.some(token => token.scheduled) ? 30_000 : false,
     enabled: web,
   })
   const recentTasks = useQuery({

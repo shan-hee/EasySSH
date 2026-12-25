@@ -95,19 +95,20 @@ func normalizeRequestFor(req *protocol.CreateGrantInput, now time.Time, automati
 	if _, ok := defaultActions[req.DefaultContent]; !ok && !automation {
 		return invalidRequest("unsupported default content")
 	}
-	if req.LongLived && req.ExpiresAt != nil {
-		return invalidRequest("long-lived grants cannot also specify expiry")
-	}
-	// Edits resend the whole grant; without this an omitted expiry would fall
-	// back to the 24-hour share default below.
-	if automation && (req.LongLived || req.ExpiresAt == nil || req.ExpiresAt.After(now.Add(366*24*time.Hour))) {
-		return invalidRequest("automation access needs an expiry within one year")
-	}
-	if req.ExpiresAt == nil && !req.LongLived {
+	if automation {
+		expiry, err := tokenExpiry(req.ExpiresAt, req.LongLived, now)
+		if err != nil {
+			return err
+		}
+		req.ExpiresAt = expiry
+	} else if req.LongLived {
+		if req.ExpiresAt != nil {
+			return invalidRequest("long-lived grants cannot also specify expiry")
+		}
+	} else if req.ExpiresAt == nil {
 		end := now.Add(24 * time.Hour)
 		req.ExpiresAt = &end
-	}
-	if req.ExpiresAt != nil && !req.ExpiresAt.After(now) {
+	} else if !req.ExpiresAt.After(now) {
 		return access.ErrExpired
 	}
 	if req.MaxSessions == 0 {
@@ -253,6 +254,7 @@ func activeGrant(g Grant, now time.Time) error {
 func (s *Service) sessionState(ctx context.Context, db *gorm.DB, id string) (Session, Grant, error) {
 	var session Session
 	var g Grant
+	var longLived bool
 	if err := db.WithContext(ctx).Where("id = ?", id).First(&session).Error; err != nil {
 		if !errors.Is(err, gorm.ErrRecordNotFound) {
 			return session, g, access.ErrUnauthenticated
@@ -261,13 +263,17 @@ func (s *Service) sessionState(ctx context.Context, db *gorm.DB, id string) (Ses
 		if err := db.WithContext(ctx).Where("session_id = ?", id).First(&token).Error; err != nil {
 			return session, g, access.ErrUnauthenticated
 		}
+		if token.StartsAt != nil && time.Now().Before(*token.StartsAt) {
+			return session, g, access.ErrUnauthenticated
+		}
+		longLived = token.ExpiresAt == nil
 		session = token.executionSession()
 	}
 	now := time.Now().UTC()
 	if session.RevokedAt != nil {
 		return session, g, access.ErrRevoked
 	}
-	if !now.Before(session.ExpiresAt) {
+	if !longLived && !now.Before(session.ExpiresAt) {
 		return session, g, access.ErrExpired
 	}
 	if session.ClientKind != "automation" && !session.LastSeenAt.Add(idleLifetime).After(now) && !s.runtime.Busy(session.ID.String()) {
@@ -278,6 +284,9 @@ func (s *Service) sessionState(ctx context.Context, db *gorm.DB, id string) (Ses
 	}
 	if err := activeGrant(g, now); err != nil {
 		return session, g, err
+	}
+	if longLived && g.ExpiresAt != nil {
+		return session, g, access.ErrForbidden
 	}
 	if session.GrantVersion != g.Version {
 		return session, g, access.ErrRevoked

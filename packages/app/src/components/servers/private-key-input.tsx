@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils"
 
 export interface PrivateKeyInputProps {
   id?: string
-  inputRef?: React.Ref<HTMLTextAreaElement>
   label?: string
   hint?: string
   value: string
@@ -36,7 +35,6 @@ function likelyPrivateKey(text: string) {
 
 export function PrivateKeyInput({
   id = "privateKey",
-  inputRef,
   label,
   hint,
   value,
@@ -155,7 +153,6 @@ export function PrivateKeyInput({
         )}
       >
         <Textarea
-          ref={inputRef}
           required={required}
           disabled={disabled}
           autoComplete="off"

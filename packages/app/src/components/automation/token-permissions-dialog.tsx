@@ -33,7 +33,7 @@ export function TokenPermissionsDialog({
           <TokenPermissions
             token={token}
             onEdit={
-              onEdit && token.active && token.editable
+              onEdit && (token.active || token.scheduled) && token.editable
                 ? () => {
                     onClose()
                     onEdit(token)
@@ -94,7 +94,7 @@ function TokenPermissions({ token, onEdit }: { token: AccessToken; onEdit?: () =
             )}
           >
             <span className={cn("size-1.5 rounded-full", token.active ? "bg-emerald-500" : "bg-muted-foreground/60")} />
-            {t(token.active ? "status.active" : token.revoked_at ? "status.revoked" : "status.inactive")}
+            {t(token.active ? "status.active" : token.scheduled ? "status.scheduled" : token.revoked_at ? "status.revoked" : "status.inactive")}
           </span>
         }
       />
