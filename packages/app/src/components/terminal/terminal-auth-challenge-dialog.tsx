@@ -5,14 +5,13 @@ import { KeyRound } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -130,29 +129,28 @@ function ChallengeForm({
       <DialogContent
         dismissOnEscape
         onEscapeKeyDown={event => { if (event.isComposing || event.keyCode === 229) event.preventDefault() }}
-        className="flex max-h-[min(680px,calc(100dvh-2rem))] w-[min(560px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0">
+        className={`${FORM_DIALOG_CONTENT_CLASS} max-h-[min(680px,calc(100dvh-2rem))] w-[min(560px,calc(100vw-2rem))] max-w-none`}>
         {prompt && (
           <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-            <div className="shrink-0 px-6 pt-6">
-              <DialogHeader>
-                <DialogTitle>
-                  {isCredentialRetry
-                    ? tTerminal("authRetryTitle")
-                    : isPrivateKeyPassphrase
-                      ? tTerminal("authPassphraseTitle")
-                      : tTerminal("authChallengeTitle")}
-                </DialogTitle>
-                <DialogDescription>
-                  {isCredentialRetry
-                    ? tTerminal("authRetryServer", { server: serverName })
-                    : isPrivateKeyPassphrase
-                      ? tTerminal("authPassphraseServer", { server: serverName })
-                      : tTerminal("authChallengeServer", { server: serverName })}
-                </DialogDescription>
-              </DialogHeader>
-            </div>
+            <FormDialogHeader
+              icon={<KeyRound className="size-4" />}
+              title={
+                isCredentialRetry
+                  ? tTerminal("authRetryTitle")
+                  : isPrivateKeyPassphrase
+                    ? tTerminal("authPassphraseTitle")
+                    : tTerminal("authChallengeTitle")
+              }
+              description={
+                isCredentialRetry
+                  ? tTerminal("authRetryServer", { server: serverName })
+                  : isPrivateKeyPassphrase
+                    ? tTerminal("authPassphraseServer", { server: serverName })
+                    : tTerminal("authChallengeServer", { server: serverName })
+              }
+            />
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 [overflow-wrap:anywhere]">
+            <FormDialogBody contentClassName="[overflow-wrap:anywhere]">
               {(prompt.name || prompt.instruction) && (
                 <div className="rounded-md border border-border bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
                   {prompt.name && <div className="font-medium">{prompt.name}</div>}
@@ -265,20 +263,20 @@ function ChallengeForm({
                   )
                 })}
               </div>
-            </div>
+            </FormDialogBody>
 
-            <DialogFooter className="shrink-0 gap-2 px-6 py-4">
-              <Button type="button" variant="outline" onClick={onCancel}>
+            <FormDialogFooter>
+              <Button type="button" variant="outline" size="sm" onClick={onCancel}>
                 {tTerminal("authChallengeCancel")}
               </Button>
-              <Button type="submit">
+              <Button type="submit" size="sm">
                 {isCredentialRetry
                   ? tTerminal("authRetrySubmit")
                   : isPrivateKeyPassphrase
                     ? tTerminal("authPassphraseSubmit")
                     : tTerminal("authChallengeSubmit")}
               </Button>
-            </DialogFooter>
+            </FormDialogFooter>
           </form>
         )}
       </DialogContent>

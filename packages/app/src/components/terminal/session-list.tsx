@@ -13,13 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import { FORM_DIALOG_CONTENT_CLASS, FormDialogBody, FormDialogHeader } from "@/components/ui/form-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -282,16 +277,14 @@ export function SessionList({
 
       {/* 会话详情对话框 */}
       <Dialog open={!!selectedSession} onOpenChange={() => setSelectedSession(null)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{t("dialogTitle")}</DialogTitle>
-            <DialogDescription>
-              {selectedSession &&
-                t("dialogDescription", { id: selectedSession.id })}
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(36rem,calc(100dvh-2rem))] sm:max-w-2xl`}>
+          <FormDialogHeader
+            title={t("dialogTitle")}
+            description={selectedSession && t("dialogDescription", { id: selectedSession.id })}
+          />
 
-          {selectedSession && (
+          <FormDialogBody>
+            {selectedSession && (
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
@@ -355,7 +348,8 @@ export function SessionList({
                 </div>
               </div>
             </div>
-          )}
+            )}
+          </FormDialogBody>
         </DialogContent>
       </Dialog>
     </Card>

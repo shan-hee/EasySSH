@@ -30,6 +30,11 @@
   "aiQuotaRequired": "允许 AI 时，请在额度设置中填写 AI 请求上限",
   "editConfirm": "保存会替换授权范围并结束现有访问会话，继续？请同时确认交互认证设置。",
   "name": "分享名称",
+  "tabs": {
+    "scope": "基础与范围",
+    "permissions": "功能权限",
+    "limits": "有效期与配额"
+  },
   "landing": "默认打开",
   "terminal": "终端",
   "files": "文件",

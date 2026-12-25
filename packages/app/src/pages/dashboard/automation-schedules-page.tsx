@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/button"
 import { DataTable } from "@/components/ui/data-table"
 import { DataTableToolbar } from "@/components/ui/data-table-toolbar"
 import { DataTableFacetedFilter } from "@/components/ui/data-table-faceted-filter"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import { FORM_DIALOG_CONTENT_CLASS, FormDialogBody, FormDialogHeader } from "@/components/ui/form-dialog"
 import { SearchInput } from "@/components/ui/input"
 import { useAuthReady } from "@/hooks/use-auth-ready"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
@@ -416,14 +417,12 @@ export default function AutomationSchedulesPage({
         />
       )}
       <Dialog open={picker} onOpenChange={setPicker}>
-        <DialogContent dismissOnEscape className="flex flex-col sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{t("scriptLibraryTitle")}</DialogTitle>
-            <DialogDescription className="sr-only">{t("scriptLibraryDescription")}</DialogDescription>
-          </DialogHeader>
-          <SearchInput aria-label={t("scriptLibrarySearchPlaceholder")} placeholder={t("scriptLibrarySearchPlaceholder")}
-            className="h-9" value={scriptSearch} onChange={event => setScriptSearch(event.target.value)} />
-          <ListScroll className="max-h-[52dvh]" contentClassName="divide-y divide-divider">
+        <DialogContent dismissOnEscape className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(36rem,calc(100dvh-2rem))] sm:max-w-2xl`}>
+          <FormDialogHeader title={t("scriptLibraryTitle")} description={t("scriptLibraryDescription")} srOnlyDescription />
+          <FormDialogBody contentClassName="flex min-h-0 flex-col gap-3">
+            <SearchInput aria-label={t("scriptLibrarySearchPlaceholder")} placeholder={t("scriptLibrarySearchPlaceholder")}
+              className="h-9" value={scriptSearch} onChange={event => setScriptSearch(event.target.value)} />
+            <ListScroll className="min-h-0 flex-1 max-h-[52dvh]" contentClassName="divide-y divide-divider">
             {scripts.isPending ? <p role="status">{t("loading")}</p> : scripts.error ? (
               <Button variant="outline" onClick={() => void scripts.refetch()}>{common("retry")}</Button>
             ) : !pickerItems.length ? (
@@ -439,7 +438,8 @@ export default function AutomationSchedulesPage({
                 </span>
               </button>
             ))}
-          </ListScroll>
+            </ListScroll>
+          </FormDialogBody>
         </DialogContent>
       </Dialog>
     </>

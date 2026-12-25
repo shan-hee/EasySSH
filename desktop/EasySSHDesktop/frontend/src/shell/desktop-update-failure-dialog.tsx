@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Clipboard as WailsClipboard } from "@wailsio/runtime"
 import { Button } from "@easyssh/app/components/ui/button"
+import { Dialog, DialogContent } from "@easyssh/app/components/ui/dialog"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@easyssh/app/components/ui/dialog"
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@easyssh/app/components/ui/form-dialog"
 import { Clipboard, FileText, FolderOpen, TriangleAlert, toast } from "@easyssh/app/desktop"
 import { useTranslation } from "react-i18next"
 import {
@@ -97,35 +96,33 @@ export function DesktopUpdateFailureDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent dismissOnEscape className="sm:max-w-3xl [--wails-draggable:no-drag]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <TriangleAlert className="h-5 w-5 text-destructive" />
-            {t("updateFailureDialogTitle")}
-          </DialogTitle>
-          <DialogDescription>
-            {notice.relaunched_original
-              ? t("updateFailureRelaunchedDescription")
-              : t("updateFailureNotRelaunchedDescription")}
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent dismissOnEscape className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(36rem,calc(100dvh-2rem))] sm:max-w-3xl [--wails-draggable:no-drag]`}>
+        <FormDialogHeader
+          icon={<TriangleAlert className="size-4 text-destructive" />}
+          title={t("updateFailureDialogTitle")}
+          description={notice.relaunched_original
+            ? t("updateFailureRelaunchedDescription")
+            : t("updateFailureNotRelaunchedDescription")}
+        />
 
-        <div className="grid min-w-0 gap-2 text-[13px]">
+        <FormDialogBody>
+          <div className="grid min-w-0 gap-2 text-[13px]">
           {rows.map(([label, value]) => (
             <div key={label} className="grid min-w-0 grid-cols-[92px_minmax(0,1fr)] items-start gap-3">
               <span className="text-muted-foreground">{label}</span>
               <span className="min-w-0 select-text break-all" title={value}>{value}</span>
             </div>
           ))}
-        </div>
+          </div>
 
-        <div className="grid min-w-0 gap-2 border-t pt-3">
+          <div className="grid min-w-0 gap-2 border-t pt-3">
           <div className="text-sm font-medium">{t("updateFailureManualTitle")}</div>
           <p className="text-sm text-muted-foreground">{t("updateFailureManualDescription")}</p>
           <pre tabIndex={0} className="max-h-44 select-text overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted/60 p-3 font-mono text-xs leading-5">{manualCommand || t("updateFailureManualUnavailable")}</pre>
-        </div>
+          </div>
+        </FormDialogBody>
 
-        <DialogFooter className="flex-wrap">
+        <FormDialogFooter className="flex-wrap">
           {notice.log_path ? (
             <Button type="button" variant="outline" onClick={() => handleOpenPath(notice.log_path)}>
               <FileText className="h-4 w-4" />
@@ -140,7 +137,7 @@ export function DesktopUpdateFailureDialog() {
             <Clipboard className="h-4 w-4" />
             {t("updateFailureCopyCommandLabel")}
           </Button>
-        </DialogFooter>
+        </FormDialogFooter>
       </DialogContent>
     </Dialog>
   )

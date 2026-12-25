@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { Plus } from "lucide-react"
 
 import {
@@ -37,6 +37,7 @@ export interface CreatableComboboxProps {
   createLabel?: (value: string) => ReactNode
   allowCreate?: boolean
   leadingIcon?: ReactNode
+  selectedContent?: ReactNode
   className?: string
   inputClassName?: string
   contentClassName?: string
@@ -56,12 +57,14 @@ export function CreatableCombobox({
   createLabel,
   allowCreate = true,
   leadingIcon,
+  selectedContent,
   className,
   inputClassName,
   contentClassName,
   renderOption,
 }: CreatableComboboxProps) {
   const [open, setOpen] = useState(false)
+  const anchorRef = useRef<HTMLDivElement>(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const query = value.trim()
 
@@ -105,8 +108,8 @@ export function CreatableCombobox({
     ]
   }, [canCreate, filteredOptions, query])
 
-  const visible = open && (items.length > 0 || !!emptyText)
   const selectedCommandValue = activeIndex >= 0 ? items[activeIndex]?.value ?? "" : ""
+  const isAnchorTarget = (target: EventTarget | null) => target instanceof Node && !!anchorRef.current?.contains(target)
 
   useEffect(() => {
     setActiveIndex(items.length > 0 ? 0 : -1)
@@ -161,14 +164,25 @@ export function CreatableCombobox({
   }
 
   return (
-    <Popover modal={false} open={visible} onOpenChange={setOpen}>
+    <Popover modal={false} open={open} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
-        <div className={cn("relative", className)}>
+        <div
+          className={cn(
+            "relative",
+            selectedContent && "flex min-h-9 flex-wrap items-center gap-1 rounded-md border border-input bg-background px-2 py-1",
+            className,
+          )}
+          ref={anchorRef}
+        >
           {leadingIcon && (
-            <div className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-muted-foreground">
+            <div className={cn(
+              "pointer-events-none z-10 shrink-0 text-muted-foreground",
+              selectedContent ? "ms-0.5" : "absolute left-3 top-1/2 -translate-y-1/2",
+            )}>
               {leadingIcon}
             </div>
           )}
+          {selectedContent}
           <Input
             id={id}
             value={value}
@@ -180,9 +194,13 @@ export function CreatableCombobox({
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
             role="combobox"
-            aria-expanded={visible}
+            aria-expanded={open}
             aria-autocomplete="list"
-            className={cn(leadingIcon && "pl-9", inputClassName)}
+            className={cn(
+              selectedContent && "h-7 w-auto min-w-20 flex-1 border-0 bg-transparent px-1 py-0 shadow-none focus-visible:ring-0",
+              leadingIcon && !selectedContent && "pl-9",
+              inputClassName,
+            )}
           />
         </div>
       </PopoverAnchor>
@@ -190,6 +208,24 @@ export function CreatableCombobox({
         align="start"
         sideOffset={4}
         onOpenAutoFocus={(event) => event.preventDefault()}
+        onPointerDownOutside={(event) => {
+          const target = event.target
+          if (isAnchorTarget(target)) {
+            event.preventDefault()
+          }
+        }}
+        onFocusOutside={(event) => {
+          const target = event.target
+          if (isAnchorTarget(target)) {
+            event.preventDefault()
+          }
+        }}
+        onInteractOutside={(event) => {
+          const target = event.target
+          if (isAnchorTarget(target)) {
+            event.preventDefault()
+          }
+        }}
         className={cn(
           "w-[var(--radix-popover-trigger-width)] overflow-hidden p-0",
           contentClassName

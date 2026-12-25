@@ -1,6 +1,9 @@
 import { useEffect, useId, useState } from "react"
 import { useTranslation } from "react-i18next"
+import { KeyRound, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import { FORM_DIALOG_CONTENT_CLASS, FormDialogBody, FormDialogFooter, FormDialogHeader, FormDialogHint } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -26,7 +29,7 @@ export function SSHKeySelector({ api, value, onChange, onPendingChange, onBusyCh
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  const [importing, setImporting] = useState(false)
+  const [importDialogOpen, setImportDialogOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [name, setName] = useState("")
   const [material, setMaterial] = useState("")
@@ -40,9 +43,9 @@ export function SSHKeySelector({ api, value, onChange, onPendingChange, onBusyCh
   }, [busy, onBusyChange])
 
   useEffect(() => {
-    onPendingChange(importing || busy)
+    onPendingChange(importDialogOpen || busy)
     return () => onPendingChange(false)
-  }, [importing, busy, onPendingChange])
+  }, [importDialogOpen, busy, onPendingChange])
 
 
   useEffect(() => {
@@ -56,7 +59,7 @@ export function SSHKeySelector({ api, value, onChange, onPendingChange, onBusyCh
   }, [api, reload, t])
 
   const clearImport = () => {
-    setImporting(false)
+    setImportDialogOpen(false)
     setName("")
     setMaterial("")
     setPassphrase("")
@@ -75,6 +78,11 @@ export function SSHKeySelector({ api, value, onChange, onPendingChange, onBusyCh
     finally { setBusy(false) }
   }
 
+  const openImport = () => {
+    setError("")
+    setImportDialogOpen(true)
+  }
+
   const deleteKey = async () => {
     if (!selected) return
     setBusy(true)
@@ -89,37 +97,56 @@ export function SSHKeySelector({ api, value, onChange, onPendingChange, onBusyCh
   }
 
   return <div className="space-y-3">
-    <Label htmlFor={`${id}-select`}>{t("keySelectionLabel")}</Label>
-    <Select value={value || TEMPORARY_KEY} onValueChange={next => onChange(next === TEMPORARY_KEY ? "" : next)} disabled={loading || busy}>
-      <SelectTrigger id={`${id}-select`}><SelectValue /></SelectTrigger>
-      <SelectContent>
-        <SelectItem value={TEMPORARY_KEY}>{t("keyTemporary")}</SelectItem>
-        {value && !selected && <SelectItem value={value}>{t("keyUnavailable", { id: value })}</SelectItem>}
-        {keys.map(key => <SelectItem key={key.id} value={key.id}>{key.name} · {key.algorithm.toUpperCase()}</SelectItem>)}
-      </SelectContent>
-    </Select>
-    {selected && <div className="space-y-1 text-xs text-muted-foreground">
-      <p className="break-all font-mono">{selected.fingerprint}</p>
-      {selected.passphrase_required && <p>{t("keyPassphraseOnConnect")}</p>}
-    </div>}
-    <p className="text-xs text-muted-foreground">{t("keyReferenceHint")}</p>
-    <div className="flex gap-2">
-      <Button type="button" variant="outline" disabled={busy} onClick={() => setImporting(true)}>{t("keyImportAction")}</Button>
-      {selected && <Button type="button" variant="ghost" disabled={busy} onClick={() => setConfirmDelete(true)}>{t("keyDeleteAction")}</Button>}
-    </div>
-    {importing && <div className="space-y-3 rounded-md border p-3">
-      <Label htmlFor={`${id}-name`}>{t("keyNameLabel")}</Label>
-      <Input id={`${id}-name`} value={name} disabled={busy} onChange={e => setName(e.target.value)} autoComplete="off" data-bwignore="true" />
-      <PrivateKeyInput id={`${id}-material`} value={material} disabled={busy} onChange={setMaterial} />
-      <Label htmlFor={`${id}-passphrase`}>{t("keyPassphraseLabel")}</Label>
-      <Input id={`${id}-passphrase`} type="password" value={passphrase} disabled={busy} onChange={e => setPassphrase(e.target.value)} autoComplete="off" data-bwignore="true" />
-      <p className="text-xs text-muted-foreground">{t("keyPassphraseHint")}</p>
-      <div className="flex gap-2">
-        <Button type="button" disabled={busy} onClick={() => void importKey()}>{t("keyImportSave")}</Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={clearImport}>{t("quickFormCancelButton")}</Button>
+    <div className="space-y-1.5">
+      <div className="flex h-7 items-center gap-1">
+        <Label htmlFor={`${id}-select`} className="text-xs font-medium">{t("keySelectionLabel")}</Label>
+        <FormDialogHint ariaLabel={t("keyReferenceHint")}>{t("keyReferenceHint")}</FormDialogHint>
       </div>
-    </div>}
-    {error && <div role="alert" className="text-sm text-destructive">{error}<Button type="button" variant="link" disabled={busy || loading} onClick={() => setReload(n => n + 1)}>{t("retryLoad")}</Button></div>}
+      <Select value={value || TEMPORARY_KEY} onValueChange={next => onChange(next === TEMPORARY_KEY ? "" : next)} disabled={loading || busy}>
+        <SelectTrigger id={`${id}-select`} className="h-9 bg-background"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value={TEMPORARY_KEY}>{t("keyTemporary")}</SelectItem>
+          {value && !selected && <SelectItem value={value}>{t("keyUnavailable", { id: value })}</SelectItem>}
+          {keys.map(key => <SelectItem key={key.id} value={key.id}>{key.name} · {key.algorithm.toUpperCase()}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
+    {selected?.passphrase_required && (
+      <FormDialogHint ariaLabel={t("keyPassphraseOnConnect")}>
+        {t("keyPassphraseOnConnect")}
+      </FormDialogHint>
+    )}
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={openImport}>{t("keyImportAction")}</Button>
+      {selected && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmDelete(true)}>{t("keyDeleteAction")}</Button>}
+    </div>
+    {error && !importDialogOpen && <div role="alert" className="text-sm text-destructive">{error}<Button type="button" variant="link" disabled={busy || loading} onClick={() => setReload(n => n + 1)}>{t("retryLoad")}</Button></div>}
     <ConfirmDialog open={confirmDelete} onOpenChange={setConfirmDelete} title={t("keyDeleteAction")} description={t("keyDeleteConfirm", { name: selected?.name ?? "" })} confirmText={t("keyDeleteAction")} variant="destructive" onConfirm={() => void deleteKey()} />
+    <Dialog open={importDialogOpen} onOpenChange={open => { if (!busy) { setImportDialogOpen(open); if (!open) { setName(""); setMaterial(""); setPassphrase(""); setError("") } } }}>
+      <DialogContent showCloseButton={!busy} dismissOnEscape={!busy} className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(38rem,calc(100dvh-2rem))] sm:max-w-xl`}>
+        <FormDialogHeader icon={<KeyRound className="size-4" />} title={t("keyImportAction")} description={t("keyReferenceHint")} srOnlyDescription />
+        <FormDialogBody disabled={busy}>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${id}-name`} className="text-xs font-medium">{t("keyNameLabel")}</Label>
+            <Input id={`${id}-name`} className="h-9 bg-background text-sm" value={name} onChange={e => setName(e.target.value)} autoComplete="off" data-bwignore="true" />
+          </div>
+          <PrivateKeyInput id={`${id}-material`} label={t("formPrivateKeyLabel")} value={material} disabled={busy} onChange={setMaterial} />
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1">
+              <Label htmlFor={`${id}-passphrase`} className="text-xs font-medium">{t("keyPassphraseLabel")}</Label>
+              <FormDialogHint ariaLabel={t("keyPassphraseHint")}>{t("keyPassphraseHint")}</FormDialogHint>
+            </div>
+            <Input id={`${id}-passphrase`} className="h-9 bg-background text-sm" type="password" value={passphrase} disabled={busy} onChange={e => setPassphrase(e.target.value)} autoComplete="off" data-bwignore="true" />
+          </div>
+        </FormDialogBody>
+        <FormDialogFooter status={error || undefined} statusTone="negative" statusRole="alert">
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={clearImport}>{t("quickFormCancelButton")}</Button>
+          <Button type="button" size="sm" disabled={busy} onClick={() => void importKey()}>
+            {busy ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
+            {t("keyImportSave")}
+          </Button>
+        </FormDialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>
 }

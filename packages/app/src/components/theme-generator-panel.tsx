@@ -21,11 +21,13 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -1017,17 +1019,15 @@ function ImportDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && onCancel()}>
-      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-[640px]">
-        <DialogHeader>
-          <DialogTitle>{labels.title}</DialogTitle>
-          <DialogDescription className="sr-only">{labels.description}</DialogDescription>
-        </DialogHeader>
-        {error && <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</div>}
-        <Textarea
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className="field-sizing-fixed min-h-72 max-h-[calc(90vh-12rem)] flex-1 resize-none overflow-auto font-mono text-xs"
-          placeholder={`:root {
+      <DialogContent className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(38rem,calc(100dvh-2rem))] sm:max-w-[640px]`}>
+        <FormDialogHeader title={labels.title} description={labels.description} srOnlyDescription />
+        <FormDialogBody contentClassName="flex min-h-0 flex-col gap-3">
+          {error && <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</div>}
+          <Textarea
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            className="field-sizing-fixed min-h-72 flex-1 resize-none overflow-auto font-mono text-xs"
+            placeholder={`:root {
   --background: oklch(1 0 0);
   --primary: oklch(0.62 0.14 39.04);
 }
@@ -1036,13 +1036,14 @@ function ImportDialog({
   --background: oklch(0.145 0 0);
   --primary: oklch(0.922 0 0);
 }`}
-        />
-        <DialogFooter>
+          />
+        </FormDialogBody>
+        <FormDialogFooter>
           <Button variant="outline" onClick={onCancel}>
             {labels.cancel}
           </Button>
           <Button onClick={onImport}>{labels.import}</Button>
-        </DialogFooter>
+        </FormDialogFooter>
       </DialogContent>
     </Dialog>
   )
@@ -1067,12 +1068,10 @@ function VariablesDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] sm:max-w-[760px]">
-        <DialogHeader>
-          <DialogTitle>{labels.title}</DialogTitle>
-          <DialogDescription className="sr-only">{labels.description}</DialogDescription>
-        </DialogHeader>
-        <div className="relative overflow-hidden rounded-md border bg-muted/30">
+      <DialogContent className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(38rem,calc(100dvh-2rem))] sm:max-w-[760px]`}>
+        <FormDialogHeader title={labels.title} description={labels.description} srOnlyDescription />
+        <FormDialogBody contentClassName="p-5">
+          <div className="relative overflow-hidden rounded-md border bg-muted/30">
           <Button size="sm" className="absolute right-3 top-3 z-10 gap-1.5" onClick={onCopy}>
             <Copy className="size-4" />
             {labels.copy}
@@ -1082,7 +1081,8 @@ function VariablesDialog({
               <code>{css}</code>
             </pre>
           </ScrollArea>
-        </div>
+          </div>
+        </FormDialogBody>
       </DialogContent>
     </Dialog>
   )

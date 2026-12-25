@@ -296,14 +296,14 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
         jump_server_id: draft.jumpServer, tags: draft.tags, description: draft.description,
       }
       const needsPassword = requiresPassword(draft.authMethod)
-      const savePassword = needsPassword && draft.rememberPassword && !!draft.password
+      const savePassword = needsPassword && !draft.clearPassword && !!draft.password
       const needsKey = requiresPrivateKey(draft.authMethod)
       if (editor.kind === "edit") {
         const previous = editor.server
         const changes: UpdateServerRequest = { ...data }
         if (needsKey) changes.ssh_key_id = draft.sshKeyId || NO_SSH_KEY_ID
         if (savePassword) changes.password = draft.password
-        else if (previous.has_password && (!needsPassword || !draft.rememberPassword)) changes.password = ""
+        else if (previous.has_password && (draft.clearPassword || !needsPassword)) changes.password = ""
         const updated = await serverApi.update(previous.id, changes)
         list.setServers(current => current.map(item => item.id === previous.id ? updated : item))
         if (serverApi.sharing && (
@@ -318,19 +318,27 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
         }
         toast.success(t("toastUpdateSuccess"))
         if (filtered) void list.reload()
+        void list.refreshStatistics()
+        return updated
       } else {
-        await serverApi.create({
+        const created = await serverApi.create({
           ...data,
           ...(needsKey && draft.sshKeyId ? { ssh_key_id: draft.sshKeyId } : {}),
           ...(savePassword ? { password: draft.password } : {}),
         })
         toast.success(t("toastCreateSuccess"))
         void list.reload()
+        void list.refreshStatistics()
+        return created
       }
-      void list.refreshStatistics()
     } finally {
       setSaving(false)
     }
+  }
+
+  async function saveAndConnectServer(draft: ServerDraft) {
+    const saved = await saveServer(draft)
+    if (saved) onConnect?.(saved)
   }
 
   async function remove() {
@@ -442,7 +450,7 @@ export function ServerConnectionConfigs({ onConnect, defaultViewMode = "list", s
         </div>}
       </DashboardPageContent>
     </div>
-    {editor && <ServerEditor target={editor} api={serverApi} onSave={saveServer} onClose={onCloseServerCreation ?? (() => setEditor(null))} restoreFocus={restoreFocus}
+    {editor && <ServerEditor target={editor} api={serverApi} onSave={saveServer} onSaveAndConnect={onConnect ? saveAndConnectServer : undefined} onClose={onCloseServerCreation ?? (() => setEditor(null))} restoreFocus={restoreFocus}
       groups={groups.map(item => item.name).sort((a, b) => a.localeCompare(b, i18n.language))}
       tags={Object.keys(statistics?.by_tag ?? {}).sort((a, b) => a.localeCompare(b, i18n.language))} />}
     <AlertDialog open={!!removing} onOpenChange={open => { if (!open && !saving) setRemoving(null) }}>

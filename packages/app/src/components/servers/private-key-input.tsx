@@ -2,6 +2,7 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
+import { FormDialogHint } from "@/components/ui/form-dialog"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
@@ -10,6 +11,7 @@ export interface PrivateKeyInputProps {
   id?: string
   inputRef?: React.Ref<HTMLTextAreaElement>
   label?: string
+  hint?: string
   value: string
   onChange: (value: string) => void
   disabled?: boolean
@@ -36,6 +38,7 @@ export function PrivateKeyInput({
   id = "privateKey",
   inputRef,
   label,
+  hint,
   value,
   onChange,
   disabled = false,
@@ -109,10 +112,13 @@ export function PrivateKeyInput({
   return (
     <div className={cn("min-w-0 space-y-2", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Label htmlFor={id}>
-          {labelText}
-          {required ? " *" : ""}
-        </Label>
+        <div className="flex items-center gap-1">
+          <Label htmlFor={id} className="text-xs font-medium">
+            {labelText}
+            {required ? " *" : ""}
+          </Label>
+          {hint && <FormDialogHint ariaLabel={hint}>{hint}</FormDialogHint>}
+        </div>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="ghost" size="sm" aria-pressed={revealed}
             disabled={disabled} onClick={() => setRevealed(!revealed)}>

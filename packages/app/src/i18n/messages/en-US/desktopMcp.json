@@ -123,6 +123,11 @@
     "createDescription": "Configure local server scope, permission mode, and validity for a local AI agent.",
     "editTitle": "Edit “{name}”",
     "editDescription": "Update server scope, permission mode, or expiry. Changes take effect immediately.",
+    "tabs": {
+      "quick": "Quick setup",
+      "scope": "Server scope",
+      "expiry": "Validity"
+    },
     "clientPresetLabel": "Client preset (optional)",
     "nameLabel": "Client name",
     "namePlaceholder": "e.g. Cursor, Claude Code",

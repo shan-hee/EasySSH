@@ -7,7 +7,13 @@ import { SyncContentSettings } from "./sync-content-settings"
 import { SyncDataPicker } from "./sync-data-picker"
 import { SyncConflicts } from "./sync-conflicts"
 import { SettingsSection } from "./settings-section"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import {
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/ui/form-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -250,7 +256,26 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
           }} />
       )}
 
-      <Dialog open={!!editingDevice} onOpenChange={open => { if (!open) setEditingDevice(null) }}><DialogContent><DialogHeader><DialogTitle>{t("syncEditScopes")} · {editingDevice?.name}</DialogTitle></DialogHeader>{editingDevice && <><SyncScopeOptions value={editingDevice.scopes} disabled={disabled} onChange={scopes => setEditingDevice({ ...editingDevice, scopes })} /><Button disabled={disabled} onClick={() => void action(async () => { await adapter.updateDeviceScopes!(editingDevice.id, editingDevice.scopes); setEditingDevice(null) })}>{t("syncSaveScopes")}</Button></>}</DialogContent></Dialog>
+      <Dialog open={!!editingDevice} onOpenChange={open => { if (!open && !disabled) setEditingDevice(null) }}>
+        <DialogContent showCloseButton={!disabled} dismissOnEscape={!disabled} className={`${FORM_DIALOG_CONTENT_CLASS} sm:max-w-md`}>
+          <FormDialogHeader
+            icon={<Laptop className="size-4" />}
+            title={t("syncEditScopes")}
+            description={editingDevice?.name}
+          />
+          {editingDevice && (
+            <>
+              <FormDialogBody>
+                <SyncScopeOptions value={editingDevice.scopes} disabled={disabled} onChange={scopes => setEditingDevice({ ...editingDevice, scopes })} />
+              </FormDialogBody>
+              <FormDialogFooter>
+                <Button variant="outline" size="sm" disabled={disabled} onClick={() => setEditingDevice(null)}>{t("common:cancel")}</Button>
+                <Button size="sm" disabled={disabled} onClick={() => void action(async () => { await adapter.updateDeviceScopes!(editingDevice.id, editingDevice.scopes); setEditingDevice(null) })}>{t("syncSaveScopes")}</Button>
+              </FormDialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
       {!desktopMode && status && (
         <SettingsSection title={t("syncDevices")} icon={<Laptop className="size-5" />} className="border-b pb-6">
           {!authorizedDevices.length ? <p className="text-sm text-muted-foreground">{t("syncNoDevices")}</p> : (

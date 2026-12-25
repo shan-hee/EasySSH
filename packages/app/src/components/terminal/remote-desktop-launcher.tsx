@@ -1,11 +1,17 @@
 import { ListScroll } from "@/components/ui/scroll-area"
 import { useEffect, useId, useState } from "react"
-import { ArrowLeft, ChevronRight } from "lucide-react"
+import { ArrowLeft, ChevronRight, Monitor } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import {
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -121,103 +127,127 @@ export default function RemoteDesktopLauncher({ protocol, serverApi, onConnect, 
     setFeedback(null)
   }
 
+  const footerStatus = feedback === "saved" && selected
+    ? t("desktopSaved", { name: getServerShortName(selected) })
+    : feedback
+      ? t(feedback === "failed" ? `${protocol}SaveFailed` : "desktopConnectFailed")
+      : dirty
+        ? t(`${protocol}ConfigRevision`)
+        : undefined
+  const footerTone = feedback === "saved" ? "positive" : feedback ? "negative" : dirty ? "caution" : "muted"
+
   return <>
     <Dialog open onOpenChange={open => { if (!open) void leave(true) }}>
-      <DialogContent dismissOnEscape={!busy} showCloseButton={!busy} className="sm:max-w-xl"
-        onEscapeKeyDown={event => { if (event.isComposing || event.keyCode === 229) event.preventDefault() }}>
-        <DialogHeader>
-          <DialogTitle>{t(`${protocol}Title`)}</DialogTitle>
-          <DialogDescription>{t(`${protocol}Description`)}</DialogDescription>
-        </DialogHeader>
+      <DialogContent
+        dismissOnEscape={!busy}
+        showCloseButton={!busy}
+        className={`${FORM_DIALOG_CONTENT_CLASS} sm:max-w-xl`}
+        onEscapeKeyDown={event => { if (event.isComposing || event.keyCode === 229) event.preventDefault() }}
+      >
+        <FormDialogHeader
+          icon={<Monitor className="size-4" />}
+          title={t(`${protocol}Title`)}
+          description={t(`${protocol}Description`)}
+        />
 
-        {configured === false && <p role="status" className="text-sm text-caution">{t("rdpGatewayMissing")}</p>}
-        {gatewayFailed && (
-          <div role="alert" className="workspace-toolbar justify-between text-sm text-negative">
-            {t("rdpLoadFailed")}
-            <Button size="sm" variant="outline" onClick={() => retryGateway(n => n + 1)}>{t("common:retry")}</Button>
-          </div>
-        )}
-        {selected ? (
-          <div className="flex items-center gap-2 border-b pb-3 text-sm">
-            <Button size="icon-sm" variant="ghost" aria-label={t("desktopSwitch")} title={t("desktopSwitch")}
-              disabled={busy} onClick={() => void leave(false)}><ArrowLeft /></Button>
-            <span className="min-w-0 flex-1 break-all font-medium">{getServerShortName(selected)}</span>
-            {selected.name && <span className="min-w-0 break-all font-mono text-xs text-muted-foreground">{selected.host}</span>}
-          </div>
-        ) : (
-          <Input autoFocus value={search} aria-label={t(`${protocol}Search`)} placeholder={t(`${protocol}Search`)}
-            onChange={event => { setSearch(event.target.value); setLoading(true) }} />
-        )}
-        {loading ? <p role="status" className="py-4 text-center text-sm text-muted-foreground">{t("common:loading")}</p>
-          : loadFailed ? (
-            <div role="alert" className="workspace-toolbar justify-between text-sm text-negative">
-              {t(`${protocol}LoadFailed`)}
-              <Button size="sm" variant="outline" onClick={() => retry(n => n + 1)}>{t("common:retry")}</Button>
+        <FormDialogBody>
+          {configured === false && <p role="status" className="text-xs text-caution">{t("rdpGatewayMissing")}</p>}
+          {gatewayFailed && (
+            <div role="alert" className="workspace-toolbar justify-between text-xs text-negative">
+              {t("rdpLoadFailed")}
+              <Button size="sm" variant="outline" onClick={() => retryGateway(n => n + 1)}>{t("common:retry")}</Button>
             </div>
-          ) : !selected ? (
-            <ListScroll className="max-h-[48dvh]">
-              <ul className="divide-y" aria-label={t(`${protocol}SelectServer`)}>
-                {!hosts.length && <li className="py-6 text-center text-sm text-muted-foreground">{t("common:tableFilterEmpty")}</li>}
-                {hosts.map(host => (
-                  <li key={host.id}>
-                    <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-2.5 text-left text-sm hover:bg-muted"
-                      onClick={() => { setLoading(true); setSelected(host) }}>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium" title={getServerShortName(host)}>{getServerShortName(host)}</span>
-                        <span className="block truncate font-mono text-xs text-muted-foreground" title={host.host}>{host.host}{host.group && ` · ${host.group}`}</span>
-                      </span>
-                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </ListScroll>
-          ) : config && (
-            <fieldset className="min-w-0 space-y-4" disabled={busy}>
-              <Label className="flex items-center justify-between gap-3">
-                {t(`${protocol}Enabled`)}
-                <Switch checked={config.enabled} onCheckedChange={enabled => change({ ...config, enabled })} />
-              </Label>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor={id}>{t(`${protocol}Port`)}</Label>
-                  <Input id={id} type="number" inputMode="numeric" min={1} max={65535} aria-invalid={!valid}
-                    value={config.port || ""} onChange={event => change({ ...config, port: Number(event.target.value) })} />
-                  {!valid && <p role="alert" className="text-xs text-negative">{servers("quickFormPortInvalid")}</p>}
-                </div>
-                {"security" in config && (
-                  <div className="space-y-2">
-                    <Label htmlFor={`${id}-security`}>{t("rdpSecurity")}</Label>
-                    <Select value={config.security} disabled={busy}
-                      onValueChange={security => { if (security === "tls" || security === "nla") change({ ...config, security }) }}>
-                      <SelectTrigger className="w-full" id={`${id}-security`}><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value="nla">NLA</SelectItem><SelectItem value="tls">TLS</SelectItem></SelectContent>
-                    </Select>
-                  </div>
-                )}
-              </div>
-              {"tls" in config ? (
-                <Label className="flex items-start gap-2 leading-5">
-                  <Checkbox checked={config.tls} onCheckedChange={value => change({ ...config, tls: value === true })} />
-                  {t("vncTLS")}
-                </Label>
-              ) : (
-                <Label className="flex items-start gap-2 leading-5">
-                  <Checkbox checked={config.ignore_certificate} onCheckedChange={value => change({ ...config, ignore_certificate: value === true })} />
-                  {t("rdpIgnoreCertificate")}
-                </Label>
-              )}
-              {dirty && <p className="text-xs leading-5 text-caution">{t(`${protocol}ConfigRevision`)}</p>}
-              {feedback === "saved" && <p role="status" className="text-sm text-positive">{t("desktopSaved", { name: getServerShortName(selected) })}</p>}
-              {feedback && feedback !== "saved" && <p role="alert" className="text-sm text-negative">{t(feedback === "failed" ? `${protocol}SaveFailed` : "desktopConnectFailed")}</p>}
-              <DialogFooter>
-                <Button variant="outline" disabled={busy} onClick={() => void leave(true)}>{t("common:cancel")}</Button>
-                {dirty ? <Button disabled={busy || !valid} onClick={() => void save()}>{t(busy ? "common:saving" : `${protocol}Save`)}</Button>
-                  : <Button disabled={busy || !valid || !config.enabled || (protocol === "rdp" && configured !== true)}
-                    onClick={() => { if (onConnect(selected)) onOpenChange(false); else setFeedback("unavailable") }}>{t(`${protocol}Connect`)}</Button>}
-              </DialogFooter>
-            </fieldset>
           )}
+          {selected ? (
+            <div className="flex items-center gap-2 border-b border-divider pb-3 text-sm">
+              <Button size="icon-sm" variant="ghost" aria-label={t("desktopSwitch")} title={t("desktopSwitch")}
+                disabled={busy} onClick={() => void leave(false)}><ArrowLeft /></Button>
+              <span className="min-w-0 flex-1 break-all font-medium">{getServerShortName(selected)}</span>
+              {selected.name && <span className="min-w-0 break-all font-mono text-xs text-muted-foreground">{selected.host}</span>}
+            </div>
+          ) : (
+            <Input autoFocus className="h-9 bg-background" value={search} aria-label={t(`${protocol}Search`)} placeholder={t(`${protocol}Search`)}
+              onChange={event => { setSearch(event.target.value); setLoading(true) }} />
+          )}
+          {loading ? <p role="status" className="py-4 text-center text-sm text-muted-foreground">{t("common:loading")}</p>
+            : loadFailed ? (
+              <div role="alert" className="workspace-toolbar justify-between text-sm text-negative">
+                {t(`${protocol}LoadFailed`)}
+                <Button size="sm" variant="outline" onClick={() => retry(n => n + 1)}>{t("common:retry")}</Button>
+              </div>
+            ) : !selected ? (
+              <ListScroll className="max-h-[48dvh]">
+                <ul className="divide-y divide-divider" aria-label={t(`${protocol}SelectServer`)}>
+                  {!hosts.length && <li className="py-6 text-center text-sm text-muted-foreground">{t("common:tableFilterEmpty")}</li>}
+                  {hosts.map(host => (
+                    <li key={host.id}>
+                      <button type="button" className="flex w-full items-center gap-2 rounded-md px-2 py-2.5 text-left text-sm hover:bg-surface-hover"
+                        onClick={() => { setLoading(true); setSelected(host) }}>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium" title={getServerShortName(host)}>{getServerShortName(host)}</span>
+                          <span className="block truncate font-mono text-xs text-muted-foreground" title={host.host}>{host.host}{host.group && ` · ${host.group}`}</span>
+                        </span>
+                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </ListScroll>
+            ) : config && (
+              <fieldset className="min-w-0 space-y-4" disabled={busy}>
+                <Label className="flex items-center justify-between gap-3">
+                  {t(`${protocol}Enabled`)}
+                  <Switch checked={config.enabled} onCheckedChange={enabled => change({ ...config, enabled })} />
+                </Label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor={id} className="text-xs font-medium">{t(`${protocol}Port`)}</Label>
+                    <Input id={id} type="number" inputMode="numeric" min={1} max={65535} className="h-9 bg-background font-mono tabular-nums" aria-invalid={!valid}
+                      value={config.port || ""} onChange={event => change({ ...config, port: Number(event.target.value) })} />
+                    {!valid && <p role="alert" className="text-xs text-negative">{servers("quickFormPortInvalid")}</p>}
+                  </div>
+                  {"security" in config && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`${id}-security`} className="text-xs font-medium">{t("rdpSecurity")}</Label>
+                      <Select value={config.security} disabled={busy}
+                        onValueChange={security => { if (security === "tls" || security === "nla") change({ ...config, security }) }}>
+                        <SelectTrigger className="h-9 w-full bg-background" id={`${id}-security`}><SelectValue /></SelectTrigger>
+                        <SelectContent><SelectItem value="nla">NLA</SelectItem><SelectItem value="tls">TLS</SelectItem></SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </div>
+                {"tls" in config ? (
+                  <Label className="flex cursor-pointer items-start gap-2 text-xs leading-5">
+                    <Checkbox checked={config.tls} onCheckedChange={value => change({ ...config, tls: value === true })} />
+                    {t("vncTLS")}
+                  </Label>
+                ) : (
+                  <Label className="flex cursor-pointer items-start gap-2 text-xs leading-5">
+                    <Checkbox checked={config.ignore_certificate} onCheckedChange={value => change({ ...config, ignore_certificate: value === true })} />
+                    {t("rdpIgnoreCertificate")}
+                  </Label>
+                )}
+              </fieldset>
+            )}
+        </FormDialogBody>
+
+        {selected && config ? (
+          <FormDialogFooter status={footerStatus} statusTone={footerTone}>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => void leave(true)}>{t("common:cancel")}</Button>
+            {dirty ? (
+              <Button size="sm" disabled={busy || !valid} onClick={() => void save()}>{t(busy ? "common:saving" : `${protocol}Save`)}</Button>
+            ) : (
+              <Button
+                size="sm"
+                disabled={busy || !valid || !config.enabled || (protocol === "rdp" && configured !== true)}
+                onClick={() => { if (onConnect(selected)) onOpenChange(false); else setFeedback("unavailable") }}
+              >
+                {t(`${protocol}Connect`)}
+              </Button>
+            )}
+          </FormDialogFooter>
+        ) : null}
       </DialogContent>
     </Dialog>
     {confirmDialog}

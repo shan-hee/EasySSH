@@ -3,12 +3,21 @@ import { useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
-import { LoaderCircle, Play } from "lucide-react"
+import { FileCode2, LoaderCircle, Play, Server as ServerIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import {
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogFooter,
+  FormDialogHeader,
+  FormDialogTabContent,
+  FormDialogTabList,
+  FormDialogTabs,
+  FormDialogTabTrigger,
+} from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
@@ -31,6 +40,7 @@ export function ScriptExecutionDialog({
   const { t: common } = useTranslation("common")
   const navigate = useNavigate()
   const client = useQueryClient()
+  const [activeTab, setActiveTab] = useState("targets")
   const [unconfirmed, setUnconfirmed] = useState("")
   const [selected, setSelected] = useState(() => new Set<string>())
   const [search, setSearch] = useState("")
@@ -55,6 +65,7 @@ export function ScriptExecutionDialog({
   const visible = targets.filter(server => server.status === "online")
   const allVisible = visible.length > 0 && visible.every(server => selected.has(server.id))
   const locked = executing || servers.isFetching || Boolean(servers.error) || Boolean(unconfirmed)
+  const lineCount = script.content ? script.content.split("\n").length : 0
 
   function toggle(ids: string[], checked: boolean) {
     setSelected(previous => {
@@ -112,95 +123,165 @@ export function ScriptExecutionDialog({
     }
   }
 
+  const targetsChanged = chosen.length !== selected.size
+  const footerStatus = error ? (
+    <div>
+      {unconfirmed && <p className="mb-0.5 font-medium">{t("startUnconfirmed", { id: unconfirmed })}</p>}
+      <span>{error}</span>
+    </div>
+  ) : targetsChanged ? (
+    t("targetsChanged")
+  ) : (
+    t("executeSelectedSummary", { selected: chosen.length, online: eligible.length })
+  )
+
   return (
     <Dialog open onOpenChange={open => { if (!open && !executing) onClose() }}>
-      <DialogContent dismissOnEscape={!executing} showCloseButton={!executing} className="flex flex-col sm:max-w-xl">
-        <DialogHeader className="min-w-0 pr-8">
-          <DialogTitle>{t("executeDialogTitle")}</DialogTitle>
-          <DialogDescription>{script.name}</DialogDescription>
-        </DialogHeader>
-        <ListScroll outside className="shrink" contentClassName="space-y-3 p-0.5">
-          <details className="min-w-0 text-sm">
-            <summary className="cursor-pointer font-medium">{t("reviewScript")} · {script.language || "bash"}</summary>
-            <pre tabIndex={0} className="mt-2 max-h-48 overflow-auto rounded-md bg-muted p-3 font-mono text-xs leading-5">{script.content}</pre>
-          </details>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Label htmlFor="execution-target">{t("executeSelectServers")}</Label>
-            <span role="status" className="text-xs tabular-nums text-muted-foreground">
-              {t("executeSelectedSummary", { selected: chosen.length, online: eligible.length })}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Input type="search" id="execution-target" className="min-w-0 flex-1" placeholder={t("executeSearchPlaceholder")}
-              value={search} onChange={event => setSearch(event.target.value)} />
-            <Button variant="outline" disabled={locked || !visible.length}
-              onClick={() => toggle(visible.map(server => server.id), !allVisible)}>
-              {t(allVisible ? "executeUnselectAll" : "executeSelectAll")}
-            </Button>
-          </div>
-          <ListScroll className="max-h-[min(34dvh,21rem)] min-h-12 rounded-md border" contentClassName="divide-y divide-divider">
-            {servers.error ? (
-              <div className="grid justify-items-start gap-2 p-4 text-sm" role="alert">
-                {getErrorMessage(servers.error, t("toastLoadServersFailed"))}
-                <Button size="sm" variant="outline" disabled={servers.isFetching}
-                  onClick={() => void servers.refetch()}>{common("retry")}</Button>
-              </div>
-            ) : servers.isPending || !targets.length ? (
-              <div role="status" className="px-3 py-5 text-center text-sm text-muted-foreground">
-                {t(servers.isPending ? "executeLoadingServers" : search.trim() ? "executeNoMatch" : "executeNoServers")}
-              </div>
-            ) : targets.map(server => {
-              const enabled = server.status === "online"
-              const identity = getServerIdentity(server)
-              return (
-                <label key={server.id} className="flex min-h-12 items-center gap-3 px-3 py-2 text-sm has-[[data-state=checked]]:bg-surface-selected has-[:enabled]:cursor-pointer has-[:enabled]:hover:bg-surface-hover">
-                  <Checkbox checked={selected.has(server.id)} disabled={!enabled || locked}
-                    onCheckedChange={checked => toggle([server.id], checked === true)} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium" title={identity.label}>{identity.label}</span>
-                    {identity.hasDistinctName && <code className="block truncate text-xs text-muted-foreground dark:text-detail-foreground" title={identity.address}>{identity.address}</code>}
-                  </span>
-                  {!enabled && <span className="text-xs text-muted-foreground">{t("notEligible")}</span>}
-                </label>
-              )
-            })}
-          </ListScroll>
-          {selected.size > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <details className="min-w-0 flex-1 text-xs">
-                <summary className="cursor-pointer font-medium">{t("reviewTargets", { count: selected.size })}</summary>
-                <ul className="mt-2 space-y-1 break-all">
-                  {chosen.map(server => {
-                    const identity = getServerIdentity(server)
-                    return <li key={server.id}>{identity.hasDistinctName && `${identity.label} · `}<code>{identity.address}</code></li>
-                  })}
-                </ul>
-              </details>
-              <Button variant="ghost" size="sm" disabled={executing || !!unconfirmed} onClick={() => setSelected(new Set())}>
-                {t("clearSelection")}
+      <DialogContent
+        dismissOnEscape={!executing}
+        showCloseButton={!executing}
+        className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(38rem,calc(100dvh-2rem))] sm:max-w-xl`}
+      >
+        <FormDialogHeader
+          icon={<Play className="size-4" />}
+          title={t("executeDialogTitle")}
+          description={script.name}
+        />
+
+        <FormDialogTabs value={activeTab} onValueChange={setActiveTab}>
+          <FormDialogTabList ariaLabel={t("executeDialogTitle")}>
+            <FormDialogTabTrigger
+              value="targets"
+              icon={<ServerIcon className="size-3.5" />}
+              status={targetsChanged ? "error" : chosen.length > 0 ? "complete" : "none"}
+              badge={chosen.length > 0 ? chosen.length : undefined}
+              disabled={executing}
+            >
+              {t("executeTabTargets")}
+            </FormDialogTabTrigger>
+            <FormDialogTabTrigger
+              value="script"
+              icon={<FileCode2 className="size-3.5" />}
+              badge={t("lines", { count: lineCount })}
+              disabled={executing}
+            >
+              {t("executeTabScript")}
+            </FormDialogTabTrigger>
+          </FormDialogTabList>
+
+          <FormDialogTabContent value="targets">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label htmlFor="execution-target" className="text-xs font-medium">{t("executeSelectServers")}</Label>
+              {selected.size > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  disabled={executing || !!unconfirmed}
+                  onClick={() => setSelected(new Set())}
+                >
+                  {t("clearSelection")}
+                </Button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Input
+                type="search"
+                id="execution-target"
+                className="h-9 min-w-0 flex-1 bg-background"
+                placeholder={t("executeSearchPlaceholder")}
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 shrink-0"
+                disabled={locked || !visible.length}
+                onClick={() => toggle(visible.map(server => server.id), !allVisible)}
+              >
+                {t(allVisible ? "executeUnselectAll" : "executeSelectAll")}
               </Button>
             </div>
-          )}
-          {chosen.length !== selected.size && <p role="alert" className="text-sm text-destructive">{t("targetsChanged")}</p>}
-          <RadioGroup value={mode} aria-label={t("executeMode")} disabled={executing || !!unconfirmed}
-            onValueChange={value => { if (value === "sequential" || value === "parallel") setMode(value) }}
-            className="flex flex-wrap gap-4 border-t pt-3">
-            <Label htmlFor="parallel"><RadioGroupItem value="parallel" id="parallel" />{t("executeModeParallel")}</Label>
-            <Label htmlFor="sequential"><RadioGroupItem value="sequential" id="sequential" />{t("executeModeSequential")}</Label>
-          </RadioGroup>
-        </ListScroll>
-        {error && <div role="alert" className="max-h-28 shrink-0 overflow-auto text-sm text-negative [overflow-wrap:anywhere]">
-          {unconfirmed && <p className="mb-1 font-medium">{t("startUnconfirmed", { id: unconfirmed })}</p>}
-          {error}
-        </div>}
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={executing}>{unconfirmed ? common("close") : t("dialogCancel")}</Button>
-          <Button onClick={submit} disabled={locked || !chosen.length || chosen.length !== selected.size}
-            aria-busy={executing || undefined} aria-label={executing ? t("executeRunning") : undefined}>
-            {executing ? <LoaderCircle className="motion-safe:animate-spin" /> : <Play />}
+
+            <ListScroll className="max-h-60 min-h-16 rounded-md border border-divider" contentClassName="divide-y divide-divider">
+              {servers.error ? (
+                <div className="grid justify-items-start gap-2 p-4 text-sm" role="alert">
+                  {getErrorMessage(servers.error, t("toastLoadServersFailed"))}
+                  <Button size="sm" variant="outline" disabled={servers.isFetching}
+                    onClick={() => void servers.refetch()}>{common("retry")}</Button>
+                </div>
+              ) : servers.isPending || !targets.length ? (
+                <div role="status" className="px-3 py-5 text-center text-sm text-muted-foreground">
+                  {t(servers.isPending ? "executeLoadingServers" : search.trim() ? "executeNoMatch" : "executeNoServers")}
+                </div>
+              ) : targets.map(server => {
+                const enabled = server.status === "online"
+                const identity = getServerIdentity(server)
+                return (
+                  <label key={server.id} className="flex min-h-11 items-center gap-3 px-3 py-2 text-sm has-[[data-state=checked]]:bg-surface-selected has-[:enabled]:cursor-pointer has-[:enabled]:hover:bg-surface-hover">
+                    <Checkbox checked={selected.has(server.id)} disabled={!enabled || locked}
+                      onCheckedChange={checked => toggle([server.id], checked === true)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium" title={identity.label}>{identity.label}</span>
+                      {identity.hasDistinctName && <code className="block truncate text-xs text-muted-foreground dark:text-detail-foreground" title={identity.address}>{identity.address}</code>}
+                    </span>
+                    {!enabled && <span className="text-xs text-muted-foreground">{t("notEligible")}</span>}
+                  </label>
+                )
+              })}
+            </ListScroll>
+
+            <div className="space-y-2 border-t border-divider pt-4">
+              <span className="text-xs font-medium text-foreground">{t("executeMode")}</span>
+              <RadioGroup
+                value={mode}
+                aria-label={t("executeMode")}
+                disabled={executing || !!unconfirmed}
+                onValueChange={value => { if (value === "sequential" || value === "parallel") setMode(value) }}
+                className="flex flex-wrap gap-4"
+              >
+                <Label htmlFor="parallel" className="cursor-pointer"><RadioGroupItem value="parallel" id="parallel" />{t("executeModeParallel")}</Label>
+                <Label htmlFor="sequential" className="cursor-pointer"><RadioGroupItem value="sequential" id="sequential" />{t("executeModeSequential")}</Label>
+              </RadioGroup>
+            </div>
+          </FormDialogTabContent>
+
+          <FormDialogTabContent value="script">
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{t("reviewScript")}</span>
+              <span className="tabular-nums">
+                <code className="font-mono">{script.language || "bash"}</code> · {t("lines", { count: lineCount })}
+              </span>
+            </div>
+            <pre tabIndex={0} className="max-h-96 overflow-auto rounded-md border border-divider bg-muted/40 p-3.5 font-mono text-xs leading-5">
+              {script.content}
+            </pre>
+          </FormDialogTabContent>
+        </FormDialogTabs>
+
+        <FormDialogFooter
+          status={footerStatus}
+          statusTone={error || targetsChanged ? "negative" : "muted"}
+          statusRole={error || targetsChanged ? "alert" : "status"}
+        >
+          <Button variant="outline" size="sm" onClick={onClose} disabled={executing}>
+            {unconfirmed ? common("close") : t("dialogCancel")}
+          </Button>
+          <Button
+            size="sm"
+            onClick={submit}
+            disabled={locked || !chosen.length || targetsChanged}
+            aria-busy={executing || undefined}
+            aria-label={executing ? t("executeRunning") : undefined}
+          >
+            {executing ? <LoaderCircle className="size-3.5 motion-safe:animate-spin" /> : <Play className="size-3.5" />}
             {t("executeCount", { count: chosen.length })}
           </Button>
-        </DialogFooter>
+        </FormDialogFooter>
       </DialogContent>
     </Dialog>
   )

@@ -48,6 +48,8 @@
   "toastExecuteStarted": "脚本执行已启动",
   "toastExecuteFailed": "执行脚本失败",
   "executeDialogTitle": "执行脚本",
+  "executeTabTargets": "目标与模式",
+  "executeTabScript": "脚本预览",
   "executeSelectServers": "选择目标服务器",
   "executeSelectedSummary": "已选 {selected} / {online} 台可执行目标",
   "executeSearchPlaceholder": "搜索服务器...",

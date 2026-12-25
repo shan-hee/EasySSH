@@ -71,6 +71,11 @@
   "expiryHelp": "实际到期时间不会晚于所选授权的到期时间。",
   "name": "名称",
   "advanced": "高级设置",
+  "dialogTabs": {
+    "quick": "快速配置",
+    "permissions": "精细权限",
+    "limits": "有效期与限制"
+  },
   "permissionSource": "权限来源",
   "newPermissions": "按用途新建",
   "grantSource": "沿用已有授权：{name}",

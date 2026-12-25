@@ -1,16 +1,25 @@
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
-import { useState } from "react"
+import { useId, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { ScrollText } from "lucide-react"
+import { RefreshCw, ScrollText } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import {
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/ui/form-dialog"
 import { apiFetch } from "@/lib/api-client"
 import { openWorkspaceTask } from "@/lib/workspace-task-navigation"
 import type { components } from "@/generated/openapi"
@@ -19,6 +28,7 @@ type Script = components["schemas"]["AvailableScript"]
 export function ApprovedScripts({ serverId, compact = false }: { serverId: string; compact?: boolean }) {
   const { t } = useTranslation("sharing")
   const { confirm, confirmDialog } = useConfirmDialog()
+  const formId = useId()
   const [open, setOpen] = useState(false)
   const [selected, setSelected] = useState<Script | null>(null)
   const [parameters, setParameters] = useState<Record<string, string>>({})
@@ -52,6 +62,8 @@ export function ApprovedScripts({ serverId, compact = false }: { serverId: strin
     setTask("")
     setError("")
   }
+  const errorText = error || query.error?.message || (query.isSuccess && selected && !available ? t("scriptChanged") : "")
+
   return (
     <>
       {confirmDialog}
@@ -59,132 +71,160 @@ export function ApprovedScripts({ serverId, compact = false }: { serverId: strin
         {compact ? <ScrollText className="size-3.5" /> : t("approvedScripts")}
       </Button>
       <Dialog open={open} onOpenChange={value => { if (!value && !busy) close() }}>
-        <DialogContent showCloseButton={!busy}>
-          <DialogHeader>
-            <DialogTitle>{t("approvedScripts")}</DialogTitle>
-          </DialogHeader>
-          {(error || query.error) && (
-            <p role="alert" className="text-sm text-destructive">
-              {error || query.error?.message}
-            </p>
-          )}
-          <Button
-            variant="ghost"
-            disabled={busy || query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            {t("refresh")}
-          </Button>
-          {query.isPending ? (
-            <p>{t("opening")}</p>
-          ) : (
-            <select
-              aria-label={t("approvedScripts")}
-              disabled={busy || query.isError}
-              className="w-full rounded-md border bg-background p-2 text-sm"
-              value={selected?.id ?? ""}
-              onChange={(e) => {
-                setSelected(
-                  query.data?.find((s) => s.id === e.target.value) ?? null,
-                )
-                setError("")
-                setParameters({})
-                setTask("")
-              }}
-            >
-              <option value="">{t("selectScript")}</option>
-              {query.data?.map((s) => (
-                <option value={s.id} key={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {query.isSuccess && selected && !available && <p role="alert" className="text-sm text-caution">{t("scriptChanged")}</p>}
-          {selected && available && (
-            <form
-              className="space-y-3"
-              inert={busy}
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (busy || !query.isSuccess || query.isFetching) return
-                setBusy(true)
-                setError("")
-                void (async () => {
-                  for (const [name, rule] of Object.entries(
-                    selected.parameters,
-                  )) {
-                    const value = parameters[name] ?? ""
-                    if (new TextEncoder().encode(value).length > rule.max_bytes)
-                      throw new Error(
-                        t("parameterTooLong", { name, max: rule.max_bytes }),
-                      )
-                  }
-                  if (!await confirm({ title: t("execute"), description: t("confirmScript", { name: selected.name }), confirmText: t("execute") })) return
-                  const result = await apiFetch<
-                    components["schemas"]["ScriptAccepted"]
-                  >(`/scripts/${selected.id}/execute`, {
-                    method: "POST",
-                    body: {
-                      server_ids: [serverId],
-                      script_version: selected.version,
-                      parameters,
-                    },
-                  })
-                  setTask(result.task_id)
-                })()
-                  .catch((e) => setError(String(e)))
-                  .finally(() => setBusy(false))
-              }}
-            >
-              <p className="text-sm text-muted-foreground">
-                {selected.description}
-              </p>
-              {Object.entries(selected.parameters).map(([name, rule]) => (
-                <label key={name} className="block space-y-1 text-sm">
-                  {name}
-                  {rule.required ? " *" : ""}
-                  {rule.values?.length ? (
-                    <select
-                      className="block w-full rounded border bg-background p-2"
-                      required={rule.required}
-                      value={parameters[name] ?? ""}
-                      onChange={(e) =>
-                        setParameters({ ...parameters, [name]: e.target.value })
-                      }
-                    >
-                      <option value="">{t("selectValue")}</option>
-                      {rule.values.map((v) => (
-                        <option key={v}>{v}</option>
+        <DialogContent showCloseButton={!busy} className={`${FORM_DIALOG_CONTENT_CLASS} sm:max-w-lg`}>
+          <FormDialogHeader icon={<ScrollText className="size-4" />} title={t("approvedScripts")} />
+
+          <FormDialogBody>
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Label htmlFor={`${formId}-script`} className="text-xs font-medium">{t("selectScript")}</Label>
+                {query.isPending ? (
+                  <p className="text-xs text-muted-foreground">{t("opening")}</p>
+                ) : (
+                  <Select
+                    disabled={busy || query.isError}
+                    value={selected?.id ?? ""}
+                    onValueChange={(value) => {
+                      setSelected(query.data?.find((s) => s.id === value) ?? null)
+                      setError("")
+                      setParameters({})
+                      setTask("")
+                    }}
+                  >
+                    <SelectTrigger id={`${formId}-script`} className="h-9 w-full bg-background">
+                      <SelectValue placeholder={t("selectScript")} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {query.data?.map((s) => (
+                        <SelectItem value={s.id} key={s.id}>
+                          {s.name}
+                        </SelectItem>
                       ))}
-                    </select>
-                  ) : (
-                    <Input
-                      required={rule.required}
-                      value={parameters[name] ?? ""}
-                      onChange={(e) =>
-                        setParameters({ ...parameters, [name]: e.target.value })
-                      }
-                    />
-                  )}
-                </label>
-              ))}
-              <Button type="submit" disabled={busy || !query.isSuccess || query.isFetching}>
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                className="size-9 shrink-0"
+                title={t("refresh")}
+                aria-label={t("refresh")}
+                disabled={busy || query.isFetching}
+                onClick={() => void query.refetch()}
+              >
+                <RefreshCw className={`size-3.5 ${query.isFetching ? "animate-spin" : ""}`} />
+              </Button>
+            </div>
+
+            {selected && available && (
+              <form
+                id={formId}
+                className="space-y-3 border-t border-divider pt-4"
+                inert={busy}
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (busy || !query.isSuccess || query.isFetching) return
+                  setBusy(true)
+                  setError("")
+                  void (async () => {
+                    for (const [name, rule] of Object.entries(
+                      selected.parameters,
+                    )) {
+                      const value = parameters[name] ?? ""
+                      if (new TextEncoder().encode(value).length > rule.max_bytes)
+                        throw new Error(
+                          t("parameterTooLong", { name, max: rule.max_bytes }),
+                        )
+                    }
+                    if (!await confirm({ title: t("execute"), description: t("confirmScript", { name: selected.name }), confirmText: t("execute") })) return
+                    const result = await apiFetch<
+                      components["schemas"]["ScriptAccepted"]
+                    >(`/scripts/${selected.id}/execute`, {
+                      method: "POST",
+                      body: {
+                        server_ids: [serverId],
+                        script_version: selected.version,
+                        parameters,
+                      },
+                    })
+                    setTask(result.task_id)
+                  })()
+                    .catch((e) => setError(String(e)))
+                    .finally(() => setBusy(false))
+                }}
+              >
+                {selected.description ? (
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    {selected.description}
+                  </p>
+                ) : null}
+                {Object.entries(selected.parameters).map(([name, rule]) => (
+                  <div key={name} className="space-y-1.5">
+                    <Label className="text-xs font-medium">
+                      {name}
+                      {rule.required ? <span className="text-negative"> *</span> : ""}
+                    </Label>
+                    {rule.values?.length ? (
+                      <Select
+                        value={parameters[name] ?? ""}
+                        onValueChange={(value) =>
+                          setParameters({ ...parameters, [name]: value })
+                        }
+                      >
+                        <SelectTrigger className="h-9 w-full bg-background">
+                          <SelectValue placeholder={t("selectValue")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {rule.values.map((v) => (
+                            <SelectItem key={v} value={v}>{v}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        className="h-9 bg-background text-sm"
+                        required={rule.required}
+                        value={parameters[name] ?? ""}
+                        onChange={(e) =>
+                          setParameters({ ...parameters, [name]: e.target.value })
+                        }
+                      />
+                    )}
+                  </div>
+                ))}
+              </form>
+            )}
+          </FormDialogBody>
+
+          <FormDialogFooter
+            status={errorText || undefined}
+            statusTone={query.isSuccess && selected && !available && !error ? "caution" : "negative"}
+            statusRole="alert"
+          >
+            {task && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  close()
+                  openWorkspaceTask(task)
+                }}
+              >
+                {t("viewTask")}
+              </Button>
+            )}
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={close}>
+              {t("close")}
+            </Button>
+            {selected && available && (
+              <Button type="submit" form={formId} size="sm" disabled={busy || !query.isSuccess || query.isFetching}>
                 {t("execute")}
               </Button>
-            </form>
-          )}
-          {task && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                close()
-                openWorkspaceTask(task)
-              }}
-            >
-              {t("viewTask")}
-            </Button>
-          )}
+            )}
+          </FormDialogFooter>
         </DialogContent>
       </Dialog>
     </>

@@ -7,7 +7,13 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input, SearchInput } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import {
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/ui/form-dialog"
 import { SettingsSection } from "@/components/settings/settings-section"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { authenticatedFetch, getApiUrl } from "@/lib/api-client"
@@ -184,11 +190,32 @@ export function InstanceBackupPanel({ adapter, showHeader = true }: { adapter: I
       </ListScroll>
       {filtered.length > 10 && <div className="flex items-center justify-end gap-3 text-sm"><Button size="sm" variant="outline" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>{t("instancePrevious")}</Button><span className="tabular-nums">{currentPage + 1} / {maxPage + 1}</span><Button size="sm" variant="outline" disabled={currentPage >= maxPage} onClick={() => setPage(currentPage + 1)}>{t("instanceNext")}</Button></div>}
       <Dialog open={Boolean(dialog)} onOpenChange={value => { if (!value && !busy) { setDialog(null); setPassword(""); setRepeatPassword("") } }}>
-        <DialogContent><DialogHeader><DialogTitle>{dialog?.action === "create" ? t("instanceCreate") : dialog?.action === "restore" ? t("instanceRestore") : t("instanceInspect")}</DialogTitle><DialogDescription>{dialog?.action === "restore" ? t("instanceRestoreConfirm") : t("instancePasswordNote")}</DialogDescription></DialogHeader>
-          {dialog?.record && <p className="break-all text-sm">{dialog.record.name}</p>}
-          <div className="space-y-2"><Label htmlFor="instance-password">{t("instancePassword")}</Label><Input id="instance-password" autoComplete={dialog?.action === "create" ? "new-password" : "off"} type="password" value={password} maxLength={256} onChange={event => setPassword(event.target.value)} disabled={busy} /></div>
-          {dialog?.action === "create" && <div className="space-y-2"><Label htmlFor="instance-password-repeat">{t("instancePasswordRepeat")}</Label><Input id="instance-password-repeat" autoComplete="new-password" type="password" value={repeatPassword} maxLength={256} onChange={event => setRepeatPassword(event.target.value)} disabled={busy} /></div>}
-          <DialogFooter><Button variant="outline" disabled={busy} onClick={() => { setDialog(null); setPassword(""); setRepeatPassword("") }}>{t("instanceCancel")}</Button><Button disabled={busy || !password.trim() || (dialog?.action === "create" && password !== repeatPassword)} onClick={() => void submit()}>{busy && <Loader2 className="size-4 animate-spin" />}{t("instanceContinue")}</Button></DialogFooter>
+        <DialogContent showCloseButton={!busy} dismissOnEscape={!busy} className={`${FORM_DIALOG_CONTENT_CLASS} sm:max-w-md`}>
+          <FormDialogHeader
+            icon={<ArchiveRestore className="size-4" />}
+            title={dialog?.action === "create" ? t("instanceCreate") : dialog?.action === "restore" ? t("instanceRestore") : t("instanceInspect")}
+            description={dialog?.action === "restore" ? t("instanceRestoreConfirm") : t("instancePasswordNote")}
+          />
+          <FormDialogBody disabled={busy}>
+            {dialog?.record && <p className="break-all rounded-md bg-muted/40 px-3 py-2 font-mono text-xs">{dialog.record.name}</p>}
+            <div className="space-y-1.5">
+              <Label htmlFor="instance-password" className="text-xs font-medium">{t("instancePassword")}</Label>
+              <Input id="instance-password" className="h-9 bg-background text-sm" autoComplete={dialog?.action === "create" ? "new-password" : "off"} type="password" value={password} maxLength={256} onChange={event => setPassword(event.target.value)} disabled={busy} />
+            </div>
+            {dialog?.action === "create" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="instance-password-repeat" className="text-xs font-medium">{t("instancePasswordRepeat")}</Label>
+                <Input id="instance-password-repeat" className="h-9 bg-background text-sm" autoComplete="new-password" type="password" value={repeatPassword} maxLength={256} onChange={event => setRepeatPassword(event.target.value)} disabled={busy} />
+              </div>
+            )}
+          </FormDialogBody>
+          <FormDialogFooter>
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => { setDialog(null); setPassword(""); setRepeatPassword("") }}>{t("instanceCancel")}</Button>
+            <Button size="sm" disabled={busy || !password.trim() || (dialog?.action === "create" && password !== repeatPassword)} onClick={() => void submit()}>
+              {busy && <Loader2 className="size-3.5 animate-spin" />}
+              {t("instanceContinue")}
+            </Button>
+          </FormDialogFooter>
         </DialogContent>
       </Dialog>
       {confirmDialog}

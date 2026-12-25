@@ -71,6 +71,11 @@
   "expiryHelp": "The token cannot outlive the selected grant.",
   "name": "Name",
   "advanced": "Advanced settings",
+  "dialogTabs": {
+    "quick": "Quick setup",
+    "permissions": "Permissions",
+    "limits": "Expiry & limits"
+  },
   "permissionSource": "Permission source",
   "newPermissions": "Create by purpose",
   "grantSource": "Using existing grant: {name}",

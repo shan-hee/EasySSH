@@ -3,7 +3,11 @@ import { memo, useEffect, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Download, Upload } from "lucide-react"
 import { DialogDescription } from "@/components/ui/dialog"
-import { Disclosure } from "@/components/ui/disclosure"
+import {
+  FormDialogTabList,
+  FormDialogTabs,
+  FormDialogTabTrigger,
+} from "@/components/ui/form-dialog"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,7 +30,7 @@ import {
 } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { TabsContent } from "@/components/ui/tabs"
 import { toast } from "@/components/ui/sonner"
 import { KeyboardShortcutInput } from "./keyboard-shortcut-input"
 import { TerminalSettingsPreview } from "./terminal-settings-preview"
@@ -230,20 +234,23 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
   }
   return (
     <>
-          <DialogDescription className="shrink-0 px-4 text-[13px] sm:px-6">{t("dialogDescription")}</DialogDescription>
-          <Tabs
-            value={activeTab}
-            onValueChange={setActiveTab}
-            className="flex min-h-0 flex-1 flex-col px-4 sm:px-6"
-          >
-            <TabsList className="grid h-auto w-full shrink-0 grid-cols-2 sm:grid-cols-4">
-              {["appearance", "input", "session", "completion"].map((tab) => (
-                <TabsTrigger key={tab} value={tab}>
+          <DialogDescription className="sr-only">{t("dialogDescription")}</DialogDescription>
+          <FormDialogTabs value={activeTab} onValueChange={setActiveTab}>
+            <FormDialogTabList
+              ariaLabel={t("dialogDescription")}
+              className="grid-cols-3 grid-flow-row sm:grid-cols-5"
+            >
+              {(["appearance", "background", "input", "session", "completion"] as const).map((tab) => (
+                <FormDialogTabTrigger
+                  key={tab}
+                  value={tab}
+                  status={tab === "background" && local.backgroundImage ? "configured" : "none"}
+                >
                   {t(`tab_${tab}`)}
-                </TabsTrigger>
+                </FormDialogTabTrigger>
               ))}
-            </TabsList>
-            <ListScroll key={activeTab} className="flex-1" contentClassName="pt-4 pb-6">
+            </FormDialogTabList>
+            <ListScroll key={activeTab} className="min-h-0 flex-1" contentClassName="px-5 py-4 sm:px-6 sm:py-5">
               <TabsContent value="appearance" className="m-0 space-y-5">
                 <div className="space-y-2">
                   <Label htmlFor="fontSize">
@@ -320,19 +327,19 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                     <TerminalSettingsPreview settings={local} />
                   )}
                 </div>
-                <Disclosure
-                  summary={t("backgroundImageLabel")}
-                  className="border-t border-divider pt-4"
-                  summaryClassName="text-sm font-medium text-foreground"
-                  contentClassName="mt-4 space-y-4"
-                >
+              </TabsContent>
+              <TabsContent value="background" className="m-0 space-y-5">
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>{t("backgroundImageLabel")}</Label>
                     <div className="flex flex-wrap gap-2">
-                      <Button variant="outline" onClick={() => imageRef.current?.click()}>
+                      <Button variant="outline" size="sm" onClick={() => imageRef.current?.click()}>
                         {t("backgroundChoose")}
                       </Button>
                       {local.backgroundImage && (
                         <Button
                           variant="outline"
+                          size="sm"
                           onClick={() => {
                             void applyBackground("")
                           }}
@@ -341,6 +348,7 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                         </Button>
                       )}
                     </div>
+                  </div>
                     <input
                       ref={imageRef}
                       type="file"
@@ -375,28 +383,33 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                       }}
                     />
                     <p className="text-xs text-muted-foreground">{t("backgroundFileHelp")}</p>
-                    <Label htmlFor="backgroundUrl">{t("backgroundUrlLabel")}</Label>
-                    <div className="flex gap-2">
-                      <Input
-                        id="backgroundUrl"
-                        autoComplete="off"
-                        spellCheck={false}
-                        inputMode="url"
-                        value={backgroundUrl}
-                        onChange={(event) => setBackgroundUrl(event.target.value)}
-                        placeholder="https://…"
-                      />
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          void applyBackground(backgroundUrl.trim())
-                        }}
-                      >
-                        {t("backgroundApply")}
-                      </Button>
+                    <div className="space-y-2">
+                      <Label htmlFor="backgroundUrl">{t("backgroundUrlLabel")}</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="backgroundUrl"
+                          autoComplete="off"
+                          spellCheck={false}
+                          inputMode="url"
+                          className="h-9 bg-background"
+                          value={backgroundUrl}
+                          onChange={(event) => setBackgroundUrl(event.target.value)}
+                          placeholder="https://…"
+                        />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-9 shrink-0"
+                          onClick={() => {
+                            void applyBackground(backgroundUrl.trim())
+                          }}
+                        >
+                          {t("backgroundApply")}
+                        </Button>
+                      </div>
                     </div>
                     {!!local.backgroundImage && (
-                      <div className="space-y-2">
+                      <div className="space-y-2 border-t border-divider pt-4">
                         <Label htmlFor="backgroundImageOpacity">
                           {t("backgroundImageOpacityLabel")} · {local.backgroundImageOpacity}%
                         </Label>
@@ -416,7 +429,7 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                         </p>
                       </div>
                     )}
-                </Disclosure>
+                </div>
               </TabsContent>
               <TabsContent value="input" className="m-0 space-y-5">
                 {toggle("copyOnSelect", "copyOnSelectLabel", "copyOnSelectDescription")}
@@ -520,10 +533,11 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                 )}
               </TabsContent>
             </ListScroll>
-          </Tabs>
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-4 py-3 sm:px-6">
+          </FormDialogTabs>
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-divider px-5 py-3 sm:px-6">
             <Button
               variant="outline"
+              size="sm"
               onClick={() => setPending({ settings: DEFAULT_TERMINAL_SETTINGS, imported: false })}
             >
               {t("btnReset")}
@@ -552,15 +566,15 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
                   }
                 }}
               />
-              <Button variant="outline" onClick={() => importRef.current?.click()}>
-                <Upload className="size-4" />
+              <Button variant="outline" size="sm" onClick={() => importRef.current?.click()}>
+                <Upload className="size-3.5" />
                 {t("btnImport")}
               </Button>
-              <Button variant="outline" onClick={exportSettings}>
-                <Download className="size-4" />
+              <Button variant="outline" size="sm" onClick={exportSettings}>
+                <Download className="size-3.5" />
                 {t("btnExport")}
               </Button>
-              <Button onClick={() => onOpenChange(false)}>{t("btnDone")}</Button>
+              <Button size="sm" onClick={() => onOpenChange(false)}>{t("btnDone")}</Button>
             </div>
           </div>
       <AlertDialog

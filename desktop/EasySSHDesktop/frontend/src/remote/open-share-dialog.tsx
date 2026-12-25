@@ -3,13 +3,12 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@easyssh/app/components/ui/button"
 import { Input } from "@easyssh/app/components/ui/input"
+import { Dialog, DialogContent } from "@easyssh/app/components/ui/dialog"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogDescription,
-  DialogTitle,
-} from "@easyssh/app/components/ui/dialog"
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogHeader,
+} from "@easyssh/app/components/ui/form-dialog"
 import * as Remote from "../../bindings/github.com/easyssh/easyssh-desktop/internal/app/desktopremoteworkspaceservice"
 import type {
   DesktopRemoteWorkspace,
@@ -87,11 +86,9 @@ export function OpenShareDialog({ open, onOpenChange: setOpen }: {
           if (!value) { setLink(""); setError("") }
         }}
       >
-        <DialogContent showCloseButton={!busy} dismissOnEscape={!busy} className="sm:max-w-xl [--wails-draggable:no-drag]">
-          <DialogHeader>
-            <DialogTitle>{t("openSharedLink")}</DialogTitle>
-            <DialogDescription>{t("desktopScopeHint")}</DialogDescription>
-          </DialogHeader>
+        <DialogContent showCloseButton={!busy} dismissOnEscape={!busy} className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(42rem,calc(100dvh-2rem))] sm:max-w-xl [--wails-draggable:no-drag]`}>
+          <FormDialogHeader title={t("openSharedLink")} description={t("desktopScopeHint")} />
+          <FormDialogBody disabled={busy} contentClassName="px-6 py-5">
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}
@@ -235,6 +232,7 @@ export function OpenShareDialog({ open, onOpenChange: setOpen }: {
               </div>
             ))}
           </div>
+          </FormDialogBody>
         </DialogContent>
       </Dialog>
       {confirmDialog}

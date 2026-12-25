@@ -1,4 +1,3 @@
-import { ListScroll } from "@/components/ui/scroll-area"
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
@@ -6,7 +5,8 @@ import { AlertTriangle, Pencil, Server as ServerIcon, Shield } from "lucide-reac
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import { FORM_DIALOG_CONTENT_CLASS, FormDialogBody, FormDialogFooter, FormDialogHeader } from "@/components/ui/form-dialog"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { useActionLabel } from "./token-permission-fields"
 import type { AccessToken } from "@/lib/api/automation"
@@ -28,7 +28,7 @@ export function TokenPermissionsDialog({
 }) {
   return (
     <Dialog open={!!token} onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent dismissOnEscape className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+      <DialogContent dismissOnEscape className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(38rem,calc(100dvh-2rem))] sm:max-w-xl`}>
         {token && (
           <TokenPermissions
             token={token}
@@ -80,34 +80,26 @@ function TokenPermissions({ token, onEdit }: { token: AccessToken; onEdit?: () =
 
   return (
     <>
-      <DialogHeader className="shrink-0 border-b px-6 py-4 pr-12">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 shrink-0 text-muted-foreground">
-            <Shield className="size-4" />
+      <FormDialogHeader
+        icon={<Shield className="size-4" />}
+        title={token.name}
+        description={token.editable ? t("permissionsHelp") : t("permissionsHelpShared", { name: token.grant_name })}
+        badge={
+          <span
+            className={cn(
+              "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium",
+              token.active
+                ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                : "border-border bg-muted text-muted-foreground",
+            )}
+          >
+            <span className={cn("size-1.5 rounded-full", token.active ? "bg-emerald-500" : "bg-muted-foreground/60")} />
+            {t(token.active ? "status.active" : token.revoked_at ? "status.revoked" : "status.inactive")}
           </span>
-          <div className="min-w-0 flex-1 text-left">
-            <div className="flex flex-wrap items-center gap-2">
-              <DialogTitle className="truncate text-base">{token.name}</DialogTitle>
-              <span
-                className={cn(
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium",
-                  token.active
-                    ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                    : "border-border bg-muted text-muted-foreground",
-                )}
-              >
-                <span className={cn("size-1.5 rounded-full", token.active ? "bg-emerald-500" : "bg-muted-foreground/60")} />
-                {t(token.active ? "status.active" : token.revoked_at ? "status.revoked" : "status.inactive")}
-              </span>
-            </div>
-            <DialogDescription className="mt-0.5 text-xs">
-              {token.editable ? t("permissionsHelp") : t("permissionsHelpShared", { name: token.grant_name })}
-            </DialogDescription>
-          </div>
-        </div>
-      </DialogHeader>
+        }
+      />
 
-      <ListScroll className="flex-1" contentClassName="space-y-3 px-6 py-4">
+      <FormDialogBody contentClassName="space-y-3">
         {detail.isPending && <PageLoading className="min-h-0 py-10" />}
         {detail.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-negative">
           {t("loadFailed")}<Button variant="outline" size="sm" disabled={detail.isFetching} onClick={() => void detail.refetch()}>{t("retry")}</Button>
@@ -162,15 +154,15 @@ function TokenPermissions({ token, onEdit }: { token: AccessToken; onEdit?: () =
             </div>
           )
         })}
-      </ListScroll>
+      </FormDialogBody>
 
       {onEdit ? (
-        <DialogFooter className="shrink-0 border-t bg-muted/20 px-6 py-3">
+        <FormDialogFooter className="bg-muted/20">
           <Button type="button" size="sm" variant="outline" onClick={onEdit}>
             <Pencil className="mr-1.5 size-3.5" />
             {t("editPermissions")}
           </Button>
-        </DialogFooter>
+        </FormDialogFooter>
       ) : null}
 
       {confirmDialog}

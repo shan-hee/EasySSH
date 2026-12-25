@@ -1,16 +1,26 @@
-import { ListScroll } from "@/components/ui/scroll-area"
 import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { ChevronRight, Loader2, Pencil, TriangleAlert } from "lucide-react"
+import { Clock, Loader2, Pencil, ShieldCheck, TriangleAlert, Zap } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog"
+import {
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogFooter,
+  FormDialogHeader,
+  FormDialogTabContent,
+  FormDialogTabList,
+  FormDialogTabs,
+  FormDialogTabTrigger,
+} from "@/components/ui/form-dialog"
 import { PageLoading } from "@/components/page-loading"
 import { expiryDays, loadTokenSources } from "./create-token-dialog"
-import { TokenAuthorizationEditor } from "./token-authorization-editor"
+import {
+  TokenDetailedPermissionsFields,
+  TokenQuickAuthorizationFields,
+} from "./token-authorization-editor"
 import type { AccessToken } from "@/lib/api/automation"
 import { grantsApi, type GrantDetail } from "@/lib/api/grants"
 import { getErrorMessage } from "@/lib/error-utils"
@@ -23,11 +33,22 @@ import { cn } from "@/lib/utils"
 const formatTime = (value: string) =>
   new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
 
+const PERMISSION_TAB_ISSUES = new Set([
+  "selectPermissions",
+  "selectScripts",
+  "scriptChanged",
+  "invalidParameters",
+])
+
 export function TokenEditDialog({ token, onClose }: { token: AccessToken | null; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   return (
     <Dialog open={!!token} onOpenChange={open => { if (!open && !busy) onClose() }}>
-      <DialogContent showCloseButton={!busy} dismissOnEscape={!busy} className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+      <DialogContent
+        showCloseButton={!busy}
+        dismissOnEscape={!busy}
+        className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(42rem,calc(100dvh-2rem))] sm:max-w-2xl`}
+      >
         {token && <TokenEdit key={token.id} token={token} busy={busy} setBusy={setBusy} onDone={onClose} />}
       </DialogContent>
     </Dialog>
@@ -39,17 +60,11 @@ function TokenEdit({ token, onDone, busy, setBusy }: { token: AccessToken; onDon
   const detail = useQuery({ queryKey: queryKeys.automation.grant(token.grant_id), queryFn: () => grantsApi.detail(token.grant_id), staleTime: 0 })
   const sources = useQuery({ queryKey: queryKeys.automation.tokenSources, queryFn: loadTokenSources, staleTime: 0 })
   const header = (
-    <DialogHeader className="shrink-0 border-b px-6 py-4 pr-12">
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 shrink-0 text-muted-foreground">
-          <Pencil className="size-4" />
-        </span>
-        <div className="min-w-0 flex-1 text-left">
-          <DialogTitle className="truncate text-base">{t("edit.title", { name: token.name })}</DialogTitle>
-          <DialogDescription className="mt-0.5 text-xs">{t("edit.description")}</DialogDescription>
-        </div>
-      </div>
-    </DialogHeader>
+    <FormDialogHeader
+      icon={<Pencil className="size-4" />}
+      title={t("edit.title", { name: token.name })}
+      description={t("edit.description")}
+    />
   )
   if (detail.isSuccess && sources.isSuccess) {
     return (
@@ -102,6 +117,7 @@ function TokenEditForm({
 }) {
   const { t } = useTranslation("automation")
   const queryClient = useQueryClient()
+  const [activeTab, setActiveTab] = useState("quick")
   // Refetches must not pair edits from an old snapshot with a newer version.
   // Keep the version that produced the form so concurrent edits are rejected.
   const [baseline] = useState(detail)
@@ -118,9 +134,25 @@ function TokenEditForm({
   const validConnections = Number.isInteger(connections) && connections >= 1 && connections <= 100
   const canSave = !busy && !issue && !nameInvalid && validConnections
 
+  const permissionIssue = Boolean(issue && PERMISSION_TAB_ISSUES.has(issue))
+  const quickIssue = nameInvalid || Boolean(issue && !PERMISSION_TAB_ISSUES.has(issue))
+  const expiryBadge = days === 0 ? t("edit.keepExpiryShort") : t("daysOption", { count: days })
+
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!canSave) return
+    if (busy) return
+    if (quickIssue) {
+      setActiveTab("quick")
+      return
+    }
+    if (permissionIssue) {
+      setActiveTab("permissions")
+      return
+    }
+    if (!validConnections) {
+      setActiveTab("limits")
+      return
+    }
     setBusy(true)
     try {
       // An update replaces the whole grant, so unchanged quotas are sent back as they are.
@@ -147,22 +179,88 @@ function TokenEditForm({
     }
   }
 
+  const footerStatus = nameInvalid
+    ? t(tokenName ? "authorization.nameTooLong" : "edit.nameRequired")
+    : issue
+      ? t(`authorization.issues.${issue}`)
+      : t("edit.effect")
+
   return (
     <form onSubmit={(event) => void submit(event)} className="flex min-h-0 flex-1 flex-col">
       {header}
-      <ListScroll className="flex-1" contentClassName="space-y-5 px-6 py-5">
-        {!uniform && (
-          <div className="flex items-start gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
-            <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-            <p className="leading-5">{t("edit.nonUniform")}</p>
-          </div>
-        )}
 
-        <TokenAuthorizationEditor value={draft} servers={servers} scripts={scripts} loading={false} disabled={busy} onChange={setDraft} />
+      <FormDialogTabs value={activeTab} onValueChange={setActiveTab}>
+        <FormDialogTabList ariaLabel={t("edit.title", { name: grant.name })}>
+          <FormDialogTabTrigger
+            value="quick"
+            icon={<Zap className="size-3.5" />}
+            status={quickIssue ? "error" : "complete"}
+            badge={draft.serverIds.length > 0 ? draft.serverIds.length : undefined}
+            disabled={busy}
+          >
+            {t("dialogTabs.quick")}
+          </FormDialogTabTrigger>
+          <FormDialogTabTrigger
+            value="permissions"
+            icon={<ShieldCheck className="size-3.5" />}
+            status={permissionIssue ? "error" : draft.preset === "custom" ? "configured" : "none"}
+            badge={draft.permissions.actions.length}
+            disabled={busy}
+          >
+            {t("dialogTabs.permissions")}
+          </FormDialogTabTrigger>
+          <FormDialogTabTrigger
+            value="limits"
+            icon={<Clock className="size-3.5" />}
+            status={!validConnections ? "error" : days > 0 ? "configured" : "none"}
+            badge={expiryBadge}
+            disabled={busy}
+          >
+            {t("dialogTabs.limits")}
+          </FormDialogTabTrigger>
+        </FormDialogTabList>
 
-        {/* 有效期与名称：一键保留/延展胶囊 + 名称输入 */}
-        <section className="space-y-4 border-t pt-4">
-          <div className="space-y-2">
+        <FormDialogTabContent value="quick" disabled={busy}>
+          {!uniform && (
+            <div className="flex items-start gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+              <p className="leading-5">{t("edit.nonUniform")}</p>
+            </div>
+          )}
+
+          <label className="block space-y-1.5 text-xs">
+            <span className="font-medium text-foreground">{t("name")}</span>
+            <Input
+              maxLength={100}
+              value={name}
+              disabled={busy}
+              className="h-9 bg-background text-sm"
+              onChange={(event) => setName(event.target.value)}
+              aria-invalid={nameInvalid}
+            />
+          </label>
+
+          <TokenQuickAuthorizationFields
+            value={draft}
+            servers={servers}
+            loading={false}
+            disabled={busy}
+            onChange={setDraft}
+            onOpenPermissionsTab={() => setActiveTab("permissions")}
+          />
+        </FormDialogTabContent>
+
+        <FormDialogTabContent value="permissions" disabled={busy}>
+          <TokenDetailedPermissionsFields
+            value={draft}
+            scripts={scripts}
+            disabled={busy}
+            onChange={setDraft}
+          />
+        </FormDialogTabContent>
+
+        <FormDialogTabContent value="limits" disabled={busy}>
+          <section className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-medium text-foreground">{t("expiry")}</span>
               {grant.expires_at && days === 0 ? (
@@ -207,75 +305,41 @@ function TokenEditForm({
                 )
               })}
             </div>
-          </div>
+          </section>
 
-          <label className="block space-y-1.5 text-xs">
-            <span className="font-medium text-foreground">{t("name")}</span>
-            <Input
-              maxLength={100}
-              value={name}
-              disabled={busy}
-              className="h-9 bg-background text-sm"
-              onChange={(event) => setName(event.target.value)}
-              aria-invalid={nameInvalid}
-            />
-          </label>
-        </section>
+          <section className="grid gap-4 border-t border-divider pt-4 sm:grid-cols-2">
+            <label className="space-y-1.5 text-xs">
+              <span className="font-medium text-foreground">{t("maxConnections")}</span>
+              <Input
+                type="number"
+                min={1}
+                max={100}
+                value={connections}
+                disabled={busy}
+                className="h-9 bg-background text-xs tabular-nums"
+                onChange={(event) => setConnections(Number(event.target.value))}
+                aria-invalid={!validConnections}
+              />
+            </label>
+          </section>
+        </FormDialogTabContent>
+      </FormDialogTabs>
 
-        <Collapsible>
-          <CollapsibleTrigger className="group flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
-            <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
-            {t("advanced")}
-          </CollapsibleTrigger>
-          {/* Padding keeps input focus rings visible inside the clipped animation. */}
-          <CollapsibleContent className="-mx-1 px-1">
-            <div className="mt-2.5 grid gap-4 border-t pt-4 sm:grid-cols-2">
-              <label className="space-y-1.5 text-xs">
-                <span className="font-medium text-foreground">{t("maxConnections")}</span>
-                <Input
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={connections}
-                  disabled={busy}
-                  className="h-9 bg-background text-xs tabular-nums"
-                  onChange={(event) => setConnections(Number(event.target.value))}
-                  aria-invalid={!validConnections}
-                />
-              </label>
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
-      </ListScroll>
-
-      <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-3 border-t px-5 py-3 sm:justify-between">
-        <div className="flex min-w-0 items-center gap-2 text-xs">
-          <span
-            className={cn(
-              "size-2 shrink-0 rounded-full",
-              nameInvalid || issue ? "bg-amber-500" : "bg-sky-500",
-            )}
-          />
-          <p className={cn("min-w-0 truncate", nameInvalid || issue ? "text-caution" : "text-muted-foreground")}>
-            {nameInvalid
-              ? t(tokenName ? "authorization.nameTooLong" : "edit.nameRequired")
-              : issue
-                ? t(`authorization.issues.${issue}`)
-                : t("edit.effect")}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <DialogClose asChild>
-            <Button type="button" variant="outline" size="sm" disabled={busy}>
-              {t("common:cancel")}
-            </Button>
-          </DialogClose>
-          <Button type="submit" size="sm" disabled={!canSave}>
-            {busy ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
-            {busy ? t("edit.saving") : t("edit.save")}
+      <FormDialogFooter
+        status={footerStatus}
+        statusTone={nameInvalid || issue || !validConnections ? "caution" : "muted"}
+        showStatusDot
+      >
+        <DialogClose asChild>
+          <Button type="button" variant="outline" size="sm" disabled={busy}>
+            {t("common:cancel")}
           </Button>
-        </div>
-      </DialogFooter>
+        </DialogClose>
+        <Button type="submit" size="sm" disabled={!canSave}>
+          {busy ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
+          {busy ? t("edit.saving") : t("edit.save")}
+        </Button>
+      </FormDialogFooter>
     </form>
   )
 }

@@ -1,9 +1,12 @@
 import { ListScroll } from "@/components/ui/scroll-area"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
-import { GrantResourcesEditor } from "./grant-resources-editor"
+import {
+  GrantResourcePermissionsSection,
+  GrantServerScopeSection,
+} from "./grant-resources-editor"
 import { useCallback, useEffect, useId, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Copy, Share2 } from "lucide-react"
+import { Clock, Copy, Share2, ShieldCheck, Zap } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -17,9 +20,16 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogFooter,
+  FormDialogHeader,
+  FormDialogTabContent,
+  FormDialogTabList,
+  FormDialogTabs,
+  FormDialogTabTrigger,
+} from "@/components/ui/form-dialog"
 import {
   grantsApi,
   reviewGrantTarget,
@@ -52,6 +62,15 @@ const fresh = (server?: Server): GrantInput => ({
       ]
     : [],
 })
+
+const LANDING_REQUIRED_ACTION = {
+  terminal: "terminal.connect",
+  files: "files.list",
+  monitor: "monitor.read",
+  docker: "docker.read",
+  vnc: "vnc.connect",
+  rdp: "rdp.connect",
+} as const
 
 export function GrantManager({
   server,
@@ -114,15 +133,13 @@ export function GrantManagerDialog({ open, onOpenChange, server, grantId, review
     <Dialog open={open} onOpenChange={value => { if (!busy) onOpenChange(value) }}>
       <DialogContent
         showCloseButton={!busy}
-        className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden p-0 sm:max-w-[var(--reading-width)]"
+        className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(42rem,calc(100dvh-2rem))] sm:max-w-[var(--reading-width)]`}
         onCloseAutoFocus={restoreFocus ? event => {
           event.preventDefault()
           restoreFocus()
         } : undefined}
       >
-        <DialogHeader className="shrink-0 border-b border-divider px-6 py-4">
-          <DialogTitle>{t("manage")}</DialogTitle>
-        </DialogHeader>
+        <FormDialogHeader icon={<Share2 className="size-4" />} title={t("manage")} />
         {open && (
           <GrantManagerContent
             busy={busy}
@@ -164,6 +181,8 @@ function GrantManagerContent({
   const [form, setForm] = useState<GrantInput | null>(() =>
     initialServer ? fresh(initialServer) : null,
   )
+  const [formTab, setFormTab] = useState("scope")
+  const [formError, setFormError] = useState("")
   const [link, setLink] = useState("")
   const [linkVisible, setLinkVisible] = useState(false)
   const [listLoading, setListLoading] = useState(true)
@@ -249,10 +268,15 @@ function GrantManagerContent({
       setForm(null)
       setLink("")
     }), [run])
+  const openForm = (next: GrantInput) => {
+    setForm(next)
+    setFormTab("scope")
+    setFormError("")
+  }
   const edit = () => {
     if (!detail) return
     const g = detail.grant
-    setForm({
+    openForm({
       name: g.name,
       default_content: g.default_content as GrantInput["default_content"],
       expires_at: g.expires_at,
@@ -278,13 +302,294 @@ function GrantManagerContent({
   useEffect(() => {
     if (initialGrantId) void inspect(initialGrantId)
   }, [initialGrantId, inspect])
+
+  if (form) {
+    const updateForm = (next: GrantInput) => {
+      setForm(next)
+      setFormError("")
+    }
+    const missingInteractive = form.resources.find((r) => r.allow_interactive === undefined)
+    const landingAction = LANDING_REQUIRED_ACTION[form.default_content ?? "terminal"]
+    const landingMissing = form.resources.some((r) => !r.actions.includes(landingAction))
+    const aiQuotaMissing = form.resources.some((r) => r.actions.includes("ai.use")) && form.ai_request_limit == null
+    const scopeReady = Boolean(form.name.trim()) && form.resources.length > 0
+    const limitsConfigured = Boolean(
+      form.long_lived ||
+      form.expires_at ||
+      form.upload_limit != null ||
+      form.download_limit != null ||
+      form.ai_request_limit != null,
+    )
+
+    const handleSubmit = (e: React.FormEvent) => {
+      e.preventDefault()
+      if (!catalogReady) return
+      if (!form.name.trim() || !form.resources.length) {
+        setFormTab("scope")
+        return
+      }
+      if (missingInteractive) {
+        setFormTab("permissions")
+        setFormError(
+          t("interactiveRequired", {
+            name: servers.find((s) => s.id === missingInteractive.server_id)?.name || missingInteractive.server_id,
+          }),
+        )
+        return
+      }
+      if (landingMissing) {
+        setFormTab("permissions")
+        setFormError(t("landingRequired"))
+        return
+      }
+      if (aiQuotaMissing) {
+        setFormTab("limits")
+        setFormError(t("aiQuotaRequired"))
+        return
+      }
+
+      void run(async () => {
+        if (detail) {
+          if (!await confirm({ description: t("editConfirm") })) return
+          await grantsApi.update(detail.grant.id, detail.grant.version, form)
+          setForm(null)
+          setDetail(null)
+          setDetail(await grantsApi.detail(detail.grant.id))
+        } else {
+          const r = await grantsApi.create(form)
+          setForm(null)
+          setLinkVisible(false)
+          setLink(new URL(r.link, window.location.origin).href)
+          setDetail(await grantsApi.detail(r.grant.id))
+        }
+        refresh()
+      })
+    }
+
+    return (
+      <form
+        id={formId}
+        className="flex min-h-0 flex-1 flex-col"
+        aria-busy={busy}
+        onSubmit={handleSubmit}
+      >
+        <FormDialogTabs value={formTab} onValueChange={setFormTab}>
+          <FormDialogTabList ariaLabel={t("manage")}>
+            <FormDialogTabTrigger
+              value="scope"
+              icon={<Zap className="size-3.5" />}
+              status={scopeReady ? "complete" : "none"}
+              badge={form.resources.length > 0 ? form.resources.length : undefined}
+              disabled={busy}
+            >
+              {t("tabs.scope")}
+            </FormDialogTabTrigger>
+            <FormDialogTabTrigger
+              value="permissions"
+              icon={<ShieldCheck className="size-3.5" />}
+              status={missingInteractive || landingMissing ? "error" : form.resources.length > 0 ? "configured" : "none"}
+              disabled={busy}
+            >
+              {t("tabs.permissions")}
+            </FormDialogTabTrigger>
+            <FormDialogTabTrigger
+              value="limits"
+              icon={<Clock className="size-3.5" />}
+              status={aiQuotaMissing ? "error" : limitsConfigured ? "configured" : "none"}
+              disabled={busy}
+            >
+              {t("tabs.limits")}
+            </FormDialogTabTrigger>
+          </FormDialogTabList>
+
+          <FormDialogTabContent value="scope" disabled={busy}>
+            <p className="text-xs leading-5 text-muted-foreground">{t("originHint")}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-foreground">{t("name")}</span>
+                <Input
+                  required
+                  maxLength={100}
+                  className="h-9 bg-background text-sm"
+                  value={form.name}
+                  onChange={(e) => updateForm({ ...form, name: e.target.value })}
+                />
+              </label>
+              <div className="space-y-1.5 text-xs">
+                <label htmlFor={`${formId}-landing`} className="font-medium text-foreground">{t("landing")}</label>
+                <Select
+                  value={form.default_content}
+                  onValueChange={(value) =>
+                    updateForm({
+                      ...form,
+                      default_content: value as GrantInput["default_content"],
+                    })
+                  }
+                >
+                  <SelectTrigger id={`${formId}-landing`} className="h-9 w-full bg-background">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {["terminal", "files", "monitor", "docker", "vnc", "rdp"].map((v) => (
+                      <SelectItem key={v} value={v}>
+                        {t(v)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            {catalogError && (
+              <div role="alert" className="space-y-2">
+                <p className="break-words text-sm text-negative">{catalogError}</p>
+                <Button type="button" variant="outline" size="sm" onClick={() => setCatalogRequest(value => value + 1)}>{t("refresh")}</Button>
+              </div>
+            )}
+            <div className="border-t border-divider pt-4">
+              <GrantServerScopeSection
+                servers={servers}
+                value={form.resources}
+                defaultContent={form.default_content}
+                disabled={!catalogReady || busy}
+                loading={!catalogReady && !catalogError}
+                onChange={(resources) => updateForm({ ...form, resources })}
+              />
+            </div>
+          </FormDialogTabContent>
+
+          <FormDialogTabContent value="permissions" disabled={busy || !catalogReady}>
+            <GrantResourcePermissionsSection
+              servers={servers}
+              scripts={scripts}
+              value={form.resources}
+              disabled={!catalogReady || busy}
+              onChange={(resources) => updateForm({ ...form, resources })}
+            />
+          </FormDialogTabContent>
+
+          <FormDialogTabContent value="limits" disabled={busy}>
+            <section className="space-y-3">
+              <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
+                <Checkbox
+                  checked={!!form.long_lived}
+                  onCheckedChange={(checked) =>
+                    updateForm({
+                      ...form,
+                      long_lived: checked === true,
+                      expires_at: null,
+                    })
+                  }
+                />
+                <span>{t("longLived")}</span>
+              </label>
+              {!form.long_lived && (
+                <label className="block max-w-sm space-y-1.5 text-xs">
+                  <span className="font-medium text-foreground">{t("expiryHint")}</span>
+                  <Input
+                    type="datetime-local"
+                    className="h-9 bg-background text-sm dark:[color-scheme:dark]"
+                    value={
+                      form.expires_at
+                        ? (() => {
+                            const d = new Date(form.expires_at)
+                            return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+                              .toISOString()
+                              .slice(0, 16)
+                          })()
+                        : ""
+                    }
+                    onChange={(e) =>
+                      updateForm({
+                        ...form,
+                        expires_at: e.target.value
+                          ? new Date(e.target.value).toISOString()
+                          : null,
+                      })
+                    }
+                  />
+                </label>
+              )}
+            </section>
+
+            <section className="space-y-3 border-t border-divider pt-4">
+              <h3 className="text-xs font-medium text-foreground">{t("limits")}</h3>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    "max_sessions",
+                    "max_connections",
+                    "upload_limit",
+                    "download_limit",
+                    "ai_request_limit",
+                  ] as const
+                ).map((k) => {
+                  const highlight = k === "ai_request_limit" && aiQuotaMissing
+                  return (
+                    <label key={k} className="space-y-1.5 text-xs">
+                      <span className={cn("font-medium", highlight ? "text-caution" : "text-foreground")}>
+                        {t(k)}
+                        {highlight ? " *" : ""}
+                      </span>
+                      <Input
+                        type="number"
+                        min={k.startsWith("max_") ? 1 : 0}
+                        max={k.startsWith("max_") ? 100 : Number.MAX_SAFE_INTEGER}
+                        step={1}
+                        aria-invalid={highlight}
+                        className="h-9 bg-background text-sm tabular-nums"
+                        value={form[k] ?? ""}
+                        onChange={(e) =>
+                          updateForm({
+                            ...form,
+                            [k]:
+                              e.target.value === ""
+                                ? undefined
+                                : Number(e.target.value),
+                          })
+                        }
+                      />
+                    </label>
+                  )
+                })}
+              </div>
+            </section>
+          </FormDialogTabContent>
+        </FormDialogTabs>
+
+        <FormDialogFooter
+          status={formError || t("selectedResourceCount", { count: form.resources.length })}
+          statusTone={formError ? "negative" : "muted"}
+          statusRole={formError ? "alert" : "status"}
+        >
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => setForm(null)}
+          >
+            {t("cancel")}
+          </Button>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={busy || !catalogReady || !form.name.trim() || !form.resources.length}
+          >
+            {busy ? t("saving") : t("save")}
+          </Button>
+        </FormDialogFooter>
+        {confirmDialog}
+      </form>
+    )
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <ListScroll className="flex-1" contentClassName="space-y-5 px-4 py-5 sm:px-6">
+      <ListScroll className="flex-1" contentClassName="space-y-5 px-5 py-5 sm:px-6">
         {reviewServer && (
           <p className="text-xs text-muted-foreground">{t("affectedHint")}</p>
         )}
-        {(form || link) && <p className="text-xs leading-5 text-muted-foreground">{t("originHint")}</p>}
+        {link && <p className="text-xs leading-5 text-muted-foreground">{t("originHint")}</p>}
         {link && (
           <div className="space-y-2 rounded-lg border p-3">
             <p className="text-sm">{t("linkOnce")}</p>
@@ -306,50 +611,51 @@ function GrantManagerContent({
                 <Copy aria-hidden="true" />
               </Button>
             </div>
-            <Button asChild>
+            <Button asChild size="sm">
               <a href={link} target="_blank" rel="noopener noreferrer">
                 {t("openLink")}
               </a>
             </Button>
           </div>
         )}
-        {!form && (
-          <div className="flex flex-wrap gap-2">
-            {detail && (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => {
-                  setDetail(null)
-                  setLink("")
-                }}
-              >
-                {t("backToShares")}
-              </Button>
-            )}
+        <div className="flex flex-wrap gap-2">
+          {detail && (
             <Button
+              variant="outline"
+              size="sm"
               disabled={busy}
               onClick={() => {
                 setDetail(null)
-                setForm(fresh(initialServer))
                 setLink("")
               }}
             >
-              {t("create")}
+              {t("backToShares")}
             </Button>
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => {
-                refresh()
-                if (detail) void run(async () => setDetail(await grantsApi.detail(detail.grant.id)))
-              }}
-            >
-              {t("refresh")}
-            </Button>
-          </div>
-        )}
-        {!form && !detail && (
+          )}
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              setDetail(null)
+              openForm(fresh(initialServer))
+              setLink("")
+            }}
+          >
+            {t("create")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              refresh()
+              if (detail) void run(async () => setDetail(await grantsApi.detail(detail.grant.id)))
+            }}
+          >
+            {t("refresh")}
+          </Button>
+        </div>
+        {!detail && (
           <div className="divide-y divide-divider" aria-busy={listLoading}>
             {listLoading && <p role="status" className="py-5 text-sm text-muted-foreground">{t("opening")}</p>}
             {listError && <p role="alert" className="break-words py-3 text-sm text-negative">{listError}</p>}
@@ -392,8 +698,8 @@ function GrantManagerContent({
             </div>}
           </div>
         )}
-        {detail && !form && (
-          <section className="space-y-3 border-t pt-5">
+        {detail && (
+          <section className="space-y-3 border-t border-divider pt-5">
             <h3 className="break-all text-base font-semibold">{detail.grant.name}</h3>
             <p className="text-sm">
               {t("usage", {
@@ -403,7 +709,7 @@ function GrantManagerContent({
               })}
             </p>
             {detail.resources.map((r) => (
-              <div key={r.id} className="space-y-1 break-all border-t pt-3 text-sm">
+              <div key={r.id} className="space-y-1 break-all border-t border-divider pt-3 text-sm">
                 <div>
                   {r.name} · {r.username}@{formatHostPort(r.host, r.port)}
                 </div>
@@ -437,10 +743,11 @@ function GrantManagerContent({
             ))}
             {!detail.grant.revoked_at && (
               <div className="flex flex-wrap gap-2">
-                <Button disabled={busy} onClick={edit}>
+                <Button size="sm" disabled={busy} onClick={edit}>
                   {t("edit")}
                 </Button>
                 <Button
+                  size="sm"
                   variant="outline"
                   disabled={busy}
                   onClick={() => {
@@ -457,6 +764,7 @@ function GrantManagerContent({
                   {t("rotate")}
                 </Button>
                 <Button
+                  size="sm"
                   variant="destructive"
                   disabled={busy}
                   onClick={() => {
@@ -508,226 +816,7 @@ function GrantManagerContent({
             ))}
           </section>
         )}
-        {form && (
-          <form
-            id={formId}
-            className="space-y-5"
-            aria-busy={busy}
-            inert={busy}
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (!catalogReady || !form.name.trim() || !form.resources.length) return
-              void run(async () => {
-                const missingInteractive = form.resources.find(
-                  (r) => r.allow_interactive === undefined,
-                )
-                if (missingInteractive)
-                  throw new Error(
-                    t("interactiveRequired", {
-                      name:
-                        servers.find(
-                          (s) => s.id === missingInteractive.server_id,
-                        )?.name || missingInteractive.server_id,
-                    }),
-                  )
-                if (
-                  form.resources.some(
-                    (r) =>
-                      !r.actions.includes(
-                        (
-                          {
-                            terminal: "terminal.connect",
-                            files: "files.list",
-                            monitor: "monitor.read",
-                            docker: "docker.read",
-                            vnc: "vnc.connect",
-                            rdp: "rdp.connect",
-                          } as const
-                        )[form.default_content ?? "terminal"],
-                      ),
-                  )
-                )
-                  throw new Error(t("landingRequired"))
-                if (
-                  form.resources.some((r) => r.actions.includes("ai.use")) &&
-                  form.ai_request_limit == null
-                )
-                  throw new Error(t("aiQuotaRequired"))
-                if (detail) {
-                  if (!await confirm({ description: t("editConfirm") })) return
-                  await grantsApi.update(
-                    detail.grant.id,
-                    detail.grant.version,
-                    form,
-                  )
-                  setForm(null)
-                  setDetail(null)
-                  setDetail(await grantsApi.detail(detail.grant.id))
-                } else {
-                  const r = await grantsApi.create(form)
-                  setForm(null)
-                  setLinkVisible(false)
-                  setLink(new URL(r.link, window.location.origin).href)
-                  setDetail(await grantsApi.detail(r.grant.id))
-                }
-                refresh()
-              })
-            }}
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block space-y-1 text-sm">
-                {t("name")}
-                <Input
-                  required
-                  maxLength={100}
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                />
-              </label>
-              <div className="space-y-1 text-sm">
-                <label htmlFor={`${formId}-landing`}>{t("landing")}</label>
-                <Select
-                  value={form.default_content}
-                  onValueChange={(value) =>
-                    setForm({
-                      ...form,
-                      default_content: value as GrantInput["default_content"],
-                    })
-                  }
-                >
-                  <SelectTrigger id={`${formId}-landing`} className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {["terminal", "files", "monitor", "docker", "vnc", "rdp"].map((v) => (
-                      <SelectItem key={v} value={v}>
-                        {t(v)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <label className="flex w-fit items-center gap-2 text-sm">
-              <Checkbox
-                checked={!!form.long_lived}
-                onCheckedChange={(checked) =>
-                  setForm({
-                    ...form,
-                    long_lived: checked === true,
-                    expires_at: null,
-                  })
-                }
-              />{" "}
-              {t("longLived")}
-            </label>
-            {!form.long_lived && (
-              <label className="block text-sm">
-                {t("expiryHint")}
-                <Input
-                  type="datetime-local"
-                  className="dark:[color-scheme:dark]"
-                  value={
-                    form.expires_at
-                      ? (() => {
-                          const d = new Date(form.expires_at)
-                          return new Date(
-                            d.getTime() - d.getTimezoneOffset() * 60000,
-                          )
-                            .toISOString()
-                            .slice(0, 16)
-                        })()
-                      : ""
-                  }
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      expires_at: e.target.value
-                        ? new Date(e.target.value).toISOString()
-                        : null,
-                    })
-                  }
-                />
-              </label>
-            )}
-            {catalogError && (
-              <div role="alert" className="space-y-2">
-                <p className="break-words text-sm text-negative">{catalogError}</p>
-                <Button type="button" variant="outline" size="sm" onClick={() => setCatalogRequest(value => value + 1)}>{t("refresh")}</Button>
-              </div>
-            )}
-            <GrantResourcesEditor
-              servers={servers}
-              scripts={scripts}
-              value={form.resources}
-              defaultContent={form.default_content}
-              disabled={!catalogReady || busy}
-              loading={!catalogReady && !catalogError}
-              onChange={(resources) => setForm({ ...form, resources })}
-            />
-            <details className="border-t pt-4">
-              <summary className="cursor-pointer text-sm">
-                {t("limits")}
-              </summary>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                {(
-                  [
-                    "max_sessions",
-                    "max_connections",
-                    "upload_limit",
-                    "download_limit",
-                    "ai_request_limit",
-                  ] as const
-                ).map((k) => (
-                  <label key={k} className="text-sm">
-                    {t(k)}
-                    <Input
-                      type="number"
-                      min={k.startsWith("max_") ? 1 : 0}
-                      max={k.startsWith("max_") ? 100 : Number.MAX_SAFE_INTEGER}
-                      step={1}
-                      value={form[k] ?? ""}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          [k]:
-                            e.target.value === ""
-                              ? undefined
-                              : Number(e.target.value),
-                        })
-                      }
-                    />
-                  </label>
-                ))}
-              </div>
-            </details>
-          </form>
-        )}
       </ListScroll>
-      {form && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-5 py-3">
-          <span className="text-xs text-muted-foreground">
-            {t("selectedResourceCount", { count: form.resources.length })}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              type="submit"
-              form={formId}
-              disabled={busy || !catalogReady || !form.name.trim() || !form.resources.length}
-            >
-              {busy ? t("saving") : t("save")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => setForm(null)}
-            >
-              {t("cancel")}
-            </Button>
-          </div>
-        </div>
-      )}
       {confirmDialog}
     </div>
   )

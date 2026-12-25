@@ -52,6 +52,7 @@
     "./components/ui/dialog": "./src/components/ui/dialog.tsx",
     "./components/ui/dropdown-menu": "./src/components/ui/dropdown-menu.tsx",
     "./components/ui/field": "./src/components/ui/field.tsx",
+    "./components/ui/form-dialog": "./src/components/ui/form-dialog.tsx",
     "./components/ui/inline-status-badge": "./src/components/ui/inline-status-badge.tsx",
     "./components/ui/input": "./src/components/ui/input.tsx",
     "./components/ui/input-otp": "./src/components/ui/input-otp.tsx",

@@ -1,14 +1,21 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { Check, ExternalLink, Loader2, Shield, ShieldAlert } from "lucide-react"
+import { Bot, Check, ExternalLink, Loader2, Shield, ShieldAlert, Sparkles } from "lucide-react"
 import { CopyButton } from "@/components/automation/mcp-connection"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { DialogClose } from "@/components/ui/dialog"
+import {
+  FormDialogFooter,
+  FormDialogHeader,
+  FormDialogTabContent,
+  FormDialogTabList,
+  FormDialogTabs,
+  FormDialogTabTrigger,
+} from "@/components/ui/form-dialog"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { chatConnectionsApi, type ChatConnection, type ChatConnectionInput } from "@/lib/api/chat-connections"
 import { serversApi } from "@/lib/api/servers"
@@ -41,10 +48,6 @@ function FeishuSteps() {
 
 function CopyChip({ value, label }: { value: string; label: string }) {
   return <span className="inline-flex max-w-full items-center gap-1 rounded-md border bg-background pl-2 font-mono text-xs"><span className="truncate">{label}</span><CopyButton value={value} label={label} className="size-6" /></span>
-}
-
-function FormTab({ value, busy, children }: { value: string; busy: boolean; children: ReactNode }) {
-  return <TabsContent value={value} className="mt-4 min-h-0 overflow-y-auto pl-0.5 pr-1"><fieldset disabled={busy} className="min-w-0 space-y-4 px-1">{children}</fieldset></TabsContent>
 }
 
 export function ConnectionForm({
@@ -85,16 +88,33 @@ export function ConnectionForm({
     (Boolean(connection) || (Boolean(token.trim()) && (provider === "telegram" || Boolean(appId.trim()))))
   const accessReady = !missingScope && selectedServerIds.length > 0 && selectedServerIds.length <= 100 && sources.isSuccess
   const agentReady = systemPromptValid(systemPrompt, selectedServerIds)
+  const agentConfigured = Boolean(systemPrompt.trim()) || !enabled
   const valid = botReady && accessReady && agentReady
+
+  // When creating, only advance from Tab 1 -> Tab 2 if servers haven't been selected yet;
+  // once required fields (bot + access) are valid, allow saving directly without forcing Tab 3.
+  const shouldAdvance = !connection && step === "bot" && !valid
+  const canProceed = shouldAdvance ? botReady : valid
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (busy) return
-    if (!connection && step !== "agent") {
-      setStep(step === "bot" && botReady ? "access" : accessReady && botReady ? "agent" : step)
+    if (shouldAdvance) {
+      if (botReady) setStep("access")
       return
     }
-    if (!valid) return
+    if (!botReady) {
+      setStep("bot")
+      return
+    }
+    if (!accessReady) {
+      setStep("access")
+      return
+    }
+    if (!agentReady) {
+      setStep("agent")
+      return
+    }
     if (connection && !await confirm({ title: t("edit"), description: t("editStopsWork"), confirmText: t("save") })) return
     setBusy(true)
     setError("")
@@ -119,58 +139,52 @@ export function ConnectionForm({
     }
   }
 
-  const stepTabs = [
-    { key: "bot" as const, step: 1, done: botReady, badge: null as number | null },
-    { key: "access" as const, step: 2, done: accessReady, badge: selectedServerIds.length > 0 ? selectedServerIds.length : null },
-    { key: "agent" as const, step: 3, done: agentReady && accessReady, badge: null as number | null },
-  ]
-
   const hint = error || (
     nameTooLong ? t("nameTooLong") : !botReady ? t("formHintBotRequired")
     : missingScope ? t("missingScope") : !accessReady ? t("formHintServerRequired")
-    : !agentReady ? t("promptInvalid") : connection ? t("editStopsWork") : ""
+    : !agentReady ? t("promptInvalid") : connection ? t("editStopsWork") : t("formHintReady")
   )
-  const next = !connection && step !== "agent"
-  const canProceed = next ? step === "bot" ? botReady : botReady && accessReady : valid
 
   return (
     <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => void submit(event)}>
       {confirmDialog}
-      <DialogHeader className="shrink-0 border-b border-divider px-6 py-4 pr-12">
-        <div className="flex items-start gap-3">
-          <ChannelIcon provider={provider} size="md" />
-          <div className="min-w-0 flex-1 text-left">
-            <DialogTitle className="text-base">{connection ? t("edit") : t("create")}</DialogTitle>
-            <DialogDescription className="sr-only">{t(`providers.${provider}`)}</DialogDescription>
-          </div>
-        </div>
-      </DialogHeader>
+      <FormDialogHeader
+        icon={<ChannelIcon provider={provider} size="md" />}
+        title={connection ? t("edit") : t("create")}
+        description={t(`providers.${provider}`)}
+        srOnlyDescription
+      />
 
-      <Tabs value={step} onValueChange={setStep} className="min-h-0 flex-1 overflow-hidden px-4 pt-4 sm:px-6">
-        <TabsList className="grid h-auto w-full shrink-0 grid-cols-3 p-1" aria-label={connection ? t("edit") : t("create")}>
-          {stepTabs.map(({ key, step, done, badge }) => (
-            <TabsTrigger key={key} disabled={busy} value={key} className="gap-1.5 whitespace-normal py-1.5 text-xs sm:text-sm">
-              <span
-                className={cn(
-                  "hidden shrink-0 items-center justify-center text-xs font-semibold sm:flex",
-                  done
-                    ? "text-positive"
-                    : "text-muted-foreground",
-                )}
-              >
-                {done ? <Check className="size-2.5 stroke-[3]" /> : step}
-              </span>
-              <span>{t(`sections.${key}`)}</span>
-              {badge !== null ? (
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {badge}
-                </span>
-              ) : null}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+      <FormDialogTabs value={step} onValueChange={setStep}>
+        <FormDialogTabList ariaLabel={connection ? t("edit") : t("create")}>
+          <FormDialogTabTrigger
+            value="bot"
+            icon={<Bot className="size-3.5" />}
+            status={nameTooLong ? "error" : botReady ? "complete" : "none"}
+            disabled={busy}
+          >
+            {t("sections.bot")}
+          </FormDialogTabTrigger>
+          <FormDialogTabTrigger
+            value="access"
+            icon={<Shield className="size-3.5" />}
+            status={missingScope ? "error" : accessReady ? "complete" : "none"}
+            badge={selectedServerIds.length > 0 ? selectedServerIds.length : undefined}
+            disabled={busy}
+          >
+            {t("sections.access")}
+          </FormDialogTabTrigger>
+          <FormDialogTabTrigger
+            value="agent"
+            icon={<Sparkles className="size-3.5" />}
+            status={!agentReady ? "error" : agentConfigured ? "configured" : "none"}
+            disabled={busy}
+          >
+            {t("sections.agent")}
+          </FormDialogTabTrigger>
+        </FormDialogTabList>
 
-        <FormTab value="bot" busy={busy}>
+        <FormDialogTabContent value="bot" disabled={busy}>
           {!connection && (
             <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label={t("platform")}>
               {(["telegram", "feishu"] as const).map((item) => {
@@ -218,7 +232,7 @@ export function ConnectionForm({
 
           {provider === "feishu" && !connection && <FeishuSteps />}
 
-          <div className="space-y-4 pt-2">
+          <div className="space-y-4 pt-1">
             <div className="space-y-1.5">
               <Label htmlFor="chat-name" className="text-xs">{t("name")}</Label>
               <Input
@@ -285,11 +299,11 @@ export function ConnectionForm({
               </div>
             )}
           </div>
-        </FormTab>
+        </FormDialogTabContent>
 
-        <FormTab value="access" busy={busy}>
+        <FormDialogTabContent value="access" disabled={busy}>
           <div className="space-y-2">
-            <Label className="text-sm font-medium">{t("permissionMode")}</Label>
+            <Label className="text-xs font-medium">{t("permissionMode")}</Label>
             <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label={t("permissionMode")}>
               {(["readonly", "balanced"] as const).map((item) => {
                 const selected = mode === item
@@ -339,9 +353,9 @@ export function ConnectionForm({
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2 border-t border-divider pt-4">
             <div>
-              <Label className="text-sm font-medium">{t("servers")}</Label>
+              <Label className="text-xs font-medium">{t("servers")}</Label>
               <p className="mt-0.5 text-xs text-muted-foreground">{t("serversHelp")}</p>
             </div>
             {missingScope && (
@@ -370,39 +384,35 @@ export function ConnectionForm({
               />
             )}
           </div>
-        </FormTab>
+        </FormDialogTabContent>
 
-        <FormTab value="agent" busy={busy}>
+        <FormDialogTabContent value="agent" disabled={busy}>
           <div className="space-y-2">
             <Label htmlFor="chat-prompt" className="text-xs font-medium">{t("systemPrompt")}</Label>
             <SystemPromptEditor id="chat-prompt" value={systemPrompt} servers={selectedServers} disabled={busy} onChange={setSystemPrompt} />
           </div>
-          <label className="flex items-center justify-between gap-3 pt-3 text-sm">
+          <label className="flex items-center justify-between gap-3 border-t border-divider pt-4 text-sm">
             <span className="font-medium">{t("enabled")}</span>
             <Switch checked={enabled} onCheckedChange={setEnabled} />
           </label>
-        </FormTab>
-      </Tabs>
+        </FormDialogTabContent>
+      </FormDialogTabs>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-divider px-4 py-3 sm:px-6">
-        {hint && (
-          <p role={error ? "alert" : "status"} className={cn("max-h-24 min-w-0 flex-1 basis-52 overflow-y-auto break-words text-xs leading-5",
-            error ? "text-negative" : valid && connection ? "text-caution" : "text-muted-foreground")}>
-            {hint}
-          </p>
-        )}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <DialogClose asChild>
-            <Button type="button" variant="outline" size="sm" disabled={busy}>
-              {t("common:cancel")}
-            </Button>
-          </DialogClose>
-          <Button type="submit" size="sm" disabled={busy || !canProceed}>
-            {busy ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
-            {busy ? t("saving") : next ? t("nextStep") : t("save")}
+      <FormDialogFooter
+        status={hint}
+        statusTone={error ? "negative" : valid && connection ? "caution" : "muted"}
+        statusRole={error ? "alert" : "status"}
+      >
+        <DialogClose asChild>
+          <Button type="button" variant="outline" size="sm" disabled={busy}>
+            {t("common:cancel")}
           </Button>
-        </div>
-      </div>
+        </DialogClose>
+        <Button type="submit" size="sm" disabled={busy || !canProceed}>
+          {busy ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
+          {busy ? t("saving") : shouldAdvance ? t("nextStep") : t("save")}
+        </Button>
+      </FormDialogFooter>
     </form>
   )
 }

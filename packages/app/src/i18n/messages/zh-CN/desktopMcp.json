@@ -123,6 +123,11 @@
     "createDescription": "为本地 AI Agent 配置服务器范围、权限模式与有效期。",
     "editTitle": "编辑「{name}」",
     "editDescription": "修改授权范围、权限模式或有效期，保存后立即生效。",
+    "tabs": {
+      "quick": "快速接入",
+      "scope": "访问范围",
+      "expiry": "有效期"
+    },
     "clientPresetLabel": "客户端类型（可选）",
     "nameLabel": "客户端名称",
     "namePlaceholder": "例如：Cursor、Claude Code",

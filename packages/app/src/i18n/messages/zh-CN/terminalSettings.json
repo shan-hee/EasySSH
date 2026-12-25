@@ -1,6 +1,7 @@
 {
   "dialogDescription": "修改后自动保存，应用于当前设备的所有终端；不同窗口会同步。",
   "tab_appearance": "外观",
+  "tab_background": "背景",
   "tab_input": "输入与快捷键",
   "tab_session": "会话",
   "tab_completion": "补全",

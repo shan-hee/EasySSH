@@ -3,16 +3,14 @@ import { useQuery } from "@easyssh/app/providers/query-provider"
 import { useTranslation } from "react-i18next"
 import { AlertCircle, Check, Copy, Eye, EyeOff, KeyRound, Plug } from "lucide-react"
 import { toast } from "@easyssh/app/desktop"
-import { ListScroll } from "@easyssh/app/components/ui/scroll-area"
 import { Button } from "@easyssh/app/components/ui/button"
+import { Dialog, DialogContent } from "@easyssh/app/components/ui/dialog"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@easyssh/app/components/ui/dialog"
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@easyssh/app/components/ui/form-dialog"
 import { PageLoading } from "@easyssh/app/components/page-loading"
 import { useCopyToClipboard } from "@easyssh/app/hooks/use-copy-to-clipboard"
 import { queryKeys } from "@easyssh/app/lib/query-keys"
@@ -44,7 +42,7 @@ export function MCPClientCredentialDialog({
     >
       <DialogContent
         dismissOnEscape
-        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl [--wails-draggable:no-drag]"
+        className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(38rem,calc(100dvh-2rem))] sm:max-w-2xl [--wails-draggable:no-drag]`}
       >
         {shown ? (
           <MCPClientCredentialBody
@@ -88,19 +86,13 @@ function MCPClientCredentialBody({
 
   return (
     <>
-      <DialogHeader className="shrink-0 border-b border-divider px-6 py-4 pr-12">
-        <div className="flex items-start gap-3">
-          <KeyRound className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1 text-left">
-            <DialogTitle className="truncate text-base">{shown.client.name}</DialogTitle>
-            <DialogDescription className="mt-0.5 text-xs">
-              {t("credentialDialog.description")}
-            </DialogDescription>
-          </div>
-        </div>
-      </DialogHeader>
+      <FormDialogHeader
+        icon={<KeyRound className="size-4" />}
+        title={shown.client.name}
+        description={t("credentialDialog.description")}
+      />
 
-      <ListScroll className="flex-1" contentClassName="space-y-5 px-6 py-5">
+      <FormDialogBody contentClassName="space-y-5 px-6 py-5">
         {shown.rotatedCredential ? (
           <div className="rounded-md border border-caution/30 bg-caution/10 px-3.5 py-2.5 text-xs text-caution">
             {t("credentialDialog.rotatedBanner")}
@@ -179,9 +171,9 @@ function MCPClientCredentialBody({
         ) : (
           <PageLoading className="min-h-0 py-10" />
         )}
-      </ListScroll>
+      </FormDialogBody>
 
-      <DialogFooter className="shrink-0 border-t border-divider px-6 py-3">
+      <FormDialogFooter>
         <Button
           type="button"
           size="sm"
@@ -194,7 +186,7 @@ function MCPClientCredentialBody({
           <Plug className="size-3.5" />
           {t("credentialDialog.configureNow")}
         </Button>
-      </DialogFooter>
+      </FormDialogFooter>
     </>
   )
 }

@@ -30,11 +30,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/ui/form-dialog"
 import { useTranslation } from "react-i18next"
 import { cn } from "@/lib/utils"
 import { useTerminalStore } from "@/stores/terminal-store"
@@ -495,23 +497,19 @@ export function ContainerList({
       )}
 
       <Dialog open={groupActionDialogOpen} onOpenChange={setGroupActionDialogOpen}>
-        <DialogContent dismissOnEscape className="sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>
-              {groupActionInfo?.mode === "pull"
-                ? t("dockerContainerGroupPullTitle")
-                : t("dockerContainerGroupPullRestartTitle")}
-            </DialogTitle>
-            <DialogDescription>
-              {groupActionInfo && (
-                groupActionInfo.mode === "pull"
-                  ? t("dockerContainerGroupPullDesc", { project: groupActionInfo.project })
-                  : t("dockerContainerGroupPullRestartDesc", { project: groupActionInfo.project })
-              )}
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent dismissOnEscape className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(32rem,calc(100dvh-2rem))] sm:max-w-xl`}>
+          <FormDialogHeader
+            title={groupActionInfo?.mode === "pull"
+              ? t("dockerContainerGroupPullTitle")
+              : t("dockerContainerGroupPullRestartTitle")}
+            description={groupActionInfo && (
+              groupActionInfo.mode === "pull"
+                ? t("dockerContainerGroupPullDesc", { project: groupActionInfo.project })
+                : t("dockerContainerGroupPullRestartDesc", { project: groupActionInfo.project })
+            )}
+          />
 
-          <div className="space-y-3 py-2">
+          <FormDialogBody>
             {groupActionInfo && (
               <>
                 <div className="space-y-1.5 text-sm">
@@ -537,9 +535,9 @@ export function ContainerList({
                 </div>
               </>
             )}
-          </div>
+          </FormDialogBody>
 
-          <DialogFooter>
+          <FormDialogFooter>
             <Button variant="outline" onClick={() => setGroupActionDialogOpen(false)}>
               {t("dockerUpdateCancel")}
             </Button>
@@ -548,7 +546,7 @@ export function ContainerList({
                 ? t("dockerUpdateConfirm")
                 : t("dockerUpdateRestartConfirm")}
             </Button>
-          </DialogFooter>
+          </FormDialogFooter>
         </DialogContent>
       </Dialog>
     </div>

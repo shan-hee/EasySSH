@@ -48,6 +48,8 @@
   "toastExecuteStarted": "Script execution started.",
   "toastExecuteFailed": "Failed to execute script.",
   "executeDialogTitle": "Run Script",
+  "executeTabTargets": "Targets & mode",
+  "executeTabScript": "Script preview",
   "executeSelectServers": "Select target servers",
   "executeSelectedSummary": "{selected} / {online} eligible targets selected",
   "executeSearchPlaceholder": "Search servers...",

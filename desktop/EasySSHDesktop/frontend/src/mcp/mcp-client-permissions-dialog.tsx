@@ -2,18 +2,16 @@ import { useMemo } from "react"
 import { useQuery } from "@easyssh/app/providers/query-provider"
 import { useTranslation } from "react-i18next"
 import { Lock, Pencil, Server as ServerIcon, Shield } from "lucide-react"
-import { ListScroll } from "@easyssh/app/components/ui/scroll-area"
 import { Badge } from "@easyssh/app/components/ui/badge"
 import { Button } from "@easyssh/app/components/ui/button"
 import { InlineStatusBadge } from "@easyssh/app/components/ui/inline-status-badge"
+import { Dialog, DialogContent } from "@easyssh/app/components/ui/dialog"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@easyssh/app/components/ui/dialog"
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@easyssh/app/components/ui/form-dialog"
 import { LogTimestamp } from "@easyssh/app/components/logs/log-table-parts"
 import { queryKeys } from "@easyssh/app/lib/query-keys"
 import { formatHostPort, loadAllServers } from "@easyssh/app/lib/server-utils"
@@ -65,29 +63,25 @@ export function MCPClientPermissionsDialog({
     >
       <DialogContent
         dismissOnEscape
-        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl [--wails-draggable:no-drag]"
+        className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(38rem,calc(100dvh-2rem))] sm:max-w-xl [--wails-draggable:no-drag]`}
       >
         {client ? (
           <>
-            <DialogHeader className="shrink-0 border-b border-divider px-6 py-4 pr-12">
-              <div className="flex items-start gap-3">
-                <Shield className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                <div className="min-w-0 flex-1 text-left">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <DialogTitle className="truncate text-base">{client.name}</DialogTitle>
+            <FormDialogHeader
+              icon={<Shield className="size-4" />}
+              title={(
+                <span className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="truncate">{client.name}</span>
                     <InlineStatusBadge
                       status={mapClientStatusTone(client.connection_status)}
                       label={t(`clients.status.${client.connection_status}`)}
                     />
-                  </div>
-                  <DialogDescription className="mt-0.5 text-xs">
-                    {formatClientScopeSummary(client, t)}
-                  </DialogDescription>
-                </div>
-              </div>
-            </DialogHeader>
+                </span>
+              )}
+              description={formatClientScopeSummary(client, t)}
+            />
 
-            <ListScroll className="flex-1" contentClassName="space-y-5 px-6 py-4">
+            <FormDialogBody contentClassName="space-y-5 px-6 py-4">
               {/* Mode */}
               <section className="space-y-1.5">
                 <h3 className="text-xs font-medium text-muted-foreground">
@@ -183,10 +177,10 @@ export function MCPClientPermissionsDialog({
                 <Lock className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>{t("dialog.securityGuard")}</span>
               </p>
-            </ListScroll>
+            </FormDialogBody>
 
             {!client.revoked ? (
-              <DialogFooter className="shrink-0 border-t border-divider px-6 py-3">
+              <FormDialogFooter>
                 <Button
                   type="button"
                   size="sm"
@@ -199,7 +193,7 @@ export function MCPClientPermissionsDialog({
                   <Pencil className="size-3.5" />
                   {t("permissionsDialog.edit")}
                 </Button>
-              </DialogFooter>
+              </FormDialogFooter>
             ) : null}
           </>
         ) : null}

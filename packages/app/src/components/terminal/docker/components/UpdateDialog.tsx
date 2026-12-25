@@ -8,11 +8,13 @@
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+} from '@/components/ui/form-dialog'
 import { Button } from '@/components/ui/button'
 import { Download, RefreshCw, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { useTranslation } from "react-i18next"
@@ -57,21 +59,17 @@ export function UpdateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dismissOnEscape className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>
-            {isPullOnly ? t('dockerUpdateTitle') : t('dockerUpdateRestartTitle')}
-          </DialogTitle>
-          <DialogDescription>
-            {updateInfo?.containerName && (
-              isPullOnly
-                ? t('dockerUpdateDesc', { name: updateInfo.containerName })
-                : t('dockerUpdateRestartDesc', { name: updateInfo.containerName })
-            )}
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent dismissOnEscape className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(32rem,calc(100dvh-2rem))] sm:max-w-xl`}>
+        <FormDialogHeader
+          title={isPullOnly ? t('dockerUpdateTitle') : t('dockerUpdateRestartTitle')}
+          description={updateInfo?.containerName && (
+            isPullOnly
+              ? t('dockerUpdateDesc', { name: updateInfo.containerName })
+              : t('dockerUpdateRestartDesc', { name: updateInfo.containerName })
+          )}
+        />
 
-        <div className="py-4">
+        <FormDialogBody>
           <div className="space-y-4">
             {/* 模式提示 */}
             <div className={isPullOnly ? "flex items-center" : "flex items-center text-caution"}>
@@ -146,16 +144,16 @@ export function UpdateDialog({
               </div>
             </div>
           </div>
-        </div>
+        </FormDialogBody>
 
-        <DialogFooter>
+        <FormDialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t('dockerUpdateCancel')}
           </Button>
           <Button onClick={handleConfirm}>
             {isPullOnly ? t('dockerUpdateConfirm') : t('dockerUpdateRestartConfirm')}
           </Button>
-        </DialogFooter>
+        </FormDialogFooter>
       </DialogContent>
     </Dialog>
   )

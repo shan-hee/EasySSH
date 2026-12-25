@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId } from "react"
 import { useTranslation } from "react-i18next"
 import {
   Check,
@@ -27,38 +27,40 @@ import type { Script } from "@/lib/script-types"
 
 const presets = ["inspect", "files", "scripts", "operations"] as const
 const icons: Record<Exclude<TokenPreset, "custom">, typeof Eye> = {
-  inspect: Eye, files: FolderPen, scripts: FileCode2, operations: Terminal,
+  inspect: Eye,
+  files: FolderPen,
+  scripts: FileCode2,
+  operations: Terminal,
 }
 
-export function TokenAuthorizationEditor({
+export function TokenQuickAuthorizationFields({
   value,
   servers,
-  scripts,
   disabled,
   loading,
   onChange,
+  onOpenPermissionsTab,
 }: {
   value: TokenAuthorizationDraft
   servers: Server[]
-  scripts: Script[]
   disabled: boolean
   loading: boolean
   onChange: (draft: TokenAuthorizationDraft) => void
+  onOpenPermissionsTab?: () => void
 }) {
   const { t } = useTranslation("automation")
   const actionLabel = useActionLabel()
   const id = useId()
-  const [customizing, setCustomizing] = useState(false)
   const { actions } = value.permissions
   const changePermissions = (permissions: TokenPermissions, preset: TokenPreset = "custom") =>
     onChange({ ...value, preset, permissions })
 
-  return (
-    <fieldset disabled={disabled} className="min-w-0 space-y-5">
-      <legend className="sr-only">{t("authorization.title")}</legend>
+  const needsScripts = actions.includes("scripts.execute") && value.permissions.scripts.length === 0
 
+  return (
+    <div className="min-w-0 space-y-4">
       <section className="space-y-2.5" aria-labelledby={`${id}-purpose`}>
-        <h3 id={`${id}-purpose`} className="text-sm font-medium">
+        <h3 id={`${id}-purpose`} className="text-xs font-medium text-foreground">
           {t("authorization.purposeTitle")}
         </h3>
 
@@ -110,54 +112,53 @@ export function TokenAuthorizationEditor({
           })}
         </div>
 
-        {/* 生效权限摘要条 + 展开细粒度勾选 */}
-        <div className="space-y-3 border-b pb-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5" aria-label={t("authorization.permissions")}>
-              {actions.map((action) => (
-                <Badge key={action} variant="secondary" className="rounded-md bg-background/80 font-normal">
-                  {actionLabel(action)}
-                </Badge>
-              ))}
-              {!actions.length && (
-                <span className="text-xs text-muted-foreground">{t("authorization.noPermissions")}</span>
-              )}
-            </div>
+        {/* 生效权限摘要条 + 快捷跳转至精细权限 Tab */}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/35 px-3 py-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5" aria-label={t("authorization.permissions")}>
+            {actions.map((action) => (
+              <Badge key={action} variant="secondary" className="rounded-md bg-background/85 font-normal">
+                {actionLabel(action)}
+              </Badge>
+            ))}
+            {!actions.length && (
+              <span className="text-xs text-muted-foreground">{t("authorization.noPermissions")}</span>
+            )}
+          </div>
+          {onOpenPermissionsTab ? (
             <Button
               type="button"
               variant="ghost"
               size="sm"
               className="h-7 shrink-0 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
-              aria-expanded={customizing}
-              onClick={() => setCustomizing((open) => !open)}
+              onClick={onOpenPermissionsTab}
             >
               <SlidersHorizontal className="size-3" />
-              {customizing ? t("authorization.doneCustomizing") : t("authorization.customize")}
+              {t("authorization.customize")}
             </Button>
-          </div>
-          {customizing && (
-            <div className="mt-3 border-t pt-3">
-              <TokenPermissionActions
-                value={value.permissions}
-                disabled={disabled}
-                onChange={(permissions) => changePermissions(permissions)}
-              />
-            </div>
-          )}
+          ) : null}
         </div>
 
-        {actions.includes("scripts.execute") && (
-          <ApprovedScriptsField
-            value={value.permissions.scripts}
-            scripts={scripts}
-            disabled={disabled}
-            onChange={(allowed) => changePermissions({ ...value.permissions, scripts: allowed }, value.preset)}
-          />
-        )}
+        {needsScripts && onOpenPermissionsTab ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+            <span className="flex items-center gap-1.5">
+              <TriangleAlert className="size-3.5 shrink-0" />
+              {t("authorization.issues.selectScripts")}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 px-2.5 text-xs"
+              onClick={onOpenPermissionsTab}
+            >
+              {t("dialogTabs.permissions")}
+            </Button>
+          </div>
+        ) : null}
       </section>
 
-      <section className="space-y-2.5" aria-labelledby={`${id}-scope`}>
-        <h3 id={`${id}-scope`} className="text-sm font-medium">
+      <section className="space-y-2 border-t border-divider pt-4" aria-labelledby={`${id}-scope`}>
+        <h3 id={`${id}-scope`} className="text-xs font-medium text-foreground">
           {t("authorization.scopeTitle")}
         </h3>
         <ServerScopePicker
@@ -186,6 +187,63 @@ export function TokenAuthorizationEditor({
           )}
         </div>
       )}
-    </fieldset>
+    </div>
+  )
+}
+
+export function TokenDetailedPermissionsFields({
+  value,
+  scripts,
+  disabled,
+  onChange,
+}: {
+  value: TokenAuthorizationDraft
+  scripts: Script[]
+  disabled: boolean
+  onChange: (draft: TokenAuthorizationDraft) => void
+}) {
+  const { t } = useTranslation("automation")
+  const { actions } = value.permissions
+  const changePermissions = (permissions: TokenPermissions, preset: TokenPreset = "custom") =>
+    onChange({ ...value, preset, permissions })
+
+  return (
+    <div className="min-w-0 space-y-4">
+      <TokenPermissionActions
+        value={value.permissions}
+        disabled={disabled}
+        onChange={(permissions) => changePermissions(permissions)}
+      />
+
+      {actions.includes("scripts.execute") && (
+        <div className="border-t border-divider pt-4">
+          <ApprovedScriptsField
+            value={value.permissions.scripts}
+            scripts={scripts}
+            disabled={disabled}
+            onChange={(allowed) =>
+              changePermissions({ ...value.permissions, scripts: allowed }, value.preset)
+            }
+          />
+        </div>
+      )}
+
+      {(actions.includes("terminal.connect") || actions.includes("scripts.execute")) && (
+        <div className="space-y-2">
+          {actions.includes("terminal.connect") && (
+            <div className="flex items-start gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+              <p className="leading-5">{t("commandWarning")}</p>
+            </div>
+          )}
+          {actions.includes("scripts.execute") && (
+            <div className="flex items-start gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+              <p className="leading-5">{t("authorization.scriptEffects")}</p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   )
 }

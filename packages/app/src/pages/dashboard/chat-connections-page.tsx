@@ -15,6 +15,7 @@ import { SearchInput } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
+import { FORM_DIALOG_CONTENT_CLASS } from "@/components/ui/form-dialog"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { chatConnectionsApi, type ChatBindRequest, type ChatConnection, type ChatSession } from "@/lib/api/chat-connections"
@@ -361,7 +362,7 @@ export default function ChatConnectionsPage() {
       </Sheet>
 
       <Dialog open={editor !== null} onOpenChange={(open) => { if (!open && !saving) setEditor(null) }}>
-        <DialogContent showCloseButton={!saving} className="flex max-h-[min(44rem,calc(100dvh-2rem))] min-w-0 sm:max-w-[var(--reading-width)] flex-col gap-0 overflow-hidden p-0">
+        <DialogContent showCloseButton={!saving} className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(42rem,calc(100dvh-2rem))] sm:max-w-[var(--reading-width)]`}>
           {editor !== null && (
             <ConnectionForm
               key={editor.mode === "new" ? `new-${editor.provider ?? "telegram"}` : editor.connection.id}

@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Check, ChevronsUpDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { FormDialogHint } from "@/components/ui/form-dialog"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -63,10 +64,13 @@ export function JumpServerSelector({ api, value, onChange, serverId }: {
   }
 
   return <div className="space-y-2">
-    <Label htmlFor={id}>{t("quickFormJumpServerLabel")}</Label>
+    <div className="flex items-center gap-1">
+      <Label htmlFor={id} className="text-xs font-medium">{t("quickFormJumpServerLabel")}</Label>
+      <FormDialogHint ariaLabel={t("jumpServerHint")}>{t("jumpServerHint")}</FormDialogHint>
+    </div>
     <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button id={id} type="button" variant="outline" aria-expanded={open} disabled={loading} className="w-full justify-between font-normal">
+        <Button id={id} type="button" variant="outline" aria-expanded={open} disabled={loading} className="h-9 w-full justify-between bg-background font-normal">
           <span className="min-w-0 truncate">
             {selected
               ? `${selected.name || selected.host} (${selected.username}@${formatHostPort(selected.host, selected.port)})`
@@ -97,7 +101,7 @@ export function JumpServerSelector({ api, value, onChange, serverId }: {
         </Command>
       </PopoverContent>
     </Popover>
-    <p className="text-xs text-muted-foreground">{loading ? t("jumpServerLoading") : t("jumpServerHint")}</p>
+    {loading && <p role="status" className="sr-only">{t("jumpServerLoading")}</p>}
     {!loading && !error && candidates.length === 0 && <p className="text-xs text-muted-foreground">{t("jumpServerEmpty")}</p>}
     {error && <div role="alert" className="text-sm text-destructive">
       {error}<Button type="button" variant="link" disabled={loading} onClick={() => setReload(n => n + 1)}>{t("retryLoad")}</Button>

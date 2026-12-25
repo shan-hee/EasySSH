@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { Browser, Window } from "@wailsio/runtime"
 import { BookOpen, Eraser, Plug } from "lucide-react"
 import { Button } from "@easyssh/app/components/ui/button"
+import { Dialog, DialogContent } from "@easyssh/app/components/ui/dialog"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@easyssh/app/components/ui/dialog"
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@easyssh/app/components/ui/form-dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -79,16 +79,11 @@ function DesktopAboutDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dismissOnEscape className="sm:max-w-xl [--wails-draggable:no-drag]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Info className="h-5 w-5" />
-            {t("aboutDesktopTitle")}
-          </DialogTitle>
-          <DialogDescription>EasySSH</DialogDescription>
-        </DialogHeader>
+      <DialogContent dismissOnEscape className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(28rem,calc(100dvh-2rem))] sm:max-w-xl [--wails-draggable:no-drag]`}>
+        <FormDialogHeader icon={<Info className="size-4" />} title={t("aboutDesktopTitle")} description="EasySSH" />
 
-        <div className="min-w-0">
+        <FormDialogBody>
+          <div className="min-w-0">
           <div className={aboutRowClassName}>
             <span className="text-muted-foreground">{t("desktopVersionLabel")}</span>
             <DesktopAboutVersionValue version={version} />
@@ -99,13 +94,14 @@ function DesktopAboutDialog({
               <span className="min-w-0 select-text break-all font-mono text-[13px]">{value}</span>
             </div>
           ))}
-        </div>
+          </div>
+        </FormDialogBody>
 
-        <div className="flex justify-end">
+        <FormDialogFooter>
           <Button variant="outline" size="sm" onClick={() => void Browser.OpenURL(githubUrl)}>
             {githubLabel}
           </Button>
-        </div>
+        </FormDialogFooter>
       </DialogContent>
     </Dialog>
   )

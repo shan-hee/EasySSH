@@ -1,8 +1,8 @@
-import { ListScroll } from "@/components/ui/scroll-area"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { AlertCircle, KeyRound } from "lucide-react"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import { FORM_DIALOG_CONTENT_CLASS, FormDialogBody, FormDialogHeader } from "@/components/ui/form-dialog"
 import { Button } from "@/components/ui/button"
 import { PageLoading } from "@/components/page-loading"
 import { TokenSecretView } from "./create-token-dialog"
@@ -15,7 +15,7 @@ export type ShownToken = { token: AccessToken; value?: string }
 export function TokenSecretDialog({ shown, onClose }: { shown: ShownToken | null; onClose: () => void }) {
   return (
     <Dialog open={!!shown} onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent dismissOnEscape className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+      <DialogContent dismissOnEscape className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(42rem,calc(100dvh-2rem))] sm:max-w-2xl`}>
         {shown && <TokenSecret key={shown.token.id} {...shown} />}
       </DialogContent>
     </Dialog>
@@ -37,18 +37,8 @@ function TokenSecret({ token, value }: ShownToken) {
 
   return (
     <>
-      <DialogHeader className="shrink-0 border-b px-6 py-4 pr-12">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 shrink-0 text-muted-foreground">
-            <KeyRound className="size-4" />
-          </span>
-          <div className="min-w-0 flex-1 text-left">
-            <DialogTitle className="truncate text-base">{token.name}</DialogTitle>
-            <DialogDescription className="mt-0.5 text-xs">{t("secret.description")}</DialogDescription>
-          </div>
-        </div>
-      </DialogHeader>
-      <ListScroll className="flex-1" contentClassName="space-y-5 px-6 py-5">
+      <FormDialogHeader icon={<KeyRound className="size-4" />} title={token.name} description={t("secret.description")} />
+      <FormDialogBody contentClassName="space-y-5">
         {secret ? (
           <TokenSecretView token={secret} />
         ) : !token.viewable ? (
@@ -65,7 +55,7 @@ function TokenSecret({ token, value }: ShownToken) {
         ) : (
           <PageLoading className="min-h-0 py-10" />
         )}
-      </ListScroll>
+      </FormDialogBody>
     </>
   )
 }

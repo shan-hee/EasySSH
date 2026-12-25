@@ -30,6 +30,11 @@
   "aiQuotaRequired": "Set an AI request limit before granting AI access",
   "editConfirm": "Saving replaces permissions and ends existing access sessions. Continue? Also review interactive authentication.",
   "name": "Share name",
+  "tabs": {
+    "scope": "Basics & scope",
+    "permissions": "Permissions",
+    "limits": "Expiry & quotas"
+  },
   "landing": "Open by default",
   "terminal": "Terminal",
   "files": "Files",

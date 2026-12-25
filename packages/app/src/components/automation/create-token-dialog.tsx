@@ -1,22 +1,35 @@
-import { ListScroll } from "@/components/ui/scroll-area"
 import { useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import {
   CheckCircle2,
-  ChevronRight,
+  Clock,
   KeyRound,
   Loader2,
+  ShieldCheck,
   TriangleAlert,
+  Zap,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog"
+import {
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+  FormDialogTabContent,
+  FormDialogTabList,
+  FormDialogTabs,
+  FormDialogTabTrigger,
+} from "@/components/ui/form-dialog"
 import { CopyButton, MCPConnection } from "./mcp-connection"
-import { TokenAuthorizationEditor } from "./token-authorization-editor"
+import {
+  TokenDetailedPermissionsFields,
+  TokenQuickAuthorizationFields,
+} from "./token-authorization-editor"
 import { automationApi } from "@/lib/api/automation"
 import type { Grant } from "@/lib/api/grants"
 import { scriptsApi } from "@/lib/api/scripts"
@@ -27,11 +40,23 @@ import type { components } from "@/generated/openapi"
 import { queryKeys } from "@/lib/query-keys"
 import { readCatalog } from "@/lib/paged-catalog"
 import { loadAllServers } from "@/lib/server-utils"
-import { newTokenAuthorization, tokenAuthorizationIssue, tokenResources } from "@/lib/token-authorization"
+import {
+  newTokenAuthorization,
+  tokenAuthorizationIssue,
+  tokenResources,
+  type TokenAuthorizationDraft,
+} from "@/lib/token-authorization"
 import { cn } from "@/lib/utils"
 
 export const expiryDays = [7, 30, 90, 180, 365]
 const tempExpiryMinutes = [30, 120] as const
+
+const PERMISSION_TAB_ISSUES = new Set([
+  "selectPermissions",
+  "selectScripts",
+  "scriptChanged",
+  "invalidParameters",
+])
 
 async function loadActiveGrants() {
   const grants: Grant[] = []
@@ -62,9 +87,13 @@ export function CreateTokenDialog({ open, onOpenChange }: { open: boolean; onOpe
         showCloseButton={!busy}
         dismissOnEscape={!busy}
         onExitComplete={() => setSecret("")}
-        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
+        className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(42rem,calc(100dvh-2rem))] sm:max-w-2xl`}
       >
-        {secret ? <TokenCreated token={secret} onDone={() => onOpenChange(false)} /> : <CreateTokenForm busy={busy} setBusy={setBusy} onCreated={setSecret} />}
+        {secret ? (
+          <TokenCreated token={secret} onDone={() => onOpenChange(false)} />
+        ) : (
+          <CreateTokenForm busy={busy} setBusy={setBusy} onCreated={setSecret} />
+        )}
       </DialogContent>
     </Dialog>
   )
@@ -74,6 +103,7 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
   const { t } = useTranslation("automation")
   const queryClient = useQueryClient()
   const sources = useQuery({ queryKey: queryKeys.automation.tokenSources, queryFn: loadTokenSources, staleTime: 0 })
+  const [activeTab, setActiveTab] = useState("quick")
   const [draft, setDraft] = useState(newTokenAuthorization)
   const [grantId, setGrantId] = useState("")
   const [name, setName] = useState("")
@@ -91,12 +121,46 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
   const issue = !sources.isSuccess || grant ? null : tokenAuthorizationIssue(draft, servers, scripts)
   const validConnections = Number.isInteger(connections) && connections >= 1 && connections <= 100
   const missingGrant = Boolean(grantId && !grant)
-  const showWarning = nameTooLong || !!issue
-  const canCreate = !showWarning && !busy && sources.isSuccess && !missingGrant && (!!grant || validConnections)
+  const showWarning = nameTooLong || !!issue || missingGrant || (!grant && !validConnections)
+  const canCreate = !showWarning && !busy && sources.isSuccess
+
+  const handleDraftChange = (nextDraft: TokenAuthorizationDraft) => {
+    setDraft(nextDraft)
+    const highRisk =
+      nextDraft.permissions.actions.includes("terminal.connect") ||
+      nextDraft.permissions.actions.includes("files.delete") ||
+      nextDraft.permissions.actions.includes("docker.manage")
+    if (highRisk && tempMinutes === null && days > 7) {
+      setDays(7)
+    }
+  }
+
+  const expiryBadge =
+    tempMinutes !== null
+      ? tempMinutes < 60
+        ? t("minutesOption", { count: tempMinutes })
+        : t("hoursOption", { count: tempMinutes / 60 })
+      : t("daysOption", { count: days })
+
+  const permissionIssue = Boolean(issue && PERMISSION_TAB_ISSUES.has(issue))
+  const quickIssue = nameTooLong || Boolean(issue && !PERMISSION_TAB_ISSUES.has(issue))
+  const limitsIssue = missingGrant || (!grant && !validConnections)
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!canCreate) return
+    if (busy || !sources.isSuccess) return
+    if (quickIssue) {
+      setActiveTab("quick")
+      return
+    }
+    if (permissionIssue) {
+      setActiveTab("permissions")
+      return
+    }
+    if (limitsIssue) {
+      setActiveTab("limits")
+      return
+    }
     setBusy(true)
     try {
       const durationMs = tempMinutes !== null ? tempMinutes * 60_000 : days * 86400000
@@ -120,66 +184,115 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
     }
   }
 
+  const footerStatus = nameTooLong
+    ? t("authorization.nameTooLong")
+    : missingGrant
+      ? t("missingGrant")
+      : issue
+        ? t(`authorization.issues.${issue}`)
+        : grant
+          ? t("summaryGrant", { name: grant.name, days })
+          : t("authorization.summary", { count: draft.serverIds.length, purpose, days })
+
   return (
     <form onSubmit={(event) => void submit(event)} className="flex min-h-0 flex-1 flex-col">
-      <DialogHeader className="shrink-0 border-b px-6 py-4 pr-12">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 shrink-0 text-muted-foreground">
-            <KeyRound className="size-4" />
-          </span>
-          <div className="min-w-0 flex-1 text-left">
-            <DialogTitle className="text-base">{t("createTitle")}</DialogTitle>
-            <DialogDescription className="mt-0.5 text-xs">{t("createDescription")}</DialogDescription>
-          </div>
-        </div>
-      </DialogHeader>
+      <FormDialogHeader
+        icon={<KeyRound className="size-4" />}
+        title={t("createTitle")}
+        description={t("createDescription")}
+      />
 
-      <ListScroll className="flex-1" contentClassName="space-y-5 px-6 py-5">
-        {sources.isError && (
-          <div role="alert" className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/[0.06] px-3.5 py-2.5 text-xs text-destructive">
-            <span>{t("loadFailed")}</span>
-            <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => void sources.refetch()}>
-              {t("retry")}
-            </Button>
-          </div>
-        )}
+      <FormDialogTabs value={activeTab} onValueChange={setActiveTab}>
+        <FormDialogTabList ariaLabel={t("createTitle")}>
+          <FormDialogTabTrigger
+            value="quick"
+            icon={<Zap className="size-3.5" />}
+            status={quickIssue ? "error" : !quickIssue && (grant || draft.serverIds.length > 0) ? "complete" : "none"}
+            badge={!grant && draft.serverIds.length > 0 ? draft.serverIds.length : undefined}
+            disabled={busy}
+          >
+            {t("dialogTabs.quick")}
+          </FormDialogTabTrigger>
+          <FormDialogTabTrigger
+            value="permissions"
+            icon={<ShieldCheck className="size-3.5" />}
+            status={permissionIssue ? "error" : draft.preset === "custom" ? "configured" : "none"}
+            badge={!grant ? draft.permissions.actions.length : undefined}
+            disabled={busy || Boolean(grant)}
+          >
+            {t("dialogTabs.permissions")}
+          </FormDialogTabTrigger>
+          <FormDialogTabTrigger
+            value="limits"
+            icon={<Clock className="size-3.5" />}
+            status={limitsIssue ? "error" : grant ? "configured" : "none"}
+            badge={expiryBadge}
+            disabled={busy}
+          >
+            {t("dialogTabs.limits")}
+          </FormDialogTabTrigger>
+        </FormDialogTabList>
 
-        {missingGrant && (
-          <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-negative">
-            {t("missingGrant")}
-            <Button variant="outline" type="button" size="sm" onClick={() => setGrantId("")}>{t("useNewPermissions")}</Button>
-          </div>
-        )}
-        {grant ? (
-          <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/35 px-3.5 py-2.5 text-xs">
-            <span className="min-w-0 truncate font-medium">{t("grantSource", { name: grant.name })}</span>
-            <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 text-xs" disabled={busy} onClick={() => setGrantId("")}>
-              {t("useNewPermissions")}
-            </Button>
-          </div>
-        ) : (
-          <TokenAuthorizationEditor
+        <FormDialogTabContent value="quick" disabled={busy}>
+          {sources.isError && (
+            <div role="alert" className="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/[0.06] px-3.5 py-2.5 text-xs text-destructive">
+              <span>{t("loadFailed")}</span>
+              <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => void sources.refetch()}>
+                {t("retry")}
+              </Button>
+            </div>
+          )}
+
+          {missingGrant && (
+            <div role="alert" className="flex flex-wrap items-center gap-2 text-xs text-negative">
+              {t("missingGrant")}
+              <Button variant="outline" type="button" size="sm" onClick={() => setGrantId("")}>{t("useNewPermissions")}</Button>
+            </div>
+          )}
+
+          <label className="block space-y-1.5 text-xs">
+            <span className="font-medium text-foreground">{t("name")}</span>
+            <Input
+              maxLength={100}
+              value={name}
+              placeholder={automaticName}
+              disabled={busy}
+              className="h-9 bg-background text-sm"
+              onChange={(event) => setName(event.target.value)}
+              aria-invalid={nameTooLong}
+            />
+          </label>
+
+          {grant ? (
+            <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/35 px-3.5 py-2.5 text-xs">
+              <span className="min-w-0 truncate font-medium">{t("grantSource", { name: grant.name })}</span>
+              <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 text-xs" disabled={busy} onClick={() => setGrantId("")}>
+                {t("useNewPermissions")}
+              </Button>
+            </div>
+          ) : (
+            <TokenQuickAuthorizationFields
+              value={draft}
+              servers={servers}
+              loading={sources.isPending}
+              disabled={busy || !sources.isSuccess}
+              onChange={handleDraftChange}
+              onOpenPermissionsTab={() => setActiveTab("permissions")}
+            />
+          )}
+        </FormDialogTabContent>
+
+        <FormDialogTabContent value="permissions" disabled={busy || !sources.isSuccess || Boolean(grant)}>
+          <TokenDetailedPermissionsFields
             value={draft}
-            servers={servers}
             scripts={scripts}
-            loading={sources.isPending}
             disabled={busy || !sources.isSuccess}
-            onChange={(nextDraft) => {
-              setDraft(nextDraft)
-              const highRisk =
-                nextDraft.permissions.actions.includes("terminal.connect") ||
-                nextDraft.permissions.actions.includes("files.delete") ||
-                nextDraft.permissions.actions.includes("docker.manage")
-              if (highRisk && tempMinutes === null && days > 7) {
-                setDays(7)
-              }
-            }}
+            onChange={handleDraftChange}
           />
-        )}
+        </FormDialogTabContent>
 
-        {/* Expiry applies to both permission sources (including quick temporary grants #62). */}
-        <section className="space-y-4 border-t pt-4">
-          <div className="space-y-2">
+        <FormDialogTabContent value="limits" disabled={busy}>
+          <section className="space-y-2.5">
             <span className="text-xs font-medium text-foreground">{t("expiry")}</span>
             <div className="flex flex-wrap gap-1.5">
               {tempExpiryMinutes.map((mins) => {
@@ -227,96 +340,67 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
               })}
             </div>
             {grant?.expires_at && <p className="text-xs text-muted-foreground">{t("expiryHelp")}</p>}
-          </div>
+          </section>
 
-          <label className="block space-y-1.5 text-xs">
-            <span className="font-medium text-foreground">{t("name")}</span>
-            <Input
-              maxLength={100}
-              value={name}
-              placeholder={automaticName}
-              disabled={busy}
-              className="h-9 bg-background text-sm"
-              onChange={(event) => setName(event.target.value)}
-              aria-invalid={nameTooLong}
-            />
-          </label>
-        </section>
-
-        <Collapsible>
-          <CollapsibleTrigger className="group flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
-            <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
-            {t("advanced")}
-          </CollapsibleTrigger>
-          {/* Padding keeps input focus rings visible inside the clipped animation. */}
-          <CollapsibleContent className="-mx-1 px-1">
-            <div className="mt-2.5 grid gap-4 border-t pt-4 sm:grid-cols-2">
+          <section className="grid gap-4 border-t border-divider pt-4 sm:grid-cols-2">
+            <label className="space-y-1.5 text-xs">
+              <span className="font-medium text-foreground">{t("permissionSource")}</span>
+              <Select
+                value={grantId || "new"}
+                disabled={busy || !grants.length}
+                onValueChange={(value) => {
+                  const next = value === "new" ? "" : value
+                  setGrantId(next)
+                  if (next && activeTab === "permissions") setActiveTab("limits")
+                }}
+              >
+                <SelectTrigger className="h-9 w-full bg-background text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="new">{t("newPermissions")}</SelectItem>
+                  {grants.map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+            {!grant && (
               <label className="space-y-1.5 text-xs">
-                <span className="font-medium text-foreground">{t("permissionSource")}</span>
-                <Select value={grantId || "new"} disabled={busy || !grants.length} onValueChange={(value) => setGrantId(value === "new" ? "" : value)}>
-                  <SelectTrigger className="h-9 w-full bg-background text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="new">{t("newPermissions")}</SelectItem>
-                    {grants.map((item) => (
-                      <SelectItem key={item.id} value={item.id}>
-                        {item.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <span className="font-medium text-foreground">{t("maxConnections")}</span>
+                <Input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={connections}
+                  disabled={busy}
+                  className="h-9 bg-background text-xs tabular-nums"
+                  onChange={(event) => setConnections(Number(event.target.value))}
+                  aria-invalid={!validConnections}
+                />
               </label>
-              {!grant && (
-                <label className="space-y-1.5 text-xs">
-                  <span className="font-medium text-foreground">{t("maxConnections")}</span>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={connections}
-                    disabled={busy}
-                    className="h-9 bg-background text-xs tabular-nums"
-                    onChange={(event) => setConnections(Number(event.target.value))}
-                    aria-invalid={!validConnections}
-                  />
-                </label>
-              )}
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
-      </ListScroll>
-
-      <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-3 border-t px-5 py-3 sm:justify-between">
-        <div className="flex min-w-0 items-center gap-2 text-xs">
-          <span
-            className={cn(
-              "size-2 shrink-0 rounded-full",
-              showWarning ? "bg-caution" : "bg-positive",
             )}
-          />
-          <p className={cn("min-w-0 break-words", showWarning ? "text-caution" : "text-muted-foreground")}>
-            {nameTooLong
-              ? t("authorization.nameTooLong")
-              : issue
-                ? t(`authorization.issues.${issue}`)
-                : grant
-                  ? t("summaryGrant", { name: grant.name, days })
-                  : t("authorization.summary", { count: draft.serverIds.length, purpose, days })}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <DialogClose asChild>
-            <Button type="button" variant="outline" size="sm" disabled={busy}>
-              {t("common:cancel")}
-            </Button>
-          </DialogClose>
-          <Button type="submit" size="sm" disabled={!canCreate}>
-            {busy ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
-            {busy ? t("creating") : t("create")}
+          </section>
+        </FormDialogTabContent>
+      </FormDialogTabs>
+
+      <FormDialogFooter
+        status={footerStatus}
+        statusTone={showWarning ? "caution" : "muted"}
+        showStatusDot
+      >
+        <DialogClose asChild>
+          <Button type="button" variant="outline" size="sm" disabled={busy}>
+            {t("common:cancel")}
           </Button>
-        </div>
-      </DialogFooter>
+        </DialogClose>
+        <Button type="submit" size="sm" disabled={!canCreate}>
+          {busy ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
+          {busy ? t("creating") : t("create")}
+        </Button>
+      </FormDialogFooter>
     </form>
   )
 }
@@ -325,28 +409,28 @@ function TokenCreated({ token, onDone }: { token: string; onDone: () => void }) 
   const { t } = useTranslation("automation")
   return (
     <>
-      <DialogHeader className="shrink-0 border-b px-6 py-4 pr-12">
-        <div className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+      <FormDialogHeader
+        icon={
+          <span className="flex size-8 items-center justify-center rounded-md bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="size-4" />
           </span>
-          <div className="min-w-0 flex-1 text-left">
-            <DialogTitle className="text-base">{t("createdTitle")}</DialogTitle>
-            <DialogDescription className="mt-0.5 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-              <TriangleAlert className="size-3.5 shrink-0" />
-              <span>{t("createdDescription")}</span>
-            </DialogDescription>
-          </div>
-        </div>
-      </DialogHeader>
-      <ListScroll className="flex-1" contentClassName="space-y-5 px-6 py-5">
+        }
+        title={t("createdTitle")}
+        description={
+          <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
+            <TriangleAlert className="size-3.5 shrink-0" />
+            <span>{t("createdDescription")}</span>
+          </span>
+        }
+      />
+      <FormDialogBody contentClassName="space-y-5">
         <TokenSecretView token={token} />
-      </ListScroll>
-      <DialogFooter className="shrink-0 border-t bg-muted/20 px-6 py-3.5">
+      </FormDialogBody>
+      <FormDialogFooter className="bg-muted/20">
         <Button type="button" size="sm" onClick={onDone}>
           {t("done")}
         </Button>
-      </DialogFooter>
+      </FormDialogFooter>
     </>
   )
 }

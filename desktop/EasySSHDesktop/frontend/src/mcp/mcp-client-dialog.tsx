@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import {
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   Eye,
   EyeOff,
@@ -16,6 +17,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Tag,
+  Zap,
 } from "lucide-react"
 import { toast, type Server } from "@easyssh/app/desktop"
 import { ListScroll } from "@easyssh/app/components/ui/scroll-area"
@@ -23,15 +25,17 @@ import { Button } from "@easyssh/app/components/ui/button"
 import { Badge } from "@easyssh/app/components/ui/badge"
 import { Checkbox } from "@easyssh/app/components/ui/checkbox"
 import { Input, SearchInput } from "@easyssh/app/components/ui/input"
+import { Dialog, DialogClose, DialogContent } from "@easyssh/app/components/ui/dialog"
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@easyssh/app/components/ui/dialog"
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+  FormDialogTabContent,
+  FormDialogTabList,
+  FormDialogTabs,
+  FormDialogTabTrigger,
+} from "@easyssh/app/components/ui/form-dialog"
 import { useCopyToClipboard } from "@easyssh/app/hooks/use-copy-to-clipboard"
 import { getErrorMessage } from "@easyssh/app/lib/error-utils"
 import { queryKeys } from "@easyssh/app/lib/query-keys"
@@ -89,7 +93,7 @@ export function MCPClientDialog({
         showCloseButton={!busy}
         dismissOnEscape={!busy}
         onExitComplete={() => setCreated(null)}
-        className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl [--wails-draggable:no-drag]"
+        className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(40rem,calc(100dvh-2rem))] sm:max-w-2xl [--wails-draggable:no-drag]`}
       >
         {created ? (
           <MCPClientCreatedStep
@@ -129,6 +133,7 @@ function MCPClientForm({
   const queryClient = useQueryClient()
   const formId = useId()
   const serverApi = useMemo(() => createDesktopServerApi(), [])
+  const [activeTab, setActiveTab] = useState("quick")
 
   const localSourcesQuery = useQuery({
     queryKey: queryKeys.desktopMcp.servers,
@@ -239,6 +244,15 @@ function MCPClientForm({
     !scopeInvalid &&
     resolvedExpiresAt.valid
 
+  const expiryBadge =
+    expiryChoice === "permanent"
+      ? t("dialog.expiryPermanent")
+      : expiryChoice === "keep"
+        ? t("dialog.expiryKeepCurrent")
+        : expiryChoice === "custom"
+          ? customDate || t("dialog.expiryCustom")
+          : t("dialog.expiryDays", { count: expiryChoice })
+
   const toggleItem = (list: string[], value: string) =>
     list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
 
@@ -257,7 +271,19 @@ function MCPClientForm({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!canSubmit) return
+    if (busy) return
+    if (!trimmedName || nameTooLong) {
+      setActiveTab("quick")
+      return
+    }
+    if (scopeInvalid) {
+      setActiveTab("scope")
+      return
+    }
+    if (!resolvedExpiresAt.valid) {
+      setActiveTab("expiry")
+      return
+    }
     setBusy(true)
     try {
       const payload = {
@@ -292,464 +318,488 @@ function MCPClientForm({
     }
   }
 
+  const hasWarning = nameTooLong || scopeInvalid || !resolvedExpiresAt.valid
+  const footerStatus = !trimmedName ? (
+    t("dialog.nameRequired")
+  ) : nameTooLong ? (
+    t("dialog.nameTooLong")
+  ) : scopeInvalid ? (
+    t("dialog.selectScopeHint")
+  ) : !resolvedExpiresAt.valid ? (
+    t("dialog.expiryCustomInvalid")
+  ) : (
+    <span className="tabular-nums">
+      {t("dialog.matchedServersPreview", { count: matchedServers.length })} ·{" "}
+      {t(`modes.${permissionMode}.short`)} · {expiryBadge}
+    </span>
+  )
+
   return (
     <form onSubmit={(event) => void handleSubmit(event)} className="flex min-h-0 flex-1 flex-col">
-      <DialogHeader className="shrink-0 border-b border-divider px-6 py-4 pr-12">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 shrink-0 text-muted-foreground">
-            {editing ? <Pencil className="size-4" /> : <KeyRound className="size-4" />}
-          </span>
-          <div className="min-w-0 flex-1 text-left">
-            <DialogTitle className="truncate text-base">
-              {editing ? t("dialog.editTitle", { name: editing.name }) : t("dialog.createTitle")}
-            </DialogTitle>
-            <DialogDescription className="mt-0.5 text-xs">
-              {editing ? t("dialog.editDescription") : t("dialog.createDescription")}
-            </DialogDescription>
-          </div>
-        </div>
-      </DialogHeader>
+      <FormDialogHeader
+        icon={editing ? <Pencil className="size-4" /> : <KeyRound className="size-4" />}
+        title={editing ? t("dialog.editTitle", { name: editing.name }) : t("dialog.createTitle")}
+        description={editing ? t("dialog.editDescription") : t("dialog.createDescription")}
+      />
 
-      <ListScroll className="flex-1" contentClassName="space-y-5 px-6 py-5">
-        {/* Client preset & name */}
-        <section className="space-y-3">
-          <div className="space-y-1.5">
-            <span className="text-xs font-medium text-muted-foreground">
-              {t("dialog.clientPresetLabel")}
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {MCP_CLIENT_APPS.map((app) => {
-                const selected = clientApp === app
+      <FormDialogTabs value={activeTab} onValueChange={setActiveTab}>
+        <FormDialogTabList ariaLabel={editing ? t("dialog.editTitle", { name: editing.name }) : t("dialog.createTitle")}>
+          <FormDialogTabTrigger
+            value="quick"
+            icon={<Zap className="size-3.5" />}
+            status={nameTooLong ? "error" : trimmedName ? "complete" : "none"}
+            disabled={busy}
+          >
+            {t("dialog.tabs.quick")}
+          </FormDialogTabTrigger>
+          <FormDialogTabTrigger
+            value="scope"
+            icon={<ServerIcon className="size-3.5" />}
+            status={scopeInvalid ? "error" : scopeType !== "all" ? "configured" : "none"}
+            badge={matchedServers.length}
+            disabled={busy}
+          >
+            {t("dialog.tabs.scope")}
+          </FormDialogTabTrigger>
+          <FormDialogTabTrigger
+            value="expiry"
+            icon={<Clock className="size-3.5" />}
+            status={!resolvedExpiresAt.valid ? "error" : expiryChoice !== "permanent" && expiryChoice !== "keep" ? "configured" : "none"}
+            badge={expiryBadge}
+            disabled={busy}
+          >
+            {t("dialog.tabs.expiry")}
+          </FormDialogTabTrigger>
+        </FormDialogTabList>
+
+        <FormDialogTabContent value="quick" disabled={busy}>
+          {/* Client preset & name */}
+          <section className="space-y-3">
+            <div className="space-y-1.5">
+              <span className="text-xs font-medium text-muted-foreground">
+                {t("dialog.clientPresetLabel")}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {MCP_CLIENT_APPS.map((app) => {
+                  const selected = clientApp === app
+                  return (
+                    <button
+                      key={app}
+                      type="button"
+                      disabled={busy}
+                      aria-pressed={selected}
+                      onClick={() => handleSelectPreset(app)}
+                      className={cn(
+                        "rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+                        selected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
+                      )}
+                    >
+                      {t(`setup.clients.${app}`)}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <label className="block space-y-1.5 text-xs">
+              <span className="font-medium text-foreground">{t("dialog.nameLabel")}</span>
+              <Input
+                maxLength={100}
+                value={name}
+                disabled={busy}
+                placeholder={t("dialog.namePlaceholder")}
+                className="h-9 bg-background text-sm"
+                aria-invalid={nameTooLong}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </label>
+          </section>
+
+          {/* Permission Mode */}
+          <section className="space-y-2.5 border-t border-divider pt-4" aria-labelledby={`${formId}-mode`}>
+            <h3 id={`${formId}-mode`} className="text-xs font-medium text-foreground">
+              {t("dialog.modeLabel")}
+            </h3>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {PERMISSION_MODES.map(({ value, icon: Icon }) => {
+                const selected = permissionMode === value
+                return (
+                  <label
+                    key={value}
+                    className={cn(
+                      "relative flex cursor-pointer flex-col gap-1.5 rounded-lg border p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring",
+                      selected
+                        ? "border-primary bg-primary/[0.04] ring-1 ring-primary/15"
+                        : "bg-card hover:border-foreground/20 hover:bg-muted/30",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name={`${formId}-mode`}
+                      value={value}
+                      checked={selected}
+                      disabled={busy}
+                      className="sr-only"
+                      onChange={() => setPermissionMode(value)}
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                        <Icon
+                          className={cn(
+                            "size-3.5 shrink-0",
+                            value === "full_control"
+                              ? "text-negative"
+                              : value === "ask"
+                                ? "text-caution"
+                                : "text-muted-foreground",
+                          )}
+                        />
+                        <span>{t(`modes.${value}.label`)}</span>
+                      </span>
+                      {value === "ask" ? (
+                        <Badge variant="secondary" className="h-4 px-1.5 text-[10px] font-normal">
+                          {t("modes.ask.badge")}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <span className="text-xs leading-relaxed text-muted-foreground">
+                      {t(`modes.${value}.description`)}
+                    </span>
+                  </label>
+                )
+              })}
+            </div>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>{t("dialog.securityGuard")}</span>
+            </p>
+          </section>
+        </FormDialogTabContent>
+
+        <FormDialogTabContent value="scope" disabled={busy}>
+          <section className="space-y-3" aria-labelledby={`${formId}-scope`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 id={`${formId}-scope`} className="text-xs font-medium text-foreground">
+                {t("dialog.scopeLabel")}
+              </h3>
+              <span className="text-xs text-muted-foreground">{t("dialog.scopeLocalOnly")}</span>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby={`${formId}-scope`}>
+              {(["all", "servers", "groups_and_tags"] as const).map((type) => {
+                const selected = scopeType === type
                 return (
                   <button
-                    key={app}
+                    key={type}
                     type="button"
+                    role="radio"
+                    aria-checked={selected}
                     disabled={busy}
-                    aria-pressed={selected}
-                    onClick={() => handleSelectPreset(app)}
+                    onClick={() => setScopeType(type)}
                     className={cn(
-                      "rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+                      "rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
                       selected
                         ? "border-primary bg-primary text-primary-foreground"
                         : "bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
                     )}
                   >
-                    {t(`setup.clients.${app}`)}
+                    {t(`dialog.scopeTypes.${type}`)}
                   </button>
                 )
               })}
             </div>
-          </div>
 
-          <label className="block space-y-1.5 text-xs">
-            <span className="font-medium text-foreground">{t("dialog.nameLabel")}</span>
-            <Input
-              maxLength={100}
-              value={name}
-              disabled={busy}
-              placeholder={t("dialog.namePlaceholder")}
-              className="h-9 bg-background text-sm"
-              aria-invalid={nameTooLong}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-        </section>
-
-        {/* Permission Mode */}
-        <section className="space-y-2.5 border-t border-divider pt-4" aria-labelledby={`${formId}-mode`}>
-          <h3 id={`${formId}-mode`} className="text-xs font-medium text-foreground">
-            {t("dialog.modeLabel")}
-          </h3>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {PERMISSION_MODES.map(({ value, icon: Icon }) => {
-              const selected = permissionMode === value
-              return (
-                <label
-                  key={value}
-                  className={cn(
-                    "relative flex cursor-pointer flex-col gap-1.5 rounded-lg border p-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring",
-                    selected
-                      ? "border-primary bg-primary/[0.04] ring-1 ring-primary/15"
-                      : "bg-card hover:border-foreground/20 hover:bg-muted/30",
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name={`${formId}-mode`}
-                    value={value}
-                    checked={selected}
-                    disabled={busy}
-                    className="sr-only"
-                    onChange={() => setPermissionMode(value)}
+            {scopeType === "all" ? (
+              <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/35 px-3.5 py-3 text-xs">
+                <span className="text-muted-foreground">{t("dialog.scopeTypes.allHint")}</span>
+                <span className="shrink-0 font-medium tabular-nums text-foreground">
+                  {t("dialog.matchedServersPreview", { count: localServers.length })}
+                </span>
+              </div>
+            ) : scopeType === "servers" ? (
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <SearchInput
+                    className="h-8 flex-1"
+                    value={serverSearch}
+                    placeholder={t("dialog.serverSearchPlaceholder")}
+                    aria-label={t("dialog.serverSearchPlaceholder")}
+                    onChange={(event) => setServerSearch(event.target.value)}
                   />
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                      <Icon
-                        className={cn(
-                          "size-3.5 shrink-0",
-                          value === "full_control"
-                            ? "text-negative"
-                            : value === "ask"
-                              ? "text-caution"
-                              : "text-muted-foreground",
-                        )}
-                      />
-                      <span>{t(`modes.${value}.label`)}</span>
-                    </span>
-                    {value === "ask" ? (
-                      <Badge variant="secondary" className="h-4 px-1.5 text-[10px] font-normal">
-                        {t("modes.ask.badge")}
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <span className="text-xs leading-relaxed text-muted-foreground">
-                    {t(`modes.${value}.description`)}
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    {t("dialog.selectedServersCount", { count: selectedServerIds.length })}
                   </span>
-                </label>
-              )
-            })}
-          </div>
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Lock className="size-3.5 shrink-0" aria-hidden="true" />
-            <span>{t("dialog.securityGuard")}</span>
-          </p>
-        </section>
+                  {localServers.length > 0 ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
+                      onClick={() =>
+                        setSelectedServerIds(
+                          selectedServerIds.length === localServers.length
+                            ? []
+                            : localServers.map((s) => s.id),
+                        )
+                      }
+                    >
+                      {selectedServerIds.length === localServers.length
+                        ? t("dialog.clearSelection")
+                        : t("dialog.selectAllServers")}
+                    </Button>
+                  ) : null}
+                </div>
 
-        {/* Server Authorization Scope */}
-        <section className="space-y-3 border-t border-divider pt-4" aria-labelledby={`${formId}-scope`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 id={`${formId}-scope`} className="text-xs font-medium text-foreground">
-              {t("dialog.scopeLabel")}
-            </h3>
-            <span className="text-xs text-muted-foreground">{t("dialog.scopeLocalOnly")}</span>
-          </div>
+                <div className="rounded-lg border border-divider">
+                  {localServers.length === 0 ? (
+                    <p className="px-4 py-6 text-center text-xs text-muted-foreground">
+                      {t("dialog.noLocalServers")}
+                    </p>
+                  ) : filteredServers.length === 0 ? (
+                    <p className="px-4 py-6 text-center text-xs text-muted-foreground">
+                      {t("dialog.noMatchingServers")}
+                    </p>
+                  ) : (
+                    <ListScroll className="max-h-72" contentClassName="divide-y divide-divider">
+                      {filteredServers.map((server: Server) => {
+                        const checked = selectedServerIds.includes(server.id)
+                        return (
+                          <label
+                            key={server.id}
+                            className="flex cursor-pointer items-center gap-3 px-3 py-2 text-xs transition-colors hover:bg-surface-hover"
+                          >
+                            <Checkbox
+                              checked={checked}
+                              disabled={busy}
+                              onCheckedChange={() =>
+                                setSelectedServerIds((prev) => toggleItem(prev, server.id))
+                              }
+                            />
+                            <ServerIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate font-medium text-foreground">
+                                {server.name || server.host}
+                              </div>
+                              <div className="truncate font-mono text-[11px] text-muted-foreground">
+                                {server.username}@{formatHostPort(server.host, server.port)}
+                                {server.group ? ` · ${server.group}` : ""}
+                              </div>
+                            </div>
+                            {server.tags && server.tags.length > 0 ? (
+                              <div className="hidden shrink-0 flex-wrap gap-1 sm:flex">
+                                {server.tags.slice(0, 2).map((tag) => (
+                                  <Badge key={tag} variant="secondary" className="h-5 px-1.5 text-[10px] font-normal">
+                                    {tag}
+                                  </Badge>
+                                ))}
+                              </div>
+                            ) : null}
+                          </label>
+                        )
+                      })}
+                    </ListScroll>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3 rounded-lg border border-divider p-3.5">
+                {/* Groups */}
+                <div className="space-y-2">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                    <Folder className="size-3.5 text-muted-foreground" />
+                    {t("dialog.groupsLabel")}
+                  </span>
+                  {groupOptions.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">{t("dialog.noGroups")}</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {groupOptions.map((group) => {
+                        const selected = selectedGroupIds.includes(group.id)
+                        return (
+                          <button
+                            key={group.id}
+                            type="button"
+                            disabled={busy}
+                            aria-pressed={selected}
+                            onClick={() =>
+                              setSelectedGroupIds((prev) => toggleItem(prev, group.id))
+                            }
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors",
+                              selected
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "bg-background text-foreground hover:border-foreground/25",
+                            )}
+                          >
+                            {selected ? <Check className="size-3" /> : null}
+                            <span>{group.name}</span>
+                            <span className="opacity-70 tabular-nums">{group.count}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
 
-          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby={`${formId}-scope`}>
-            {(["all", "servers", "groups_and_tags"] as const).map((type) => {
-              const selected = scopeType === type
-              return (
+                {/* Tags */}
+                <div className="space-y-2 border-t border-divider pt-3">
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                    <Tag className="size-3.5 text-muted-foreground" />
+                    {t("dialog.tagsLabel")}
+                  </span>
+                  {tagOptions.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">{t("dialog.noTags")}</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {tagOptions.map((item) => {
+                        const selected = selectedTags.includes(item.tag)
+                        return (
+                          <button
+                            key={item.tag}
+                            type="button"
+                            disabled={busy}
+                            aria-pressed={selected}
+                            onClick={() => setSelectedTags((prev) => toggleItem(prev, item.tag))}
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors",
+                              selected
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "bg-background text-foreground hover:border-foreground/25",
+                            )}
+                          >
+                            {selected ? <Check className="size-3" /> : null}
+                            <span>{item.tag}</span>
+                            <span className="opacity-70 tabular-nums">{item.count}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="border-t border-divider pt-2.5 text-xs tabular-nums text-muted-foreground">
+                  {t("dialog.matchedServersPreview", { count: matchedServers.length })}
+                </div>
+              </div>
+            )}
+          </section>
+        </FormDialogTabContent>
+
+        <FormDialogTabContent value="expiry" disabled={busy}>
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-foreground">{t("dialog.expiryLabel")}</span>
+              {editing?.expires_at && expiryChoice === "keep" ? (
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {t("dialog.expiryKeepHint", {
+                    date: new Date(editing.expires_at).toLocaleString(),
+                  })}
+                </span>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {editing?.expires_at ? (
                 <button
-                  key={type}
                   type="button"
-                  role="radio"
-                  aria-checked={selected}
                   disabled={busy}
-                  onClick={() => setScopeType(type)}
+                  aria-pressed={expiryChoice === "keep"}
+                  onClick={() => setExpiryChoice("keep")}
                   className={cn(
                     "rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
-                    selected
+                    expiryChoice === "keep"
                       ? "border-primary bg-primary text-primary-foreground"
                       : "bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
                   )}
                 >
-                  {t(`dialog.scopeTypes.${type}`)}
+                  {t("dialog.expiryKeepCurrent")}
                 </button>
-              )
-            })}
-          </div>
-
-          {scopeType === "all" ? (
-            <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/35 px-3.5 py-2.5 text-xs">
-              <span className="text-muted-foreground">{t("dialog.scopeTypes.allHint")}</span>
-              <span className="shrink-0 font-medium tabular-nums text-foreground">
-                {t("dialog.matchedServersPreview", { count: localServers.length })}
-              </span>
-            </div>
-          ) : scopeType === "servers" ? (
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <SearchInput
-                  className="h-8 flex-1"
-                  value={serverSearch}
-                  placeholder={t("dialog.serverSearchPlaceholder")}
-                  aria-label={t("dialog.serverSearchPlaceholder")}
-                  onChange={(event) => setServerSearch(event.target.value)}
-                />
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {t("dialog.selectedServersCount", { count: selectedServerIds.length })}
-                </span>
-                {localServers.length > 0 ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-xs"
-                    onClick={() =>
-                      setSelectedServerIds(
-                        selectedServerIds.length === localServers.length
-                          ? []
-                          : localServers.map((s) => s.id),
-                      )
-                    }
-                  >
-                    {selectedServerIds.length === localServers.length
-                      ? t("dialog.clearSelection")
-                      : t("dialog.selectAllServers")}
-                  </Button>
-                ) : null}
-              </div>
-
-              <div className="rounded-lg border border-divider">
-                {localServers.length === 0 ? (
-                  <p className="px-4 py-6 text-center text-xs text-muted-foreground">
-                    {t("dialog.noLocalServers")}
-                  </p>
-                ) : filteredServers.length === 0 ? (
-                  <p className="px-4 py-6 text-center text-xs text-muted-foreground">
-                    {t("dialog.noMatchingServers")}
-                  </p>
-                ) : (
-                  <ListScroll className="max-h-48" contentClassName="divide-y divide-divider">
-                    {filteredServers.map((server: Server) => {
-                      const checked = selectedServerIds.includes(server.id)
-                      return (
-                        <label
-                          key={server.id}
-                          className="flex cursor-pointer items-center gap-3 px-3 py-2 text-xs transition-colors hover:bg-surface-hover"
-                        >
-                          <Checkbox
-                            checked={checked}
-                            disabled={busy}
-                            onCheckedChange={() =>
-                              setSelectedServerIds((prev) => toggleItem(prev, server.id))
-                            }
-                          />
-                          <ServerIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate font-medium text-foreground">
-                              {server.name || server.host}
-                            </div>
-                            <div className="truncate font-mono text-[11px] text-muted-foreground">
-                              {server.username}@{formatHostPort(server.host, server.port)}
-                              {server.group ? ` · ${server.group}` : ""}
-                            </div>
-                          </div>
-                          {server.tags && server.tags.length > 0 ? (
-                            <div className="hidden shrink-0 flex-wrap gap-1 sm:flex">
-                              {server.tags.slice(0, 2).map((tag) => (
-                                <Badge key={tag} variant="secondary" className="h-5 px-1.5 text-[10px] font-normal">
-                                  {tag}
-                                </Badge>
-                              ))}
-                            </div>
-                          ) : null}
-                        </label>
-                      )
-                    })}
-                  </ListScroll>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-3 rounded-lg border border-divider p-3.5">
-              {/* Groups */}
-              <div className="space-y-2">
-                <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                  <Folder className="size-3.5 text-muted-foreground" />
-                  {t("dialog.groupsLabel")}
-                </span>
-                {groupOptions.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">{t("dialog.noGroups")}</p>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {groupOptions.map((group) => {
-                      const selected = selectedGroupIds.includes(group.id)
-                      return (
-                        <button
-                          key={group.id}
-                          type="button"
-                          disabled={busy}
-                          aria-pressed={selected}
-                          onClick={() =>
-                            setSelectedGroupIds((prev) => toggleItem(prev, group.id))
-                          }
-                          className={cn(
-                            "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors",
-                            selected
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "bg-background text-foreground hover:border-foreground/25",
-                          )}
-                        >
-                          {selected ? <Check className="size-3" /> : null}
-                          <span>{group.name}</span>
-                          <span className="opacity-70 tabular-nums">{group.count}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Tags */}
-              <div className="space-y-2 border-t border-divider pt-3">
-                <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                  <Tag className="size-3.5 text-muted-foreground" />
-                  {t("dialog.tagsLabel")}
-                </span>
-                {tagOptions.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">{t("dialog.noTags")}</p>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {tagOptions.map((item) => {
-                      const selected = selectedTags.includes(item.tag)
-                      return (
-                        <button
-                          key={item.tag}
-                          type="button"
-                          disabled={busy}
-                          aria-pressed={selected}
-                          onClick={() => setSelectedTags((prev) => toggleItem(prev, item.tag))}
-                          className={cn(
-                            "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors",
-                            selected
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "bg-background text-foreground hover:border-foreground/25",
-                          )}
-                        >
-                          {selected ? <Check className="size-3" /> : null}
-                          <span>{item.tag}</span>
-                          <span className="opacity-70 tabular-nums">{item.count}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-
-              <div className="border-t border-divider pt-2.5 text-xs tabular-nums text-muted-foreground">
-                {t("dialog.matchedServersPreview", { count: matchedServers.length })}
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Validity / Expiry */}
-        <section className="space-y-2.5 border-t border-divider pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-foreground">{t("dialog.expiryLabel")}</span>
-            {editing?.expires_at && expiryChoice === "keep" ? (
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {t("dialog.expiryKeepHint", {
-                  date: new Date(editing.expires_at).toLocaleString(),
-                })}
-              </span>
-            ) : null}
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {editing?.expires_at ? (
+              ) : null}
               <button
                 type="button"
                 disabled={busy}
-                aria-pressed={expiryChoice === "keep"}
-                onClick={() => setExpiryChoice("keep")}
+                aria-pressed={expiryChoice === "permanent"}
+                onClick={() => setExpiryChoice("permanent")}
                 className={cn(
                   "rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
-                  expiryChoice === "keep"
+                  expiryChoice === "permanent"
                     ? "border-primary bg-primary text-primary-foreground"
                     : "bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
                 )}
               >
-                {t("dialog.expiryKeepCurrent")}
+                {t("dialog.expiryPermanent")}
               </button>
-            ) : null}
-            <button
-              type="button"
-              disabled={busy}
-              aria-pressed={expiryChoice === "permanent"}
-              onClick={() => setExpiryChoice("permanent")}
-              className={cn(
-                "rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
-                expiryChoice === "permanent"
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
-              )}
-            >
-              {t("dialog.expiryPermanent")}
-            </button>
-            {EXPIRY_DAY_PRESETS.map((days) => (
+              {EXPIRY_DAY_PRESETS.map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={expiryChoice === days}
+                  onClick={() => setExpiryChoice(days)}
+                  className={cn(
+                    "rounded-md border px-3 py-1.5 text-xs font-medium tabular-nums transition-colors",
+                    expiryChoice === days
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
+                  )}
+                >
+                  {t("dialog.expiryDays", { count: days })}
+                </button>
+              ))}
               <button
-                key={days}
                 type="button"
                 disabled={busy}
-                aria-pressed={expiryChoice === days}
-                onClick={() => setExpiryChoice(days)}
+                aria-pressed={expiryChoice === "custom"}
+                onClick={() => setExpiryChoice("custom")}
                 className={cn(
-                  "rounded-md border px-3 py-1.5 text-xs font-medium tabular-nums transition-colors",
-                  expiryChoice === days
+                  "rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
+                  expiryChoice === "custom"
                     ? "border-primary bg-primary text-primary-foreground"
                     : "bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
                 )}
               >
-                {t("dialog.expiryDays", { count: days })}
+                {t("dialog.expiryCustom")}
               </button>
-            ))}
-            <button
-              type="button"
-              disabled={busy}
-              aria-pressed={expiryChoice === "custom"}
-              onClick={() => setExpiryChoice("custom")}
-              className={cn(
-                "rounded-md border px-3 py-1.5 text-xs font-medium transition-colors",
-                expiryChoice === "custom"
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
-              )}
-            >
-              {t("dialog.expiryCustom")}
-            </button>
-          </div>
-
-          {expiryChoice === "custom" ? (
-            <div className="max-w-xs pt-1">
-              <Input
-                type="date"
-                value={customDate}
-                disabled={busy}
-                min={new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)}
-                className="h-8 bg-background text-xs tabular-nums"
-                onChange={(event) => setCustomDate(event.target.value)}
-              />
             </div>
-          ) : null}
-        </section>
-      </ListScroll>
 
-      <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-between gap-3 border-t border-divider px-5 py-3 sm:justify-between">
-        <div className="min-w-0 flex-1 text-xs">
-          {!trimmedName ? (
-            <span className="text-muted-foreground">{t("dialog.nameRequired")}</span>
-          ) : nameTooLong ? (
-            <span className="text-caution">{t("dialog.nameTooLong")}</span>
-          ) : scopeInvalid ? (
-            <span className="text-caution">{t("dialog.selectScopeHint")}</span>
-          ) : !resolvedExpiresAt.valid ? (
-            <span className="text-caution">{t("dialog.expiryCustomInvalid")}</span>
-          ) : (
-            <span className="text-muted-foreground tabular-nums">
-              {t("dialog.matchedServersPreview", { count: matchedServers.length })} ·{" "}
-              {t(`modes.${permissionMode}.short`)}
-            </span>
-          )}
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <DialogClose asChild>
-            <Button type="button" variant="outline" size="sm" disabled={busy}>
-              {t("common:cancel")}
-            </Button>
-          </DialogClose>
-          <Button type="submit" size="sm" disabled={!canSubmit}>
-            {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
-            {editing
-              ? busy
-                ? t("dialog.saving")
-                : t("dialog.saveSubmit")
-              : busy
-                ? t("dialog.creating")
-                : t("dialog.createSubmit")}
+            {expiryChoice === "custom" ? (
+              <div className="max-w-xs pt-1">
+                <Input
+                  type="date"
+                  value={customDate}
+                  disabled={busy}
+                  min={new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)}
+                  className="h-9 bg-background text-xs tabular-nums"
+                  onChange={(event) => setCustomDate(event.target.value)}
+                />
+              </div>
+            ) : null}
+          </section>
+        </FormDialogTabContent>
+      </FormDialogTabs>
+
+      <FormDialogFooter
+        status={footerStatus}
+        statusTone={hasWarning ? "caution" : "muted"}
+      >
+        <DialogClose asChild>
+          <Button type="button" variant="outline" size="sm" disabled={busy}>
+            {t("common:cancel")}
           </Button>
-        </div>
-      </DialogFooter>
+        </DialogClose>
+        <Button type="submit" size="sm" disabled={!canSubmit}>
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
+          {editing
+            ? busy
+              ? t("dialog.saving")
+              : t("dialog.saveSubmit")
+            : busy
+              ? t("dialog.creating")
+              : t("dialog.createSubmit")}
+        </Button>
+      </FormDialogFooter>
     </form>
   )
 }
@@ -769,19 +819,17 @@ function MCPClientCreatedStep({
 
   return (
     <>
-      <DialogHeader className="shrink-0 border-b border-divider px-6 py-4 pr-12">
-        <div className="flex items-start gap-3">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-positive/10 text-positive">
+      <FormDialogHeader
+        icon={
+          <span className="flex size-8 items-center justify-center rounded-md bg-positive/10 text-positive">
             <CheckCircle2 className="size-4" />
           </span>
-          <div className="min-w-0 flex-1 text-left">
-            <DialogTitle className="text-base">{t("dialog.createdTitle")}</DialogTitle>
-            <DialogDescription className="mt-0.5 text-xs">{t("dialog.createdHint")}</DialogDescription>
-          </div>
-        </div>
-      </DialogHeader>
+        }
+        title={t("dialog.createdTitle")}
+        description={t("dialog.createdHint")}
+      />
 
-      <ListScroll className="flex-1" contentClassName="space-y-5 px-6 py-5">
+      <FormDialogBody contentClassName="space-y-5">
         <section className="space-y-1.5">
           <span className="text-xs font-medium text-muted-foreground">
             {t("dialog.credentialLabel")}
@@ -826,13 +874,13 @@ function MCPClientCreatedStep({
           fixedClient
           compact
         />
-      </ListScroll>
+      </FormDialogBody>
 
-      <DialogFooter className="shrink-0 border-t border-divider px-6 py-3">
+      <FormDialogFooter>
         <Button type="button" size="sm" onClick={onDone}>
           {t("dialog.done")}
         </Button>
-      </DialogFooter>
+      </FormDialogFooter>
     </>
   )
 }

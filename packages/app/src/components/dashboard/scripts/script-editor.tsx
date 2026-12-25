@@ -1,11 +1,17 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { LoaderCircle, Save, X } from "lucide-react"
+import { FileCode2, LoaderCircle, Pencil, Save, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { CreatableCombobox } from "@/components/ui/creatable-combobox"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import {
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHeader,
+} from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -36,6 +42,7 @@ export function ScriptEditor({ script, tags, client, onSaved, onClose }: ScriptE
   const dirty = name !== (script?.name ?? "") || description !== (script?.description ?? "") ||
     content !== (script?.content ?? "") || Boolean(tag.trim()) ||
     selected.length !== (script?.tags?.length ?? 0) || selected.some((value, index) => script?.tags?.[index] !== value)
+  const lineCount = content ? content.split("\n").length : 0
 
   async function close() {
     if (saving) return
@@ -76,66 +83,123 @@ export function ScriptEditor({ script, tags, client, onSaved, onClose }: ScriptE
 
   return (
     <Dialog open onOpenChange={open => { if (!open) void close() }}>
-      <DialogContent dismissOnEscape={!saving} showCloseButton={!saving} className="flex min-w-0 flex-col sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{t(script ? "editDialogTitle" : "createDialogTitle")}</DialogTitle>
-          <DialogDescription className="sr-only">{t("fieldContentHint")}</DialogDescription>
-        </DialogHeader>
-        <fieldset disabled={saving} aria-busy={saving} className="scrollbar-custom min-h-0 min-w-0 space-y-4 overflow-auto p-1 [scrollbar-gutter:stable]">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="script-name">{t("fieldNameLabel")}<span aria-hidden="true" className="text-negative">*</span></Label>
-              <Input id="script-name" value={name} required aria-invalid={!!error && !name.trim()}
-                aria-describedby={error && !name.trim() ? "script-form-error" : undefined} placeholder={t("fieldNamePlaceholder")} onChange={event => setName(event.target.value)} />
+      <DialogContent
+        dismissOnEscape={!saving}
+        showCloseButton={!saving}
+        className={`${FORM_DIALOG_CONTENT_CLASS} sm:max-w-3xl`}
+      >
+        <FormDialogHeader
+          icon={script ? <Pencil className="size-4" /> : <FileCode2 className="size-4" />}
+          title={t(script ? "editDialogTitle" : "createDialogTitle")}
+          description={t("fieldContentHint")}
+          srOnlyDescription
+        />
+
+        <FormDialogBody disabled={saving}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="script-name" className="text-xs font-medium">
+                {t("fieldNameLabel")} <span aria-hidden="true" className="text-negative">*</span>
+              </Label>
+              <Input
+                id="script-name"
+                value={name}
+                required
+                className="h-9 bg-background text-sm"
+                aria-invalid={!!error && !name.trim()}
+                aria-describedby={error && !name.trim() ? "script-form-error" : undefined}
+                placeholder={t("fieldNamePlaceholder")}
+                onChange={event => { setName(event.target.value); setError("") }}
+              />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="script-description">{t("fieldDescriptionLabel")}</Label>
-              <Input id="script-description" value={description} placeholder={t("fieldDescriptionPlaceholder")}
-                onChange={event => setDescription(event.target.value)} />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="script-content">{t("fieldContentLabel")}<span aria-hidden="true" className="text-negative">*</span></Label>
-              <span className="text-xs tabular-nums text-muted-foreground">
-                <code>{language}</code> · {t("lines", { count: content ? content.split("\n").length : 0 })}
-              </span>
-            </div>
-            <Textarea id="script-content" value={content} required wrap="off" spellCheck={false}
-              autoCapitalize="off" autoCorrect="off" dir="ltr" aria-invalid={!!error && !content.trim()} aria-describedby={error && !content.trim() ? "script-content-hint script-form-error" : "script-content-hint"}
-              className="scrollbar-custom h-[36dvh] min-h-44 resize-y field-sizing-fixed bg-muted/40 font-mono text-sm leading-6"
-              onChange={event => setContent(event.target.value)} />
-            <p id="script-content-hint" className="text-xs leading-5 text-muted-foreground">{t("fieldContentHint")}</p>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="script-tags">{t("fieldTagsLabel")}</Label>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {selected.map(value => (
-                <Button key={value} size="sm" variant="secondary" className="max-w-full" title={value}
-                  aria-label={t("removeTag", { tag: value })}
-                  onClick={() => setSelected(selected.filter(item => item !== value))}>
-                  <span className="truncate">{value}</span><X />
-                </Button>
-              ))}
-              <CreatableCombobox id="script-tags" value={tag} onValueChange={setTag}
-                className="min-w-0 flex-auto" options={tags.filter(item => !selected.includes(item.value))}
-                placeholder={t("tagsInputPlaceholder")} onSelect={value => {
-                  const next = value.trim()
-                  if (next && !selected.includes(next)) setSelected([...selected, next])
-                  setTag("")
-                }} />
+            <div className="space-y-1.5">
+              <Label htmlFor="script-description" className="text-xs font-medium">
+                {t("fieldDescriptionLabel")}
+              </Label>
+              <Input
+                id="script-description"
+                value={description}
+                className="h-9 bg-background text-sm"
+                placeholder={t("fieldDescriptionPlaceholder")}
+                onChange={event => setDescription(event.target.value)}
+              />
             </div>
           </div>
 
-        </fieldset>
-        {error && <p id="script-form-error" role="alert" className="text-sm leading-5 text-negative [overflow-wrap:anywhere]">{error}</p>}
-        <DialogFooter>
-          <Button variant="outline" onClick={close} disabled={saving}>{t("dialogCancel")}</Button>
-          <Button onClick={save} disabled={saving || !dirty} aria-busy={saving}>
-            {saving ? <LoaderCircle className="motion-safe:animate-spin" /> : <Save />}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="script-content" className="text-xs font-medium">
+                {t("fieldContentLabel")} <span aria-hidden="true" className="text-negative">*</span>
+              </Label>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                <code className="font-mono">{language}</code> · {t("lines", { count: lineCount })}
+              </span>
+            </div>
+            <Textarea
+              id="script-content"
+              value={content}
+              required
+              wrap="off"
+              spellCheck={false}
+              autoCapitalize="off"
+              autoCorrect="off"
+              dir="ltr"
+              aria-invalid={!!error && !content.trim()}
+              aria-describedby={error && !content.trim() ? "script-content-hint script-form-error" : "script-content-hint"}
+              className="scrollbar-custom h-[36dvh] min-h-48 resize-y field-sizing-fixed bg-muted/40 font-mono text-sm leading-6"
+              onChange={event => { setContent(event.target.value); setError("") }}
+            />
+            <p id="script-content-hint" className="text-xs leading-5 text-muted-foreground">{t("fieldContentHint")}</p>
+          </div>
+
+          <div className="space-y-1.5 border-t border-divider pt-3.5">
+            <Label htmlFor="script-tags" className="text-xs font-medium">{t("fieldTagsLabel")}</Label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {selected.map(value => (
+                <button
+                  key={value}
+                  type="button"
+                  title={value}
+                  aria-label={t("removeTag", { tag: value })}
+                  className="inline-flex max-w-full items-center gap-1 rounded-md border border-divider bg-muted/60 px-2 py-1 text-xs text-foreground transition-colors hover:bg-surface-hover"
+                  onClick={() => setSelected(selected.filter(item => item !== value))}
+                >
+                  <span className="truncate">{value}</span>
+                  <X className="size-3 shrink-0 text-muted-foreground" />
+                </button>
+              ))}
+              <CreatableCombobox
+                id="script-tags"
+                value={tag}
+                onValueChange={setTag}
+                className="min-w-0 flex-auto"
+                options={tags.filter(item => !selected.includes(item.value))}
+                placeholder={t("tagsInputPlaceholder")}
+                onSelect={value => {
+                  const next = value.trim()
+                  if (next && !selected.includes(next)) setSelected([...selected, next])
+                  setTag("")
+                }}
+              />
+            </div>
+          </div>
+        </FormDialogBody>
+
+        <FormDialogFooter
+          status={error ? <span id="script-form-error">{error}</span> : (
+            <span className="tabular-nums">
+              <code className="font-mono">{language}</code> · {t("lines", { count: lineCount })}
+            </span>
+          )}
+          statusTone={error ? "negative" : "muted"}
+          statusRole={error ? "alert" : "status"}
+        >
+          <Button variant="outline" size="sm" onClick={close} disabled={saving}>{t("dialogCancel")}</Button>
+          <Button size="sm" onClick={save} disabled={saving || !dirty} aria-busy={saving}>
+            {saving ? <LoaderCircle className="size-3.5 motion-safe:animate-spin" /> : <Save className="size-3.5" />}
             {t(script ? "editDialogSave" : "dialogCreateSubmit")}
           </Button>
-        </DialogFooter>
+        </FormDialogFooter>
         {confirmDialog}
       </DialogContent>
     </Dialog>

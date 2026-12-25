@@ -11,7 +11,14 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent } from "@/components/ui/dialog"
+import {
+  FORM_DIALOG_CONTENT_CLASS,
+  FormDialogBody,
+  FormDialogFooter,
+  FormDialogHint,
+  FormDialogHeader,
+} from "@/components/ui/form-dialog"
 
 import { useClientAuth } from "@/components/client-auth-provider"
 import { useSystemConfig } from "@/contexts/system-config-context"
@@ -299,18 +306,20 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
 
         {/* 生成密钥对话框 */}
         <Dialog open={generateDialogOpen} onOpenChange={open => { if (!generateLoading) setGenerateDialogOpen(open) }}>
-          <DialogContent className="min-w-0 grid-cols-[minmax(0,1fr)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
-            <DialogTitle>{tAccount("sshGenerateDialogTitle")}</DialogTitle>
-            <DialogDescription>
-              {tAccount("sshGenerateDialogDescription")}
-            </DialogDescription>
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="gen-name">
+          <DialogContent showCloseButton={!generateLoading} dismissOnEscape={!generateLoading} className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(30rem,calc(100dvh-2rem))] sm:max-w-md`}>
+            <FormDialogHeader
+              icon={<Key className="size-4" />}
+              title={tAccount("sshGenerateDialogTitle")}
+              description={tAccount("sshGenerateDialogDescription")}
+            />
+            <FormDialogBody disabled={generateLoading}>
+              <div className="space-y-1.5">
+                <Label htmlFor="gen-name" className="text-xs font-medium">
                   {tAccount("sshGenerateNameLabel")}
                 </Label>
                 <Input
                   id="gen-name"
+                  className="h-9 bg-background text-sm"
                   placeholder={tAccount("sshGenerateNamePlaceholder")}
                   value={generateForm.name}
                   onChange={(e) =>
@@ -318,17 +327,22 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
                   }
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="gen-algorithm">
-                  {tAccount("sshGenerateAlgorithmLabel")}
-                </Label>
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1">
+                  <Label htmlFor="gen-algorithm" className="text-xs font-medium">
+                    {tAccount("sshGenerateAlgorithmLabel")}
+                  </Label>
+                  <FormDialogHint ariaLabel={tAccount("sshGenerateAlgorithmEd25519Hint")}>
+                    {tAccount("sshGenerateAlgorithmEd25519Hint")}
+                  </FormDialogHint>
+                </div>
                 <Select
                   value={generateForm.algorithm}
                   onValueChange={(value: "rsa" | "ed25519") =>
                     setGenerateForm({ ...generateForm, algorithm: value })
                   }
                 >
-                  <SelectTrigger id="gen-algorithm">
+                  <SelectTrigger id="gen-algorithm" className="h-9 w-full bg-background">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -340,13 +354,10 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
                     </SelectItem>
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-muted-foreground">
-                  {tAccount("sshGenerateAlgorithmEd25519Hint")}
-                </p>
               </div>
               {generateForm.algorithm === "rsa" && (
-                <div className="space-y-2">
-                  <Label htmlFor="gen-keysize">
+                <div className="space-y-1.5">
+                  <Label htmlFor="gen-keysize" className="text-xs font-medium">
                     {tAccount("sshGenerateKeySizeLabel")}
                   </Label>
                   <Select
@@ -358,7 +369,7 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
                       })
                     }
                   >
-                    <SelectTrigger id="gen-keysize">
+                    <SelectTrigger id="gen-keysize" className="h-9 w-full bg-background">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -372,39 +383,42 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
                   </Select>
                 </div>
               )}
-              <div className="flex justify-end gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setGenerateDialogOpen(false)}
-                  disabled={generateLoading}
-                >
-                  {tAccount("sshDialogCancel")}
-                </Button>
-                <Button onClick={handleGenerateKey} disabled={generateLoading}>
-                  {generateLoading && (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  )}
-                  {tAccount("sshGenerateSubmit")}
-                </Button>
-              </div>
-            </div>
+            </FormDialogBody>
+            <FormDialogFooter>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setGenerateDialogOpen(false)}
+                disabled={generateLoading}
+              >
+                {tAccount("sshDialogCancel")}
+              </Button>
+              <Button size="sm" onClick={handleGenerateKey} disabled={generateLoading}>
+                {generateLoading && (
+                  <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                )}
+                {tAccount("sshGenerateSubmit")}
+              </Button>
+            </FormDialogFooter>
           </DialogContent>
         </Dialog>
 
         {/* 导入密钥对话框 */}
         <Dialog open={importDialogOpen} onOpenChange={open => { if (importLoading) return; setImportDialogOpen(open); if (!open) setImportForm({ name: "", private_key: "", passphrase: "" }) }}>
-          <DialogContent className="min-w-0 grid-cols-[minmax(0,1fr)] max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
-            <DialogTitle>{tAccount("sshImportDialogTitle")}</DialogTitle>
-            <DialogDescription>
-              {tAccount("sshImportDialogDescription")}
-            </DialogDescription>
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="imp-name">
+          <DialogContent showCloseButton={!importLoading} dismissOnEscape={!importLoading} className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(38rem,calc(100dvh-2rem))] sm:max-w-xl`}>
+            <FormDialogHeader
+              icon={<Key className="size-4" />}
+              title={tAccount("sshImportDialogTitle")}
+              description={tAccount("sshImportDialogDescription")}
+            />
+            <FormDialogBody disabled={importLoading}>
+              <div className="space-y-1.5">
+                <Label htmlFor="imp-name" className="text-xs font-medium">
                   {tAccount("sshImportNameLabel")}
                 </Label>
                 <Input
                   id="imp-name"
+                  className="h-9 bg-background text-sm"
                   disabled={importLoading}
                   placeholder={tAccount("sshImportNamePlaceholder")}
                   value={importForm.name}
@@ -413,121 +427,127 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
                   }
                 />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <PrivateKeyInput
                   id="imp-key"
                   label={tAccount("sshImportPrivateKeyLabel")}
+                  hint={tAccount("sshImportPrivateKeyHint")}
                   placeholder={tAccount("sshImportPrivateKeyPlaceholder")}
                   value={importForm.private_key}
                   disabled={importLoading}
                   onChange={private_key => setImportForm({ ...importForm, private_key })}
                 />
-                <p className="text-xs text-muted-foreground">
-                  {tAccount("sshImportPrivateKeyHint")}
-                </p>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="imp-passphrase">{tServers("keyPassphraseLabel")}</Label>
-                <Input id="imp-passphrase" disabled={importLoading} type="password" autoComplete="off" data-bwignore="true" value={importForm.passphrase} onChange={e => setImportForm({ ...importForm, passphrase: e.target.value })} />
-                <p className="text-xs text-muted-foreground">{tServers("keyPassphraseHint")}</p>
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1">
+                  <Label htmlFor="imp-passphrase" className="text-xs font-medium">{tServers("keyPassphraseLabel")}</Label>
+                  <FormDialogHint ariaLabel={tServers("keyPassphraseHint")}>{tServers("keyPassphraseHint")}</FormDialogHint>
+                </div>
+                <Input id="imp-passphrase" className="h-9 bg-background text-sm" disabled={importLoading} type="password" autoComplete="off" data-bwignore="true" value={importForm.passphrase} onChange={e => setImportForm({ ...importForm, passphrase: e.target.value })} />
               </div>
-              <div className="flex justify-end gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => { setImportDialogOpen(false); setImportForm({ name: "", private_key: "", passphrase: "" }) }}
-                  disabled={importLoading}
-                >
-                  {tAccount("sshDialogCancel")}
-                </Button>
-                <Button onClick={handleImportKey} disabled={importLoading}>
-                  {importLoading && (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  )}
-                  {tAccount("sshImportSubmit")}
-                </Button>
-              </div>
-            </div>
+            </FormDialogBody>
+            <FormDialogFooter>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => { setImportDialogOpen(false); setImportForm({ name: "", private_key: "", passphrase: "" }) }}
+                disabled={importLoading}
+              >
+                {tAccount("sshDialogCancel")}
+              </Button>
+              <Button size="sm" onClick={handleImportKey} disabled={importLoading}>
+                {importLoading && (
+                  <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                )}
+                {tAccount("sshImportSubmit")}
+              </Button>
+            </FormDialogFooter>
           </DialogContent>
         </Dialog>
 
         {/* 已有密钥展示公钥；新生成密钥同时展示一次性私钥。 */}
         <Dialog open={viewKeyDialogOpen} onOpenChange={open => { if (!open && !oneTime) closeKey() }}>
-          <DialogContent showCloseButton={!oneTime} className="min-w-0 grid-cols-[minmax(0,1fr)] sm:max-w-2xl">
-            <DialogTitle>{tAccount("sshViewDialogTitle")}</DialogTitle>
-            <DialogDescription>
-              {tAccount(selectedKey && "private_key" in selectedKey ? "sshViewDialogDescription" : "sshPublicKeyDescription")}
-            </DialogDescription>
+          <DialogContent showCloseButton={!oneTime} className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(42rem,calc(100dvh-2rem))] sm:max-w-2xl`}>
+            <FormDialogHeader
+              icon={<Key className="size-4" />}
+              title={tAccount("sshViewDialogTitle")}
+              description={tAccount(selectedKey && "private_key" in selectedKey ? "sshViewDialogDescription" : "sshPublicKeyDescription")}
+            />
             {selectedKey && (
-              <div className="space-y-4">
-                <div className="min-w-0 space-y-1">
-                  <p className="break-words font-medium">{selectedKey.name}</p>
-                  <p className="text-xs text-muted-foreground">{selectedKey.algorithm.toUpperCase()}{selectedKey.key_size ? ` ${selectedKey.key_size}` : ""}</p>
-                  <p className="break-all font-mono text-xs text-muted-foreground dark:text-detail-foreground">{selectedKey.fingerprint}</p>
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <Label>{tAccount("sshViewPublicKeyLabel")}</Label>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        handleCopyToClipboard(
-                          selectedKey.public_key,
-                          tAccount("sshPublicKeyLabel"),
-                        )
-                      }
-                    >
-                      <Copy className="h-4 w-4 mr-1" />
-                      {tAccount("sshCopyButtonLabel")}
-                    </Button>
+              <>
+                <FormDialogBody>
+                  <div className="min-w-0 space-y-1">
+                    <p className="break-words font-medium">{selectedKey.name}</p>
+                    <p className="text-xs text-muted-foreground">{selectedKey.algorithm.toUpperCase()}{selectedKey.key_size ? ` ${selectedKey.key_size}` : ""}</p>
+                    <p className="break-all font-mono text-xs text-muted-foreground dark:text-detail-foreground">{selectedKey.fingerprint}</p>
                   </div>
-                  <Textarea
-                    className="min-w-0 field-sizing-fixed min-h-[80px] font-mono text-xs md:text-xs"
-                    aria-label={tAccount("sshViewPublicKeyLabel")}
-                    value={selectedKey.public_key}
-                    readOnly
-                  />
-                </div>
-                {"private_key" in selectedKey && <><div className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <Label>{tAccount("sshViewPrivateKeyLabel")}</Label>
-                    <Button className="ml-auto" size="sm" variant="ghost" aria-pressed={revealed} onClick={() => setRevealed(!revealed)}>
-                      {tAccount(revealed ? "hideSecret" : "showSecret")}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        handleCopyToClipboard(
-                          selectedKey.private_key ?? "",
-                          tAccount("sshPrivateKeyLabel"),
-                        )
-                      }
-                    >
-                      <Copy className="h-4 w-4 mr-1" />
-                      {tAccount("sshCopyButtonLabel")}
-                    </Button>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-medium">{tAccount("sshViewPublicKeyLabel")}</Label>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() =>
+                          handleCopyToClipboard(
+                            selectedKey.public_key,
+                            tAccount("sshPublicKeyLabel"),
+                          )
+                        }
+                      >
+                        <Copy className="mr-1 size-3.5" />
+                        {tAccount("sshCopyButtonLabel")}
+                      </Button>
+                    </div>
+                    <Textarea
+                      className="min-w-0 field-sizing-fixed min-h-[80px] bg-muted/35 font-mono text-xs md:text-xs"
+                      aria-label={tAccount("sshViewPublicKeyLabel")}
+                      value={selectedKey.public_key}
+                      readOnly
+                    />
                   </div>
-                  <Textarea
-                    className="min-w-0 field-sizing-fixed min-h-[200px] font-mono text-xs md:text-xs"
-                    aria-label={tAccount("sshViewPrivateKeyLabel")}
-                    value={revealed ? selectedKey.private_key : "••••••••••••••••"}
-                    readOnly
-                  />
-                </div>
-                <div className="rounded-md bg-muted p-3">
-                  <p className="text-sm text-caution">
-                    {tAccount("sshViewPrivateKeyWarning")}
-                  </p>
-                </div></>}
-                <div className="flex justify-end">
-                  <Button
-                    onClick={closeKey}
-                  >
+                  {"private_key" in selectedKey && <>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-1">
+                        <Label className="text-xs font-medium">{tAccount("sshViewPrivateKeyLabel")}</Label>
+                        <Button className="ml-auto h-7 px-2 text-xs" size="sm" variant="ghost" aria-pressed={revealed} onClick={() => setRevealed(!revealed)}>
+                          {tAccount(revealed ? "hideSecret" : "showSecret")}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2 text-xs"
+                          onClick={() =>
+                            handleCopyToClipboard(
+                              selectedKey.private_key ?? "",
+                              tAccount("sshPrivateKeyLabel"),
+                            )
+                          }
+                        >
+                          <Copy className="mr-1 size-3.5" />
+                          {tAccount("sshCopyButtonLabel")}
+                        </Button>
+                      </div>
+                      <Textarea
+                        className="min-w-0 field-sizing-fixed min-h-[180px] bg-muted/35 font-mono text-xs md:text-xs"
+                        aria-label={tAccount("sshViewPrivateKeyLabel")}
+                        value={revealed ? selectedKey.private_key : "••••••••••••••••"}
+                        readOnly
+                      />
+                    </div>
+                    <div className="rounded-md bg-muted p-3">
+                      <p className="text-xs leading-5 text-caution">
+                        {tAccount("sshViewPrivateKeyWarning")}
+                      </p>
+                    </div>
+                  </>}
+                </FormDialogBody>
+                <FormDialogFooter>
+                  <Button size="sm" onClick={closeKey}>
                     {tAccount("private_key" in selectedKey ? "sshViewIHaveSavedButton" : "sshViewCloseButton")}
                   </Button>
-                </div>
-              </div>
+                </FormDialogFooter>
+              </>
             )}
           </DialogContent>
         </Dialog>
