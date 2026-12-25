@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button"
 import { SearchInput } from "@/components/ui/input"
 import { ListScroll } from "@/components/ui/scroll-area"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useAIConfig, type AIConfigAdapter } from "@/hooks/use-ai-config"
+import type { AIConfigAdapter } from "@/hooks/use-ai-config"
 import { useAuthReady } from "@/hooks/use-auth-ready"
-import { useAIMCPPreviewStore } from "@/lib/ai-mcp-preview"
+import { opsContextApi } from "@/lib/api/ops-context"
 import { getServerIdentity, loadAllServers } from "@/lib/server-utils"
 import { cn } from "@/lib/utils"
 import { OpsContextManager } from "./ops-context-manager"
@@ -20,17 +20,14 @@ import type { ServerGroup, ServerListParams, ServerListResponse } from "@/lib/se
 export interface OpsContextWorkspaceProps {
   api: { list: (params?: ServerListParams) => Promise<ServerListResponse>; groups: { list: () => Promise<ServerGroup[]> } }
   aiConfig: AIConfigAdapter
-  aiAllowed?: boolean
 }
 
 const icons = { global: Globe, group: Folder, server: ServerIcon }
 const targetKey = (target: ProfileTarget) => target.type + ":" + target.id
 
-export function OpsContextWorkspace({ api, aiConfig, aiAllowed = true }: OpsContextWorkspaceProps) {
+export function OpsContextWorkspace({ api, aiConfig }: OpsContextWorkspaceProps) {
   const { t } = useTranslation("automation", { keyPrefix: "opsContext" })
   const { ready } = useAuthReady()
-  const ai = useAIConfig(aiConfig, aiAllowed)
-  const store = useAIMCPPreviewStore()
   const [selection, setSelection] = useState("")
   const [search, setSearch] = useState("")
   const inventory = useQuery({
@@ -44,6 +41,21 @@ export function OpsContextWorkspace({ api, aiConfig, aiAllowed = true }: OpsCont
     gcTime: 0,
     retry: 1,
   })
+  const contexts = useQuery({
+    queryKey: ["ops-context", "contexts"],
+    queryFn: opsContextApi.list,
+    enabled: !aiConfig.waitForAuth || ready,
+  })
+  const history = useQuery({
+    queryKey: ["ops-context", "history"],
+    queryFn: opsContextApi.history,
+    enabled: !aiConfig.waitForAuth || ready,
+  })
+  const proposals = useQuery({
+    queryKey: ["ops-context", "proposals", "pending"],
+    queryFn: () => opsContextApi.proposals("pending"),
+    enabled: !aiConfig.waitForAuth || ready,
+  })
   const { servers = [], groups = [] } = inventory.data ?? {}
   const sections: { label: string; items: ProfileTarget[] }[] = [
     { label: "", items: [{ type: "global", id: "global", label: t("global") }] },
@@ -51,14 +63,9 @@ export function OpsContextWorkspace({ api, aiConfig, aiAllowed = true }: OpsCont
     { label: t("servers"), items: servers.map(server => ({
       type: "server", id: server.id, label: getServerIdentity(server).label, server,
     })) },
-    { label: t("examples"), items: [
-      { type: "server", id: "demo-prod-web-01", label: "prod-web-01", demo: true },
-      { type: "group", id: "demo-group-production", label: t("sampleGroup"), demo: true },
-      { type: "global", id: "demo-global", label: t("global"), demo: true },
-    ] },
   ]
   const items = sections.flatMap(section => section.items)
-  const target = items.find(item => targetKey(item) === selection) ?? sections[3].items[0]
+  const target = items.find(item => targetKey(item) === selection) ?? items[0]
   const query = search.trim().toLowerCase()
   const visible = sections.map(section => ({
     ...section,
@@ -66,16 +73,14 @@ export function OpsContextWorkspace({ api, aiConfig, aiAllowed = true }: OpsCont
       .some(value => value?.toLowerCase().includes(query))),
   }))
   const pending = new Map<string, number>()
-  for (const entry of [...store.ops_contexts.filter(doc => doc.conflict), ...store.ops_proposals.filter(p => p.status === "pending")]) {
-    const key = entry.scope_type + ":" + entry.scope_id
+  for (const entry of proposals.data?.items ?? []) {
+    const key = entry.scope_type + ":" + (entry.scope_id || "global")
     pending.set(key, (pending.get(key) ?? 0) + 1)
   }
 
   return (
     <DashboardPageContent className="workspace-constrained min-h-0 gap-3">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <Badge variant="secondary">{t("preview")}</Badge>
-        {t("previewHint")}
         {inventory.isLoading && <span role="status">{t("loading")}</span>}
         {inventory.isError && <Button size="sm" variant="outline" onClick={() => void inventory.refetch()}>{t("retry")}</Button>}
       </div>
@@ -114,18 +119,32 @@ export function OpsContextWorkspace({ api, aiConfig, aiAllowed = true }: OpsCont
               <SelectContent>
                 {items.map(item => (
                   <SelectItem key={targetKey(item)} value={targetKey(item)}>
-                    {item.demo && t("example") + " · "}{item.type !== "global" && t(item.type) + " · "}{item.label}
+                    {item.type !== "global" && t(item.type) + " · "}{item.label}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-          <OpsContextManager
+          {target && <OpsContextManager
             key={targetKey(target)}
             target={target}
             servers={servers}
-            aiStatus={!aiAllowed ? "unavailable" : ai.isLoading ? "checking" : ai.isError ? "error" : ai.isConfigured ? "ready" : "unconfigured"}
-          />
+            contexts={contexts.data?.items ?? []}
+            history={history.data?.items ?? []}
+            proposals={proposals.data?.items ?? []}
+            loading={contexts.isPending || history.isPending || proposals.isPending}
+            error={contexts.isError || history.isError || proposals.isError}
+            onRetry={() => {
+              void contexts.refetch()
+              void history.refetch()
+              void proposals.refetch()
+            }}
+            onRefresh={() => {
+              void contexts.refetch()
+              void history.refetch()
+              void proposals.refetch()
+            }}
+          />}
         </div>
       </div>
     </DashboardPageContent>

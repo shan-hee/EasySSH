@@ -1,18 +1,19 @@
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { BookOpen, ListChecks, ServerCog } from "lucide-react"
+import { BookOpen, ServerCog } from "lucide-react"
 import { Streamdown } from "streamdown"
 import { Disclosure } from "@/components/ui/disclosure"
 import { LogTimestamp } from "@/components/logs/log-table-parts"
-import { useAIMCPPreviewStore, type OpsContextScopeType } from "@/lib/ai-mcp-preview"
+import type { OpsContext } from "@/lib/api/ops-context"
 import type { Server } from "@/lib/server-types"
+
+export type OpsContextScopeType = "global" | "group" | "server"
 
 export interface ProfileTarget {
   id: string
   type: OpsContextScopeType
   label: string
   server?: Server
-  demo?: boolean
 }
 
 function Notes({ content }: { content: string }) {
@@ -39,32 +40,29 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
   )
 }
 
-export function OpsContextOverview({ target, servers, content, capacity, automatic }: {
+export function OpsContextOverview({ target, servers, content, capacity, contexts }: {
   target: ProfileTarget
   servers: Server[]
   content: string
   capacity: string
-  automatic: boolean
+  contexts: OpsContext[]
 }) {
   const { t } = useTranslation("automation", { keyPrefix: "opsContext" })
-  const { ops_contexts } = useAIMCPPreviewStore()
-  const { type, id, server, demo } = target
+  const { type, id, server } = target
   const members = servers.filter(item => item.group_id === id)
-  const groupId = demo ? "demo-group-production" : server?.group_id
-  const globalId = demo ? "demo-global" : "global"
-  const inherited = ops_contexts.filter(doc => doc.content_markdown.trim() && (
-    (type !== "global" && doc.scope_type === "global" && doc.scope_id === globalId)
-    || (type === "server" && doc.scope_type === "group" && doc.scope_id === groupId)
+  const inherited = contexts.filter(doc => doc.content_markdown.trim() && (
+    (type !== "global" && doc.scope_type === "global")
+    || (type === "server" && doc.scope_type === "group" && doc.scope_id === server?.group_id)
   ))
   const groupRows: [string, ReactNode][] = [
-    [t("members"), demo ? "prod-web-01, prod-web-02" : members.map(item => item.name || item.host).join(", ") || t("emptyGroup")],
-    [t("systems"), demo ? "Ubuntu 24.04" : [...new Set(members.map(item => item.os).filter(Boolean))].join(", ")],
+    [t("members"), members.map(item => item.name || item.host).join(", ") || t("emptyGroup")],
+    [t("systems"), [...new Set(members.map(item => item.os).filter(Boolean))].join(", ")],
   ]
   const serverRows: [string, ReactNode][] = [
-    [t("endpoint"), demo ? "192.0.2.18:22" : server && server.host + ":" + server.port],
-    [t("system"), demo ? "Ubuntu 24.04 LTS · x86_64" : server?.os || t("unknown")],
-    [t("group"), demo ? t("sampleGroup") : server?.group],
-    [t("lastConnected"), demo ? t("sampleTime") : server?.last_connected ? <LogTimestamp value={server.last_connected} inline /> : t("never")],
+    [t("endpoint"), server && server.host + ":" + server.port],
+    [t("system"), server?.os || t("unknown")],
+    [t("group"), server?.group],
+    [t("lastConnected"), server?.last_connected ? <LogTimestamp value={server.last_connected} inline /> : t("never")],
   ]
   return (
     <div className="@container divide-y divide-divider text-sm">
@@ -73,25 +71,11 @@ export function OpsContextOverview({ target, servers, content, capacity, automat
           <h3 className="flex items-center gap-2 font-medium"><ServerCog className="size-4 text-muted-foreground" />
             {t(type === "group" ? "groupSummary" : "basics")}
           </h3>
-          {type === "server" && (demo || server?.description) && (
-            <p className="whitespace-pre-wrap leading-6 [overflow-wrap:anywhere]">{demo ? t("samplePurpose") : server?.description}</p>
+          {type === "server" && server?.description && (
+            <p className="whitespace-pre-wrap leading-6 [overflow-wrap:anywhere]">{server.description}</p>
           )}
           <Facts rows={type === "group" ? groupRows : serverRows} />
           {type === "group" && <p className="text-xs leading-5 text-muted-foreground">{t("groupHint")}</p>}
-        </section>
-      )}
-      {type === "server" && (
-        <section className="space-y-4 py-5">
-          <h3 className="flex items-center gap-2 font-medium">
-            <ListChecks className="size-4 text-muted-foreground" />{t("discovered")}
-            <span className="ml-auto text-xs font-normal text-muted-foreground">{t(demo ? "verified" : "notCollected")}</span>
-          </h3>
-          {demo ? <Facts rows={[
-            [t("services"), "Nginx · easyssh-api · Redis"],
-            [t("deployment"), "Docker Compose · /opt/easyssh"],
-            [t("configuration"), "/etc/nginx/conf.d/easyssh.conf"],
-            [t("dependencies"), "db-prod-01 · backup-01"],
-          ]} /> : <p className="text-sm leading-6 text-muted-foreground">{t(automatic ? "waiting" : "pausedHint")}</p>}
         </section>
       )}
       <section className={type === "global" ? "pb-5" : "py-5"}>
@@ -103,7 +87,7 @@ export function OpsContextOverview({ target, servers, content, capacity, automat
       </section>
       {inherited.map(doc => (
         <Disclosure key={doc.id} className="py-4" summaryClassName="text-sm" contentClassName="pl-5"
-          summary={doc.scope_type === "global" ? t("global") : t("groupNotes") + " · " + (demo ? t("sampleGroup") : doc.scope_label)}>
+          summary={doc.scope_type === "global" ? t("global") : t("groupNotes")}>
           <Notes content={doc.content_markdown} />
         </Disclosure>
       ))}

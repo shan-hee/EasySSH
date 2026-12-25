@@ -95,7 +95,7 @@ export default function TaskCenterPage() {
       schedulesContent={
         <ResourceBoundary onRetry={schedulesResource.reset}>
           <Suspense fallback={<RoutePending />}>
-            <AutomationSchedulesPage embedded aiAvailable={isConfigured} onViewRuns={handleViewScheduleRuns} />
+            <AutomationSchedulesPage embedded onViewRuns={handleViewScheduleRuns} />
           </Suspense>
         </ResourceBoundary>
       }

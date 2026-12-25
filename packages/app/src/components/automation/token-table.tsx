@@ -5,9 +5,7 @@ import { useTranslation } from "react-i18next"
 import {
   Eye,
   MoreHorizontal,
-  PauseCircle,
   Pencil,
-  PlayCircle,
   RefreshCw,
   Shield,
   Trash2,
@@ -48,7 +46,6 @@ export function TokenTable({
   onShowToken: (token: AccessToken, value?: string) => void
 }) {
   const { t } = useTranslation("automation")
-  const [previewPaused, setPreviewPaused] = useState<Set<string>>(() => new Set())
   const queryClient = useQueryClient()
   const { confirm, confirmDialog } = useConfirmDialog()
   const [query, setQuery] = useState("")
@@ -127,7 +124,6 @@ export function TokenTable({
         {rows.map(token => {
           const soon = isExpiringSoon(token)
           const editable = token.active && token.editable
-          const paused = previewPaused.has(token.id)
           return (
             <article key={token.id} className="grid items-center gap-3 py-3 @4xl/tokens:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto]" aria-busy={pending === token.id}>
               <div className="min-w-0 space-y-1">
@@ -155,23 +151,6 @@ export function TokenTable({
                   aria-label={t("viewPermissions") + " · " + token.name}>
                   <Shield />{t("viewPermissions")}
                 </Button>
-                {token.active && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={pending === token.id}
-                    onClick={() => {
-                      const next = new Set(previewPaused)
-                      if (paused) next.delete(token.id)
-                      else next.add(token.id)
-                      setPreviewPaused(next)
-                      toast.info(t("pausePreview", { name: token.name }))
-                    }}
-                  >
-                    {paused ? <PlayCircle className="size-3.5" /> : <PauseCircle className="size-3.5" />}
-                    {t(paused ? "resumeClient" : "pauseClient")}
-                  </Button>
-                )}
                 {token.active && (
                   <Button variant="ghost" size="sm" disabled={pending === token.id} onClick={() => onShowToken(token)}
                     aria-label={t("showToken") + " · " + token.name}>

@@ -3,7 +3,7 @@ import { Check, Copy } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard"
-import { parseUnifiedDiffLines } from "@/lib/ai-mcp-preview"
+import { parseUnifiedDiffLines } from "@/lib/unified-diff"
 import { cn } from "@/lib/utils"
 
 export function UnifiedDiffView({

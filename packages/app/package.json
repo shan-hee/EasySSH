@@ -83,7 +83,7 @@
     "./hooks/useFileTransfer": "./src/hooks/useFileTransfer.ts",
     "./i18n": "./src/i18n/index.ts",
     "./lib/ai-agent-types": "./src/lib/ai-agent-types.ts",
-    "./lib/ai-mcp-preview": "./src/lib/ai-mcp-preview/index.ts",
+    "./lib/unified-diff": "./src/lib/unified-diff.ts",
     "./components/ai-mcp/unified-diff-view": "./src/components/ai-mcp/unified-diff-view.tsx",
     "./lib/api-client": "./src/lib/api-client.ts",
     "./lib/api/auth": "./src/lib/api/auth.ts",

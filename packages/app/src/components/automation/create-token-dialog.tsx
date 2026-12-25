@@ -17,7 +17,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { CopyButton, MCPConnection } from "./mcp-connection"
 import { TokenAuthorizationEditor } from "./token-authorization-editor"
-import { TokenFineGrainedScopes } from "./token-fine-grained-scopes"
 import { automationApi } from "@/lib/api/automation"
 import type { Grant } from "@/lib/api/grants"
 import { scriptsApi } from "@/lib/api/scripts"
@@ -76,7 +75,6 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
   const queryClient = useQueryClient()
   const sources = useQuery({ queryKey: queryKeys.automation.tokenSources, queryFn: loadTokenSources, staleTime: 0 })
   const [draft, setDraft] = useState(newTokenAuthorization)
-  const [previewingScopes, setPreviewingScopes] = useState(false)
   const [grantId, setGrantId] = useState("")
   const [name, setName] = useState("")
   const [days, setDays] = useState(30)
@@ -93,7 +91,7 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
   const issue = !sources.isSuccess || grant ? null : tokenAuthorizationIssue(draft, servers, scripts)
   const validConnections = Number.isInteger(connections) && connections >= 1 && connections <= 100
   const missingGrant = Boolean(grantId && !grant)
-  const showWarning = previewingScopes || nameTooLong || !!issue
+  const showWarning = nameTooLong || !!issue
   const canCreate = !showWarning && !busy && sources.isSuccess && !missingGrant && (!!grant || validConnections)
 
   const submit = async (event: FormEvent) => {
@@ -179,15 +177,6 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
           />
         )}
 
-        {!grant && (
-          <TokenFineGrainedScopes
-            open={previewingScopes}
-            selectedActions={draft.permissions.actions}
-            disabled={busy || !sources.isSuccess}
-            onOpenChange={setPreviewingScopes}
-          />
-        )}
-
         {/* Expiry applies to both permission sources (including quick temporary grants #62). */}
         <section className="space-y-4 border-t pt-4">
           <div className="space-y-2">
@@ -264,7 +253,7 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
             <div className="mt-2.5 grid gap-4 border-t pt-4 sm:grid-cols-2">
               <label className="space-y-1.5 text-xs">
                 <span className="font-medium text-foreground">{t("permissionSource")}</span>
-                <Select value={grantId || "new"} disabled={busy || previewingScopes || !grants.length} onValueChange={(value) => setGrantId(value === "new" ? "" : value)}>
+                <Select value={grantId || "new"} disabled={busy || !grants.length} onValueChange={(value) => setGrantId(value === "new" ? "" : value)}>
                   <SelectTrigger className="h-9 w-full bg-background text-xs">
                     <SelectValue />
                   </SelectTrigger>
@@ -307,7 +296,7 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
             )}
           />
           <p className={cn("min-w-0 break-words", showWarning ? "text-caution" : "text-muted-foreground")}>
-            {previewingScopes ? t("fineGrained.previewNotice") : nameTooLong
+            {nameTooLong
               ? t("authorization.nameTooLong")
               : issue
                 ? t(`authorization.issues.${issue}`)

@@ -34,7 +34,7 @@ import {
 } from "@easyssh/app/components/ui/dialog"
 import { LogTimestamp } from "@easyssh/app/components/logs/log-table-parts"
 import { UnifiedDiffView } from "@easyssh/app/components/ai-mcp/unified-diff-view"
-import { buildUnifiedDiff } from "@easyssh/app/lib/ai-mcp-preview"
+import { buildUnifiedDiff } from "@easyssh/app/lib/unified-diff"
 import { useCopyToClipboard } from "@easyssh/app/hooks/use-copy-to-clipboard"
 import { formatBytesString } from "@easyssh/app/lib/format-utils"
 import { cn } from "@easyssh/app/lib/utils"

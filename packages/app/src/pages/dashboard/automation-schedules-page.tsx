@@ -2,8 +2,7 @@ import { ListScroll } from "@/components/ui/scroll-area"
 import { useCallback, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { TableColumnVisibility } from "@/components/ui/column-visibility"
-import { FileText, Plus, Power, PowerOff, Sparkles } from "lucide-react"
-import { NLScheduleDialog } from "@/components/ai-mcp/nl-schedule-dialog"
+import { FileText, Plus, Power, PowerOff } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -76,11 +75,9 @@ type Filter = "all" | "upcoming" | "attention" | "enabled" | "disabled"
 
 export default function AutomationSchedulesPage({
   embedded = false,
-  aiAvailable,
   onViewRuns,
 }: {
   embedded?: boolean
-  aiAvailable: boolean
   onViewRuns?: (task: ScheduledTask) => void
 }) {
   const { ready } = useAuthReady()
@@ -99,7 +96,6 @@ export default function AutomationSchedulesPage({
   const [batching, setBatching] = useState(false)
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [picker, setPicker] = useState(false)
-  const [nlOpen, setNlOpen] = useState(false)
   const [scriptSearch, setScriptSearch] = useState("")
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
@@ -332,23 +328,6 @@ export default function AutomationSchedulesPage({
   return (
     <>
       {confirmDialog}
-      <NLScheduleDialog
-        open={aiAvailable && nlOpen}
-        onOpenChange={setNlOpen}
-        onApplyToEditor={(generated) => {
-          const nextDraft = {
-            ...taskDraft(timezone),
-            task_name: generated.task_name,
-            description: generated.description,
-            cron_expression: generated.cron_expression,
-            command: generated.command,
-            task_type: "command" as const,
-          }
-          setEditingId(null)
-          setInitial(nextDraft)
-          setDraft(nextDraft)
-        }}
-      />
       {!embedded && <PageHeader title={t("pageTitle")} />}
       <Body className={cn("min-h-auto gap-3", embedded && "flex min-w-0 flex-1 flex-col")}>
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
@@ -361,12 +340,6 @@ export default function AutomationSchedulesPage({
             ))}
           </div>
           <div className="flex items-center gap-2">
-            {aiAvailable ? (
-              <Button size="sm" variant="outline" onClick={() => setNlOpen(true)}>
-                <Sparkles className="size-3.5" />
-                {t("nlSchedule.openButton")}
-              </Button>
-            ) : null}
             <Button size="sm" onClick={() => edit()}><Plus />{t("newTask")}</Button>
           </div>
         </div>
