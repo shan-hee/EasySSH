@@ -97,7 +97,11 @@ func (s *Service) CreateToken(ctx context.Context, scope access.Scope, input Cre
 			if err != nil {
 				return err
 			}
-			g = Grant{ID: uuid.New(), PublicID: uuid.NewString(), SecretHash: digest(secret), Name: input.Name, Version: 1, Purpose: "automation", DefaultContent: req.DefaultContent, ExpiresAt: &input.ExpiresAt, MaxSessions: req.MaxSessions, MaxConnections: req.MaxConnections, UploadLimit: req.UploadLimit, DownloadLimit: req.DownloadLimit, AIRequestLimit: req.AIRequestLimit, CreatedAt: now, UpdatedAt: now}
+			contextScopes := protocol.ContextScopes{Server: true}
+			if req.ContextScopes != nil {
+				contextScopes = *req.ContextScopes
+			}
+			g = Grant{ID: uuid.New(), PublicID: uuid.NewString(), SecretHash: digest(secret), Name: input.Name, Version: 1, Purpose: "automation", DefaultContent: req.DefaultContent, ExpiresAt: &input.ExpiresAt, MaxSessions: req.MaxSessions, MaxConnections: req.MaxConnections, ContextScopes: contextScopes, UploadLimit: req.UploadLimit, DownloadLimit: req.DownloadLimit, AIRequestLimit: req.AIRequestLimit, CreatedAt: now, UpdatedAt: now}
 			if err := tx.Create(&g).Error; err != nil {
 				return err
 			}

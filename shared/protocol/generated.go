@@ -1034,6 +1034,51 @@ func (e MonitorServerMessageType) Valid() bool {
 	}
 }
 
+// Defines values for OpsContextProposalStatus.
+const (
+	OpsContextProposalApplied   OpsContextProposalStatus = "applied"
+	OpsContextProposalConflict  OpsContextProposalStatus = "conflict"
+	OpsContextProposalDismissed OpsContextProposalStatus = "dismissed"
+	OpsContextProposalPending   OpsContextProposalStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the OpsContextProposalStatus enum.
+func (e OpsContextProposalStatus) Valid() bool {
+	switch e {
+	case OpsContextProposalApplied:
+		return true
+	case OpsContextProposalConflict:
+		return true
+	case OpsContextProposalDismissed:
+		return true
+	case OpsContextProposalPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OpsContextScopeType.
+const (
+	OpsContextGlobal OpsContextScopeType = "global"
+	OpsContextGroup  OpsContextScopeType = "group"
+	OpsContextServer OpsContextScopeType = "server"
+)
+
+// Valid indicates whether the value is a known member of the OpsContextScopeType enum.
+func (e OpsContextScopeType) Valid() bool {
+	switch e {
+	case OpsContextGlobal:
+		return true
+	case OpsContextGroup:
+		return true
+	case OpsContextServer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RDPConfigSecurity.
 const (
 	Nla RDPConfigSecurity = "nla"
@@ -1844,6 +1889,24 @@ func (e GetNotificationsParamsSeverity) Valid() bool {
 	case GetNotificationsParamsSeveritySuccess:
 		return true
 	case GetNotificationsParamsSeverityWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewOpsContextProposalParamsStatus.
+const (
+	OpsContextReviewApplied   ReviewOpsContextProposalParamsStatus = "applied"
+	OpsContextReviewDismissed ReviewOpsContextProposalParamsStatus = "dismissed"
+)
+
+// Valid indicates whether the value is a known member of the ReviewOpsContextProposalParamsStatus enum.
+func (e ReviewOpsContextProposalParamsStatus) Valid() bool {
+	switch e {
+	case OpsContextReviewApplied:
+		return true
+	case OpsContextReviewDismissed:
 		return true
 	default:
 		return false
@@ -3549,6 +3612,13 @@ type ContentReference struct {
 	Size      int64              `json:"size"`
 }
 
+// ContextScopes defines model for ContextScopes.
+type ContextScopes struct {
+	Global bool `json:"global"`
+	Group  bool `json:"group"`
+	Server bool `json:"server"`
+}
+
 // CreateAISessionRequest defines model for CreateAISessionRequest.
 type CreateAISessionRequest struct {
 	Model          string `json:"model,omitempty"`
@@ -3597,6 +3667,7 @@ type CreateConnectionInput struct {
 // CreateGrantInput 未指定有效期且 long_lived=false 时默认 24 小时。long_lived=true 与 expires_at 互斥。连接和会话数量为 0 或省略时分别默认为 4、3。default_content 默认为 terminal。
 type CreateGrantInput struct {
 	AIRequestLimit *int64               `json:"ai_request_limit,omitempty"`
+	ContextScopes  *ContextScopes       `json:"context_scopes,omitempty"`
 	DefaultContent string               `json:"default_content,omitempty"`
 	DownloadLimit  *int64               `json:"download_limit,omitempty"`
 	ExpiresAt      *time.Time           `json:"expires_at,omitempty"`
@@ -3987,6 +4058,7 @@ type FileTransferConfigUpdate struct {
 type Grant struct {
 	AIRequestLimit  *int64             `json:"ai_request_limit"`
 	AIRequests      int64              `json:"ai_requests"`
+	ContextScopes   ContextScopes      `json:"context_scopes"`
 	CreatedAt       time.Time          `json:"created_at"`
 	DefaultContent  string             `json:"default_content"`
 	DownloadLimit   *int64             `json:"download_limit"`
@@ -4429,6 +4501,100 @@ type NotificationConfigView struct {
 	Webhook  WebhookConfigView  `json:"webhook"`
 	WeCom    WeComConfigView    `json:"wecom"`
 }
+
+// OpsContext defines model for OpsContext.
+type OpsContext struct {
+	// ContentMarkdown 按作用域限制大小，全局 8 KiB、分组 16 KiB、服务器 32 KiB
+	ContentMarkdown string             `json:"content_markdown"`
+	CreatedAt       time.Time          `json:"created_at"`
+	ID              openapi_types.UUID `json:"id"`
+
+	// ScopeID global 作用域为空，group/server 作用域为对应 UUID
+	ScopeID string `json:"scope_id"`
+
+	// ScopeType 运维档案作用域
+	ScopeType OpsContextScopeType `json:"scope_type"`
+	UpdatedAt time.Time           `json:"updated_at"`
+	UpdatedBy openapi_types.UUID  `json:"updated_by"`
+	Version   int64               `json:"version"`
+}
+
+// OpsContextInput defines model for OpsContextInput.
+type OpsContextInput struct {
+	// ContentMarkdown 按作用域限制大小，全局 8 KiB、分组 16 KiB、服务器 32 KiB
+	ContentMarkdown string `json:"content_markdown"`
+	ExpectedVersion *int64 `json:"expected_version,omitempty"`
+
+	// ScopeID global 作用域留空，其他作用域填写 UUID
+	ScopeID *string `json:"scope_id,omitempty"`
+
+	// ScopeType 运维档案作用域
+	ScopeType OpsContextScopeType `json:"scope_type"`
+}
+
+// OpsContextList defines model for OpsContextList.
+type OpsContextList struct {
+	Items []OpsContext `json:"items"`
+}
+
+// OpsContextProposal defines model for OpsContextProposal.
+type OpsContextProposal struct {
+	BaseVersion     int64              `json:"base_version"`
+	CreatedAt       time.Time          `json:"created_at"`
+	Diff            string             `json:"diff"`
+	ID              openapi_types.UUID `json:"id"`
+	ProposedBy      openapi_types.UUID `json:"proposed_by"`
+	ProposedContent string             `json:"proposed_content"`
+	Reason          string             `json:"reason"`
+	ScopeID         string             `json:"scope_id"`
+
+	// ScopeType 运维档案作用域
+	ScopeType OpsContextScopeType      `json:"scope_type"`
+	Status    OpsContextProposalStatus `json:"status"`
+	UpdatedAt time.Time                `json:"updated_at"`
+}
+
+// OpsContextProposalInput defines model for OpsContextProposalInput.
+type OpsContextProposalInput struct {
+	BaseVersion     int64   `json:"base_version"`
+	Diff            *string `json:"diff,omitempty"`
+	ProposedContent string  `json:"proposed_content"`
+	Reason          string  `json:"reason"`
+	ScopeID         *string `json:"scope_id,omitempty"`
+
+	// ScopeType 运维档案作用域
+	ScopeType OpsContextScopeType `json:"scope_type"`
+}
+
+// OpsContextProposalList defines model for OpsContextProposalList.
+type OpsContextProposalList struct {
+	Items []OpsContextProposal `json:"items"`
+}
+
+// OpsContextProposalStatus defines model for OpsContextProposalStatus.
+type OpsContextProposalStatus string
+
+// OpsContextRevision defines model for OpsContextRevision.
+type OpsContextRevision struct {
+	ContentMarkdown string             `json:"content_markdown"`
+	ContextID       openapi_types.UUID `json:"context_id"`
+	CreatedAt       time.Time          `json:"created_at"`
+	ID              openapi_types.UUID `json:"id"`
+	ScopeID         string             `json:"scope_id"`
+
+	// ScopeType 运维档案作用域
+	ScopeType OpsContextScopeType `json:"scope_type"`
+	UpdatedBy openapi_types.UUID  `json:"updated_by"`
+	Version   int64               `json:"version"`
+}
+
+// OpsContextRevisionList defines model for OpsContextRevisionList.
+type OpsContextRevisionList struct {
+	Items []OpsContextRevision `json:"items"`
+}
+
+// OpsContextScopeType 运维档案作用域
+type OpsContextScopeType string
 
 // OwnerAIConfig defines model for OwnerAIConfig.
 type OwnerAIConfig struct {
@@ -6200,6 +6366,7 @@ type UpdateCheckResult struct {
 // UpdateGrantInput defines model for UpdateGrantInput.
 type UpdateGrantInput struct {
 	AIRequestLimit *int64               `json:"ai_request_limit,omitempty"`
+	ContextScopes  *ContextScopes       `json:"context_scopes,omitempty"`
 	DefaultContent string               `json:"default_content,omitempty"`
 	DownloadLimit  *int64               `json:"download_limit,omitempty"`
 	ExpiresAt      *time.Time           `json:"expires_at,omitempty"`
@@ -6765,6 +6932,33 @@ type GetOperationRecordsStatisticsParams struct {
 	EndDate   *string `form:"end_date,omitempty" json:"end_date,omitempty"`
 }
 
+// ListOpsContextsParams defines parameters for ListOpsContexts.
+type ListOpsContextsParams struct {
+	ScopeType *OpsContextScopeType `form:"scope_type,omitempty" json:"scope_type,omitempty"`
+	ScopeID   *string              `form:"scope_id,omitempty" json:"scope_id,omitempty"`
+}
+
+// ListOpsContextHistoryParams defines parameters for ListOpsContextHistory.
+type ListOpsContextHistoryParams struct {
+	ScopeType *OpsContextScopeType `form:"scope_type,omitempty" json:"scope_type,omitempty"`
+	ScopeID   *string              `form:"scope_id,omitempty" json:"scope_id,omitempty"`
+}
+
+// ListOpsContextProposalsParams defines parameters for ListOpsContextProposals.
+type ListOpsContextProposalsParams struct {
+	ScopeType *OpsContextScopeType      `form:"scope_type,omitempty" json:"scope_type,omitempty"`
+	ScopeID   *string                   `form:"scope_id,omitempty" json:"scope_id,omitempty"`
+	Status    *OpsContextProposalStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// ReviewOpsContextProposalParams defines parameters for ReviewOpsContextProposal.
+type ReviewOpsContextProposalParams struct {
+	Status ReviewOpsContextProposalParamsStatus `form:"status" json:"status"`
+}
+
+// ReviewOpsContextProposalParamsStatus defines parameters for ReviewOpsContextProposal.
+type ReviewOpsContextProposalParamsStatus string
+
 // DisableOwnerTwoFactorParams defines parameters for DisableOwnerTwoFactor.
 type DisableOwnerTwoFactorParams struct {
 	// XCSRFToken Cookie 认证的修改请求必填；原生 Access 认证不使用此头。
@@ -7143,6 +7337,12 @@ type PostMCPJSONRequestBody PostMCPJSONBody
 
 // PostMonitoringDatasourceTestJSONRequestBody defines body for PostMonitoringDatasourceTest for application/json ContentType.
 type PostMonitoringDatasourceTestJSONRequestBody = MonitoringDataSourceTest
+
+// PutOpsContextJSONRequestBody defines body for PutOpsContext for application/json ContentType.
+type PutOpsContextJSONRequestBody = OpsContextInput
+
+// PostOpsContextProposalJSONRequestBody defines body for PostOpsContextProposal for application/json ContentType.
+type PostOpsContextProposalJSONRequestBody = OpsContextProposalInput
 
 // DisableOwnerTwoFactorJSONRequestBody defines body for DisableOwnerTwoFactor for application/json ContentType.
 type DisableOwnerTwoFactorJSONRequestBody = OwnerTwoFactorCodeInput

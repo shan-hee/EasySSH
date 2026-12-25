@@ -34,6 +34,18 @@ func Definitions() []Definition {
 			},
 		},
 		{
+			Name:        "get_server_context",
+			DisplayName: "获取服务器运维档案",
+			Description: "获取当前服务器可授权访问的运维档案层。档案按全局、分组、服务器顺序返回，未授权层不会出现在结果中。",
+			Parameters: map[string]interface{}{
+				"type": "object",
+				"properties": map[string]interface{}{
+					"server_id": map[string]interface{}{"type": "string", "description": "服务器ID"},
+				},
+				"required": []string{"server_id"},
+			},
+		},
+		{
 			Name:        "execute_command",
 			DisplayName: "执行命令",
 			Description: "在指定服务器上执行Shell命令。返回命令输出结果。",

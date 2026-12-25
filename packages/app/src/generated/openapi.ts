@@ -699,6 +699,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ops-contexts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取运维档案 */
+        get: operations["listOpsContexts"];
+        /** 创建或更新运维档案 */
+        put: operations["putOpsContext"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops-contexts/server/{server_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取服务器继承后的运维档案 */
+        get: operations["getServerOpsContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops-contexts/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取运维档案变更历史 */
+        get: operations["listOpsContextHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops-contexts/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 获取运维档案提案 */
+        get: operations["listOpsContextProposals"];
+        put?: never;
+        /** 创建运维档案提案 */
+        post: operations["postOpsContextProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ops-contexts/proposals/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 接受或忽略运维档案提案 */
+        post: operations["reviewOpsContextProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/servers": {
         parameters: {
             query?: never;
@@ -4553,6 +4640,7 @@ export interface components {
             download_limit?: number | null;
             /** Format: int64 */
             ai_request_limit?: number | null;
+            context_scopes?: components["schemas"]["ContextScopes"];
             resources: components["schemas"]["GrantResourceInput"][];
         };
         UpdateGrantInput: components["schemas"]["CreateGrantInput"] & {
@@ -4589,10 +4677,16 @@ export interface components {
             downloaded_bytes: number;
             /** Format: int64 */
             ai_requests: number;
+            context_scopes: components["schemas"]["ContextScopes"];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        ContextScopes: {
+            server: boolean;
+            group: boolean;
+            global: boolean;
         };
         AccessSession: {
             /** Format: uuid */
@@ -7182,6 +7276,93 @@ export interface components {
             id: string;
             deleted: boolean;
         };
+        /**
+         * @description 运维档案作用域
+         * @enum {string}
+         */
+        OpsContextScopeType: "global" | "group" | "server";
+        OpsContext: {
+            /** Format: uuid */
+            id: string;
+            scope_type: components["schemas"]["OpsContextScopeType"];
+            /** @description global 作用域为空，group/server 作用域为对应 UUID */
+            scope_id: string;
+            /** @description 按作用域限制大小，全局 8 KiB、分组 16 KiB、服务器 32 KiB */
+            content_markdown: string;
+            /** Format: int64 */
+            version: number;
+            /** Format: uuid */
+            updated_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        OpsContextList: {
+            items: components["schemas"]["OpsContext"][];
+        };
+        OpsContextInput: {
+            scope_type: components["schemas"]["OpsContextScopeType"];
+            /** @description global 作用域留空，其他作用域填写 UUID */
+            scope_id?: string;
+            /** @description 按作用域限制大小，全局 8 KiB、分组 16 KiB、服务器 32 KiB */
+            content_markdown: string;
+            /**
+             * Format: int64
+             * @default 0
+             */
+            expected_version: number;
+        };
+        OpsContextRevision: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            context_id: string;
+            scope_type: components["schemas"]["OpsContextScopeType"];
+            scope_id: string;
+            content_markdown: string;
+            /** Format: int64 */
+            version: number;
+            /** Format: uuid */
+            updated_by: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        OpsContextRevisionList: {
+            items: components["schemas"]["OpsContextRevision"][];
+        };
+        /** @enum {string} */
+        OpsContextProposalStatus: "pending" | "applied" | "dismissed" | "conflict";
+        OpsContextProposal: {
+            /** Format: uuid */
+            id: string;
+            scope_type: components["schemas"]["OpsContextScopeType"];
+            scope_id: string;
+            /** Format: int64 */
+            base_version: number;
+            proposed_content: string;
+            diff: string;
+            reason: string;
+            /** Format: uuid */
+            proposed_by: string;
+            status: components["schemas"]["OpsContextProposalStatus"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        OpsContextProposalInput: {
+            scope_type: components["schemas"]["OpsContextScopeType"];
+            scope_id?: string;
+            /** Format: int64 */
+            base_version: number;
+            proposed_content: string;
+            diff?: string;
+            reason: string;
+        };
+        OpsContextProposalList: {
+            items: components["schemas"]["OpsContextProposal"][];
+        };
         AccessTicketInput: {
             /** @description ws_terminal、ws_monitor、ws_sftp_auth、ws_vnc、ws_rdp、transfer_artifact 或 instance_backup_download */
             type: string;
@@ -9113,6 +9294,204 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    listOpsContexts: {
+        parameters: {
+            query?: {
+                scope_type?: components["schemas"]["OpsContextScopeType"];
+                scope_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsContextList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    putOpsContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsContextInput"];
+            };
+        };
+        responses: {
+            /** @description 保存成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsContext"];
+                };
+            };
+            /** @description 版本冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getServerOpsContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsContextList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listOpsContextHistory: {
+        parameters: {
+            query?: {
+                scope_type?: components["schemas"]["OpsContextScopeType"];
+                scope_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsContextRevisionList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listOpsContextProposals: {
+        parameters: {
+            query?: {
+                scope_type?: components["schemas"]["OpsContextScopeType"];
+                scope_id?: string;
+                status?: components["schemas"]["OpsContextProposalStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsContextProposalList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    postOpsContextProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsContextProposalInput"];
+            };
+        };
+        responses: {
+            /** @description 创建成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsContextProposal"];
+                };
+            };
+            /** @description 版本冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    reviewOpsContextProposal: {
+        parameters: {
+            query: {
+                status: "applied" | "dismissed";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 处理成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsContextProposal"];
+                };
+            };
+            /** @description 当前版本已变化 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            default: components["responses"]["Error"];
         };
     };
     getServers: {

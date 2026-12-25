@@ -8,7 +8,7 @@ import (
 
 func TestDefinitionsHavePoliciesAndIndependentSchemas(t *testing.T) {
 	definitions := Definitions()
-	if len(definitions) != 9 {
+	if len(definitions) != 10 {
 		t.Fatalf("got %d tools", len(definitions))
 	}
 	seen := map[string]bool{}

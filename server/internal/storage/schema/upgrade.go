@@ -142,6 +142,7 @@ func CheckUpgradeSource(ctx context.Context, db *sql.DB, driver string, version 
 		{"owners", "deployment_country_code", version >= 14},
 		{"owners", "deployment_region", version >= 14},
 		{"owners", "deployment_city", version >= 14},
+		{"grants", "context_scopes", version >= 15},
 	} {
 		rows, err := db.QueryContext(ctx, "SELECT * FROM "+field.table+" WHERE 1=0")
 		if err != nil {
@@ -164,6 +165,21 @@ func CheckUpgradeSource(ctx context.Context, db *sql.DB, driver string, version 
 		}
 		if present != field.present {
 			return fmt.Errorf("schema %d disagrees with %s.%s; inspect interrupted DDL before retrying", version, field.table, field.column)
+		}
+	}
+	if version >= 15 {
+		for _, query := range []string{
+			"SELECT id,owner_id,scope_type,scope_id,content_markdown,version,updated_by,created_at,updated_at FROM ops_contexts WHERE 1=0",
+			"SELECT id,owner_id,context_id,scope_type,scope_id,content_markdown,version,updated_by,created_at FROM ops_context_revisions WHERE 1=0",
+			"SELECT id,owner_id,scope_type,scope_id,base_version,proposed_content,diff,reason,proposed_by,status,created_at,updated_at FROM ops_context_proposals WHERE 1=0",
+		} {
+			rows, err := db.QueryContext(ctx, query)
+			if err != nil {
+				return fmt.Errorf("schema %d has incomplete operations context tables: %w", version, err)
+			}
+			if err := rows.Close(); err != nil {
+				return err
+			}
 		}
 	}
 	var err error

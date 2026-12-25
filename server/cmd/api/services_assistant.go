@@ -20,7 +20,7 @@ type assistantServices struct {
 func (assistant *assistantServices) configure(ctx context.Context, app host, identity *identityServices, workspace *workspaceServices, tasks *taskServices, files *fileServices, settings *configuration) error {
 	var err error
 	// AI 工具执行器和会话运行时
-	aiToolExecutor := aichat.NewToolExecutorService(workspace.servers, files.sftp.GetPool(), app.cipher, workspace.hostKeys.GetHostKeyPolicy())
+	aiToolExecutor := aichat.NewToolExecutorService(workspace.servers, files.sftp.GetPool(), app.cipher, workspace.hostKeys.GetHostKeyPolicy(), workspace.opsContext)
 	assistant.automation, err = automation.NewService(aiToolExecutor, tasks.batches, tasks.center, workspace.scripts, workspace.activities)
 	if err != nil {
 		return fmt.Errorf("Initialize automation tools: %w", err)

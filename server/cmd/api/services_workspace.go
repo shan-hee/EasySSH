@@ -11,6 +11,7 @@ import (
 	"github.com/easyssh/server/internal/domain/monitor"
 	"github.com/easyssh/server/internal/domain/monitoring"
 	"github.com/easyssh/server/internal/domain/operationrecord"
+	"github.com/easyssh/server/internal/domain/opscontext"
 	"github.com/easyssh/server/internal/domain/script"
 	"github.com/easyssh/server/internal/domain/server"
 	"github.com/easyssh/server/internal/domain/ssh"
@@ -35,6 +36,7 @@ type workspaceServices struct {
 	scripts    script.Service
 	completion completion.Service
 	activities operationrecord.Service
+	opsContext *opscontext.Service
 }
 
 func (workspace *workspaceServices) open(ctx context.Context, database *gorm.DB, encryptor *crypto.Encryptor, dataDir string, geo *geoip.Client, identity *identityServices) error {
@@ -80,6 +82,7 @@ func (workspace *workspaceServices) open(ctx context.Context, database *gorm.DB,
 	// 统一操作记录服务
 	operationRecordRepo := operationrecord.NewRepository(database, workspace.content)
 	workspace.activities = operationrecord.NewService(operationRecordRepo)
+	workspace.opsContext = opscontext.NewService(database)
 	if err := workspace.activities.EnsureCoverage(ctx); err != nil {
 		return fmt.Errorf("initialize activity coverage: %w", err)
 	}

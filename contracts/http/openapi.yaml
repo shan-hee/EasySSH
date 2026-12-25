@@ -55,6 +55,8 @@ tags:
   description: 工作区通知
 - name: realtime
   description: 工作区任务与通知实时事件
+- name: ops-context
+  description: 分层运维档案
 components:
   securitySchemes:
     automationToken:
@@ -1988,6 +1990,8 @@ components:
           format: int64
           nullable: true
           minimum: 0
+        context_scopes:
+          $ref: '#/components/schemas/ContextScopes'
         resources:
           type: array
           items:
@@ -2032,6 +2036,7 @@ components:
       - uploaded_bytes
       - downloaded_bytes
       - ai_requests
+      - context_scopes
       - created_at
       - updated_at
       properties:
@@ -2080,12 +2085,27 @@ components:
         ai_requests:
           type: integer
           format: int64
+        context_scopes:
+          $ref: '#/components/schemas/ContextScopes'
         created_at:
           type: string
           format: date-time
         updated_at:
           type: string
           format: date-time
+    ContextScopes:
+      type: object
+      required:
+      - server
+      - group
+      - global
+      properties:
+        server:
+          type: boolean
+        group:
+          type: boolean
+        global:
+          type: boolean
     AccessSession:
       type: object
       required:
@@ -8032,6 +8052,172 @@ components:
           format: uuid
         deleted:
           type: boolean
+    OpsContextScopeType:
+      type: string
+      enum: [global, group, server]
+      x-enum-varnames: [OpsContextGlobal, OpsContextGroup, OpsContextServer]
+      description: 运维档案作用域
+    OpsContext:
+      type: object
+      required:
+      - id
+      - scope_type
+      - scope_id
+      - content_markdown
+      - version
+      - updated_by
+      - created_at
+      - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        scope_type:
+          $ref: '#/components/schemas/OpsContextScopeType'
+        scope_id:
+          type: string
+          description: global 作用域为空，group/server 作用域为对应 UUID
+        content_markdown:
+          type: string
+          maxLength: 32768
+          description: 按作用域限制大小，全局 8 KiB、分组 16 KiB、服务器 32 KiB
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        updated_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    OpsContextList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsContext'
+    OpsContextInput:
+      type: object
+      required: [scope_type, content_markdown]
+      properties:
+        scope_type:
+          $ref: '#/components/schemas/OpsContextScopeType'
+        scope_id:
+          type: string
+          description: global 作用域留空，其他作用域填写 UUID
+        content_markdown:
+          type: string
+          maxLength: 32768
+          description: 按作用域限制大小，全局 8 KiB、分组 16 KiB、服务器 32 KiB
+        expected_version:
+          type: integer
+          format: int64
+          minimum: 0
+          default: 0
+    OpsContextRevision:
+      type: object
+      required: [id, context_id, scope_type, scope_id, content_markdown, version, updated_by, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        context_id:
+          type: string
+          format: uuid
+        scope_type:
+          $ref: '#/components/schemas/OpsContextScopeType'
+        scope_id:
+          type: string
+        content_markdown:
+          type: string
+        version:
+          type: integer
+          format: int64
+        updated_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+    OpsContextRevisionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsContextRevision'
+    OpsContextProposalStatus:
+      type: string
+      enum: [pending, applied, dismissed, conflict]
+      x-enum-varnames: [OpsContextProposalPending, OpsContextProposalApplied, OpsContextProposalDismissed, OpsContextProposalConflict]
+    OpsContextProposal:
+      type: object
+      required: [id, scope_type, scope_id, base_version, proposed_content, diff, reason, proposed_by, status, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        scope_type:
+          $ref: '#/components/schemas/OpsContextScopeType'
+        scope_id:
+          type: string
+        base_version:
+          type: integer
+          format: int64
+          minimum: 0
+        proposed_content:
+          type: string
+        diff:
+          type: string
+        reason:
+          type: string
+          maxLength: 256
+        proposed_by:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/OpsContextProposalStatus'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    OpsContextProposalInput:
+      type: object
+      required: [scope_type, base_version, proposed_content, reason]
+      properties:
+        scope_type:
+          $ref: '#/components/schemas/OpsContextScopeType'
+        scope_id:
+          type: string
+        base_version:
+          type: integer
+          format: int64
+          minimum: 0
+        proposed_content:
+          type: string
+          maxLength: 32768
+        diff:
+          type: string
+        reason:
+          type: string
+          maxLength: 256
+    OpsContextProposalList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsContextProposal'
     AccessTicketInput:
       type: object
       required:
@@ -11063,6 +11249,205 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /ops-contexts:
+    get:
+      operationId: listOpsContexts
+      tags:
+      - ops-context
+      summary: 获取运维档案
+      security:
+      - ownerCookie: []
+      parameters:
+      - name: scope_type
+        in: query
+        schema:
+          $ref: '#/components/schemas/OpsContextScopeType'
+      - name: scope_id
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsContextList'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: putOpsContext
+      tags:
+      - ops-context
+      summary: 创建或更新运维档案
+      security:
+      - ownerCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsContextInput'
+      responses:
+        '200':
+          description: 保存成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsContext'
+        '409':
+          description: 版本冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /ops-contexts/server/{server_id}:
+    get:
+      operationId: getServerOpsContext
+      tags:
+      - ops-context
+      summary: 获取服务器继承后的运维档案
+      security:
+      - ownerCookie: []
+      parameters:
+      - name: server_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsContextList'
+        default:
+          $ref: '#/components/responses/Error'
+  /ops-contexts/history:
+    get:
+      operationId: listOpsContextHistory
+      tags:
+      - ops-context
+      summary: 获取运维档案变更历史
+      security:
+      - ownerCookie: []
+      parameters:
+      - name: scope_type
+        in: query
+        schema:
+          $ref: '#/components/schemas/OpsContextScopeType'
+      - name: scope_id
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsContextRevisionList'
+        default:
+          $ref: '#/components/responses/Error'
+  /ops-contexts/proposals:
+    get:
+      operationId: listOpsContextProposals
+      tags:
+      - ops-context
+      summary: 获取运维档案提案
+      security:
+      - ownerCookie: []
+      parameters:
+      - name: scope_type
+        in: query
+        schema:
+          $ref: '#/components/schemas/OpsContextScopeType'
+      - name: scope_id
+        in: query
+        schema:
+          type: string
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/OpsContextProposalStatus'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsContextProposalList'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: postOpsContextProposal
+      tags:
+      - ops-context
+      summary: 创建运维档案提案
+      security:
+      - ownerCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsContextProposalInput'
+      responses:
+        '201':
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsContextProposal'
+        '409':
+          description: 版本冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /ops-contexts/proposals/{id}/review:
+    post:
+      operationId: reviewOpsContextProposal
+      tags:
+      - ops-context
+      summary: 接受或忽略运维档案提案
+      security:
+      - ownerCookie: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: [applied, dismissed]
+          x-enum-varnames: [OpsContextReviewApplied, OpsContextReviewDismissed]
+      responses:
+        '200':
+          description: 处理成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsContextProposal'
+        '409':
+          description: 当前版本已变化
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          $ref: '#/components/responses/Error'
   /servers:
     get:
       operationId: getServers

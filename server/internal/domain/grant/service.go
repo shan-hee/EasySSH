@@ -85,6 +85,13 @@ func normalizeRequestFor(req *protocol.CreateGrantInput, now time.Time, automati
 	if req.DefaultContent == "" {
 		req.DefaultContent = "terminal"
 	}
+	// Existing clients omit context_scopes. Preserve their historical behavior
+	// by enabling only the server layer when all flags are absent.
+	if req.ContextScopes == nil {
+		req.ContextScopes = &protocol.ContextScopes{Server: true}
+	} else if !req.ContextScopes.Server && !req.ContextScopes.Group && !req.ContextScopes.Global {
+		req.ContextScopes.Server = true
+	}
 	if _, ok := defaultActions[req.DefaultContent]; !ok && !automation {
 		return invalidRequest("unsupported default content")
 	}
@@ -163,7 +170,8 @@ func (s *Service) Create(ctx context.Context, scope access.Scope, req protocol.C
 	g := Grant{ID: uuid.New(), PublicID: uuid.NewString(), SecretHash: digest(secret), Name: req.Name,
 		Version: 1, DefaultContent: req.DefaultContent, ExpiresAt: req.ExpiresAt,
 		MaxSessions: req.MaxSessions, MaxConnections: req.MaxConnections,
-		UploadLimit: req.UploadLimit, DownloadLimit: req.DownloadLimit, AIRequestLimit: req.AIRequestLimit,
+		ContextScopes: *req.ContextScopes,
+		UploadLimit:   req.UploadLimit, DownloadLimit: req.DownloadLimit, AIRequestLimit: req.AIRequestLimit,
 		CreatedAt: now, UpdatedAt: now}
 	s.mu.Lock()
 	defer s.mu.Unlock()

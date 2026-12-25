@@ -48,7 +48,7 @@ Agent 接入初始化直接创建 `chat_connections`、`chat_bindings`、`chat_a
 
 ## 服务端启动自动迁移
 
-服务端默认启用 `EASYSSH_AUTO_MIGRATE=on`。更新程序并重新启动时，在现有文件锁和数据库会话锁内读取 Goose 版本。旧实例必须先停止，HTTP 和后台任务均在迁移及校验通过后才启动。当前服务端 schema 为 **14**，从 schema 13 增量执行 `00014_add_dashboard_deployment_location.sql`。该迁移新增 EasySSH 部署位置模式、可空经纬度和地区标识字段，默认使用自动识别，不改写既有业务行。上一版的 `deployment_server_id` 仍保留，用于已有的服务器路径绑定。
+服务端默认启用 `EASYSSH_AUTO_MIGRATE=on`。更新程序并重新启动时，在现有文件锁和数据库会话锁内读取 Goose 版本。旧实例必须先停止，HTTP 和后台任务均在迁移及校验通过后才启动。当前服务端 schema 为 **15**，从 schema 14 增量执行 `00015_add_ops_context_and_grant_scopes.sql`。该迁移为 Grant 增加分层运维档案授权，并创建运维档案、修订历史和 AI 提案表。既有 Grant 默认只开启服务器层，迁移不改写既有运维档案数据。
 
 离线升级需先停服，在部署环境运行 `./easyssh-api maintenance schema-upgrade` 升至当前程序的目标版本。回退一版使用 `./easyssh-api maintenance schema-rollback`。程序会在升级前创建并校验恢复点。SQLite/PostgreSQL 的迁移在事务内执行。MySQL DDL 会隐式提交，遇到中断或版本标记与结构不一致时必须停止并按恢复点处理，不能盲目重试。
 

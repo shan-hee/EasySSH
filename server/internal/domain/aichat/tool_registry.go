@@ -36,8 +36,11 @@ func (s *ToolExecutorService) BuildToolRegistry() *registry.ToolRegistry {
 	}
 
 	executors := map[string]func(context.Context, *ToolCall) (*ToolResult, error){
-		"list_servers":     s.executeListServers,
-		"get_server_info":  s.executeGetServerInfo,
+		"list_servers":    s.executeListServers,
+		"get_server_info": s.executeGetServerInfo,
+		"get_server_context": func(ctx context.Context, toolCall *ToolCall) (*ToolResult, error) {
+			return s.executeGetServerContext(ctx, toolCall, true)
+		},
 		"execute_command":  s.executeCommand,
 		"list_directory":   s.executeListDirectory,
 		"read_file":        s.executeReadFile,

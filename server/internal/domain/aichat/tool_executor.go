@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/easyssh/server/internal/domain/opscontext"
 	"github.com/easyssh/server/internal/domain/server"
 	"github.com/easyssh/server/internal/domain/sftp"
 	sshDomain "github.com/easyssh/server/internal/domain/ssh"
@@ -29,6 +30,7 @@ type ToolExecutorService struct {
 	sftpPool        *sftp.Pool
 	encryptor       *crypto.Encryptor
 	hostKeyCallback sshutil.HostKeyPolicy
+	opsContext      *opscontext.Service
 }
 
 // NewToolExecutorService 创建工具执行服务
@@ -37,24 +39,27 @@ func NewToolExecutorService(
 	sftpPool *sftp.Pool,
 	encryptor *crypto.Encryptor,
 	hostKeyCallback sshutil.HostKeyPolicy,
+	opsContext *opscontext.Service,
 ) *ToolExecutorService {
 	return &ToolExecutorService{
 		serverService:   serverService,
 		sftpPool:        sftpPool,
 		encryptor:       encryptor,
 		hostKeyCallback: hostKeyCallback,
+		opsContext:      opsContext,
 	}
 }
 
 var toolActions = map[string][]protocol.Action{
-	"get_server_info":  {protocol.WorkspaceRead},
-	"execute_command":  {protocol.TerminalConnect},
-	"list_directory":   {protocol.FilesList},
-	"read_file":        {protocol.FilesRead},
-	"write_file":       {protocol.FilesWrite, protocol.FilesRead},
-	"create_directory": {protocol.FilesWrite},
-	"delete_file":      {protocol.FilesDelete},
-	"get_system_info":  {protocol.MonitorRead},
+	"get_server_info":    {protocol.WorkspaceRead},
+	"get_server_context": {protocol.WorkspaceRead},
+	"execute_command":    {protocol.TerminalConnect},
+	"list_directory":     {protocol.FilesList},
+	"read_file":          {protocol.FilesRead},
+	"write_file":         {protocol.FilesWrite, protocol.FilesRead},
+	"create_directory":   {protocol.FilesWrite},
+	"delete_file":        {protocol.FilesDelete},
+	"get_system_info":    {protocol.MonitorRead},
 }
 
 // ToolActions lists the permissions a server tool needs on its target server.
@@ -123,6 +128,8 @@ func (s *ToolExecutorService) executeAuthorizedTool(ctx context.Context, toolCal
 		return s.listServers(ctx, toolCall, requireAI)
 	case "get_server_info":
 		return s.executeGetServerInfo(ctx, toolCall)
+	case "get_server_context":
+		return s.executeGetServerContext(ctx, toolCall, requireAI)
 	case "execute_command":
 		return s.executeCommand(ctx, toolCall)
 	case "list_directory":
@@ -257,6 +264,52 @@ func (s *ToolExecutorService) executeGetServerInfo(ctx context.Context, toolCall
 	}
 
 	result.Content = aiToolJSON("服务器信息", info)
+	return result, nil
+}
+
+func (s *ToolExecutorService) executeGetServerContext(ctx context.Context, toolCall *ToolCall, requireAI bool) (*ToolResult, error) {
+	result := &ToolResult{ToolCallID: toolCall.ID}
+	if s.opsContext == nil {
+		return nil, errors.New("operations context service is unavailable")
+	}
+	var args struct {
+		ServerID string `json:"server_id"`
+	}
+	if err := json.Unmarshal(toolCall.Arguments, &args); err != nil {
+		result.Content = fmt.Sprintf("参数解析失败: %v", err)
+		result.IsError = true
+		return result, nil
+	}
+	serverID, err := uuid.Parse(args.ServerID)
+	if err != nil || serverID == uuid.Nil {
+		result.Content = "无效的服务器ID"
+		result.IsError = true
+		return result, nil
+	}
+	// This executor is used by the in-app AI registry. External MCP calls use
+	// ExecuteOperation and are governed by the context scope plus server grant.
+	if requireAI {
+		if err := access.Current(ctx).Check(ctx, access.Requirement{Action: protocol.AIUse, ServerID: serverID.String()}); err != nil {
+			return nil, err
+		}
+	}
+	rows, err := s.opsContext.ReadForServer(ctx, serverID)
+	if err != nil {
+		return nil, err
+	}
+	type layer struct {
+		ScopeType       opscontext.ScopeType `json:"scope_type"`
+		ScopeID         string               `json:"scope_id"`
+		ContentMarkdown string               `json:"content_markdown"`
+		Version         int64                `json:"version"`
+		UpdatedAt       time.Time            `json:"updated_at"`
+		UpdatedBy       string               `json:"updated_by"`
+	}
+	layers := make([]layer, 0, len(rows))
+	for _, row := range rows {
+		layers = append(layers, layer{ScopeType: row.ScopeType, ScopeID: row.ScopeID, ContentMarkdown: row.ContentMarkdown, Version: row.Version, UpdatedAt: row.UpdatedAt, UpdatedBy: row.UpdatedBy.String()})
+	}
+	result.Content = aiToolJSON("服务器运维档案", map[string]interface{}{"server_id": serverID.String(), "layers": layers})
 	return result, nil
 }
 

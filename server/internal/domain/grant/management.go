@@ -2,6 +2,7 @@ package grant
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/easyssh/server/internal/domain/operationrecord"
@@ -89,6 +90,10 @@ func (s *Service) Update(ctx context.Context, scope access.Scope, id uuid.UUID, 
 		if err := normalizeRequestFor(&req, now, g.Purpose == "automation"); err != nil {
 			return err
 		}
+		contextScopesJSON, err := json.Marshal(req.ContextScopes)
+		if err != nil {
+			return err
+		}
 		if g.RevokedAt != nil {
 			return access.ErrRevoked
 		}
@@ -116,7 +121,8 @@ func (s *Service) Update(ctx context.Context, scope access.Scope, id uuid.UUID, 
 		result := tx.Model(&Grant{}).Where("id = ? AND version = ?", id, version).Updates(map[string]any{
 			"name": req.Name, "default_content": req.DefaultContent, "expires_at": req.ExpiresAt,
 			"version": version + 1, "max_sessions": req.MaxSessions, "max_connections": req.MaxConnections,
-			"upload_limit": req.UploadLimit, "download_limit": req.DownloadLimit, "ai_request_limit": req.AIRequestLimit,
+			"context_scopes": string(contextScopesJSON),
+			"upload_limit":   req.UploadLimit, "download_limit": req.DownloadLimit, "ai_request_limit": req.AIRequestLimit,
 			"updated_at": now,
 		})
 		if result.Error != nil {

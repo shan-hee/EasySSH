@@ -19,6 +19,7 @@ import (
 	"github.com/easyssh/server/internal/domain/jobqueue"
 	"github.com/easyssh/server/internal/domain/notificationconfig"
 	"github.com/easyssh/server/internal/domain/operationrecord"
+	"github.com/easyssh/server/internal/domain/opscontext"
 	"github.com/easyssh/server/internal/domain/rdp"
 	"github.com/easyssh/server/internal/domain/recyclebin"
 	"github.com/easyssh/server/internal/domain/scheduledtask"
@@ -77,6 +78,9 @@ var models = []any{
 	&operationrecord.Coverage{},
 	&operationrecord.OperationRecord{},
 	&operationrecord.Resource{},
+	&opscontext.Context{},
+	&opscontext.Revision{},
+	&opscontext.Proposal{},
 	&rdp.Config{},
 	&recyclebin.Entry{},
 	&scheduledtask.ScheduledTask{},

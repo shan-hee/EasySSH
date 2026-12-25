@@ -38,6 +38,7 @@ type Handlers struct {
 	Monitoring         *rest.MonitoringHandler
 	NotificationConfig *rest.NotificationConfigHandler
 	OperationRecord    *rest.OperationRecordHandler
+	OpsContext         *rest.OpsContextHandler
 	Owner              *rest.OwnerHandler
 	RDP                *rest.RDPHandler
 	RDPWS              *ws.RDPHandler
@@ -91,6 +92,7 @@ func Register(engine *gin.Engine, h Handlers, guards Guards) *middleware.PolicyR
 	}
 	r.publicRoutes(v1)
 	r.identityRoutes(v1)
+	r.opsContextRoutes(v1)
 	r.connectionRoutes(v1)
 	r.fileRoutes(v1)
 	r.activityRoutes(v1)

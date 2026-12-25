@@ -53,6 +53,7 @@ func (app *application) mountHandlers() error {
 	h.InboxNotification = rest.NewInboxNotificationHandler(tasks.inbox)
 	h.Realtime = rest.NewRealtimeHandler(tasks.events)
 	h.OperationRecord = rest.NewOperationRecordHandler(workspace.activities)
+	h.OpsContext = rest.NewOpsContextHandler(workspace.opsContext)
 	// 新的配置处理器
 	h.Security = rest.NewSecurityHandler(settings.security)
 	h.SystemConfig = rest.NewSystemConfigHandler(settings.system, tasks.queue, files.limiter, files.transfers)

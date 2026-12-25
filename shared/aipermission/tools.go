@@ -31,6 +31,7 @@ var toolPolicies = map[string]ToolPolicy{
 	aitooloutput.ReadResultTool: {},
 	"list_servers":              {},
 	"get_server_info":           {},
+	"get_server_context":        {},
 	"get_system_info":           {},
 	"list_directory":            {},
 	"read_file":                 {},
