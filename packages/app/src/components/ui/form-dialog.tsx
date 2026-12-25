@@ -77,10 +77,13 @@ export function FormDialogHeader({
           <div className="flex flex-wrap items-center gap-2">
             <DialogTitle ref={titleRef} tabIndex={titleRef ? -1 : undefined} className="truncate pr-0 text-base">{title}</DialogTitle>
             {badge}
+            {description && !srOnlyDescription && typeof description === "string" ? (
+              <FormDialogHint ariaLabel={description}>{description}</FormDialogHint>
+            ) : null}
           </div>
           {description ? (
             <DialogDescription
-              className={srOnlyDescription ? "sr-only" : "mt-0.5 text-xs leading-5"}
+              className="sr-only"
             >
               {description}
             </DialogDescription>
@@ -165,7 +168,7 @@ export function FormDialogTabList({
       <TabsList
         aria-label={ariaLabel}
         className={cn(
-          "grid h-auto w-full grid-flow-col auto-cols-fr gap-1 rounded-lg bg-muted/50 p-1",
+          "grid h-auto w-full grid-flow-col auto-cols-fr gap-1 rounded-[var(--radius-lg)] bg-muted/50 p-1",
           className,
         )}
       >

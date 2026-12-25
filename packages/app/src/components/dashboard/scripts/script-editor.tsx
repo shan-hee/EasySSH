@@ -10,6 +10,7 @@ import {
   FORM_DIALOG_CONTENT_CLASS,
   FormDialogBody,
   FormDialogFooter,
+  FormDialogHint,
   FormDialogHeader,
 } from "@/components/ui/form-dialog"
 import { Input } from "@/components/ui/input"
@@ -91,8 +92,6 @@ export function ScriptEditor({ script, tags, client, onSaved, onClose }: ScriptE
         <FormDialogHeader
           icon={script ? <Pencil className="size-4" /> : <FileCode2 className="size-4" />}
           title={t(script ? "editDialogTitle" : "createDialogTitle")}
-          description={t("fieldContentHint")}
-          srOnlyDescription
         />
 
         <FormDialogBody disabled={saving}>
@@ -128,9 +127,12 @@ export function ScriptEditor({ script, tags, client, onSaved, onClose }: ScriptE
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="script-content" className="text-xs font-medium">
-                {t("fieldContentLabel")} <span aria-hidden="true" className="text-negative">*</span>
-              </Label>
+              <div className="flex items-center gap-1">
+                <Label htmlFor="script-content" className="text-xs font-medium">
+                  {t("fieldContentLabel")} <span aria-hidden="true" className="text-negative">*</span>
+                </Label>
+                <FormDialogHint ariaLabel={t("fieldContentHint")}>{t("fieldContentHint")}</FormDialogHint>
+              </div>
               <span className="text-xs tabular-nums text-muted-foreground">
                 <code className="font-mono">{language}</code> · {t("lines", { count: lineCount })}
               </span>
@@ -145,11 +147,10 @@ export function ScriptEditor({ script, tags, client, onSaved, onClose }: ScriptE
               autoCorrect="off"
               dir="ltr"
               aria-invalid={!!error && !content.trim()}
-              aria-describedby={error && !content.trim() ? "script-content-hint script-form-error" : "script-content-hint"}
+              aria-describedby={error && !content.trim() ? "script-form-error" : undefined}
               className="scrollbar-custom h-[36dvh] min-h-48 resize-y field-sizing-fixed bg-muted/40 font-mono text-sm leading-6"
               onChange={event => { setContent(event.target.value); setError("") }}
             />
-            <p id="script-content-hint" className="text-xs leading-5 text-muted-foreground">{t("fieldContentHint")}</p>
           </div>
 
           <div className="space-y-1.5 border-t border-divider pt-3.5">

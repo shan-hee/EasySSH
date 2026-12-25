@@ -9,6 +9,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { PageHeader } from "@/components/page-header"
+import { FormDialogHint } from "@/components/ui/form-dialog"
 import { DashboardPageContent } from "@/components/dashboard-page-content"
 import { Button } from "@/components/ui/button"
 import { SearchInput } from "@/components/ui/input"
@@ -124,7 +125,7 @@ export default function ChatConnectionsPage() {
                   <ChannelIcon provider={provider} size="lg" />
                   <div className="min-w-0 flex-1 basis-52 space-y-1">
                     <h3 className="text-sm font-semibold">{t(`providers.${provider}`)}</h3>
-                    <p className="text-xs leading-5 text-muted-foreground">{t(`setupHelp.${provider}`)}</p>
+                    <FormDialogHint ariaLabel={t(`setupHelp.${provider}`)}>{t(`setupHelp.${provider}`)}</FormDialogHint>
                   </div>
                   <Button variant="outline" onClick={() => setEditor({ mode: "new", provider })}>
                     <Plus />{t(provider === "telegram" ? "connectTelegram" : "connectFeishu")}

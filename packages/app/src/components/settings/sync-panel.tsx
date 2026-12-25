@@ -12,6 +12,7 @@ import {
   FORM_DIALOG_CONTENT_CLASS,
   FormDialogBody,
   FormDialogFooter,
+  FormDialogHint,
   FormDialogHeader,
 } from "@/components/ui/form-dialog"
 import { Button } from "@/components/ui/button"
@@ -181,7 +182,9 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
               <div><dt className="text-xs text-muted-foreground">{t("syncAccount")}</dt><dd className="mt-1 break-all font-medium">{status.account_name}</dd></div>
               <div><dt className="text-xs text-muted-foreground">{t("syncServerURL")}</dt><dd className="mt-1 break-all">{status.server_url}</dd></div>
             </dl>
-            {!status.enabled && <p className="text-xs leading-5 text-muted-foreground">{t("syncPausedSettingsHint")}</p>}
+            {!status.enabled && (
+              <FormDialogHint ariaLabel={t("syncPausedSettingsHint")}>{t("syncPausedSettingsHint")}</FormDialogHint>
+            )}
           </>
         )}
         {!status && !error && <PageLoading className="min-h-0 py-6" />}
@@ -202,7 +205,11 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
               )}
           </div>
         )}
-        {!desktopMode && <p className="text-sm leading-6 text-muted-foreground">{t(status?.can_sync === false ? "syncPermissionHint" : "syncWebLoginHint")}</p>}
+        {!desktopMode && (
+          <FormDialogHint ariaLabel={t(status?.can_sync === false ? "syncPermissionHint" : "syncWebLoginHint")}>
+            {t(status?.can_sync === false ? "syncPermissionHint" : "syncWebLoginHint")}
+          </FormDialogHint>
+        )}
         {desktopMode && status && !status.connected && !login && (
           <form className="space-y-4" onSubmit={(event) => {
             event.preventDefault()
@@ -216,7 +223,7 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
                 <Input id="sync-name" value={name} onChange={(event) => setName(event.target.value)} placeholder={t("syncDevicePlaceholder")} maxLength={100} required disabled={busy} />
               </div>
             </div>
-            <p className="text-xs leading-5 text-muted-foreground">{t("syncInitialHint")}</p>
+            <FormDialogHint ariaLabel={t("syncInitialHint")}>{t("syncInitialHint")}</FormDialogHint>
             <Button type="submit" disabled={busy || !url.trim() || !name.trim()}>
               {busy && <Loader2 className="size-4 animate-spin" />}{t("syncConnect")}
             </Button>
@@ -226,7 +233,7 @@ export function SyncPanel({ adapter, desktopMode }: { adapter: SyncAdapter; desk
           <div className="space-y-3 rounded-lg border p-4">
             <p className="text-sm">{t("syncLoginWaiting")}</p>
             <p className="select-all break-all font-mono text-lg tabular-nums">{login.code}</p>
-            <p className="text-xs text-muted-foreground">{t("syncLoginCodeHint")}</p>
+            <FormDialogHint ariaLabel={t("syncLoginCodeHint")}>{t("syncLoginCodeHint")}</FormDialogHint>
             <Button variant="outline" disabled={busy} onClick={() => void action(async () => {
               setLogin(null)
               await adapter.cancelLogin!()

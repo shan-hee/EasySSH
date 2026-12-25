@@ -233,9 +233,9 @@ export function AccountSSHKeys({ api }: { api: SSHKeyManagerApi }) {
               <p className="text-sm">
                 {tAccount("sshEmptyTitle")}
               </p>
-              <p className="text-xs">
+              <FormDialogHint ariaLabel={tAccount(api.generate ? "sshEmptyDescription" : "sshEmptyImportDescription")}>
                 {tAccount(api.generate ? "sshEmptyDescription" : "sshEmptyImportDescription")}
-              </p>
+              </FormDialogHint>
             </div>
           ) : visibleKeys.length === 0 ? (
             <div className="flex flex-wrap items-center justify-center gap-3 py-10 text-sm text-muted-foreground">

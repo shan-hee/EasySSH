@@ -25,6 +25,7 @@ import {
   FORM_DIALOG_CONTENT_CLASS,
   FormDialogFooter,
   FormDialogHeader,
+  FormDialogHint,
   FormDialogTabContent,
   FormDialogTabList,
   FormDialogTabs,
@@ -403,7 +404,7 @@ function GrantManagerContent({
           </FormDialogTabList>
 
           <FormDialogTabContent value="scope" disabled={busy}>
-            <p className="text-xs leading-5 text-muted-foreground">{t("originHint")}</p>
+            <FormDialogHint ariaLabel={t("originHint")}>{t("originHint")}</FormDialogHint>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1.5 text-xs">
                 <span className="font-medium text-foreground">{t("name")}</span>
@@ -586,10 +587,8 @@ function GrantManagerContent({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ListScroll className="flex-1" contentClassName="space-y-5 px-5 py-5 sm:px-6">
-        {reviewServer && (
-          <p className="text-xs text-muted-foreground">{t("affectedHint")}</p>
-        )}
-        {link && <p className="text-xs leading-5 text-muted-foreground">{t("originHint")}</p>}
+        {reviewServer && <FormDialogHint ariaLabel={t("affectedHint")}>{t("affectedHint")}</FormDialogHint>}
+        {link && <FormDialogHint ariaLabel={t("originHint")}>{t("originHint")}</FormDialogHint>}
         {link && (
           <div className="space-y-2 rounded-lg border p-3">
             <p className="text-sm">{t("linkOnce")}</p>

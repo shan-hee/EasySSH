@@ -30,6 +30,7 @@ import {
   FORM_DIALOG_CONTENT_CLASS,
   FormDialogBody,
   FormDialogFooter,
+  FormDialogHint,
   FormDialogHeader,
   FormDialogTabContent,
   FormDialogTabList,
@@ -457,6 +458,7 @@ function MCPClientForm({
                           )}
                         />
                         <span>{t(`modes.${value}.label`)}</span>
+                        <FormDialogHint ariaLabel={t(`modes.${value}.description`)}>{t(`modes.${value}.description`)}</FormDialogHint>
                       </span>
                       {value === "ask" ? (
                         <Badge variant="secondary" className="h-4 px-1.5 text-[10px] font-normal">
@@ -464,17 +466,14 @@ function MCPClientForm({
                         </Badge>
                       ) : null}
                     </div>
-                    <span className="text-xs leading-relaxed text-muted-foreground">
-                      {t(`modes.${value}.description`)}
-                    </span>
                   </label>
                 )
               })}
             </div>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Lock className="size-3.5 shrink-0" aria-hidden="true" />
-              <span>{t("dialog.securityGuard")}</span>
-            </p>
+            <div className="flex items-center gap-1.5">
+              <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <FormDialogHint ariaLabel={t("dialog.securityGuard")}>{t("dialog.securityGuard")}</FormDialogHint>
+            </div>
           </section>
         </FormDialogTabContent>
 
@@ -484,7 +483,7 @@ function MCPClientForm({
               <h3 id={`${formId}-scope`} className="text-xs font-medium text-foreground">
                 {t("dialog.scopeLabel")}
               </h3>
-              <span className="text-xs text-muted-foreground">{t("dialog.scopeLocalOnly")}</span>
+              <FormDialogHint ariaLabel={t("dialog.scopeLocalOnly")}>{t("dialog.scopeLocalOnly")}</FormDialogHint>
             </div>
 
             <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-labelledby={`${formId}-scope`}>
@@ -513,7 +512,7 @@ function MCPClientForm({
 
             {scopeType === "all" ? (
               <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/35 px-3.5 py-3 text-xs">
-                <span className="text-muted-foreground">{t("dialog.scopeTypes.allHint")}</span>
+                <FormDialogHint ariaLabel={t("dialog.scopeTypes.allHint")}>{t("dialog.scopeTypes.allHint")}</FormDialogHint>
                 <span className="shrink-0 font-medium tabular-nums text-foreground">
                   {t("dialog.matchedServersPreview", { count: localServers.length })}
                 </span>

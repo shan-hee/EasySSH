@@ -19,6 +19,7 @@ import {
   FORM_DIALOG_CONTENT_CLASS,
   FormDialogBody,
   FormDialogFooter,
+  FormDialogHint,
   FormDialogHeader,
   FormDialogTabContent,
   FormDialogTabList,
@@ -293,7 +294,10 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
 
         <FormDialogTabContent value="limits" disabled={busy}>
           <section className="space-y-2.5">
-            <span className="text-xs font-medium text-foreground">{t("expiry")}</span>
+            <div className="flex items-center gap-1">
+              <span className="text-xs font-medium text-foreground">{t("expiry")}</span>
+              {grant?.expires_at && <FormDialogHint ariaLabel={t("expiryHelp")}>{t("expiryHelp")}</FormDialogHint>}
+            </div>
             <div className="flex flex-wrap gap-1.5">
               {tempExpiryMinutes.map((mins) => {
                 const selected = tempMinutes === mins
@@ -339,7 +343,6 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
                 )
               })}
             </div>
-            {grant?.expires_at && <p className="text-xs text-muted-foreground">{t("expiryHelp")}</p>}
           </section>
 
           <section className="grid gap-4 border-t border-divider pt-4 sm:grid-cols-2">

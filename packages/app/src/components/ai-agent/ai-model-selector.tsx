@@ -1,19 +1,10 @@
 import { useEffect, useMemo, useState } from "react"
-import { Check, ChevronsUpDown, Plus, Search, Trash2, X, Loader2 } from "lucide-react"
+import { Check, Loader2, Search, X } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button"
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command"
+import { FormDialogHint } from "@/components/ui/form-dialog"
 import { Label } from "@/components/ui/label"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { CreatableCombobox } from "@/components/ui/creatable-combobox"
 import { cn } from "@/lib/utils"
 
 export interface AIModelSelectorLabels {
@@ -68,16 +59,6 @@ export function AIModelSelector({
     () => Array.from(new Set([...availableModels, ...selectedModels])).sort((a, b) => a.localeCompare(b)),
     [availableModels, selectedModels],
   )
-  const filteredModels = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase()
-    if (!normalizedQuery) return modelOptions
-    return modelOptions.filter((model) => model.toLowerCase().includes(normalizedQuery))
-  }, [modelOptions, query])
-  const canCreateModel = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase()
-    return !!normalizedQuery && !modelOptions.some((model) => model.toLowerCase() === normalizedQuery)
-  }, [modelOptions, query])
-
   useEffect(() => {
     if (availableModels.length > 0) {
       setOpen(true)
@@ -96,156 +77,73 @@ export function AIModelSelector({
     )
   }
 
-  const addCustomModel = () => {
-    const model = query.trim()
-    if (!model) return
-    setSelectedModels([...selectedModels, model])
-    setQuery("")
-  }
-
   return (
     <div className={cn("space-y-3", compact && "space-y-2")}>
       <div className="flex items-center justify-between gap-2">
-        <Label className={cn(compact && "text-xs")}>{labels.label}</Label>
         <div className="flex items-center gap-1">
-          <Button
+          <Label className={cn(compact && "text-xs")}>{labels.label}</Label>
+          {labels.description && (
+            <FormDialogHint ariaLabel={labels.description}>{labels.description}</FormDialogHint>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          <TooltipIconButton
             type="button"
-            variant="ghost"
-            size="sm"
-            className={cn(
-              "h-auto px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground",
-              compact && "px-1.5",
-            )}
+            tooltip={probing ? labels.probing : labels.probe}
+            className={cn("text-muted-foreground hover:text-foreground", compact && "size-6")}
             onClick={onProbe}
             disabled={disabled || probing}
           >
-            {probing ? (
-              <Loader2 className="mr-1 size-3 animate-spin" />
-            ) : (
-              <Search className="mr-1 size-3" />
-            )}
-            {probing ? labels.probing : labels.probe}
-          </Button>
+            {probing ? <Loader2 className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
+          </TooltipIconButton>
           {selectedModels.length > 0 && (
-            <Button
+            <TooltipIconButton
               type="button"
-              variant="ghost"
-              size="sm"
-              className={cn(
-                "h-auto px-2 py-0.5 text-xs text-destructive hover:text-destructive",
-                compact && "px-1.5",
-              )}
+              tooltip={labels.clear}
+              className="text-destructive hover:text-destructive"
               onClick={() => setSelectedModels([])}
               disabled={disabled}
             >
-              <Trash2 className="mr-1 size-3" />
-              {labels.clear}
-            </Button>
+              <X className="size-3.5" />
+            </TooltipIconButton>
           )}
         </div>
       </div>
 
-      <Popover
+      <CreatableCombobox
+        value={query}
+        onValueChange={setQuery}
+        options={modelOptions.map((model) => ({ value: model, label: model }))}
+        onSelect={(model) => toggleModel(model, !selectedModels.includes(model))}
+        placeholder={labels.manualPlaceholder}
+        emptyText={labels.noOptions}
+        createLabel={labels.createModel}
+        leadingIcon={<Check className="size-4" />}
         open={open}
         onOpenChange={(nextOpen) => {
           setOpen(nextOpen)
           if (!nextOpen) setQuery("")
         }}
-      >
-        <PopoverTrigger asChild>
-          <Button
+        closeOnSelect={false}
+        className={cn(compact && "text-xs")}
+        inputClassName={cn(compact && "text-xs")}
+        selectedContent={selectedModels.map((model) => (
+          <button
+            key={model}
             type="button"
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            className={cn(
-              "w-full justify-between px-3 font-normal",
-              compact ? "h-8 text-xs" : "h-9 text-sm",
-            )}
+            title={model}
+            aria-label={`${labels.clear} ${model}`}
             disabled={disabled}
+            className="inline-flex max-w-full items-center gap-1 rounded-[var(--radius-sm)] bg-muted/70 px-1.5 py-0.5 font-mono text-xs text-foreground hover:bg-surface-hover"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => toggleModel(model, false)}
           >
-            <span className="truncate text-muted-foreground">
-              {availableModels.length > 0 || selectedModels.length > 0
-                ? labels.selectSummary(availableModels.length, selectedModels.length)
-                : labels.selectPlaceholder}
-            </span>
-            <ChevronsUpDown className="ml-2 size-4 shrink-0 opacity-50" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          sideOffset={4}
-          className="flex w-[var(--radix-popover-trigger-width)] min-w-[280px] flex-col overflow-hidden p-0"
-        >
-          <Command shouldFilter={false}>
-            <CommandInput
-              value={query}
-              onValueChange={setQuery}
-              placeholder={labels.manualPlaceholder}
-              className={cn(compact && "h-8 text-xs")}
-            />
-            <CommandList className="max-h-72">
-              {filteredModels.length === 0 && !canCreateModel && (
-                <CommandEmpty>{labels.noOptions}</CommandEmpty>
-              )}
-              {filteredModels.length > 0 && (
-                <CommandGroup>
-                  {filteredModels.map((model) => {
-                    const selected = selectedModels.includes(model)
-                    return (
-                      <CommandItem
-                        key={model}
-                        value={model}
-                        onSelect={() => toggleModel(model, !selected)}
-                        className="gap-2 font-mono text-xs"
-                      >
-                        <Check className={cn("size-3.5", selected ? "opacity-100" : "opacity-0")} />
-                        <span className="truncate">{model}</span>
-                      </CommandItem>
-                    )
-                  })}
-                </CommandGroup>
-              )}
-              {canCreateModel && (
-                <CommandGroup>
-                  <CommandItem
-                    value={`create-${query.trim()}`}
-                    onSelect={addCustomModel}
-                    className="gap-2 text-xs"
-                  >
-                    <Plus className="size-3.5 text-muted-foreground" />
-                    <span className="truncate">{labels.createModel(query.trim())}</span>
-                  </CommandItem>
-                </CommandGroup>
-              )}
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
-
-      {selectedModels.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {selectedModels.map((model) => (
-            <Badge key={model} variant="secondary" className="max-w-full gap-1 font-mono text-xs">
-              <Check className="size-3 shrink-0" />
-              <span className="truncate">{model}</span>
-              <TooltipIconButton
-                type="button"
-                onClick={() => toggleModel(model, false)}
-                className="ml-0.5 size-4 shrink-0 p-0 hover:text-destructive"
-                disabled={disabled}
-                tooltip={`${labels.clear} ${model}`}
-              >
-                <X className="size-3" />
-              </TooltipIconButton>
-            </Badge>
-          ))}
-        </div>
-      )}
-
-      {labels.description && (
-        <p className={cn("text-xs text-muted-foreground", compact && "text-[11px]")}>{labels.description}</p>
-      )}
+            <span className="max-w-40 truncate">{model}</span>
+            <X className="size-3 shrink-0 text-muted-foreground" />
+          </button>
+        ))}
+        disabled={disabled}
+      />
     </div>
   )
 }

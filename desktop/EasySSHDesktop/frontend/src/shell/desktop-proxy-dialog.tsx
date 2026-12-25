@@ -8,6 +8,7 @@ import {
   FormDialogBody,
   FormDialogFooter,
   FormDialogHeader,
+  FormDialogHint,
 } from "@easyssh/app/components/ui/form-dialog"
 import { Input } from "@easyssh/app/components/ui/input"
 import { Label } from "@easyssh/app/components/ui/label"
@@ -117,8 +118,10 @@ export function DesktopProxyDialog({ open, onOpenChange, platform }: {
                       <span className="flex items-center gap-2 text-sm font-medium">
                         {t(title)}
                         {value === "system" && <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">{t("proxyDefaultLabel")}</span>}
+                        <FormDialogHint ariaLabel={t(value === "system" && platform !== "windows" ? "proxySystemEnvironmentDescription" : description)}>
+                          {t(value === "system" && platform !== "windows" ? "proxySystemEnvironmentDescription" : description)}
+                        </FormDialogHint>
                       </span>
-                      <span className="block text-xs leading-5 text-muted-foreground">{t(value === "system" && platform !== "windows" ? "proxySystemEnvironmentDescription" : description)}</span>
                     </span>
                     <RadioGroupItem id={`${id}-${value}`} value={value} />
                   </label>
@@ -127,23 +130,26 @@ export function DesktopProxyDialog({ open, onOpenChange, platform }: {
               {config.mode === "manual" && (
                 <div className="space-y-3 border-t border-divider pt-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor={`${id}-url`} className="text-xs font-medium">{t("proxyAddressLabel")}</Label>
+                    <div className="flex items-center gap-1">
+                      <Label htmlFor={`${id}-url`} className="text-xs font-medium">{t("proxyAddressLabel")}</Label>
+                      <FormDialogHint ariaLabel={t("proxyAddressHint")}>{t("proxyAddressHint")}</FormDialogHint>
+                    </div>
                     <Input id={`${id}-url`} className="h-9 bg-background font-mono text-sm" value={config.url} disabled={saving} placeholder="http://127.0.0.1:7890"
                       autoComplete="off" spellCheck={false} aria-invalid={config.url !== "" && invalidURL}
-                      aria-describedby={`${id}-hint`} onChange={(event) => {
+                      onChange={(event) => {
                         setConfig((current) => ({ ...current, url: event.target.value, password: "", hasPassword: false, passwordSet: true }))
                         setError("")
                       }} />
-                    <p id={`${id}-hint`} className={cn("text-xs leading-5", config.url !== "" && invalidURL ? "text-destructive" : "text-muted-foreground")}>
-                      {t("proxyAddressHint")}
-                    </p>
+                    {config.url !== "" && invalidURL && (
+                      <p role="alert" className="text-xs leading-5 text-destructive">{t("proxyAddressHint")}</p>
+                    )}
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor={`${id}-username`} className="text-xs font-medium">{t("proxyUsernameLabel")}</Label>
                       <Input id={`${id}-username`} className="h-9 bg-background text-sm" value={config.username} disabled={saving}
                         autoComplete="off" autoCapitalize="none" spellCheck={false}
-                        placeholder={t("proxyUsernamePlaceholder")} aria-describedby={`${id}-auth-hint`}
+                        placeholder={t("proxyUsernamePlaceholder")}
                         aria-invalid={invalidCredentials}
                         onChange={(event) => {
                           setConfig((current) => ({ ...current, username: event.target.value, password: "", hasPassword: false, passwordSet: true }))
@@ -151,20 +157,25 @@ export function DesktopProxyDialog({ open, onOpenChange, platform }: {
                         }} />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor={`${id}-password`} className="text-xs font-medium">{t("proxyPasswordLabel")}</Label>
+                      <div className="flex items-center gap-1">
+                        <Label htmlFor={`${id}-password`} className="text-xs font-medium">{t("proxyPasswordLabel")}</Label>
+                        <FormDialogHint ariaLabel={t(invalidCredentials ? "proxyCredentialsInvalidMessage" : "proxyAuthenticationHint")}>
+                          {t(invalidCredentials ? "proxyCredentialsInvalidMessage" : "proxyAuthenticationHint")}
+                        </FormDialogHint>
+                      </div>
                       <Input id={`${id}-password`} className="h-9 bg-background text-sm" type="password" value={config.password}
                         disabled={saving || !config.username} autoComplete="new-password"
                         placeholder={t(config.hasPassword && !config.passwordSet ? "proxyPasswordSavedPlaceholder" : "proxyPasswordPlaceholder")}
-                        aria-describedby={`${id}-auth-hint`} aria-invalid={invalidCredentials}
+                        aria-invalid={invalidCredentials}
                         onChange={(event) => {
                           setConfig((current) => ({ ...current, password: event.target.value, passwordSet: true }))
                           setError("")
                         }} />
+                      {invalidCredentials && (
+                        <p role="alert" className="text-xs leading-5 text-destructive">{t("proxyCredentialsInvalidMessage")}</p>
+                      )}
                     </div>
                   </div>
-                  <p id={`${id}-auth-hint`} className={cn("text-xs leading-5", invalidCredentials ? "text-destructive" : "text-muted-foreground")}>
-                    {t(invalidCredentials ? "proxyCredentialsInvalidMessage" : "proxyAuthenticationHint")}
-                  </p>
                   {config.hasPassword && (
                     <Button type="button" variant="ghost" size="sm" disabled={saving}
                       onClick={() => {
@@ -174,7 +185,9 @@ export function DesktopProxyDialog({ open, onOpenChange, platform }: {
                   )}
                 </div>
               )}
-              <p className="border-t border-divider pt-3 text-xs leading-5 text-muted-foreground">{t("proxyScopeDescription")}</p>
+              <div className="border-t border-divider pt-3">
+                <FormDialogHint ariaLabel={t("proxyScopeDescription")}>{t("proxyScopeDescription")}</FormDialogHint>
+              </div>
             </FormDialogBody>
             <FormDialogFooter
               status={error || undefined}

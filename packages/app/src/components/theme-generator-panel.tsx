@@ -1020,7 +1020,7 @@ function ImportDialog({
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => !nextOpen && onCancel()}>
       <DialogContent className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(38rem,calc(100dvh-2rem))] sm:max-w-[640px]`}>
-        <FormDialogHeader title={labels.title} description={labels.description} srOnlyDescription />
+        <FormDialogHeader title={labels.title} description={labels.description} />
         <FormDialogBody contentClassName="flex min-h-0 flex-col gap-3">
           {error && <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</div>}
           <Textarea
@@ -1069,7 +1069,7 @@ function VariablesDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(38rem,calc(100dvh-2rem))] sm:max-w-[760px]`}>
-        <FormDialogHeader title={labels.title} description={labels.description} srOnlyDescription />
+        <FormDialogHeader title={labels.title} description={labels.description} />
         <FormDialogBody contentClassName="p-5">
           <div className="relative overflow-hidden rounded-md border bg-muted/30">
           <Button size="sm" className="absolute right-3 top-3 z-10 gap-1.5" onClick={onCopy}>

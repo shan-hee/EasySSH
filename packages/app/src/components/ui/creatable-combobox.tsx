@@ -38,6 +38,10 @@ export interface CreatableComboboxProps {
   allowCreate?: boolean
   leadingIcon?: ReactNode
   selectedContent?: ReactNode
+  disabled?: boolean
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  closeOnSelect?: boolean
   className?: string
   inputClassName?: string
   contentClassName?: string
@@ -58,15 +62,24 @@ export function CreatableCombobox({
   allowCreate = true,
   leadingIcon,
   selectedContent,
+  disabled = false,
+  open: controlledOpen,
+  onOpenChange: onControlledOpenChange,
+  closeOnSelect = true,
   className,
   inputClassName,
   contentClassName,
   renderOption,
 }: CreatableComboboxProps) {
-  const [open, setOpen] = useState(false)
+  const [internalOpen, setInternalOpen] = useState(false)
   const anchorRef = useRef<HTMLDivElement>(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const query = value.trim()
+  const open = controlledOpen ?? internalOpen
+  const setOpen = (nextOpen: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(nextOpen)
+    onControlledOpenChange?.(nextOpen)
+  }
 
   const filteredOptions = useMemo(() => {
     const normalizedQuery = normalize(value)
@@ -121,7 +134,7 @@ export function CreatableCombobox({
 
     onSelect(normalizedValue)
     onValueChange("")
-    setOpen(false)
+    if (closeOnSelect) setOpen(false)
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -169,7 +182,7 @@ export function CreatableCombobox({
         <div
           className={cn(
             "relative",
-            selectedContent && "flex min-h-9 flex-wrap items-center gap-1 rounded-md border border-input bg-background px-2 py-1",
+            selectedContent && "flex min-h-9 flex-wrap items-center gap-1 rounded-[var(--radius-md)] border border-input bg-background px-2 py-1",
             className,
           )}
           ref={anchorRef}
@@ -193,6 +206,7 @@ export function CreatableCombobox({
             onFocus={() => setOpen(true)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
+            disabled={disabled}
             role="combobox"
             aria-expanded={open}
             aria-autocomplete="list"

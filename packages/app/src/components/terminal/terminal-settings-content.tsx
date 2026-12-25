@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { Download, Upload } from "lucide-react"
 import { DialogDescription } from "@/components/ui/dialog"
 import {
+  FormDialogHint,
   FormDialogTabList,
   FormDialogTabs,
   FormDialogTabTrigger,
@@ -60,9 +61,11 @@ function SettingRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0 space-y-1">
-        <Label htmlFor={id}>{label}</Label>
-        {help && <p id={`${id}-hint`} className="text-xs leading-5 text-muted-foreground">{help}</p>}
+      <div className="min-w-0">
+        <div className="flex items-center gap-1">
+          <Label htmlFor={id}>{label}</Label>
+          {help && <FormDialogHint ariaLabel={help}>{help}</FormDialogHint>}
+        </div>
       </div>
       {children}
     </div>
@@ -145,7 +148,7 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
     help?: string,
   ) => (
     <SettingRow id={key} label={t(label)} help={help ? t(help) : undefined}>
-      <Switch aria-describedby={help ? `${key}-hint` : undefined} id={key} checked={local[key]} onCheckedChange={(value) => update(key, value)} />
+      <Switch id={key} checked={local[key]} onCheckedChange={(value) => update(key, value)} />
     </SettingRow>
   )
   const choice = <K extends keyof TerminalSettings>(
@@ -155,7 +158,10 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
     help?: string,
   ) => (
     <div className="space-y-2">
-      <Label htmlFor={key}>{t(label)}</Label>
+      <div className="flex items-center gap-1">
+        <Label htmlFor={key}>{t(label)}</Label>
+        {help && <FormDialogHint ariaLabel={t(help)}>{t(help)}</FormDialogHint>}
+      </div>
       <Select
         value={String(local[key])}
         onValueChange={(value) =>
@@ -176,7 +182,6 @@ export const TerminalSettingsContent = memo(function TerminalSettingsContent({
           ))}
         </SelectContent>
       </Select>
-      {help && <p className="text-xs text-muted-foreground">{t(help)}</p>}
     </div>
   )
   const applyBackground = async (value: string) => {

@@ -8,6 +8,7 @@ import {
   FORM_DIALOG_CONTENT_CLASS,
   FormDialogFooter,
   FormDialogHeader,
+  FormDialogHint,
   FormDialogTabContent,
   FormDialogTabList,
   FormDialogTabs,
@@ -197,7 +198,6 @@ export function ScheduledTaskDialog({
             icon={<CalendarClock className="size-4" />}
             title={mode === "create" ? t("dialogCreateTitle") : t("dialogEditTitle")}
             description={mode === "create" ? t("dialogCreateDescription") : t("dialogEditDescription")}
-            srOnlyDescription
           />
 
           <FormDialogTabs value={currentTab} onValueChange={(value) => { setError(""); setCurrentTab(value) }}>
@@ -244,7 +244,7 @@ export function ScheduledTaskDialog({
                   {mode === "edit" ? (
                     <div className="flex h-9 items-center gap-2 rounded-md border border-divider bg-muted/35 px-3">
                       <Badge variant="outline" className="font-normal">{getTaskTypeLabel(task.task_type, t)}</Badge>
-                      <span className="truncate text-xs text-muted-foreground">{t("dialogTaskTypeReadonly")}</span>
+                      <FormDialogHint ariaLabel={t("dialogTaskTypeReadonly")}>{t("dialogTaskTypeReadonly")}</FormDialogHint>
                     </div>
                   ) : (
                     <Select
@@ -401,11 +401,13 @@ export function ScheduledTaskDialog({
                             sftp_upload_file: e.target.files?.[0] ?? null,
                           })}
                         />
-                        <p className="text-xs text-muted-foreground">
-                          {task.sftp_upload_file ? task.sftp_upload_file.name : mode === "edit"
-                            ? t("sftpReplaceFileHint")
-                            : t("sftpStagedFileHint")}
-                        </p>
+                        {task.sftp_upload_file ? (
+                          <span className="block truncate text-sm">{task.sftp_upload_file.name}</span>
+                        ) : (
+                          <FormDialogHint ariaLabel={mode === "edit" ? t("sftpReplaceFileHint") : t("sftpStagedFileHint")}>
+                            {mode === "edit" ? t("sftpReplaceFileHint") : t("sftpStagedFileHint")}
+                          </FormDialogHint>
+                        )}
                       </div>
 
                       <div className="space-y-1.5">
@@ -484,9 +486,7 @@ export function ScheduledTaskDialog({
                           value={task.sftp_source_path}
                           onChange={(e) => onTaskChange({ ...task, sftp_source_path: e.target.value })}
                         />
-                        <p className="text-xs text-muted-foreground">
-                          {t("sftpDownloadHint")}
-                        </p>
+                        <FormDialogHint ariaLabel={t("sftpDownloadHint")}>{t("sftpDownloadHint")}</FormDialogHint>
                       </div>
                     </div>
                   </div>
@@ -534,9 +534,7 @@ export function ScheduledTaskDialog({
                       </Button>
                     ))}
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {t("fieldCronHelp")}
-                  </p>
+                  <FormDialogHint ariaLabel={t("fieldCronHelp")}>{t("fieldCronHelp")}</FormDialogHint>
                 </div>
 
                 <div className="grid gap-3 pt-1 sm:grid-cols-2 sm:items-end">

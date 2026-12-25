@@ -7,6 +7,7 @@ import { Dialog, DialogContent } from "@easyssh/app/components/ui/dialog"
 import {
   FORM_DIALOG_CONTENT_CLASS,
   FormDialogBody,
+  FormDialogHint,
   FormDialogHeader,
 } from "@easyssh/app/components/ui/form-dialog"
 import * as Remote from "../../bindings/github.com/easyssh/easyssh-desktop/internal/app/desktopremoteworkspaceservice"
@@ -163,7 +164,7 @@ export function OpenShareDialog({ open, onOpenChange: setOpen }: {
               <p className="font-mono text-xl tracking-widest">
                 {item.confirmation}
               </p>
-              <p className="text-xs text-muted-foreground">{t("claimHint")}</p>
+              <FormDialogHint ariaLabel={t("claimHint")}>{t("claimHint")}</FormDialogHint>
               <div className="flex gap-2">
                 <Button
                   disabled={busy}

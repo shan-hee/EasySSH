@@ -10,6 +10,7 @@ import {
   FORM_DIALOG_CONTENT_CLASS,
   FormDialogBody,
   FormDialogFooter,
+  FormDialogHint,
   FormDialogHeader,
 } from "@easyssh/app/components/ui/form-dialog"
 import { LogTimestamp } from "@easyssh/app/components/logs/log-table-parts"
@@ -94,9 +95,9 @@ export function MCPClientPermissionsDialog({
                   >
                     {t(`modes.${client.permission_mode}.label`)}
                   </Badge>
-                  <p className="text-xs leading-5 text-muted-foreground">
+                  <FormDialogHint ariaLabel={t(`modes.${client.permission_mode}.description`)}>
                     {t(`modes.${client.permission_mode}.description`)}
-                  </p>
+                  </FormDialogHint>
                 </div>
               </section>
 
@@ -173,10 +174,10 @@ export function MCPClientPermissionsDialog({
                 )}
               </section>
 
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Lock className="size-3.5 shrink-0" aria-hidden="true" />
-                <span>{t("dialog.securityGuard")}</span>
-              </p>
+              <div className="flex items-center gap-1.5">
+                <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <FormDialogHint ariaLabel={t("dialog.securityGuard")}>{t("dialog.securityGuard")}</FormDialogHint>
+              </div>
             </FormDialogBody>
 
             {!client.revoked ? (

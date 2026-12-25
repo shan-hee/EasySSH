@@ -164,7 +164,6 @@ export function ServerEditor({ target, api, groups, tags, onSave, onSaveAndConne
             icon={headerIcon}
             title={t(editing ? "editDialogTitle" : target.kind === "duplicate" ? "duplicateDialogTitle" : "quickFormDialogTitle")}
             description={t(editing ? "editDialogDescription" : target.kind === "duplicate" ? "duplicateDialogDescription" : "quickFormDialogDescription")}
-            srOnlyDescription={target.kind !== "duplicate"}
           />
 
           <FormDialogTabs value={activeTab} onValueChange={tab => {

@@ -124,7 +124,7 @@ export function SSHKeySelector({ api, value, onChange, onPendingChange, onBusyCh
     <ConfirmDialog open={confirmDelete} onOpenChange={setConfirmDelete} title={t("keyDeleteAction")} description={t("keyDeleteConfirm", { name: selected?.name ?? "" })} confirmText={t("keyDeleteAction")} variant="destructive" onConfirm={() => void deleteKey()} />
     <Dialog open={importDialogOpen} onOpenChange={open => { if (!busy) { setImportDialogOpen(open); if (!open) { setName(""); setMaterial(""); setPassphrase(""); setError("") } } }}>
       <DialogContent showCloseButton={!busy} dismissOnEscape={!busy} className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(38rem,calc(100dvh-2rem))] sm:max-w-xl`}>
-        <FormDialogHeader icon={<KeyRound className="size-4" />} title={t("keyImportAction")} description={t("keyReferenceHint")} srOnlyDescription />
+        <FormDialogHeader icon={<KeyRound className="size-4" />} title={t("keyImportAction")} description={t("keyReferenceHint")} />
         <FormDialogBody disabled={busy}>
           <div className="space-y-1.5">
             <Label htmlFor={`${id}-name`} className="text-xs font-medium">{t("keyNameLabel")}</Label>

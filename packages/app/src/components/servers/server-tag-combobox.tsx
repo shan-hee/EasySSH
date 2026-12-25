@@ -129,7 +129,7 @@ export function ServerTagCombobox({
               type="button"
               title={tag}
               aria-label={t("removeTag", { tag })}
-              className="inline-flex max-w-full items-center gap-1 rounded bg-muted/70 px-1.5 py-0.5 text-xs text-foreground hover:bg-surface-hover"
+              className="inline-flex max-w-full items-center gap-1 rounded-[var(--radius-sm)] bg-muted/70 px-1.5 py-0.5 text-xs text-foreground hover:bg-surface-hover"
               onMouseDown={event => event.preventDefault()}
               onClick={() => onRemoveTag(tag)}
             >
@@ -143,7 +143,7 @@ export function ServerTagCombobox({
               ref={toggleRef}
               type="button"
               aria-expanded={expanded}
-              className="inline-flex shrink-0 items-center rounded bg-muted/70 px-2 py-0.5 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
+              className="inline-flex shrink-0 items-center rounded-[var(--radius-sm)] bg-muted/70 px-2 py-0.5 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
               onMouseDown={event => event.preventDefault()}
               onClick={() => onExpandedChange(!expanded)}
             />

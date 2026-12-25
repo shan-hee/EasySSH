@@ -13,6 +13,7 @@ import {
   FORM_DIALOG_CONTENT_CLASS,
   FormDialogBody,
   FormDialogFooter,
+  FormDialogHint,
   FormDialogHeader,
 } from "@easyssh/app/components/ui/form-dialog"
 import { useClientAuth } from "@easyssh/app/components/client-auth-provider"
@@ -101,7 +102,7 @@ function TwoStepVerification() {
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => void copyBackup()}>{t("security2faBackupCopyAllButton")}</Button>
               </div>
-              <p className="text-xs leading-5 text-muted-foreground">{t("security2faBackupCopyHint")}</p>
+              <FormDialogHint ariaLabel={t("security2faBackupCopyHint")}>{t("security2faBackupCopyHint")}</FormDialogHint>
             </FormDialogBody>
             <FormDialogFooter status={error || undefined} statusTone="negative" statusRole="alert">
               <Button size="sm" disabled={busy} onClick={close}>{t("security2faBackupSavedButton")}</Button>

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { DialogClose } from "@/components/ui/dialog"
 import {
+  FormDialogHint,
   FormDialogFooter,
   FormDialogHeader,
   FormDialogTabContent,
@@ -152,7 +153,6 @@ export function ConnectionForm({
         icon={<ChannelIcon provider={provider} size="md" />}
         title={connection ? t("edit") : t("create")}
         description={t(`providers.${provider}`)}
-        srOnlyDescription
       />
 
       <FormDialogTabs value={step} onValueChange={setStep}>
@@ -208,8 +208,10 @@ export function ConnectionForm({
                   >
                     <ChannelIcon provider={item} size="md" />
                     <div className="min-w-0 flex-1 pr-4">
-                      <p className="text-sm font-medium text-foreground">{t(`providers.${item}`)}</p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t(`platformTagline.${item}`)}</p>
+                      <div className="flex items-center gap-1">
+                        <p className="text-sm font-medium text-foreground">{t(`providers.${item}`)}</p>
+                        <FormDialogHint ariaLabel={t(`platformTagline.${item}`)}>{t(`platformTagline.${item}`)}</FormDialogHint>
+                      </div>
                     </div>
                     <span
                       aria-hidden="true"
@@ -228,7 +230,7 @@ export function ConnectionForm({
             </div>
           )}
 
-          <p className="text-xs leading-5 text-muted-foreground">{t(`setupHelp.${provider}`)}</p>
+          <FormDialogHint ariaLabel={t(`setupHelp.${provider}`)}>{t(`setupHelp.${provider}`)}</FormDialogHint>
 
           {provider === "feishu" && !connection && <FeishuSteps />}
 
@@ -250,7 +252,10 @@ export function ConnectionForm({
             {provider === "telegram" ? (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <Label htmlFor="chat-token" className="text-xs">Bot Token</Label>
+                  <div className="flex items-center gap-1">
+                    <Label htmlFor="chat-token" className="text-xs">Bot Token</Label>
+                    <FormDialogHint ariaLabel={t("tokenHelp")}>{t("tokenHelp")}</FormDialogHint>
+                  </div>
                   <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
                     {t("openBotFather")}
                     <ExternalLink className="size-3" />
@@ -266,7 +271,6 @@ export function ConnectionForm({
                   className="h-9 bg-background font-mono text-xs"
                   placeholder={connection ? t("keepToken") : "••••••••"}
                 />
-                <p className="text-xs leading-5 text-muted-foreground">{t("tokenHelp")}</p>
               </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
@@ -354,9 +358,9 @@ export function ConnectionForm({
           </div>
 
           <div className="space-y-2 border-t border-divider pt-4">
-            <div>
+            <div className="flex items-center gap-1">
               <Label className="text-xs font-medium">{t("servers")}</Label>
-              <p className="mt-0.5 text-xs text-muted-foreground">{t("serversHelp")}</p>
+              <FormDialogHint ariaLabel={t("serversHelp")}>{t("serversHelp")}</FormDialogHint>
             </div>
             {missingScope && (
               <div role="alert" className="space-y-2 text-sm text-caution">

@@ -418,7 +418,7 @@ export default function AutomationSchedulesPage({
       )}
       <Dialog open={picker} onOpenChange={setPicker}>
         <DialogContent dismissOnEscape className={`${FORM_DIALOG_CONTENT_CLASS} h-[min(36rem,calc(100dvh-2rem))] sm:max-w-2xl`}>
-          <FormDialogHeader title={t("scriptLibraryTitle")} description={t("scriptLibraryDescription")} srOnlyDescription />
+          <FormDialogHeader title={t("scriptLibraryTitle")} description={t("scriptLibraryDescription")} />
           <FormDialogBody contentClassName="flex min-h-0 flex-col gap-3">
             <SearchInput aria-label={t("scriptLibrarySearchPlaceholder")} placeholder={t("scriptLibrarySearchPlaceholder")}
               className="h-9" value={scriptSearch} onChange={event => setScriptSearch(event.target.value)} />

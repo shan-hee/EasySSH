@@ -18,6 +18,7 @@ import {
   FORM_DIALOG_CONTENT_CLASS,
   FormDialogBody,
   FormDialogFooter,
+  FormDialogHint,
   FormDialogHeader,
 } from "@/components/ui/form-dialog"
 import { apiFetch } from "@/lib/api-client"
@@ -77,7 +78,12 @@ export function ApprovedScripts({ serverId, compact = false }: { serverId: strin
           <FormDialogBody>
             <div className="flex items-end gap-2">
               <div className="min-w-0 flex-1 space-y-1.5">
-                <Label htmlFor={`${formId}-script`} className="text-xs font-medium">{t("selectScript")}</Label>
+                <div className="flex items-center gap-1">
+                  <Label htmlFor={`${formId}-script`} className="text-xs font-medium">{t("selectScript")}</Label>
+                  {selected?.description ? (
+                    <FormDialogHint ariaLabel={selected.description}>{selected.description}</FormDialogHint>
+                  ) : null}
+                </div>
                 {query.isPending ? (
                   <p className="text-xs text-muted-foreground">{t("opening")}</p>
                 ) : (
@@ -155,11 +161,6 @@ export function ApprovedScripts({ serverId, compact = false }: { serverId: strin
                     .finally(() => setBusy(false))
                 }}
               >
-                {selected.description ? (
-                  <p className="text-xs leading-5 text-muted-foreground">
-                    {selected.description}
-                  </p>
-                ) : null}
                 {Object.entries(selected.parameters).map(([name, rule]) => (
                   <div key={name} className="space-y-1.5">
                     <Label className="text-xs font-medium">
