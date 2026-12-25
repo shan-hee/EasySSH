@@ -4525,6 +4525,13 @@ type OpsContext struct {
 	Version   int64               `json:"version"`
 }
 
+// OpsContextCollectionRun defines model for OpsContextCollectionRun.
+type OpsContextCollectionRun struct {
+	ServerID openapi_types.UUID `json:"server_id"`
+	Status   string             `json:"status"`
+	TaskID   openapi_types.UUID `json:"task_id"`
+}
+
 // OpsContextInput defines model for OpsContextInput.
 type OpsContextInput struct {
 	// ContentMarkdown 按作用域限制大小，全局 8 KiB、分组 16 KiB、服务器 32 KiB

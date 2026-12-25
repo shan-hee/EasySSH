@@ -433,6 +433,8 @@ func publishTaskEvent(events *realtime.Hub, eventType string, run *TaskRun) {
 	events.Publish(run.Actor, "activity.updated", map[string]interface{}{"work_id": run.WorkID, "task_id": run.ID, "status": run.Status})
 	events.Publish(run.Actor, eventType, map[string]interface{}{
 		"task_id": run.ID, "status": run.Status, "progress": run.Progress, "stage": run.Stage,
+		"aggregate_type": "task_run", "aggregate_id": run.ID, "state": run.Status,
+		"reason": run.Stage, "occurred_at": time.Now().UTC(),
 	})
 }
 

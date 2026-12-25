@@ -7,8 +7,10 @@ import (
 	"io"
 	"log"
 	"strings"
+	"time"
 
 	"github.com/easyssh/server/internal/access"
+	"github.com/easyssh/server/internal/domain/opscontext"
 	"github.com/easyssh/server/internal/domain/server"
 	sshDomain "github.com/easyssh/server/internal/domain/ssh"
 	"github.com/easyssh/server/internal/domain/sshhostkey"
@@ -34,6 +36,7 @@ func (tc *terminalConnection) initialize(initCtx context.Context, resultChan cha
 	var client *sshDomain.Client
 	var sshSession *ssh.Session
 	var initSucceeded bool
+	connectionAttemptedAt := time.Now().UTC()
 
 	defer func() {
 		if initSucceeded {
@@ -186,7 +189,7 @@ func (tc *terminalConnection) initialize(initCtx context.Context, resultChan cha
 		// 异步更新服务器状态为离线
 		go func() {
 			srv.UpdateStatus(server.StatusOffline)
-			if updateErr := h.serverRepo.UpdateStatus(context.Background(), srv.ID, srv.Status, srv.LastConnected); updateErr != nil {
+			if updateErr := h.serverRepo.UpdateStatusObserved(context.Background(), srv.ID, srv.Status, srv.LastConnected, connectionAttemptedAt); updateErr != nil {
 				log.Printf("Failed to update server status to offline: %v", updateErr)
 			}
 		}()
@@ -204,9 +207,10 @@ func (tc *terminalConnection) initialize(initCtx context.Context, resultChan cha
 	}
 
 	// 异步更新服务器状态为在线
+	connectedAt := time.Now().UTC()
 	go func() {
 		srv.UpdateStatus(server.StatusOnline)
-		if err := h.serverRepo.UpdateStatus(context.Background(), srv.ID, srv.Status, srv.LastConnected); err != nil {
+		if err := h.serverRepo.UpdateStatusObserved(context.Background(), srv.ID, srv.Status, &connectedAt, connectedAt); err != nil {
 			log.Printf("Failed to update server status: %v", err)
 		}
 	}()
@@ -264,6 +268,13 @@ func (tc *terminalConnection) initialize(initCtx context.Context, resultChan cha
 	if err := tc.activity.establish(); err != nil {
 		sendResult(terminalInitResult{err: errors.New("Unable to save established connection record"), errCode: "connection_record_unavailable"})
 		return
+	}
+	if h.collection != nil && scope.IsOwner() {
+		go func() {
+			if _, collectErr := h.collection.Enqueue(context.WithoutCancel(tc.ctx), serverUUID, opscontext.CollectionFirstOpen); collectErr != nil {
+				log.Printf("[OpsContext] automatic collection enqueue failed: server_id=%s err=%v", serverUUID, collectErr)
+			}
+		}()
 	}
 
 	initSucceeded = sendResult(terminalInitResult{

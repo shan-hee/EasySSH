@@ -31,6 +31,12 @@ export interface UpsertOpsContextInput {
   expected_version: number
 }
 
+export interface OpsContextCollectionRun {
+  task_id: string
+  status: string
+  server_id: string
+}
+
 export const opsContextApi = {
   list(): Promise<OpsContextList> {
     return apiFetch<OpsContextList>("/ops-contexts")
@@ -46,5 +52,8 @@ export const opsContextApi = {
   },
   reviewProposal(id: string, status: "applied" | "dismissed"): Promise<OpsContextProposal> {
     return apiFetch<OpsContextProposal>(`/ops-contexts/proposals/${encodeURIComponent(id)}/review?status=${status}`, { method: "POST" })
+  },
+  collectServer(serverId: string): Promise<OpsContextCollectionRun> {
+    return apiFetch<OpsContextCollectionRun>(`/ops-contexts/server/${encodeURIComponent(serverId)}/collect`, { method: "POST" })
   },
 }

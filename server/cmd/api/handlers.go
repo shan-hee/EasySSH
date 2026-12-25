@@ -37,7 +37,7 @@ func (app *application) mountHandlers() error {
 	h.ServerGroup = rest.NewServerGroupHandler(server.NewGroupService(app.db))
 	h.SSH = rest.NewSSHHandler(workspace.sessions)
 	h.SFTPAuthWS = ws.NewSFTPAuthHandler(files.sftp.GetPool(), workspace.servers, workspace.hostKeys)
-	h.Terminal = ws.NewTerminalHandler(workspace.servers, workspace.repository, workspace.sessions, app.cipher, workspace.activities, workspace.hostKeys, workspace.completion, files.credentials)
+	h.Terminal = ws.NewTerminalHandler(workspace.servers, workspace.repository, workspace.sessions, app.cipher, workspace.activities, workspace.hostKeys, workspace.completion, files.credentials, tasks.opsContext)
 	h.Monitor = ws.NewMonitorHandler(workspace.monitors, workspace.repository)
 	h.AuditLog = rest.NewAuditLogHandler(workspace.audit)
 	h.Dashboard = rest.NewDashboardHandler(workspace.dashboard)
@@ -53,7 +53,7 @@ func (app *application) mountHandlers() error {
 	h.InboxNotification = rest.NewInboxNotificationHandler(tasks.inbox)
 	h.Realtime = rest.NewRealtimeHandler(tasks.events)
 	h.OperationRecord = rest.NewOperationRecordHandler(workspace.activities)
-	h.OpsContext = rest.NewOpsContextHandler(workspace.opsContext)
+	h.OpsContext = rest.NewOpsContextHandler(workspace.opsContext, tasks.opsContext)
 	// 新的配置处理器
 	h.Security = rest.NewSecurityHandler(settings.security)
 	h.SystemConfig = rest.NewSystemConfigHandler(settings.system, tasks.queue, files.limiter, files.transfers)

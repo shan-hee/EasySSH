@@ -16,4 +16,5 @@ func (r registrar) opsContextRoutes(v1 *middleware.PolicyRoutes) {
 	routes.POST("/proposals", middleware.OwnerRoute(protocol.ResourcesManage, ""), middleware.RequireJSONBody(), r.handlers.OpsContext.CreateProposal)
 	routes.POST("/proposals/:id/review", middleware.OwnerRoute(protocol.ResourcesManage, ""), r.handlers.OpsContext.ReviewProposal)
 	routes.GET("/server/:server_id", middleware.OwnerRoute(protocol.ResourcesManage, "server_id"), r.handlers.OpsContext.GetForServer)
+	routes.POST("/server/:server_id/collect", middleware.OwnerRoute(protocol.ResourcesManage, "server_id"), r.handlers.OpsContext.CollectServer)
 }

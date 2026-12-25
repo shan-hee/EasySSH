@@ -31,6 +31,19 @@ class RealtimeEventStream {
       if (!response.ok) throw new Error(`Realtime stream failed with HTTP ${response.status}`)
       if (!response.body) throw new Error("Realtime stream response body is unavailable")
       this.reconnectAttempt = 0
+      const connected: RealtimeEvent = {
+        id: `local-connected-${Date.now()}`,
+        type: "realtime.connected",
+        data: {},
+        created_at: new Date().toISOString(),
+      }
+      for (const listener of this.listeners) {
+        try {
+          listener(connected)
+        } catch (error) {
+          console.error("Realtime connection listener failed:", error)
+        }
+      }
       await this.read(response.body, controller.signal)
       if (!controller.signal.aborted) this.scheduleReconnect()
     }).catch((error: unknown) => {

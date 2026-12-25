@@ -35,6 +35,7 @@ type Repository interface {
 	Query(context.Context, Query, int, int) ([]*Server, int64, error)
 	Update(context.Context, *Server) error
 	UpdateStatus(context.Context, uuid.UUID, ServerStatus, *time.Time) error
+	UpdateStatusObserved(context.Context, uuid.UUID, ServerStatus, *time.Time, time.Time) error
 	UpdateOSIfEmpty(context.Context, uuid.UUID, string) error
 	Delete(context.Context, uuid.UUID) error
 	Reorder(context.Context, []uuid.UUID) error
@@ -173,6 +174,35 @@ func (r *gormRepository) UpdateStatus(ctx context.Context, serverID uuid.UUID, s
 	}
 	if result.RowsAffected == 0 {
 		return ErrServerNotFound
+	}
+	return nil
+}
+
+// UpdateStatusObserved applies a connection observation only when it is newer
+// than the last successful connection. A late failure from an older attempt
+// must not overwrite a newer online observation.
+func (r *gormRepository) UpdateStatusObserved(ctx context.Context, serverID uuid.UUID, status ServerStatus, lastConnected *time.Time, observedAt time.Time) error {
+	if observedAt.IsZero() {
+		observedAt = time.Now().UTC()
+	}
+	updates := map[string]interface{}{"status": status}
+	if lastConnected != nil {
+		updates["last_connected"] = lastConnected
+	}
+	result := r.db.WithContext(ctx).Model(&Server{}).Unscoped().Where(
+		"id = ? AND (last_connected IS NULL OR last_connected <= ?)", serverID, observedAt,
+	).UpdateColumns(updates)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		var exists int64
+		if err := r.db.WithContext(ctx).Model(&Server{}).Unscoped().Where("id = ?", serverID).Count(&exists).Error; err != nil {
+			return err
+		}
+		if exists == 0 {
+			return ErrServerNotFound
+		}
 	}
 	return nil
 }

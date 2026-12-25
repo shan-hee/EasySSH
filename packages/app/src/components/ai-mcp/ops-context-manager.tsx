@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { Check, Clock3, Edit, Save, Sparkles, X } from "lucide-react"
+import { Check, Clock3, Edit, RefreshCw, Save, Sparkles, X } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -45,6 +45,7 @@ export function OpsContextManager({
   const [draft, setDraft] = useState("")
   const [tab, setTab] = useState("overview")
   const [saving, setSaving] = useState(false)
+  const [collecting, setCollecting] = useState(false)
   const bytes = opsContentBytes(editing ? draft : doc?.content_markdown ?? "")
   const limit = OPS_LIMIT_KIB[target.type] * 1024
   const usage = `${Math.ceil(bytes / 1024)} KiB / ${OPS_LIMIT_KIB[target.type]} KiB`
@@ -87,6 +88,20 @@ export function OpsContextManager({
     }
   }
 
+  const collect = async () => {
+    if (target.type !== "server" || !target.id) return
+    setCollecting(true)
+    try {
+      await opsContextApi.collectServer(target.id)
+      toast.success(t("collectionQueued"))
+      onRefresh()
+    } catch {
+      toast.error(t("collectionFailed"))
+    } finally {
+      setCollecting(false)
+    }
+  }
+
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
       <header className="flex shrink-0 flex-wrap items-start justify-between gap-3">
@@ -101,7 +116,12 @@ export function OpsContextManager({
             </>}
           </div>
         </div>
-        {!editing && <Button size="sm" onClick={startEditing}><Edit />{t("edit")}</Button>}
+        {!editing && <div className="flex shrink-0 items-center gap-1.5">
+          {target.type === "server" && <Button size="sm" variant="outline" disabled={collecting} onClick={() => void collect()}>
+            <RefreshCw className={collecting ? "animate-spin" : ""} />{t("collectFacts")}
+          </Button>}
+          <Button size="sm" onClick={startEditing}><Edit />{t("edit")}</Button>
+        </div>}
         {editing && <div className="flex shrink-0 items-center gap-1.5">
           <Button type="button" size="sm" variant="outline" onClick={() => setEditing(false)}>
             <X />{t("cancel")}

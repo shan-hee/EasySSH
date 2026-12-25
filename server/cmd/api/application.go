@@ -120,6 +120,9 @@ func (app *application) close() {
 	if app.workspace.monitors != nil {
 		app.workspace.monitors.Close()
 	}
+	if app.workspace.sessions != nil {
+		app.workspace.sessions.CloseAll()
+	}
 	if app.history != nil {
 		app.history.Close()
 	}

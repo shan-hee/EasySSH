@@ -734,6 +734,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ops-contexts/server/{server_id}/collect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 创建服务器运维事实采集任务 */
+        post: operations["collectServerOpsContext"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ops-contexts/history": {
         parameters: {
             query?: never;
@@ -7309,6 +7326,13 @@ export interface components {
         OpsContextList: {
             items: components["schemas"]["OpsContext"][];
         };
+        OpsContextCollectionRun: {
+            /** Format: uuid */
+            task_id: string;
+            status: string;
+            /** Format: uuid */
+            server_id: string;
+        };
         OpsContextInput: {
             scope_type: components["schemas"]["OpsContextScopeType"];
             /** @description global 作用域留空，其他作用域填写 UUID */
@@ -9380,6 +9404,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsContextList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    collectServerOpsContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 采集任务已创建 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsContextCollectionRun"];
                 };
             };
             default: components["responses"]["Error"];

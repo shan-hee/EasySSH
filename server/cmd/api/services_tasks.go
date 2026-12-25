@@ -11,6 +11,7 @@ import (
 	"github.com/easyssh/server/internal/domain/inboxnotification"
 	"github.com/easyssh/server/internal/domain/jobqueue"
 	"github.com/easyssh/server/internal/domain/localdata"
+	"github.com/easyssh/server/internal/domain/opscontext"
 	"github.com/easyssh/server/internal/domain/realtime"
 	"github.com/easyssh/server/internal/domain/recyclebin"
 	"github.com/easyssh/server/internal/domain/retention"
@@ -38,6 +39,7 @@ type taskServices struct {
 	executor   *taskexecutor.Executor
 	scheduler  *taskscheduler.Scheduler
 	docker     *docker.Service
+	opsContext *opscontext.CollectionService
 }
 
 func (tasks *taskServices) configure(ctx context.Context, app host, geo *geoip.Client, identity *identityServices, workspace *workspaceServices, settings *configuration) error {
@@ -63,6 +65,7 @@ func (tasks *taskServices) configure(ctx context.Context, app host, geo *geoip.C
 	workspace.activities.SetPublisher(tasks.events)
 	tasks.runs = taskcenter.NewRepository(app.db, workspace.content)
 	tasks.center = taskcenter.NewService(tasks.runs, tasks.events)
+	tasks.opsContext = opscontext.NewCollectionService(app.db, workspace.opsContext, tasks.center, tasks.queue, workspace.servers, app.cipher, workspace.hostKeys.GetHostKeyPolicy(), tasks.events)
 	tasks.recycleBin = &recyclebin.Service{DB: app.db, Restorers: map[string]recyclebin.Restorer{
 		recyclebin.KindServer:    server.RestoreArchived,
 		recyclebin.KindScript:    script.RestoreArchived,

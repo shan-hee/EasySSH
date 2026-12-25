@@ -18,6 +18,20 @@ type Event struct {
 	Data      json.RawMessage `json:"data"`
 	CreatedAt time.Time       `json:"created_at"`
 }
+
+// LifecyclePayload is the common envelope for domain state transitions. The
+// event is a notification only. Consumers must refetch the aggregate when a
+// transition is received because the event stream is intentionally ephemeral.
+type LifecyclePayload struct {
+	AggregateType string    `json:"aggregate_type"`
+	AggregateID   string    `json:"aggregate_id"`
+	FromState     string    `json:"from_state,omitempty"`
+	State         string    `json:"state"`
+	StateVersion  int64     `json:"state_version,omitempty"`
+	Reason        string    `json:"reason,omitempty"`
+	OccurredAt    time.Time `json:"occurred_at"`
+	Payload       any       `json:"payload,omitempty"`
+}
 type subscriber struct {
 	actor   protocol.Actor
 	owner   bool
@@ -68,6 +82,21 @@ func (h *Hub) Publish(actor protocol.Actor, eventType string, payload any) {
 }
 func (h *Hub) PublishOwner(eventType string, payload any) {
 	h.publish(protocol.Actor{}, eventType, payload)
+}
+
+// PublishLifecycle publishes a state transition using the same routing rules
+// as ordinary realtime events. It deliberately does not persist the event.
+func (h *Hub) PublishLifecycle(actor protocol.Actor, eventType, aggregateType, aggregateID, fromState, state, reason string, version int64, payload any) {
+	h.Publish(actor, eventType, LifecyclePayload{
+		AggregateType: aggregateType,
+		AggregateID:   aggregateID,
+		FromState:     fromState,
+		State:         state,
+		StateVersion:  version,
+		Reason:        reason,
+		OccurredAt:    time.Now().UTC(),
+		Payload:       payload,
+	})
 }
 func (h *Hub) publish(actor protocol.Actor, eventType string, payload any) {
 	if h == nil || eventType == "" {

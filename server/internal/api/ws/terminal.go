@@ -13,6 +13,7 @@ import (
 	"github.com/easyssh/server/internal/api/middleware"
 	"github.com/easyssh/server/internal/domain/completion"
 	"github.com/easyssh/server/internal/domain/operationrecord"
+	"github.com/easyssh/server/internal/domain/opscontext"
 	"github.com/easyssh/server/internal/domain/server"
 	sshDomain "github.com/easyssh/server/internal/domain/ssh"
 	"github.com/easyssh/server/internal/domain/sshhostkey"
@@ -33,10 +34,11 @@ type TerminalHandler struct {
 	hostKeyService    *sshhostkey.Service // SSH主机密钥验证服务
 	completionService completion.Service  // 补全服务
 	credentialStore   *sshDomain.RuntimeCredentialStore
+	collection        *opscontext.CollectionService
 }
 
 // NewTerminalHandler 创建终端处理器
-func NewTerminalHandler(serverService server.Service, serverRepo server.Repository, sessionManager *sshDomain.SessionManager, encryptor *crypto.Encryptor, operationRecords operationrecord.Service, hostKeyService *sshhostkey.Service, completionService completion.Service, credentialStore *sshDomain.RuntimeCredentialStore) *TerminalHandler {
+func NewTerminalHandler(serverService server.Service, serverRepo server.Repository, sessionManager *sshDomain.SessionManager, encryptor *crypto.Encryptor, operationRecords operationrecord.Service, hostKeyService *sshhostkey.Service, completionService completion.Service, credentialStore *sshDomain.RuntimeCredentialStore, collection *opscontext.CollectionService) *TerminalHandler {
 	return &TerminalHandler{
 		serverService:     serverService,
 		serverRepo:        serverRepo,
@@ -46,6 +48,7 @@ func NewTerminalHandler(serverService server.Service, serverRepo server.Reposito
 		hostKeyService:    hostKeyService,
 		completionService: completionService,
 		credentialStore:   credentialStore,
+		collection:        collection,
 	}
 }
 
@@ -133,6 +136,7 @@ func (h *TerminalHandler) HandleSSH(c *gin.Context) {
 			Actor: scope.Actor(), ServerID: serverUUID, SessionID: access.ConnectionFromContext(tc.ctx).Info().ID,
 			ClientIP: clientIP, ClientPort: clientPort, TerminalType: "xterm-256color",
 			StartedAt: time.Now().UTC(), Status: operationrecord.StatusPending,
+			LifecycleEvent: "started",
 		},
 		persist: func(record terminalOperationRecord) error {
 			return h.upsertTerminalOperationRecord(lease.Context(), record)

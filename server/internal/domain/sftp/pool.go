@@ -582,7 +582,8 @@ func (p *Pool) createNewSSH(ctx context.Context, srv *server.Server, allowReuse 
 	// 更新服务器状态
 	srv.UpdateStatus(server.StatusOnline)
 	if p.serverRepo != nil {
-		if err := p.serverRepo.UpdateStatus(ctxToUse, srv.ID, srv.Status, srv.LastConnected); err != nil {
+		connectedAt := time.Now().UTC()
+		if err := p.serverRepo.UpdateStatusObserved(ctxToUse, srv.ID, srv.Status, &connectedAt, connectedAt); err != nil {
 			p.log.Warn("Failed to update server status", "error", err)
 		}
 	}

@@ -288,6 +288,10 @@ export function TaskCenterView({
     }
 
     const unsubscribe = subscribeEvents((event) => {
+      if (event.type === "realtime.connected") {
+        scheduleAuthoritativeRefresh()
+        return
+      }
       if (!event.type.startsWith("task.")) return
       const patch = taskRealtimePatchFromEvent(event)
       if (!patch || !patch.hasConcreteUpdate || event.type !== "task.updated") {

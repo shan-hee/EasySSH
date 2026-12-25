@@ -515,6 +515,7 @@ function DesktopContent({ activeView, setActiveView }: {
                   locale={locale}
                   api={serverApi}
                   aiConfig={aiAssistantAdapters.aiConfig}
+                  subscribeEvents={subscribeDesktopTaskEvents}
                 />
               </DesktopViewBoundary>
             ),

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Folder, Globe, Server as ServerIcon } from "lucide-react"
@@ -16,16 +16,18 @@ import { cn } from "@/lib/utils"
 import { OpsContextManager } from "./ops-context-manager"
 import type { ProfileTarget } from "./ops-context-overview"
 import type { ServerGroup, ServerListParams, ServerListResponse } from "@/lib/server-types"
+import type { RealtimeEventListener } from "@/components/task-center/task-center-contracts"
 
 export interface OpsContextWorkspaceProps {
   api: { list: (params?: ServerListParams) => Promise<ServerListResponse>; groups: { list: () => Promise<ServerGroup[]> } }
   aiConfig: AIConfigAdapter
+  subscribeEvents?: (listener: RealtimeEventListener) => () => void
 }
 
 const icons = { global: Globe, group: Folder, server: ServerIcon }
 const targetKey = (target: ProfileTarget) => target.type + ":" + target.id
 
-export function OpsContextWorkspace({ api, aiConfig }: OpsContextWorkspaceProps) {
+export function OpsContextWorkspace({ api, aiConfig, subscribeEvents }: OpsContextWorkspaceProps) {
   const { t } = useTranslation("automation", { keyPrefix: "opsContext" })
   const { ready } = useAuthReady()
   const [selection, setSelection] = useState("")
@@ -56,6 +58,16 @@ export function OpsContextWorkspace({ api, aiConfig }: OpsContextWorkspaceProps)
     queryFn: () => opsContextApi.proposals("pending"),
     enabled: !aiConfig.waitForAuth || ready,
   })
+
+  useEffect(() => {
+    if (!subscribeEvents) return
+    return subscribeEvents(event => {
+      if (event.type !== "realtime.connected" && !event.type.startsWith("ops_context.collection.") && !event.type.startsWith("terminal.session.")) return
+      void contexts.refetch()
+      void history.refetch()
+      void proposals.refetch()
+    })
+  }, [contexts, history, proposals, subscribeEvents])
   const { servers = [], groups = [] } = inventory.data ?? {}
   const sections: { label: string; items: ProfileTarget[] }[] = [
     { label: "", items: [{ type: "global", id: "global", label: t("global") }] },

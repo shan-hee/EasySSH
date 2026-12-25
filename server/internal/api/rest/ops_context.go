@@ -10,11 +10,29 @@ import (
 )
 
 type OpsContextHandler struct {
-	service *opscontext.Service
+	service    *opscontext.Service
+	collection *opscontext.CollectionService
 }
 
-func NewOpsContextHandler(service *opscontext.Service) *OpsContextHandler {
-	return &OpsContextHandler{service: service}
+func NewOpsContextHandler(service *opscontext.Service, collection *opscontext.CollectionService) *OpsContextHandler {
+	return &OpsContextHandler{service: service, collection: collection}
+}
+
+func (h *OpsContextHandler) CollectServer(c *gin.Context) {
+	serverID, ok := accessID(c, "server_id")
+	if !ok {
+		return
+	}
+	if h.collection == nil {
+		RespondError(c, http.StatusServiceUnavailable, "ops_context_collection_unavailable", "operations context collection is unavailable")
+		return
+	}
+	run, err := h.collection.Enqueue(c.Request.Context(), serverID, opscontext.CollectionManual)
+	if err != nil {
+		opsContextError(c, err)
+		return
+	}
+	RespondCreated(c, gin.H{"task_id": run.ID, "status": run.Status, "server_id": serverID})
 }
 
 type opsContextInput struct {

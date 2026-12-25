@@ -8,6 +8,7 @@ import (
 	"github.com/easyssh/server/internal/api/rest"
 	"github.com/easyssh/server/internal/domain/auth"
 	"github.com/easyssh/server/internal/domain/jobqueue"
+	"github.com/easyssh/server/internal/domain/opscontext"
 	"github.com/easyssh/server/internal/domain/sftp"
 	"github.com/easyssh/server/internal/domain/ssh"
 	"github.com/easyssh/server/internal/domain/taskcenter"
@@ -68,6 +69,8 @@ func (files *fileServices) configure(app host, identity *identityServices, works
 			return nil
 		case "transfer.execute":
 			return files.transfers.RejectQueueJob(ctx, job, reason)
+		case opscontext.CollectionJobKind:
+			return tasks.opsContext.RejectQueueJob(ctx, job, reason)
 		default:
 			return access.ErrForbidden
 		}
@@ -75,5 +78,6 @@ func (files *fileServices) configure(app host, identity *identityServices, works
 	tasks.queue.Register(taskexecutor.QueueJobKind, tasks.executor.HandleQueueJob)
 	tasks.queue.Register("batch.execute", tasks.batches.HandleQueueJob)
 	tasks.queue.Register("transfer.execute", files.transfers.HandleQueueJob)
+	tasks.queue.Register(opscontext.CollectionJobKind, tasks.opsContext.HandleQueueJob)
 	return nil
 }

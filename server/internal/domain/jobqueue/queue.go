@@ -461,7 +461,7 @@ func retryBackoff(attempt int) time.Duration {
 }
 
 func requiresAccess(kind string) bool {
-	return kind == "task.execute" || kind == "batch.execute" || kind == "transfer.execute"
+	return kind == "task.execute" || kind == "batch.execute" || kind == "transfer.execute" || kind == "ops_context.collect"
 }
 
 // Configured before Start, together with kind handlers.

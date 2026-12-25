@@ -2,6 +2,7 @@ package operationrecord
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/easyssh/server/internal/domain/realtime"
@@ -36,8 +37,68 @@ func (s *service) Upsert(ctx context.Context, record *OperationRecord) error {
 	}
 	if record != nil && s.events != nil {
 		s.events.Publish(record.Actor, "activity.updated", map[string]interface{}{"record_id": record.ID, "work_id": record.WorkID, "status": record.Status})
+		if record.Type == TypeConnection && record.SourceTable == "terminal_sessions" {
+			var detail struct {
+				CloseReason    string `json:"close_reason"`
+				LifecycleEvent string `json:"lifecycle_event"`
+			}
+			_ = json.Unmarshal([]byte(record.DetailJSON), &detail)
+			if detail.LifecycleEvent != "" {
+				state, eventType := terminalLifecycle(detail.LifecycleEvent, record.Status)
+				s.events.PublishLifecycle(record.Actor, eventType, "terminal_session", record.SourceID, "", state, detail.CloseReason, 0, map[string]any{
+					"record_id": record.ID,
+					"server_id": record.ServerID,
+					"status":    record.Status,
+				})
+				if record.ServerID != nil {
+					serverEvent, serverState := serverConnectionLifecycle(detail.LifecycleEvent, record.Status)
+					s.events.PublishLifecycle(record.Actor, serverEvent, "server_connection", record.ServerID.String(), "", serverState, detail.CloseReason, 0, map[string]any{
+						"record_id":  record.ID,
+						"session_id": record.SourceID,
+					})
+				}
+			}
+		}
 	}
 	return nil
+}
+
+func serverConnectionLifecycle(event string, status Status) (string, string) {
+	switch event {
+	case "started":
+		return "server.connection.started", "connecting"
+	case "ready":
+		return "server.connection.succeeded", "online"
+	case "interrupted":
+		return "server.connection.failed", "offline"
+	case "failed":
+		return "server.connection.failed", "offline"
+	default:
+		if status == StatusUnknown {
+			return "server.connection.failed", "offline"
+		}
+		return "server.connection.failed", "offline"
+	}
+}
+
+func terminalLifecycle(event string, status Status) (string, string) {
+	switch event {
+	case "started":
+		return "connecting", "terminal.session.started"
+	case "ready":
+		return "ready", "terminal.session.ready"
+	case "interrupted":
+		return "interrupted", "terminal.session.interrupted"
+	case "failed":
+		return "failed", "terminal.session.failed"
+	case "closed":
+		return "closed", "terminal.session.closed"
+	default:
+		if status == StatusUnknown {
+			return "interrupted", "terminal.session.interrupted"
+		}
+		return "failed", "terminal.session.failed"
+	}
 }
 
 func (s *service) List(ctx context.Context, req *ListRequest) (*ListResponse, error) {

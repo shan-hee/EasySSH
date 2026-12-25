@@ -223,6 +223,24 @@ func (m *SessionManager) RemoveByServerID(serverID string) {
 	}
 }
 
+// CloseAll terminates every process-local SSH session during service shutdown.
+// Durable operation records are finalized by the owning connection handlers or
+// recovered as unknown on the next startup.
+func (m *SessionManager) CloseAll() {
+	m.mu.Lock()
+	sessions := make([]*Session, 0, len(m.sessions))
+	for id, session := range m.sessions {
+		sessions = append(sessions, session)
+		delete(m.sessions, id)
+	}
+	m.mu.Unlock()
+	for _, session := range sessions {
+		if session.IsActive() {
+			_ = session.Close()
+		}
+	}
+}
+
 // GetAll 获取所有会话
 func (m *SessionManager) GetAll() []*Session {
 	m.mu.RLock()

@@ -14,6 +14,16 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+const (
+	terminalCloseClientClosed       = "client_closed"
+	terminalCloseRemoteEOF          = "remote_eof"
+	terminalCloseNetworkError       = "network_error"
+	terminalCloseWebSocketError     = "websocket_error"
+	terminalCloseSSHError           = "ssh_error"
+	terminalCloseServerShutdown     = "server_shutdown"
+	terminalCloseProcessInterrupted = "process_interrupted"
+)
+
 // Gorilla permits a single concurrent writer, including SetWriteDeadline.
 // Bound writes so an abandoned peer cannot hold the shutdown path indefinitely.
 func (tc *terminalConnection) write(final bool, send func() error) error {
@@ -50,6 +60,14 @@ func (tc *terminalConnection) writeClosed() {
 
 func (tc *terminalConnection) fail(errorCode, message string, details any) {
 	tc.activity.setError(errorCode, message)
+	switch errorCode {
+	case "initialization_timeout":
+		tc.activity.setCloseReason("initialization_timeout")
+	case "authentication_failed", "auth_failed":
+		tc.activity.setCloseReason("auth_failed")
+	default:
+		tc.activity.setCloseReason("ssh_error")
+	}
 
 	errMsg := protocol.TerminalError{
 		Error:   errorCode,
@@ -72,6 +90,22 @@ func (tc *terminalConnection) fail(errorCode, message string, details any) {
 func (tc *terminalConnection) stream(result terminalInitResult) {
 	ctx, stop := context.WithCancel(tc.ctx)
 	defer stop()
+	var reasonMu sync.Mutex
+	var reason string
+	setReason := func(next string) {
+		if next == "" {
+			return
+		}
+		reasonMu.Lock()
+		if reason == "" {
+			reason = next
+		}
+		reasonMu.Unlock()
+	}
+	finish := func(next string) {
+		setReason(next)
+		stop()
+	}
 	var latency terminalwire.Latency
 	refresh := func() {
 		if ctx.Err() != nil {
@@ -97,27 +131,36 @@ func (tc *terminalConnection) stream(result terminalInitResult) {
 				if ctx.Err() == nil {
 					log.Printf("Terminal output: %v", err)
 				}
-				stop()
+				finish(terminalCloseNetworkError)
+				return
 			}
 		}()
 	}
-	go func() { outputs.Wait(); stop() }()
-	go func() { defer stop(); tc.readMessages(result, &latency, refresh) }()
+	go func() { outputs.Wait(); finish(terminalCloseRemoteEOF) }()
+	go func() { finish(tc.readMessages(result, &latency, refresh)) }()
 	<-ctx.Done()
+	reasonMu.Lock()
+	finalReason := reason
+	reasonMu.Unlock()
+	if finalReason == "" {
+		finalReason = terminalCloseServerShutdown
+	}
+	tc.activity.setCloseReason(finalReason)
 	tc.writeClosed()
 }
 
-func (tc *terminalConnection) readMessages(result terminalInitResult, latency *terminalwire.Latency, refresh func()) {
+func (tc *terminalConnection) readMessages(result terminalInitResult, latency *terminalwire.Latency, refresh func()) string {
 	session, stdin := result.session, result.stdin
 	var completionInFlight atomic.Bool
 
 	for {
 		messageType, message, err := tc.conn.ReadMessage()
 		if err != nil {
-			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
+			if websocket.IsUnexpectedCloseError(err, websocket.CloseNormalClosure, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
 				log.Printf("WebSocket error: %v", err)
+				return terminalCloseWebSocketError
 			}
-			return
+			return terminalCloseClientClosed
 		}
 
 		switch messageType {
@@ -138,7 +181,7 @@ func (tc *terminalConnection) readMessages(result terminalInitResult, latency *t
 				}
 				if _, err := stdin.Write([]byte(input.Data)); err != nil {
 					log.Printf("Error writing to stdin: %v", err)
-					return
+					return terminalCloseSSHError
 				}
 
 			case string(protocol.TerminalClientMessageTypeResize):
@@ -187,7 +230,7 @@ func (tc *terminalConnection) readMessages(result terminalInitResult, latency *t
 			// 二进制数据直接作为输入发送到 SSH
 			if _, err := stdin.Write(message); err != nil {
 				log.Printf("Error writing binary to stdin: %v", err)
-				return
+				return terminalCloseSSHError
 			}
 		}
 	}

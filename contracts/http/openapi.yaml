@@ -8107,6 +8107,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OpsContext'
+    OpsContextCollectionRun:
+      type: object
+      required: [task_id, status, server_id]
+      properties:
+        task_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+        server_id:
+          type: string
+          format: uuid
     OpsContextInput:
       type: object
       required: [scope_type, content_markdown]
@@ -11330,6 +11342,30 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OpsContextList'
+        default:
+          $ref: '#/components/responses/Error'
+  /ops-contexts/server/{server_id}/collect:
+    post:
+      operationId: collectServerOpsContext
+      tags:
+      - ops-context
+      summary: 创建服务器运维事实采集任务
+      security:
+      - ownerCookie: []
+      parameters:
+      - name: server_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '201':
+          description: 采集任务已创建
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsContextCollectionRun'
         default:
           $ref: '#/components/responses/Error'
   /ops-contexts/history:
