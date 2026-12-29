@@ -41,6 +41,7 @@ type TurnRunner interface {
 
 type Manager struct {
 	serverReferenceResolver func(context.Context, []aichatui.ServerReference) ([]aichatui.ServerReference, error)
+	opsContextResolver      func(context.Context, string) (string, error)
 	instructionsSource      func(context.Context, string) (Instructions, error)
 	compactionSettings      func(context.Context) (CompactionSettings, error)
 	resolver                ConfigResolver

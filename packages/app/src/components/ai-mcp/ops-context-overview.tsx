@@ -16,13 +16,19 @@ export interface ProfileTarget {
   server?: Server
 }
 
+function stripAutoFactsMarkers(content: string): string {
+  return content
+    .replace(/<!--\s*ops-context:auto-facts:(?:start|end)\s*-->\n?/g, "")
+    .trim()
+}
+
 function Notes({ content }: { content: string }) {
   return (
     <Streamdown mode="static" rehypePlugins={[]} components={{
       img: ({ alt }) => <span>{alt}</span>,
       a: ({ children }) => <span>{children}</span>,
     }} className="space-y-1.5 text-sm leading-6 [overflow-wrap:anywhere] [&_:is(h1,h2,h3,h4)]:mt-4 [&_:is(h1,h2,h3,h4)]:text-sm [&_:is(h1,h2,h3,h4)]:font-medium">
-      {content}
+      {stripAutoFactsMarkers(content)}
     </Streamdown>
   )
 }

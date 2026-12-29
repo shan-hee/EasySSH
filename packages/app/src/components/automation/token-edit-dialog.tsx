@@ -160,6 +160,7 @@ function TokenEditForm({
       await grantsApi.update(grant.id, grant.version, {
         name: tokenName,
         resources: tokenResources(draft),
+        context_scopes: draft.contextScopes,
         expires_at: validity.choice === "keep" ? grant.expires_at : expires === null ? null : new Date(expires).toISOString(),
         long_lived: expires === null,
         max_sessions: grant.max_sessions,

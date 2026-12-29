@@ -41,6 +41,9 @@ export const opsContextApi = {
   list(): Promise<OpsContextList> {
     return apiFetch<OpsContextList>("/ops-contexts")
   },
+  getForServer(serverId: string): Promise<OpsContextList> {
+    return apiFetch<OpsContextList>(`/ops-contexts/server/${encodeURIComponent(serverId)}`)
+  },
   history(): Promise<OpsContextRevisionList> {
     return apiFetch<OpsContextRevisionList>("/ops-contexts/history")
   },

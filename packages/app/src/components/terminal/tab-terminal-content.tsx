@@ -12,10 +12,11 @@ import { MonitorSkeleton } from './monitor/components/MonitorSkeleton'
 import { Button } from '@/components/ui/button'
 import { TerminalToolbar, ToolMetric, type ToolDock } from "./terminal-toolbar"
 import { DockerIcon } from "./docker/components/DockerIcon"
-import { FolderOpen, Activity, Bot, Search, X, FileCode2, Globe, PanelsTopLeft } from 'lucide-react'
+import { FolderOpen, Activity, BookOpen, Bot, Search, X, FileCode2, Globe, PanelsTopLeft } from 'lucide-react'
 import { PageLoading } from '@/components/page-loading'
 import { loadAiAssistantPanel, PreloadedAiAssistantPanel as AiAssistantPanel } from '@/lib/ai-assistant-preload'
 import { NetworkLatencyPopover } from './network-latency-popover'
+import { TerminalOpsContextPopover } from './terminal-ops-context-popover'
 import { WebTerminal } from './web-terminal'
 import { FileManagerPanel } from './file-manager-panel'
 import type { AIAssistantWorkspaceAdapters } from '@/components/ai-agent/ai-assistant-workspace-view'
@@ -282,6 +283,7 @@ function TabTerminalContentComponent({
     assertCompleteSftpSessionApi(workspaceSftpApi, "Desktop terminal file manager")
   }
   const workspaceMonitorApi = workspace?.adapters.apiClient?.monitor
+  const workspaceOpsContextApi = workspace?.adapters.apiClient?.opsContext
   if (isDesktopWorkspace && canUseMonitorCapability && !workspaceMonitorApi) {
     throw new Error("Desktop terminal monitor requires a desktop monitor api adapter")
   }
@@ -638,6 +640,17 @@ function TabTerminalContentComponent({
                   id: "system", icon: <PanelsTopLeft />, label: tTerminal("systemTools"),
                   pressed: shown("system"), run: () => setTabState(session.id, { isSystemOpen: !shown("system") }),
                 },
+                Boolean(workspaceOpsContextApi && session.serverId) && {
+                  id: "ops-context", icon: <BookOpen />, label: tTerminal("opsContextTitle"),
+                  render: slot => (
+                    <TerminalOpsContextPopover
+                      slot={slot}
+                      serverId={session.serverId!}
+                      serverLabel={connectionLoaderServerName || session.serverName || session.host || ""}
+                      opsContext={workspaceOpsContextApi!}
+                    />
+                  ),
+                },
                 canUseAiCapability && {
                   id: "ai", icon: <Bot />, label: tTerminal("titleAiAssistantWithShortcut"), pressed: canUseAi,
                   preload: () => { void loadAiAssistantPanel().catch(error => console.error("Failed to preload AI panel:", error)) },
@@ -817,6 +830,7 @@ function TabTerminalContentComponent({
                 terminalSession={session}
                 onInsertCommand={keyboardActive && hasReadyServer && hasTerminalInputApi ? handleInsertTerminalText : undefined}
                 adapters={aiAssistantAdapters}
+                opsContext={workspaceOpsContextApi}
                 backgroundColor={hasWorkspaceBackground ? undefined : terminalSurfaceBackground}
               />
             </React.Suspense>

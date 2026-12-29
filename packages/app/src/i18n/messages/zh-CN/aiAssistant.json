@@ -156,6 +156,7 @@
   "contextRecentOutput": "最近 80 行终端输出",
   "contextWorkingDirectory": "当前工作目录",
   "contextMonitorSnapshot": "当前监控快照",
+  "contextOpsProfile": "当前服务器运维档案",
   "contextUnavailable": "当前没有可引用的内容",
   "contextPrivacyHint": "只有明确添加的内容才会发送给 AI，不会自动读取完整终端历史。",
   "contextOnlyPrompt": "请分析我附加的上下文。",

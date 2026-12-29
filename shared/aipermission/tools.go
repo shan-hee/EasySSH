@@ -32,6 +32,7 @@ var toolPolicies = map[string]ToolPolicy{
 	"list_servers":              {},
 	"get_server_info":           {},
 	"get_server_context":        {},
+	"propose_server_context":    {},
 	"get_system_info":           {},
 	"list_directory":            {},
 	"read_file":                 {},

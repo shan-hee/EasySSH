@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,11 +23,14 @@ import (
 )
 
 const (
-	CollectionJobKind   = "ops_context.collect"
-	CollectionTaskType  = "ops_context_collect"
-	CollectionSource    = "ops_context_collection"
-	CollectionManual    = "manual"
-	CollectionFirstOpen = "first_successful_connection"
+	CollectionJobKind    = "ops_context.collect"
+	CollectionTaskType   = "ops_context_collect"
+	CollectionSource     = "ops_context_collection"
+	CollectionManual     = "manual"
+	CollectionFirstOpen  = "first_successful_connection"
+	autoFactsStartMarker = "<!-- ops-context:auto-facts:start -->"
+	autoFactsEndMarker   = "<!-- ops-context:auto-facts:end -->"
+	legacyAutoFactsTitle = "## 自动采集的机器事实"
 )
 
 type CollectionPayload struct {
@@ -230,15 +234,16 @@ func (s *CollectionService) createProposal(ctx context.Context, serverID uuid.UU
 	}
 	current, err := s.contexts.Get(ctx, ScopeServer, serverID.String())
 	baseVersion := int64(0)
-	content := facts
+	before := ""
 	if err == nil {
 		baseVersion = current.Version
-		if strings.Contains(current.ContentMarkdown, facts) {
-			return "", nil
-		}
-		content = strings.TrimRight(current.ContentMarkdown, "\n") + "\n\n" + facts
+		before = current.ContentMarkdown
 	} else if !errors.Is(err, ErrContextNotFound) {
 		return "", err
+	}
+	content := mergeAutoFacts(before, facts)
+	if strings.TrimSpace(normalizeNewlines(content)) == strings.TrimSpace(normalizeNewlines(before)) {
+		return "", nil
 	}
 	var pending Proposal
 	if err := s.db.WithContext(ctx).Where("owner_id = ? AND scope_type = ? AND scope_id = ? AND base_version = ? AND proposed_content = ? AND status = ?", ownerID, ScopeServer, serverID.String(), baseVersion, content, ProposalPending).First(&pending).Error; err == nil {
@@ -246,13 +251,14 @@ func (s *CollectionService) createProposal(ctx context.Context, serverID uuid.UU
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return "", err
 	}
+	diff := TruncateUTF8Bytes(BuildUnifiedDiff(before, content, "ops-context.md"), MaxContentBytes)
 	proposal, err := s.contexts.CreateProposal(ctx, ProposalInput{
 		ScopeType:       ScopeServer,
 		ScopeID:         serverID.String(),
 		BaseVersion:     baseVersion,
 		ProposedContent: content,
-		Diff:            facts,
-		Reason:          "SSH 自动采集的机器事实，请确认后写入运维档案",
+		Diff:            diff,
+		Reason:          "SSH 自动采集的基础事实，请确认后写入运维档案",
 	})
 	if err != nil {
 		return "", err
@@ -260,24 +266,70 @@ func (s *CollectionService) createProposal(ctx context.Context, serverID uuid.UU
 	return proposal.ID.String(), nil
 }
 
+func mergeAutoFacts(existing, factsBlock string) string {
+	trimmedFacts := strings.TrimSpace(factsBlock)
+	trimmedExisting := strings.TrimSpace(normalizeNewlines(existing))
+	if trimmedExisting == "" {
+		return trimmedFacts
+	}
+	if start := strings.Index(trimmedExisting, autoFactsStartMarker); start >= 0 {
+		if endOffset := strings.Index(trimmedExisting[start:], autoFactsEndMarker); endOffset >= 0 {
+			end := start + endOffset + len(autoFactsEndMarker)
+			return strings.TrimSpace(trimmedExisting[:start] + trimmedFacts + trimmedExisting[end:])
+		}
+	}
+	if start := strings.Index(trimmedExisting, legacyAutoFactsTitle); start >= 0 {
+		afterStart := trimmedExisting[start+len(legacyAutoFactsTitle):]
+		end := len(trimmedExisting)
+		if nextHeading := strings.Index(afterStart, "\n## "); nextHeading >= 0 {
+			end = start + len(legacyAutoFactsTitle) + nextHeading
+		}
+		prefix := strings.TrimRight(trimmedExisting[:start], "\n")
+		suffix := strings.TrimLeft(trimmedExisting[end:], "\n")
+		parts := make([]string, 0, 3)
+		if prefix != "" {
+			parts = append(parts, prefix)
+		}
+		parts = append(parts, trimmedFacts)
+		if suffix != "" {
+			parts = append(parts, suffix)
+		}
+		return strings.Join(parts, "\n\n")
+	}
+	return trimmedExisting + "\n\n" + trimmedFacts
+}
+
 func collectFacts(ctx context.Context, client *sshDomain.Client) (string, error) {
-	commands := []struct{ label, command string }{
-		{"主机名", "hostname 2>/dev/null || true"},
-		{"操作系统", "uname -srm 2>/dev/null || true"},
-		{"CPU", "nproc 2>/dev/null || true"},
-		{"内存", "awk '/MemTotal:/ {print $2 \" kB\"}' /proc/meminfo 2>/dev/null || true"},
-		{"磁盘", "df -P -k / 2>/dev/null | tail -n 1 || true"},
+	commands := []struct {
+		label   string
+		command string
+		format  func(string) string
+	}{
+		{label: "主机名", command: "hostname 2>/dev/null || true"},
+		{label: "操作系统", command: `. /etc/os-release 2>/dev/null && printf '%s' "${PRETTY_NAME:-}" || uname -s 2>/dev/null || true`},
+		{label: "内核与架构", command: "uname -rm 2>/dev/null || true"},
+		{label: "CPU", command: "nproc 2>/dev/null || true", format: formatCPUCores},
+		{label: "总内存", command: "awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || true", format: formatKiB},
+		{label: "根分区容量", command: "df -P -k / 2>/dev/null | awk 'NR==2 {print $2}' || true", format: formatKiB},
 	}
 	var builder strings.Builder
-	builder.WriteString("## 自动采集的机器事实\n")
+	builder.WriteString(autoFactsStartMarker)
+	builder.WriteByte('\n')
+	builder.WriteString("## 自动采集的基础事实\n")
 	for _, item := range commands {
 		output, err := client.ExecuteCommand(ctx, item.command)
 		if err != nil {
 			return "", fmt.Errorf("%s: %w", item.label, err)
 		}
 		value := strings.TrimSpace(output)
-		if len(value) > 2048 {
-			value = value[:2048]
+		if len(value) > 512 {
+			value = TruncateUTF8Bytes(value, 512)
+		}
+		if item.format != nil {
+			value = item.format(value)
+		}
+		if value == "" {
+			continue
 		}
 		builder.WriteString("- ")
 		builder.WriteString(item.label)
@@ -285,7 +337,28 @@ func collectFacts(ctx context.Context, client *sshDomain.Client) (string, error)
 		builder.WriteString(value)
 		builder.WriteByte('\n')
 	}
+	builder.WriteString(autoFactsEndMarker)
 	return strings.TrimSpace(builder.String()), nil
+}
+
+func formatCPUCores(raw string) string {
+	n, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || n <= 0 {
+		return strings.TrimSpace(raw)
+	}
+	return fmt.Sprintf("%d 核", n)
+}
+
+func formatKiB(raw string) string {
+	kib, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+	if err != nil || kib <= 0 {
+		return strings.TrimSpace(raw)
+	}
+	const gib = 1024 * 1024
+	if kib >= gib {
+		return fmt.Sprintf("%.1f GiB", kib/gib)
+	}
+	return fmt.Sprintf("%.0f MiB", kib/1024)
 }
 
 func mustJSON(value any) string {

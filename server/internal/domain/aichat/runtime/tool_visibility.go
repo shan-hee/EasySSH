@@ -6,6 +6,7 @@ import (
 	"github.com/easyssh/shared/aitooloutput"
 	"github.com/easyssh/shared/aitools"
 	"github.com/easyssh/shared/aiworkspace"
+	"github.com/easyssh/shared/protocol"
 )
 
 func normalizePermissionMode(raw string) string {
@@ -30,6 +31,9 @@ func (m *Manager) visibleToolsForSessionLocked(s *session) []registry.ToolSpec {
 	tools = append(tools, resultReader, artifactTool)
 	filtered := make([]registry.ToolSpec, 0, len(tools))
 	for _, tool := range tools {
+		if tool.Name == "propose_server_context" && s.actor.Kind != "" && s.actor.Kind != protocol.Owner {
+			continue
+		}
 		parameters, visible := aitools.ScopedParameters(&s.scope, tool.Name, tool.Parameters)
 		if !visible {
 			continue

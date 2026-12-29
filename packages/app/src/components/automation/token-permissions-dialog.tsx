@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { AlertTriangle, Pencil, Server as ServerIcon, Shield } from "lucide-react"
+import { AlertTriangle, BookOpen, Pencil, Server as ServerIcon, Shield } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -104,6 +104,23 @@ function TokenPermissions({ token, onEdit }: { token: AccessToken; onEdit?: () =
         {detail.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-negative">
           {t("loadFailed")}<Button variant="outline" size="sm" disabled={detail.isFetching} onClick={() => void detail.refetch()}>{t("retry")}</Button>
         </div>}
+        {grant && (
+          <div className="space-y-2 border-b pb-3">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <BookOpen className="size-3.5" />
+              <span>{t("fineGrained.contextScopesTitle")}</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(["server", "group", "global"] as const)
+                .filter((scope) => grant.grant.context_scopes?.[scope])
+                .map((scope) => (
+                  <Badge key={scope} variant="secondary" className="rounded-md bg-background/85 font-normal">
+                    {t(`opsContext.scopes.${scope}`)}
+                  </Badge>
+                ))}
+            </div>
+          </div>
+        )}
         {grant?.resources.map((resource) => {
           const scripts = grant.scripts.filter((script) => script.server_id === resource.id).length
           return (

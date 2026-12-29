@@ -1,5 +1,6 @@
 import { webAIAssistantAdapters, webAISettingsAdapter } from "./web-ai-adapters"
 import { dockerApi } from "@/lib/api/docker"
+import { opsContextApi } from "@/lib/api/ops-context"
 import { scriptsApi } from "@/lib/api/scripts"
 import { systemInfoApi } from "@/lib/api/system-info"
 
@@ -58,6 +59,10 @@ function TerminalPageContent() {
       docker: dockerApi,
       scripts: scriptsApi,
       systemInfo: systemInfoApi,
+      opsContext: {
+        getForServer: opsContextApi.getForServer,
+        openManager: (serverId: string) => navigate(`/dashboard/ops-context?target=${encodeURIComponent(`server:${serverId}`)}`),
+      },
       terminal: {
           saveVerifiedCredential: ({ serverId, authMethod, secret, password, privateKey, privateKeyPassphrase }) => {
             const payload = {
@@ -96,7 +101,7 @@ function TerminalPageContent() {
     },
     sessionStore: workspaceSessionStore,
     sessionController: workspaceSessionController,
-  }), [tCommon, t, tSftp, systemConfig?.download_exclude_patterns, workspacePreferences, workspaceSessionController, workspaceSessionStore])
+  }), [navigate, tCommon, t, tSftp, systemConfig?.download_exclude_patterns, workspacePreferences, workspaceSessionController, workspaceSessionStore])
 
   useEffect(() => {
     if (!shouldOpenSftpFromSearch || serverIdFromSearch) {

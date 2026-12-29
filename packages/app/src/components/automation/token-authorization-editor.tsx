@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { TriangleAlert } from "lucide-react"
 import { FormDialogHint } from "@/components/ui/form-dialog"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { ServerScopePicker } from "@/components/servers/server-scope-picker"
 import { TokenPermissionActions } from "./token-permission-fields"
 import { ApprovedScriptsField } from "@/components/sharing/grant-permissions"
@@ -10,6 +11,7 @@ import {
   presetPermissions,
   tokenResourceLimit,
   type TokenAuthorizationDraft,
+  type TokenContextScopes,
   type TokenPermissions,
 } from "@/lib/token-authorization"
 import { cn } from "@/lib/utils"
@@ -139,6 +141,21 @@ export function TokenDetailedPermissionsFields({
   disabled: boolean
   onChange: (draft: TokenAuthorizationDraft) => void
 }) {
+  const { t } = useTranslation("automation")
+  const scopeKeys: (keyof TokenContextScopes)[] = ["server", "group", "global"]
+  const checkedCount = scopeKeys.filter((key) => value.contextScopes[key]).length
+
+  const toggleContextScope = (key: keyof TokenContextScopes, checked: boolean) => {
+    if (!checked && checkedCount <= 1) return
+    onChange({
+      ...value,
+      contextScopes: {
+        ...value.contextScopes,
+        [key]: checked,
+      },
+    })
+  }
+
   return (
     <div className="min-w-0 space-y-4">
       <TokenPermissionActions
@@ -154,6 +171,27 @@ export function TokenDetailedPermissionsFields({
           onChange={(allowed) => onChange({ ...value, permissions: { ...value.permissions, scripts: allowed } })}
         />
       )}
+      <fieldset disabled={disabled} className="space-y-2 border-t pt-3">
+        <legend className="text-xs font-medium text-foreground">
+          {t("fineGrained.contextScopesTitle")}
+        </legend>
+        <div className="space-y-2">
+          {scopeKeys.map((key) => {
+            const checked = value.contextScopes[key]
+            const locked = checked && checkedCount <= 1
+            return (
+              <label key={key} className={cn("flex items-center gap-2 text-sm", locked && "text-muted-foreground")}>
+                <Checkbox
+                  disabled={disabled || locked}
+                  checked={checked}
+                  onCheckedChange={(next) => toggleContextScope(key, next === true)}
+                />
+                <span>{t(`fineGrained.contextLevel.${key}`)}</span>
+              </label>
+            )
+          })}
+        </div>
+      </fieldset>
       <TokenRiskWarning permissions={value.permissions} />
     </div>
   )

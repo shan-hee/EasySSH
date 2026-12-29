@@ -29,6 +29,9 @@ func desktopAIAllToolSpecs() []desktopAIToolSpec {
 		},
 	}
 	for _, definition := range aitools.Definitions() {
+		if definition.Name == "get_server_context" || definition.Name == "propose_server_context" {
+			continue
+		}
 		specs = append(specs, desktopAIToolSpec{
 			Name: definition.Name, DisplayName: definition.DisplayName,
 			Description: definition.Description, Parameters: definition.Parameters,

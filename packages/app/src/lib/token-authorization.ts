@@ -2,6 +2,8 @@ import type { Action, GrantDetail, GrantInput } from "@/lib/api/grants"
 import type { Script } from "@/lib/script-types"
 import type { Server } from "@/lib/server-types"
 
+export type TokenContextScopes = NonNullable<GrantInput["context_scopes"]>
+
 export type TokenPermissions = {
   actions: Action[]
   allow_interactive: boolean
@@ -23,6 +25,7 @@ export type TokenAuthorizationDraft = {
   preset: TokenPreset
   permissions: TokenPermissions
   serverIds: string[]
+  contextScopes: TokenContextScopes
 }
 
 export const tokenResourceLimit = 100
@@ -36,8 +39,17 @@ export function presetPermissions(preset: TokenPreset): TokenPermissions {
   return { actions: [...tokenPresets[preset]], allow_interactive: false, scripts: [] }
 }
 
+export function defaultTokenContextScopes(): TokenContextScopes {
+  return { server: true, group: false, global: false }
+}
+
 export function newTokenAuthorization(): TokenAuthorizationDraft {
-  return { preset: "inspect", permissions: presetPermissions("inspect"), serverIds: [] }
+  return {
+    preset: "inspect",
+    permissions: presetPermissions("inspect"),
+    serverIds: [],
+    contextScopes: defaultTokenContextScopes(),
+  }
 }
 
 // Groups are expanded when selected in the editor, never stored as a dynamic
@@ -89,8 +101,21 @@ export function draftFromGrant(detail: GrantDetail): { draft: TokenAuthorization
   const uniform = detail.resources.every(resource => sameActions(resource.actions, actions)
     && (resource.allow_interactive ?? false) === allow_interactive
     && JSON.stringify(scriptsOf(resource.id)) === JSON.stringify(scripts))
+  const contextScopes: TokenContextScopes = {
+    server: detail.grant.context_scopes?.server ?? true,
+    group: detail.grant.context_scopes?.group ?? false,
+    global: detail.grant.context_scopes?.global ?? false,
+  }
+  if (!contextScopes.server && !contextScopes.group && !contextScopes.global) {
+    contextScopes.server = true
+  }
   return {
-    draft: { preset, permissions: { actions: [...actions], allow_interactive, scripts }, serverIds: detail.resources.map(resource => resource.id) },
+    draft: {
+      preset,
+      permissions: { actions: [...actions], allow_interactive, scripts },
+      serverIds: detail.resources.map(resource => resource.id),
+      contextScopes,
+    },
     uniform,
   }
 }

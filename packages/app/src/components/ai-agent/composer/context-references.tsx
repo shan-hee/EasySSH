@@ -1,11 +1,11 @@
 import { useState } from "react"
-import { Activity, FileText, FolderOpen, ScrollText, TextSelect, X } from "lucide-react"
+import { Activity, BookOpen, FileText, FolderOpen, ScrollText, TextSelect, X } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
-export type ComposerContextReferenceKind = "terminal-selection" | "terminal-output" | "working-directory" | "monitor-snapshot"
+export type ComposerContextReferenceKind = "terminal-selection" | "terminal-output" | "working-directory" | "monitor-snapshot" | "ops-context"
 
 export interface ComposerContextReference {
   id: string
@@ -19,6 +19,7 @@ function ReferenceIcon({ kind }: { kind: ComposerContextReferenceKind }) {
   if (kind === "terminal-output") return <ScrollText className="size-3.5" />
   if (kind === "working-directory") return <FolderOpen className="size-3.5" />
   if (kind === "monitor-snapshot") return <Activity className="size-3.5" />
+  if (kind === "ops-context") return <BookOpen className="size-3.5" />
   return <FileText className="size-3.5" />
 }
 

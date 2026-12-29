@@ -320,7 +320,7 @@
     "servers": "服务器",
     "examples": "示例预览",
     "example": "示例",
-    "global": "全局约定",
+    "global": "全局运维规则",
     "group": "分组",
     "server": "服务器档案",
     "sampleGroup": "生产集群（示例）",
@@ -383,7 +383,29 @@
     "samplePurpose": "EasySSH 生产 Web 网关与 API 节点。",
     "sampleTime": "今天 09:42",
     "title": "运维档案",
-    "emptyGroup": "暂无成员"
+    "emptyGroup": "暂无成员",
+    "loadFailed": "读取运维档案失败，请重试。",
+    "auditWithAI": "AI 梳理档案",
+    "restored": "已恢复到所选版本",
+    "currentVersion": "当前",
+    "viewDiff": "变更差异",
+    "viewContent": "完整内容",
+    "restoreVersion": "恢复此版本",
+    "noDiff": "与上一版本无差异",
+    "emptyRevision": "该版本正文为空。",
+    "filterLabel": "筛选档案",
+    "filters": {
+      "all": "全部",
+      "documented": "已建档",
+      "pending": "待核实"
+    },
+    "templates": {
+      "globalRules": "全局运维规则",
+      "groupCluster": "分组架构与规范",
+      "serverGeneral": "通用服务器",
+      "serverWeb": "Web / 网关",
+      "serverDb": "数据库 / 缓存"
+    }
   },
   "accessSettings": {
     "title": "高级设置",

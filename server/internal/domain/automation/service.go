@@ -86,8 +86,8 @@ type callInput struct {
 func NewService(tools *aichat.ToolExecutorService, batch batchtask.Service, tasks taskcenter.Service, scripts script.Service, records operationrecord.Service) (*Service, error) {
 	s := &Service{tools: tools, batch: batch, tasks: tasks, scripts: scripts, records: records, actions: map[string][]protocol.Action{}, schemas: map[string]*jsonschema.Schema{}}
 	for _, spec := range tools.BuildToolRegistry().All() {
-		if spec.Name == "execute_command" {
-			continue // replaced by the durable task version below
+		if spec.Name == "execute_command" || spec.Name == "propose_server_context" {
+			continue // execute_command uses durable tasks; proposals stay owner-only in-app AI for now
 		}
 		spec.Parameters["additionalProperties"] = false
 		// These descriptions address the in-app assistant and its review UI.

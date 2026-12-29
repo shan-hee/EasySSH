@@ -26,6 +26,8 @@ func TestBuildToolRegistryRespectsPermissionModes(t *testing.T) {
 
 	require.True(t, readonlyNames["list_servers"])
 	require.True(t, readonlyNames["read_file"])
+	require.True(t, readonlyNames["get_server_context"])
+	require.True(t, readonlyNames["propose_server_context"])
 	require.False(t, readonlyNames["execute_command"])
 	require.False(t, readonlyNames["write_file"])
 	require.False(t, readonlyNames["delete_file"])
@@ -33,4 +35,5 @@ func TestBuildToolRegistryRespectsPermissionModes(t *testing.T) {
 	require.True(t, balancedNames["execute_command"])
 	require.True(t, balancedNames["write_file"])
 	require.True(t, balancedNames["delete_file"])
+	require.True(t, balancedNames["propose_server_context"])
 }

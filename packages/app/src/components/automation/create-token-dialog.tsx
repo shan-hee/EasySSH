@@ -164,7 +164,16 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
         starts_at: starts > now ? new Date(starts).toISOString() : null,
         expires_at: expires === null ? null : new Date(expires).toISOString(),
         long_lived: expires === null,
-        ...(grant ? { grant_id: grant.id } : { authorization: { name: tokenName, resources: tokenResources(draft), max_connections: connections } }),
+        ...(grant
+          ? { grant_id: grant.id }
+          : {
+              authorization: {
+                name: tokenName,
+                resources: tokenResources(draft),
+                context_scopes: draft.contextScopes,
+                max_connections: connections,
+              },
+            }),
       })
       void queryClient.invalidateQueries({ queryKey: queryKeys.automation.tokens })
       onCreated(result.token)
@@ -207,7 +216,13 @@ function CreateTokenForm({ onCreated, busy, setBusy }: { onCreated: (token: stri
           <FormDialogTabTrigger
             value="permissions"
             icon={<ShieldCheck className="size-3.5" />}
-            status={permissionIssue ? "error" : !grantId && draft.preset === "custom" ? "configured" : "none"}
+            status={
+              permissionIssue
+                ? "error"
+                : !grantId && (draft.preset === "custom" || draft.contextScopes.group || draft.contextScopes.global)
+                  ? "configured"
+                  : "none"
+            }
             disabled={busy || Boolean(grantId)}
           >
             {t("dialogTabs.permissions")}

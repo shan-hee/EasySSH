@@ -35,7 +35,7 @@ func TestSystemPrompt(t *testing.T) {
 		scope               *protocol.AISessionScope
 		want, absent        []string
 	}{
-		{name: "server readonly", persona: "服务器助手", mode: "readonly", want: []string{"只读分析模式"}, absent: []string{"当前终端上下文"}},
+		{name: "server readonly", persona: "服务器助手", mode: "readonly", want: []string{"只读分析模式"}, absent: []string{"当前终端上下文", "propose_server_context"}},
 		{name: "desktop balanced", persona: "本地助手", mode: " BALANCED ", scope: &protocol.AISessionScope{ServerID: " a "}, want: []string{"标准权限模式", "server_id=a", "当前终端上下文", "切换目标需要先更新会话作用域"}},
 		{name: "privileged missing target", persona: "本地助手", mode: "privileged", scope: &protocol.AISessionScope{Kind: "terminal"}, want: []string{"全部权限模式", "如果缺少当前服务器 ID"}},
 		{name: "unknown mode", persona: "服务器助手", mode: "unknown", want: []string{"标准权限模式"}},
@@ -57,4 +57,16 @@ func TestSystemPrompt(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("includes ops context guidance when tools available", func(t *testing.T) {
+		got := SystemPrompt("服务器助手", "readonly", []aiprovider.ToolSpec{
+			{Name: "get_server_context", Description: "获取档案"},
+			{Name: "propose_server_context", Description: "提交提案"},
+		}, nil)
+		for _, want := range []string{"优先调用 get_server_context", "业务参考数据", "调用 propose_server_context 提交待核实提案"} {
+			if !strings.Contains(got, want) {
+				t.Fatalf("missing %q in %s", want, got)
+			}
+		}
+	})
 }

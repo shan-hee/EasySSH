@@ -84,6 +84,7 @@ func (m *Manager) runSessionWithContext(sessionID string, ctx context.Context, c
 		m.failSessionTurn(s, "instructions_unavailable", "会话指令不可用："+err.Error(), runID)
 		return
 	}
+	opsContextSummary := m.runOpsContext(ctx, s.scope)
 
 	for turn := 0; ; turn++ {
 		if turn >= aiprovider.MaxAutomaticTurns {
@@ -120,7 +121,7 @@ func (m *Manager) runSessionWithContext(sessionID string, ctx context.Context, c
 		}
 
 		tools := m.visibleToolsForSession(s)
-		systemPrompt := aitools.SystemPrompt("你是一个服务器管理助手，可以帮助用户管理和操作他们的服务器。", s.permissionMode, provider.SharedToolSpecs(tools), &s.scope) + instructions
+		systemPrompt := aitools.SystemPrompt("你是一个服务器管理助手，可以帮助用户管理和操作他们的服务器。", s.permissionMode, provider.SharedToolSpecs(tools), &s.scope) + instructions + opsContextSummary
 
 		m.mu.RLock()
 		if s.closed {

@@ -389,9 +389,24 @@ export interface WorkspaceDockerApi {
 
 export type RemoteDesktopSocketFactory = (connectionId: string, mode: "vnc" | "rdp") => WebSocket
 
+export interface WorkspaceOpsContextItem {
+  id: string
+  scope_type: "global" | "group" | "server"
+  scope_id: string
+  content_markdown: string
+  version: number
+  updated_at: string
+}
+
+export interface WorkspaceOpsContextApi {
+  getForServer: (serverId: string) => Promise<{ items: WorkspaceOpsContextItem[] }>
+  openManager?: (serverId: string) => void
+}
+
 export interface SshWorkspaceApiClient {
   remoteDesktopSocket?: RemoteDesktopSocketFactory
   systemInfo?: SystemInfoApi
+  opsContext?: WorkspaceOpsContextApi
   scripts?: {
     list: (params?: ListScriptsParams) => Promise<ListScriptsResponse>
   }

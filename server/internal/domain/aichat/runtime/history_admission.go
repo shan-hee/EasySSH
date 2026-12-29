@@ -14,7 +14,7 @@ import (
 // Called with m.mu held, before reserving a run or mutating the stored session.
 // The prospective settings generate the same system context as model dispatch.
 func (m *Manager) validateHistoryAdmissionLocked(s *session, messages []provider.Message, visible []MessageView, truncate bool, input SendUserMessageInput) error {
-	candidate := &session{permissionMode: s.permissionMode, scope: s.scope}
+	candidate := &session{actor: s.actor, permissionMode: s.permissionMode, scope: s.scope}
 	if strings.TrimSpace(input.PermissionMode) != "" {
 		candidate.permissionMode = normalizePermissionMode(input.PermissionMode)
 	}

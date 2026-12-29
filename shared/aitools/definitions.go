@@ -46,6 +46,34 @@ func Definitions() []Definition {
 			},
 		},
 		{
+			Name:        "propose_server_context",
+			DisplayName: "提交运维档案更新提案",
+			Description: "为指定服务器提交运维档案（Markdown）更新提案，供用户在「运维档案 → 待核实」中审核应用，不会直接覆盖原档案。提交前应先调用 get_server_context 读取现有档案并在其基础上合并更新，严禁写入密码、私钥或令牌。",
+			Parameters: map[string]interface{}{
+				"type": "object",
+				"properties": map[string]interface{}{
+					"server_id": map[string]interface{}{
+						"type":        "string",
+						"description": "服务器ID",
+					},
+					"content_markdown": map[string]interface{}{
+						"type":        "string",
+						"description": "合并后的完整服务器运维档案 Markdown 正文（保留有效人工约定，严禁包含任何密码、私钥或令牌）",
+					},
+					"reason": map[string]interface{}{
+						"type":        "string",
+						"description": "简短说明本次新增或更新了哪些运维事实与约定（最多 256 字节）",
+					},
+					"base_version": map[string]interface{}{
+						"type":        "integer",
+						"minimum":     0,
+						"description": "可选：从 get_server_context 读取到的当前服务器层版本号；首次建档时可省略或传 0",
+					},
+				},
+				"required": []string{"server_id", "content_markdown", "reason"},
+			},
+		},
+		{
 			Name:        "execute_command",
 			DisplayName: "执行命令",
 			Description: "在指定服务器上执行Shell命令。返回命令输出结果。",

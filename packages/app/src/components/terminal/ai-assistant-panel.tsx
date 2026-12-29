@@ -38,6 +38,7 @@ import { useConfirmDialog } from "@/hooks/use-confirm-dialog"
 import { cn } from "@/lib/utils"
 import { formatHostPort } from "@/lib/server-utils"
 import type { TerminalSession } from "./types"
+import type { WorkspaceOpsContextApi } from "@/lib/session/workspace"
 import { TerminalAIContextPicker } from "./terminal-ai-context-picker"
 import { PageLoading } from "@/components/page-loading"
 import { PanelActions, PanelActionsContext } from "./terminal-panel-header"
@@ -56,6 +57,7 @@ interface AiAssistantPanelProps {
   terminalSession: TerminalSession
   onInsertCommand?: (text: string) => void
   adapters: AIAssistantWorkspaceAdapters
+  opsContext?: WorkspaceOpsContextApi
   backgroundColor?: string
 }
 
@@ -128,6 +130,7 @@ export function AiAssistantPanel({
   terminalSession,
   onInsertCommand,
   adapters,
+  opsContext,
   backgroundColor,
 }: AiAssistantPanelProps) {
   const { t: tAI } = useTranslation("aiAssistant")
@@ -851,6 +854,7 @@ export function AiAssistantPanel({
                 <AgentComposerAttachButton onClick={() => fileInputRef.current?.click()} disabled={attachmentsLoading || attachments.length >= MAX_COMPOSER_ATTACHMENTS || !isConfigured || sessionCreating || transport === "connecting"} aria-busy={attachmentsLoading} title={tAI("attachFile")} />
                 <TerminalAIContextPicker
                   session={terminalSession}
+                  opsContext={opsContext}
                   disabled={!isConfigured || isConfigLoading || sessionCreating || transport === "connecting"}
                   onAdd={(reference) => setContextReferences((current) => [
                     ...current.filter((item) => item.kind !== reference.kind),

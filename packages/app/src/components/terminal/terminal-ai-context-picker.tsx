@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Activity, FolderOpen, ListPlus, ScrollText, TextSelect } from "lucide-react"
+import { Activity, BookOpen, FolderOpen, ListPlus, ScrollText, TextSelect } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import type { ComposerContextReference, ComposerContextReferenceKind } from "@/components/ai-agent/composer"
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { toast } from "@/components/ui/sonner"
+import type { WorkspaceOpsContextApi } from "@/lib/session/workspace"
 import { useMonitorStore } from "@/stores/monitor-store"
 import { useTerminalStore } from "@/stores/terminal-store"
 import type { TerminalSession } from "./types"
@@ -14,6 +15,7 @@ import type { TerminalSession } from "./types"
 const TERMINAL_SELECTION_LIMIT = 12_000
 const TERMINAL_OUTPUT_LIMIT = 20_000
 const TERMINAL_OUTPUT_LINES = 80
+const OPS_CONTEXT_LIMIT = 16_000
 
 function createReference(kind: ComposerContextReferenceKind, label: string, content: string): ComposerContextReference {
   return {
@@ -41,15 +43,42 @@ export function TerminalAIContextPicker({
   disabled,
   onAdd,
   session,
+  opsContext,
 }: {
   disabled?: boolean
   onAdd: (reference: ComposerContextReference) => void
   session: TerminalSession
+  opsContext?: WorkspaceOpsContextApi
 }) {
   const { t } = useTranslation("aiAssistant")
   const [open, setOpen] = useState(false)
+  const [loadingOpsContext, setLoadingOpsContext] = useState(false)
 
-  const add = (kind: ComposerContextReferenceKind) => {
+  const add = async (kind: ComposerContextReferenceKind) => {
+    if (kind === "ops-context") {
+      if (!opsContext || !session.serverId || loadingOpsContext) return
+      setLoadingOpsContext(true)
+      try {
+        const res = await opsContext.getForServer(session.serverId)
+        const content = (res.items ?? [])
+          .filter((item) => item.content_markdown.trim().length > 0)
+          .map((item) => `### ${item.scope_type} (v${item.version})\n${item.content_markdown.trim()}`)
+          .join("\n\n")
+          .slice(0, OPS_CONTEXT_LIMIT)
+        if (!content) {
+          toast.info(t("contextUnavailable"))
+          return
+        }
+        onAdd(createReference("ops-context", t("contextOpsProfile"), content))
+        setOpen(false)
+      } catch {
+        toast.info(t("contextUnavailable"))
+      } finally {
+        setLoadingOpsContext(false)
+      }
+      return
+    }
+
     const terminalState = useTerminalStore.getState().getTerminal(session.id)
     const metrics = kind === "monitor-snapshot" && session.serverId
       ? useMonitorStore.getState().getMetrics(session.serverId)
@@ -76,11 +105,14 @@ export function TerminalAIContextPicker({
     setOpen(false)
   }
 
-  const options = [
-    { kind: "terminal-selection" as const, label: t("contextTerminalSelection"), icon: TextSelect },
-    { kind: "terminal-output" as const, label: t("contextRecentOutput"), icon: ScrollText },
-    { kind: "working-directory" as const, label: t("contextWorkingDirectory"), icon: FolderOpen },
-    { kind: "monitor-snapshot" as const, label: t("contextMonitorSnapshot"), icon: Activity },
+  const options: { kind: ComposerContextReferenceKind; label: string; icon: typeof TextSelect }[] = [
+    { kind: "terminal-selection", label: t("contextTerminalSelection"), icon: TextSelect },
+    { kind: "terminal-output", label: t("contextRecentOutput"), icon: ScrollText },
+    { kind: "working-directory", label: t("contextWorkingDirectory"), icon: FolderOpen },
+    { kind: "monitor-snapshot", label: t("contextMonitorSnapshot"), icon: Activity },
+    ...(opsContext && session.serverId
+      ? [{ kind: "ops-context" as const, label: t("contextOpsProfile"), icon: BookOpen }]
+      : []),
   ]
 
   return (
@@ -102,8 +134,9 @@ export function TerminalAIContextPicker({
             key={option.kind}
             type="button"
             variant="ghost"
+            disabled={option.kind === "ops-context" && loadingOpsContext}
             className="h-9 w-full justify-start gap-2 px-2 text-sm font-normal"
-            onClick={() => add(option.kind)}
+            onClick={() => void add(option.kind)}
           >
             <option.icon className="size-4 text-muted-foreground" />
             {option.label}

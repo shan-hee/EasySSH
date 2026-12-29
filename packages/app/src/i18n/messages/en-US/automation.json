@@ -320,7 +320,7 @@
     "servers": "Servers",
     "examples": "Examples",
     "example": "Example",
-    "global": "Global notes",
+    "global": "Global ops rules",
     "group": "Group",
     "server": "Server profile",
     "sampleGroup": "Production cluster (example)",
@@ -383,7 +383,29 @@
     "samplePurpose": "EasySSH production web gateway and API node.",
     "sampleTime": "Today at 09:42",
     "title": "Operations profiles",
-    "emptyGroup": "No members"
+    "emptyGroup": "No members",
+    "loadFailed": "Could not load operations profiles. Please retry.",
+    "auditWithAI": "Draft with AI",
+    "restored": "Restored selected version",
+    "currentVersion": "Current",
+    "viewDiff": "Diff",
+    "viewContent": "Content",
+    "restoreVersion": "Restore version",
+    "noDiff": "No changes from the previous version.",
+    "emptyRevision": "This version has no content.",
+    "filterLabel": "Filter profiles",
+    "filters": {
+      "all": "All",
+      "documented": "Documented",
+      "pending": "Review"
+    },
+    "templates": {
+      "globalRules": "Global ops rules",
+      "groupCluster": "Group topology & rules",
+      "serverGeneral": "General server",
+      "serverWeb": "Web / Gateway",
+      "serverDb": "Database / Cache"
+    }
   },
   "accessSettings": {
     "title": "Advanced settings",

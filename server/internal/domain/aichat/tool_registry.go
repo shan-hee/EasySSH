@@ -41,6 +41,9 @@ func (s *ToolExecutorService) BuildToolRegistry() *registry.ToolRegistry {
 		"get_server_context": func(ctx context.Context, toolCall *ToolCall) (*ToolResult, error) {
 			return s.executeGetServerContext(ctx, toolCall, true)
 		},
+		"propose_server_context": func(ctx context.Context, toolCall *ToolCall) (*ToolResult, error) {
+			return s.executeProposeServerContext(ctx, toolCall, true)
+		},
 		"execute_command":  s.executeCommand,
 		"list_directory":   s.executeListDirectory,
 		"read_file":        s.executeReadFile,

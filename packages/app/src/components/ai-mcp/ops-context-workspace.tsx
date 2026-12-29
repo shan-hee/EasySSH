@@ -22,16 +22,40 @@ export interface OpsContextWorkspaceProps {
   api: { list: (params?: ServerListParams) => Promise<ServerListResponse>; groups: { list: () => Promise<ServerGroup[]> } }
   aiConfig: AIConfigAdapter
   subscribeEvents?: (listener: RealtimeEventListener) => () => void
+  initialSelection?: string
+  onSelectionChange?: (selection: string) => void
+  onAuditWithAI?: (server: import("@/lib/server-types").Server, prompt: string) => void
 }
+
+type ProfileFilter = "all" | "documented" | "pending"
 
 const icons = { global: Globe, group: Folder, server: ServerIcon }
 const targetKey = (target: ProfileTarget) => target.type + ":" + target.id
 
-export function OpsContextWorkspace({ api, aiConfig, subscribeEvents }: OpsContextWorkspaceProps) {
+export function OpsContextWorkspace({
+  api,
+  aiConfig,
+  subscribeEvents,
+  initialSelection,
+  onSelectionChange,
+  onAuditWithAI,
+}: OpsContextWorkspaceProps) {
   const { t } = useTranslation("automation", { keyPrefix: "opsContext" })
   const { ready } = useAuthReady()
-  const [selection, setSelection] = useState("")
+  const [selection, setSelection] = useState(initialSelection ?? "")
   const [search, setSearch] = useState("")
+  const [filter, setFilter] = useState<ProfileFilter>("all")
+
+  useEffect(() => {
+    if (initialSelection) {
+      setSelection(initialSelection)
+    }
+  }, [initialSelection])
+
+  const selectTarget = (next: string) => {
+    setSelection(next)
+    onSelectionChange?.(next)
+  }
   const inventory = useQuery({
     queryKey: ["ops-context", "inventory", aiConfig.waitForAuth ? "web" : "desktop"],
     queryFn: async () => {
@@ -78,17 +102,34 @@ export function OpsContextWorkspace({ api, aiConfig, subscribeEvents }: OpsConte
   ]
   const items = sections.flatMap(section => section.items)
   const target = items.find(item => targetKey(item) === selection) ?? items[0]
-  const query = search.trim().toLowerCase()
-  const visible = sections.map(section => ({
-    ...section,
-    items: section.items.filter(item => [item.label, item.server?.host, item.server?.group, ...(item.server?.tags ?? [])]
-      .some(value => value?.toLowerCase().includes(query))),
-  }))
+  const documented = new Set<string>()
+  for (const entry of contexts.data?.items ?? []) {
+    if (entry.content_markdown.trim()) {
+      documented.add(entry.scope_type + ":" + (entry.scope_id || "global"))
+    }
+  }
   const pending = new Map<string, number>()
   for (const entry of proposals.data?.items ?? []) {
     const key = entry.scope_type + ":" + (entry.scope_id || "global")
     pending.set(key, (pending.get(key) ?? 0) + 1)
   }
+  const totalPending = proposals.data?.items.length ?? 0
+  const query = search.trim().toLowerCase()
+  const matchesFilter = (key: string) => {
+    if (filter === "documented") return documented.has(key)
+    if (filter === "pending") return pending.has(key)
+    return true
+  }
+  const visible = sections.map(section => ({
+    ...section,
+    items: section.items.filter(item => {
+      const key = targetKey(item)
+      if (!matchesFilter(key)) return false
+      if (!query) return true
+      return [item.label, item.server?.host, item.server?.group, ...(item.server?.tags ?? [])]
+        .some(value => value?.toLowerCase().includes(query))
+    }),
+  }))
 
   return (
     <DashboardPageContent className="workspace-constrained min-h-0 gap-3">
@@ -101,6 +142,30 @@ export function OpsContextWorkspace({ api, aiConfig, subscribeEvents }: OpsConte
           <aside className="hidden w-56 shrink-0 flex-col gap-3 border-r border-divider pr-4 @3xl:flex @5xl:w-64">
             <SearchInput className="shrink-0" aria-label={t("search")} placeholder={t("search")}
               value={search} onChange={event => setSearch(event.target.value)} />
+            <div className="grid shrink-0 grid-cols-3 gap-1 rounded-md bg-muted/60 p-0.5 text-xs" role="group" aria-label={t("filterLabel")}>
+              {(["all", "documented", "pending"] as const).map(option => {
+                const active = filter === option
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setFilter(option)}
+                    className={cn(
+                      "flex h-7 items-center justify-center gap-1 rounded px-1.5 font-medium transition-colors",
+                      active
+                        ? "bg-background text-foreground shadow-xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <span className="truncate">{t(`filters.${option}`)}</span>
+                    {option === "pending" && totalPending > 0 && (
+                      <span className="text-[10px] tabular-nums text-caution">{totalPending}</span>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
             <ListScroll className="min-h-0 flex-1" outside contentClassName="space-y-4 pb-3">
               {visible.every(section => !section.items.length) && <p className="text-sm text-muted-foreground">{t("noMatches")}</p>}
               {visible.map(section => section.items.length > 0 && (
@@ -110,14 +175,23 @@ export function OpsContextWorkspace({ api, aiConfig, subscribeEvents }: OpsConte
                     const Icon = icons[item.type]
                     const key = targetKey(item)
                     const selected = key === targetKey(target)
+                    const hasDoc = documented.has(key)
                     return (
                       <button key={key} type="button" aria-current={selected || undefined}
-                        onClick={() => setSelection(key)}
+                        onClick={() => selectTarget(key)}
                         className={cn("flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm hover:bg-surface-hover",
                           selected && "bg-surface-selected font-medium")}>
                         <Icon className="size-4 shrink-0 text-muted-foreground" />
                         <span className="truncate" title={item.server?.host ?? item.label}>{item.label}</span>
-                        {pending.has(key) && <Badge variant="warning" className="ml-auto h-5 px-1.5">{pending.get(key)}</Badge>}
+                        {pending.has(key) ? (
+                          <Badge variant="warning" className="ml-auto h-5 px-1.5">{pending.get(key)}</Badge>
+                        ) : hasDoc ? (
+                          <span
+                            className="ml-auto size-1.5 shrink-0 rounded-full bg-status-connected"
+                            title={t("filters.documented")}
+                            aria-label={t("filters.documented")}
+                          />
+                        ) : null}
                       </button>
                     )
                   })}
@@ -126,7 +200,7 @@ export function OpsContextWorkspace({ api, aiConfig, subscribeEvents }: OpsConte
             </ListScroll>
           </aside>
           <div className="@3xl:hidden">
-            <Select value={targetKey(target)} onValueChange={setSelection}>
+            <Select value={targetKey(target)} onValueChange={selectTarget}>
               <SelectTrigger className="w-full" aria-label={t("search")}><SelectValue /></SelectTrigger>
               <SelectContent>
                 {items.map(item => (
@@ -146,6 +220,7 @@ export function OpsContextWorkspace({ api, aiConfig, subscribeEvents }: OpsConte
             proposals={proposals.data?.items ?? []}
             loading={contexts.isPending || history.isPending || proposals.isPending}
             error={contexts.isError || history.isError || proposals.isError}
+            onAuditWithAI={onAuditWithAI}
             onRetry={() => {
               void contexts.refetch()
               void history.refetch()

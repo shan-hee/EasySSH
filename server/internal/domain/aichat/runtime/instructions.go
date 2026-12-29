@@ -20,6 +20,21 @@ func (m *Manager) SetInstructionsSource(source func(ctx context.Context, session
 	m.instructionsSource = source
 }
 
+func (m *Manager) SetOpsContextResolver(resolver func(ctx context.Context, serverID string) (string, error)) {
+	m.opsContextResolver = resolver
+}
+
+func (m *Manager) runOpsContext(ctx context.Context, scope SessionScope) string {
+	if m.opsContextResolver == nil {
+		return ""
+	}
+	text, err := m.opsContextResolver(ctx, strings.TrimSpace(scope.ServerID))
+	if err != nil {
+		return ""
+	}
+	return text
+}
+
 // runInstructions resolves server references with the run's own access scope,
 // so a prompt can never name a server the session cannot reach.
 func (m *Manager) runInstructions(ctx context.Context, sessionID string) (string, error) {

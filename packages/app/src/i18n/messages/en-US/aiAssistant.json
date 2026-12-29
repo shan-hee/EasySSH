@@ -156,6 +156,7 @@
   "contextRecentOutput": "Last 80 terminal lines",
   "contextWorkingDirectory": "Current working directory",
   "contextMonitorSnapshot": "Current monitor snapshot",
+  "contextOpsProfile": "Server ops profile",
   "contextUnavailable": "No content is currently available for this reference",
   "contextPrivacyHint": "Only context you explicitly add is sent to AI; the full terminal history is never read automatically.",
   "contextOnlyPrompt": "Please analyze the attached context.",

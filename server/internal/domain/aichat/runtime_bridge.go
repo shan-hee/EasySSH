@@ -26,6 +26,7 @@ func NewRuntimeManager(
 	)
 	if toolExecutor != nil {
 		manager.SetServerReferenceResolver(toolExecutor.ResolveServerReferences)
+		manager.SetOpsContextResolver(toolExecutor.ResolveServerOpsContextSummary)
 	}
 	return manager
 }
