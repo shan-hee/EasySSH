@@ -1,0 +1,56 @@
+{
+  "configurations": [
+    {
+      "name": "Dev: 启动 Web + 后端",
+      "dependsOn": [
+        "Server: 启动后端 (Air 热重载)",
+        "Web: 启动前端"
+      ],
+      "dependsOrder": "parallel"
+    },
+    {
+      "name": "Dev: 启动 Web + 后端 + 桌面",
+      "dependsOn": [
+        "Server: 启动后端 (Air 热重载)",
+        "Web: 启动前端",
+        "Desktop: 启动调试"
+      ],
+      "dependsOrder": "parallel"
+    },
+    {
+      "name": "Server: 启动后端 (Air 热重载)",
+      "command": "air -c .air.toml",
+      "cwd": "server"
+    },
+    {
+      "name": "Web: 启动前端",
+      "command": "pnpm run dev:web"
+    },
+    {
+      "name": "Desktop: 启动调试",
+      "command": "wails3 task dev",
+      "cwd": "desktop/EasySSHDesktop"
+    },
+    {
+      "name": "Scripts: 终止占用端口",
+      "command": "node",
+      "args": [
+        "-e",
+        "const fs=require('fs'),cp=require('child_process');if(process.platform!=='win32'){cp.execFileSync('bash',['scripts/kill-ports.sh'],{stdio:'inherit'});process.exit(0);}const env={};if(fs.existsSync('.env')){for(const l of fs.readFileSync('.env','utf8').split(/\\r?\\n/)){const m=l.match(/^\\s*(BACKEND_URL|WEB_PORT)\\s*=(.*)$/);if(m)env[m[1]]=m[2].replace(/\\s+#.*$/,'').trim().replace(/^['\\\"]|['\\\"]$/g,'');}}let bp=8520;const auth=String(env.BACKEND_URL||'').replace(/^[^:]+:\\/\\//,'').split(/[/?#]/)[0];const pm=auth.match(/:(\\d+)$/);if(pm)bp=Number(pm[1]);const ports=[...new Set([bp,...(/^\\d+$/.test(env.WEB_PORT||'')?[Number(env.WEB_PORT)]:[])])].sort((a,b)=>a-b);if(ports.some(p=>!Number.isInteger(p)||p<1||p>65535)){console.error('Invalid ports:',ports);process.exit(1);}console.log('目标端口:',ports.join(', '));const ps='@(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in @('+ports.join(',')+') } | Select-Object -ExpandProperty OwningProcess -Unique) -join \\\",\\\"';const out=cp.execFileSync('powershell.exe',['-NoProfile','-Command',ps],{encoding:'utf8'}).trim();const pids=out?out.split(',').map(Number).filter(p=>p>0&&p!==4&&p!==process.pid&&p!==process.ppid):[];if(!pids.length){console.log('端口未被占用。');process.exit(0);}for(const pid of pids){console.log('终止进程:',pid);cp.execFileSync('taskkill.exe',['/PID',String(pid),'/T','/F'],{stdio:'inherit'});}console.log('所有配置端口已释放。');"
+      ]
+    },
+    {
+      "name": "Workspace: 安装依赖",
+      "command": "pnpm install --frozen-lockfile"
+    },
+    {
+      "name": "Web: 构建前端",
+      "command": "pnpm run build:web"
+    },
+    {
+      "name": "Desktop: 构建",
+      "command": "wails3 task build",
+      "cwd": "desktop/EasySSHDesktop"
+    }
+  ]
+}
